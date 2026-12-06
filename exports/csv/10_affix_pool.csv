@@ -1,0 +1,11 @@
+﻿id,label,stat,mode,min,max,weight
+atk_pct,攻击力,atk,pct,0.04,0.14,18
+hp_pct,最大生命,maxHp,pct,0.05,0.16,18
+def_pct,防御力,def,pct,0.04,0.14,15
+crit_rate,暴击率,critRate,flat,0.015,0.055,12
+crit_dmg,暴击伤害,critDmg,flat,0.08,0.25,12
+atk_speed,攻击速度,atkSpeed,pct,0.03,0.12,10
+cdr,冷却缩减,cdr,flat,0.025,0.08,10
+lifesteal,生命偷取,lifesteal,flat,0.01,0.035,7
+gold_bonus,金币掉落,goldBonus,flat,0.05,0.18,8
+exp_bonus,经验获取,expBonus,flat,0.05,0.15,8

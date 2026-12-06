@@ -1,0 +1,58 @@
+[
+  {
+    "id": "str",
+    "name": "力量",
+    "radarAxis": "攻击",
+    "effectsPerPoint": "atk:flat:2.2 | atk:pct:0.011",
+    "desc": "每点：基础攻击 +2.2，攻击加成 +1.1%"
+  },
+  {
+    "id": "vit",
+    "name": "体质",
+    "radarAxis": "生命",
+    "effectsPerPoint": "maxHp:flat:20 | maxHp:pct:0.012 | hpRegen:flat:0.3",
+    "desc": "每点：基础生命 +20，生命加成 +1.2%，回血 +0.3/s"
+  },
+  {
+    "id": "end",
+    "name": "坚韧",
+    "radarAxis": "防御",
+    "effectsPerPoint": "def:flat:1.8 | def:pct:0.011 | dmgReduction:flat:0.0016",
+    "desc": "每点：基础防御 +1.8，防御加成 +1.1%，固定减伤 +0.16%"
+  },
+  {
+    "id": "agi",
+    "name": "敏捷",
+    "radarAxis": "攻速",
+    "effectsPerPoint": "atkSpeed:pct:0.008 | cdr:flat:0.002 | lifesteal:flat:0.0005",
+    "desc": "每点：行动速度 +0.8%，冷却缩减 +0.2%，生命偷取 +0.05%"
+  },
+  {
+    "id": "dex",
+    "name": "灵巧",
+    "radarAxis": "暴击",
+    "effectsPerPoint": "critRate:flat:0.0035 | atkSpeed:pct:0.002",
+    "desc": "每点：暴击率 +0.35%，攻速 +0.2%"
+  },
+  {
+    "id": "per",
+    "name": "感知",
+    "radarAxis": "爆伤穿甲",
+    "effectsPerPoint": "critDmg:flat:0.0065 | armorPen:flat:0.0025",
+    "desc": "每点：暴击伤害 +0.65%，穿甲 +0.25%"
+  },
+  {
+    "id": "spi",
+    "name": "精神",
+    "radarAxis": "治疗",
+    "effectsPerPoint": "healPower:flat:0.011 | cdr:flat:0.0035 | atk:pct:0.005",
+    "desc": "每点：治疗加成 +1.1%，冷却缩减 +0.35%，攻击加成 +0.5%"
+  },
+  {
+    "id": "wil",
+    "name": "意志",
+    "radarAxis": "回复减伤",
+    "effectsPerPoint": "hpRegen:flat:0.35 | hpRegen:pct:0.007 | dmgReduction:flat:0.0012",
+    "desc": "每点：回血 +0.35/s，回血加成 +0.7%，固定减伤 +0.12%"
+  }
+]

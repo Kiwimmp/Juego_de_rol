@@ -1,0 +1,26 @@
+[
+  {
+    "key": "MINOR_DROP_CHANCE",
+    "value": 0
+  },
+  {
+    "key": "MAJOR_MEMBER_DROP_CHANCE",
+    "value": 0.65
+  },
+  {
+    "key": "NORMAL_DROP_CHANCE",
+    "value": 0.65
+  },
+  {
+    "key": "BOSS_DROP_CHANCE",
+    "value": 1
+  },
+  {
+    "key": "BOSS_MIN_RARITY_INDEX",
+    "value": 1
+  },
+  {
+    "key": "INVENTORY_CAPACITY",
+    "value": 30
+  }
+]

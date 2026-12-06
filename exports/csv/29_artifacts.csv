@@ -1,0 +1,5 @@
+﻿id,name,desc,modifiers
+conqueror_seal,征服者印记,全队攻击 +10%（永久）,atk:pct:0.1
+guardian_seal,守护者印记,全队生命 +12%（永久）,maxHp:pct:0.12
+sage_seal,贤者印记,全队冷却缩减 +8%（永久）,cdr:flat:0.08
+hunter_seal,猎手印记,全队暴击 +5%、穿甲 +5%（永久）,critRate:flat:0.05 | armorPen:flat:0.05

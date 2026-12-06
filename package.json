@@ -1,0 +1,11 @@
+{
+  "name": "idle-rpg-framework",
+  "version": "7.6.0",
+  "type": "module",
+  "description": "Headless, data-driven JavaScript Idle RPG framework focused on architecture and numerical design.",
+  "scripts": {
+    "dev": "node scripts/serve.js",
+    "sim": "node scripts/simulate.js",
+    "export": "node scripts/export-data.js"
+  }
+}

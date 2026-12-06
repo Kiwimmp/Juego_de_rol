@@ -1,0 +1,164 @@
+[
+  {
+    "shopType": "exchange",
+    "id": "ex_wheat_to_leather",
+    "name": "饲料换兽皮",
+    "cost": "{\"wheat\":8}",
+    "reward": "{\"leather\":4}",
+    "stageScale": "",
+    "desc": "用农田小麦向牧商换取坚韧兽皮"
+  },
+  {
+    "shopType": "exchange",
+    "id": "ex_fish_to_iron",
+    "name": "渔获换精铁",
+    "cost": "{\"fish\":8}",
+    "reward": "{\"iron_ore\":5}",
+    "stageScale": "",
+    "desc": "用银鳞河鱼向矿工换取精铁矿石"
+  },
+  {
+    "shopType": "exchange",
+    "id": "ex_wool_to_herb",
+    "name": "羊毛换草药",
+    "cost": "{\"wool\":6}",
+    "reward": "{\"herb\":3}",
+    "stageScale": "",
+    "desc": "用柔韧羊毛换取月光草药"
+  },
+  {
+    "shopType": "exchange",
+    "id": "ex_iron_to_stone",
+    "name": "精铁炼强化石",
+    "cost": "{\"iron_ore\":8}",
+    "reward": "{\"enhance_stone\":3}",
+    "stageScale": "",
+    "desc": "提炼精铁矿石换取强化石"
+  },
+  {
+    "shopType": "exchange",
+    "id": "ex_iron_to_mithril",
+    "name": "精铁换秘银",
+    "cost": "{\"iron_ore\":12}",
+    "reward": "{\"mithril_ore\":3}",
+    "stageScale": "",
+    "desc": "用大量精铁向商队兑换秘银矿石"
+  },
+  {
+    "shopType": "exchange",
+    "id": "ex_leather_to_hide",
+    "name": "兽皮换重甲硬皮",
+    "cost": "{\"leather\":10}",
+    "reward": "{\"thick_hide\":3}",
+    "stageScale": "",
+    "desc": "压制坚韧兽皮兑换高阶重甲硬皮"
+  },
+  {
+    "shopType": "exchange",
+    "id": "ex_pearl_to_crystal",
+    "name": "珍珠换精炼晶石",
+    "cost": "{\"pearl\":3}",
+    "reward": "{\"refine_crystal\":2}",
+    "stageScale": "",
+    "desc": "用辉光珍珠向炼金师兑换精炼晶石"
+  },
+  {
+    "shopType": "exchange",
+    "id": "ex_deepfish_to_core",
+    "name": "深海渔获换晶核",
+    "cost": "{\"deep_fish\":6}",
+    "reward": "{\"abyss_core\":1}",
+    "stageScale": "",
+    "desc": "用深海蓝鳍向深海商人兑换深海晶核"
+  },
+  {
+    "shopType": "exchange",
+    "id": "ex_fruit_to_exp",
+    "name": "灵果草药炼制经验秘药",
+    "cost": "{\"spirit_fruit\":2,\"herb\":4}",
+    "reward": "{\"type\":\"party_exp\",\"wavesWorth\":18}",
+    "stageScale": "",
+    "desc": "立即为全队注入大量经验（随当前最高关自动缩放）"
+  },
+  {
+    "shopType": "gold_buy",
+    "id": "buy_enhance_pack",
+    "name": "强化石补给包 (×5)",
+    "cost": "gold:90",
+    "reward": "{\"type\":\"material\",\"materialId\":\"enhance_stone\",\"qty\":5}",
+    "stageScale": 1.12,
+    "desc": "直接购买 5 颗强化石用于装备强化"
+  },
+  {
+    "shopType": "gold_buy",
+    "id": "buy_iron_pack",
+    "name": "精铁矿石箱 (×12)",
+    "cost": "gold:75",
+    "reward": "{\"type\":\"material\",\"materialId\":\"iron_ore\",\"qty\":12}",
+    "stageScale": 1.12,
+    "desc": "采购武器/戒指锻造基础矿石"
+  },
+  {
+    "shopType": "gold_buy",
+    "id": "buy_leather_pack",
+    "name": "坚韧兽皮捆 (×10)",
+    "cost": "gold:75",
+    "reward": "{\"type\":\"material\",\"materialId\":\"leather\",\"qty\":10}",
+    "stageScale": 1.12,
+    "desc": "采购护甲/头盔锻造基础皮料"
+  },
+  {
+    "shopType": "gold_buy",
+    "id": "buy_herb_pack",
+    "name": "月光草药箱 (×8)",
+    "cost": "gold:80",
+    "reward": "{\"type\":\"material\",\"materialId\":\"herb\",\"qty\":8}",
+    "stageScale": 1.12,
+    "desc": "采购护符锻造与炼药所需草药"
+  },
+  {
+    "shopType": "gold_buy",
+    "id": "buy_trade_crate",
+    "name": "商贸特产补给箱",
+    "cost": "gold:130",
+    "reward": "{\"type\":\"trade_crate\"}",
+    "stageScale": 1.12,
+    "desc": "随机获得一批商贸/高阶锻造原料（小麦/鱼/羊毛/珍珠/秘银/硬皮）"
+  },
+  {
+    "shopType": "gold_buy",
+    "id": "buy_crystal",
+    "name": "精炼晶石 (×2)",
+    "cost": "gold:220",
+    "reward": "{\"type\":\"material\",\"materialId\":\"refine_crystal\",\"qty\":2}",
+    "stageScale": 1.13,
+    "desc": "史诗/传说锻造必备稀有晶石"
+  },
+  {
+    "shopType": "gold_buy",
+    "id": "buy_abyss_core",
+    "name": "深海晶核 (×1)",
+    "cost": "gold:320",
+    "reward": "{\"type\":\"material\",\"materialId\":\"abyss_core\",\"qty\":1}",
+    "stageScale": 1.13,
+    "desc": "传说秘铸核心素材"
+  },
+  {
+    "shopType": "gold_buy",
+    "id": "buy_exp_potion",
+    "name": "全队战斗经验秘药",
+    "cost": "gold:160",
+    "reward": "{\"type\":\"party_exp\",\"wavesWorth\":15}",
+    "stageScale": 1.14,
+    "desc": "立即为全队发放相当于当前最高关 15 波巡逻队的经验"
+  },
+  {
+    "shopType": "gold_buy",
+    "id": "buy_mystery_box",
+    "name": "神秘装备盲盒",
+    "cost": "gold:260",
+    "reward": "{\"type\":\"mystery_gear\",\"minRarityIndex\":2}",
+    "stageScale": 1.14,
+    "desc": "按当前最高关装等随机开出 1 件【精良~传说】品质装备"
+  }
+]

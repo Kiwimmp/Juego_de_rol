@@ -1,0 +1,26 @@
+[
+  {
+    "id": "conqueror_seal",
+    "name": "征服者印记",
+    "desc": "全队攻击 +10%（永久）",
+    "modifiers": "atk:pct:0.1"
+  },
+  {
+    "id": "guardian_seal",
+    "name": "守护者印记",
+    "desc": "全队生命 +12%（永久）",
+    "modifiers": "maxHp:pct:0.12"
+  },
+  {
+    "id": "sage_seal",
+    "name": "贤者印记",
+    "desc": "全队冷却缩减 +8%（永久）",
+    "modifiers": "cdr:flat:0.08"
+  },
+  {
+    "id": "hunter_seal",
+    "name": "猎手印记",
+    "desc": "全队暴击 +5%、穿甲 +5%（永久）",
+    "modifiers": "critRate:flat:0.05 | armorPen:flat:0.05"
+  }
+]

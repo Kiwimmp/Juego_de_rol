@@ -1,0 +1,5 @@
+﻿id,name,modifiers,desc
+enemy_trinity,敌方铁三角,atk:pct:0.1 | maxHp:pct:0.08,敌方含坦克+输出+治疗：敌方全队攻击 +10%，最大生命 +8%
+enemy_phalanx,钢铁前阵,def:pct:0.14,敌方双前排驻守：敌方全队防御 +14%
+enemy_ambush,暗影合围,critRate:flat:0.06 | atkSpeed:pct:0.1,敌方含刺客且输出 ≥ 2：敌方全队暴击率 +6%，攻速 +10%
+enemy_arcane_cabal,秘法共鸣,atk:pct:0.12,敌方含法师+辅助/治疗：敌方全队攻击 +12%

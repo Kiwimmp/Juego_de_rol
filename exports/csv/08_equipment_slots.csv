@@ -1,0 +1,6 @@
+﻿id,name,primaryStat,baseValue,scalePerLevel,nameTier1_common,nameTier2_uncommon,nameTier3_rare,nameTier4_epic,nameTier5_legendary
+weapon,武器,atk,9,1.13,铁铸长剑,猎魔战刃,符文重剑,秘银太刀,破晓巨刃
+armor,护甲,maxHp,55,1.13,皮甲,锁子甲,精钢板甲,符文战铠,龙鳞圣甲
+helm,头盔,def,5,1.12,旅人兜帽,铁面盔,骑士头盔,秘法冠冕,深渊王冠
+ring,戒指,atk,5,1.12,铜戒,赤玉指环,鹰眼之戒,血誓魔戒,永恒星环
+amulet,护符,maxHp,35,1.12,木雕护符,银月吊坠,守护徽记,灵魂晶核,神谕圣印

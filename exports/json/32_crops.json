@@ -1,0 +1,30 @@
+[
+  {
+    "id": "wheat",
+    "name": "小麦",
+    "seconds": 120,
+    "gold": 150,
+    "exp": 30
+  },
+  {
+    "id": "corn",
+    "name": "玉米",
+    "seconds": 180,
+    "gold": 240,
+    "exp": 45
+  },
+  {
+    "id": "pumpkin",
+    "name": "南瓜",
+    "seconds": 300,
+    "gold": 420,
+    "exp": 80
+  },
+  {
+    "id": "moonflower",
+    "name": "月光花",
+    "seconds": 600,
+    "gold": 900,
+    "exp": 160
+  }
+]

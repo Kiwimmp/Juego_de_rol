@@ -1,0 +1,50 @@
+[
+  {
+    "id": "ruby",
+    "name": "赤红宝石",
+    "stat": "atk",
+    "mode": "pct",
+    "valuePerLevel": 0.02,
+    "desc": "攻击力 +2%"
+  },
+  {
+    "id": "sapphire",
+    "name": "湛蓝宝石",
+    "stat": "maxHp",
+    "mode": "pct",
+    "valuePerLevel": 0.02,
+    "desc": "最大生命 +2%"
+  },
+  {
+    "id": "emerald",
+    "name": "翠绿宝石",
+    "stat": "critRate",
+    "mode": "flat",
+    "valuePerLevel": 0.012,
+    "desc": "暴击率 +1.2%"
+  },
+  {
+    "id": "topaz",
+    "name": "雷光宝石",
+    "stat": "critDmg",
+    "mode": "flat",
+    "valuePerLevel": 0.05,
+    "desc": "暴击伤害 +5%"
+  },
+  {
+    "id": "amethyst",
+    "name": "虚空宝石",
+    "stat": "armorPen",
+    "mode": "flat",
+    "valuePerLevel": 0.012,
+    "desc": "穿甲 +1.2%"
+  },
+  {
+    "id": "diamond",
+    "name": "钻石",
+    "stat": "cdr",
+    "mode": "flat",
+    "valuePerLevel": 0.012,
+    "desc": "冷却缩减 +1.2%"
+  }
+]

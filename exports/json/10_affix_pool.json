@@ -1,0 +1,92 @@
+[
+  {
+    "id": "atk_pct",
+    "label": "攻击力",
+    "stat": "atk",
+    "mode": "pct",
+    "min": 0.04,
+    "max": 0.14,
+    "weight": 18
+  },
+  {
+    "id": "hp_pct",
+    "label": "最大生命",
+    "stat": "maxHp",
+    "mode": "pct",
+    "min": 0.05,
+    "max": 0.16,
+    "weight": 18
+  },
+  {
+    "id": "def_pct",
+    "label": "防御力",
+    "stat": "def",
+    "mode": "pct",
+    "min": 0.04,
+    "max": 0.14,
+    "weight": 15
+  },
+  {
+    "id": "crit_rate",
+    "label": "暴击率",
+    "stat": "critRate",
+    "mode": "flat",
+    "min": 0.015,
+    "max": 0.055,
+    "weight": 12
+  },
+  {
+    "id": "crit_dmg",
+    "label": "暴击伤害",
+    "stat": "critDmg",
+    "mode": "flat",
+    "min": 0.08,
+    "max": 0.25,
+    "weight": 12
+  },
+  {
+    "id": "atk_speed",
+    "label": "攻击速度",
+    "stat": "atkSpeed",
+    "mode": "pct",
+    "min": 0.03,
+    "max": 0.12,
+    "weight": 10
+  },
+  {
+    "id": "cdr",
+    "label": "冷却缩减",
+    "stat": "cdr",
+    "mode": "flat",
+    "min": 0.025,
+    "max": 0.08,
+    "weight": 10
+  },
+  {
+    "id": "lifesteal",
+    "label": "生命偷取",
+    "stat": "lifesteal",
+    "mode": "flat",
+    "min": 0.01,
+    "max": 0.035,
+    "weight": 7
+  },
+  {
+    "id": "gold_bonus",
+    "label": "金币掉落",
+    "stat": "goldBonus",
+    "mode": "flat",
+    "min": 0.05,
+    "max": 0.18,
+    "weight": 8
+  },
+  {
+    "id": "exp_bonus",
+    "label": "经验获取",
+    "stat": "expBonus",
+    "mode": "flat",
+    "min": 0.05,
+    "max": 0.15,
+    "weight": 8
+  }
+]

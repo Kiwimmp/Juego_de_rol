@@ -1,0 +1,26 @@
+[
+  {
+    "id": "frenzied",
+    "name": "狂暴",
+    "modifiers": "atk:pct:0.18 | critRate:flat:0.06",
+    "desc": "敌方全队攻击 +18%，暴击率 +6%"
+  },
+  {
+    "id": "fortified",
+    "name": "铁壁",
+    "modifiers": "def:pct:0.25 | maxHp:pct:0.15",
+    "desc": "敌方全队防御 +25%，最大生命 +15%"
+  },
+  {
+    "id": "swift",
+    "name": "疾行",
+    "modifiers": "atkSpeed:pct:0.2 | atk:pct:0.08",
+    "desc": "敌方全队攻速 +20%，攻击 +8%"
+  },
+  {
+    "id": "sacrificial",
+    "name": "献祭",
+    "modifiers": "atk:pct:0.24 | maxHp:pct:-0.1",
+    "desc": "敌方全队攻击 +24%，最大生命 -10%（高爆发脆皮考验）"
+  }
+]

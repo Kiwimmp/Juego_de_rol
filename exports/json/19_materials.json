@@ -1,0 +1,100 @@
+[
+  {
+    "id": "enhance_stone",
+    "name": "强化石",
+    "category": "core_growth",
+    "baseSellPrice": 30,
+    "desc": "装备强化 (+1~+20) 核心养成耗材（由【挖矿】稳定产出，亦可在商店购买）"
+  },
+  {
+    "id": "wheat",
+    "name": "金穗小麦",
+    "category": "trade",
+    "baseSellPrice": 12,
+    "desc": "商贸谷物，用于商店置换兽皮/矿石或出售变现"
+  },
+  {
+    "id": "herb",
+    "name": "月光草药",
+    "category": "forge_basic",
+    "baseSellPrice": 24,
+    "desc": "锻造护符与炼制经验秘药的基础原料"
+  },
+  {
+    "id": "spirit_fruit",
+    "name": "灵泉圣果",
+    "category": "forge_adv",
+    "baseSellPrice": 68,
+    "desc": "高阶商贸灵植，用于商店炼制全队经验秘药"
+  },
+  {
+    "id": "fish",
+    "name": "银鳞河鱼",
+    "category": "trade",
+    "baseSellPrice": 14,
+    "desc": "商贸渔获，用于商店置换精铁矿石或出售"
+  },
+  {
+    "id": "deep_fish",
+    "name": "深海蓝鳍",
+    "category": "trade",
+    "baseSellPrice": 40,
+    "desc": "高阶商贸渔获，可用于商店置换深海晶核"
+  },
+  {
+    "id": "pearl",
+    "name": "辉光珍珠",
+    "category": "forge_adv",
+    "baseSellPrice": 58,
+    "desc": "打造戒指/护符与置换精炼晶石的珍贵原料"
+  },
+  {
+    "id": "abyss_core",
+    "name": "深海晶核",
+    "category": "forge_rare",
+    "baseSellPrice": 165,
+    "desc": "传说秘铸核心素材（高阶大关宝箱 / 商店获取）"
+  },
+  {
+    "id": "wool",
+    "name": "柔韧羊毛",
+    "category": "trade",
+    "baseSellPrice": 12,
+    "desc": "商贸毛料，用于商店置换月光草药或出售"
+  },
+  {
+    "id": "leather",
+    "name": "坚韧兽皮",
+    "category": "forge_basic",
+    "baseSellPrice": 20,
+    "desc": "锻造护甲与头盔的基础皮料"
+  },
+  {
+    "id": "thick_hide",
+    "name": "重甲硬皮",
+    "category": "forge_adv",
+    "baseSellPrice": 54,
+    "desc": "史诗/传说防具锻造的核心高阶皮料"
+  },
+  {
+    "id": "iron_ore",
+    "name": "精铁矿石",
+    "category": "forge_basic",
+    "baseSellPrice": 18,
+    "desc": "锻造武器与戒指的基础金属原料"
+  },
+  {
+    "id": "mithril_ore",
+    "name": "秘银矿石",
+    "category": "forge_adv",
+    "baseSellPrice": 52,
+    "desc": "史诗/传说武器锻造的高阶金属原料"
+  },
+  {
+    "id": "refine_crystal",
+    "name": "精炼晶石",
+    "category": "forge_rare",
+    "baseSellPrice": 125,
+    "desc": "史诗/传说锻造必备稀有晶石"
+  }
+]

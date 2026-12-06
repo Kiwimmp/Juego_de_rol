@@ -1,0 +1,15 @@
+﻿id,name,category,baseSellPrice,desc
+enhance_stone,强化石,core_growth,30,装备强化 (+1~+20) 核心养成耗材（由【挖矿】稳定产出，亦可在商店购买）
+wheat,金穗小麦,trade,12,商贸谷物，用于商店置换兽皮/矿石或出售变现
+herb,月光草药,forge_basic,24,锻造护符与炼制经验秘药的基础原料
+spirit_fruit,灵泉圣果,forge_adv,68,高阶商贸灵植，用于商店炼制全队经验秘药
+fish,银鳞河鱼,trade,14,商贸渔获，用于商店置换精铁矿石或出售
+deep_fish,深海蓝鳍,trade,40,高阶商贸渔获，可用于商店置换深海晶核
+pearl,辉光珍珠,forge_adv,58,打造戒指/护符与置换精炼晶石的珍贵原料
+abyss_core,深海晶核,forge_rare,165,传说秘铸核心素材（高阶大关宝箱 / 商店获取）
+wool,柔韧羊毛,trade,12,商贸毛料，用于商店置换月光草药或出售
+leather,坚韧兽皮,forge_basic,20,锻造护甲与头盔的基础皮料
+thick_hide,重甲硬皮,forge_adv,54,史诗/传说防具锻造的核心高阶皮料
+iron_ore,精铁矿石,forge_basic,18,锻造武器与戒指的基础金属原料
+mithril_ore,秘银矿石,forge_adv,52,史诗/传说武器锻造的高阶金属原料
+refine_crystal,精炼晶石,forge_rare,125,史诗/传说锻造必备稀有晶石

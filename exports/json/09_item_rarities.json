@@ -1,0 +1,52 @@
+[
+  {
+    "tierIndex": 0,
+    "id": "common",
+    "name": "普通",
+    "color": "#9ca3af",
+    "weight": 52,
+    "statMul": 1,
+    "affixCount": 0,
+    "salvageGoldBase": 5
+  },
+  {
+    "tierIndex": 1,
+    "id": "uncommon",
+    "name": "优秀",
+    "color": "#22c55e",
+    "weight": 28,
+    "statMul": 1.25,
+    "affixCount": 1,
+    "salvageGoldBase": 14
+  },
+  {
+    "tierIndex": 2,
+    "id": "rare",
+    "name": "精良",
+    "color": "#3b82f6",
+    "weight": 13,
+    "statMul": 1.55,
+    "affixCount": 2,
+    "salvageGoldBase": 35
+  },
+  {
+    "tierIndex": 3,
+    "id": "epic",
+    "name": "史诗",
+    "color": "#a855f7",
+    "weight": 5.5,
+    "statMul": 1.95,
+    "affixCount": 3,
+    "salvageGoldBase": 90
+  },
+  {
+    "tierIndex": 4,
+    "id": "legendary",
+    "name": "传说",
+    "color": "#f59e0b",
+    "weight": 1.5,
+    "statMul": 2.5,
+    "affixCount": 4,
+    "salvageGoldBase": 240
+  }
+]

@@ -1,0 +1,54 @@
+[
+  {
+    "category": "craft_tier",
+    "id": "craft_rare",
+    "name": "精良锻造",
+    "minRarityIndex": 2,
+    "basicQty": 8,
+    "advancedQty": 0,
+    "crystalQty": 0,
+    "coreQty": 0,
+    "goldBase": 60,
+    "extra": "{\"weapon\":{\"basic\":\"iron_ore\",\"advanced\":\"mithril_ore\"},\"armor\":{\"basic\":\"leather\",\"advanced\":\"thick_hide\"},\"helm\":{\"basic\":\"leather\",\"advanced\":\"thick_hide\"},\"ring\":{\"basic\":\"iron_ore\",\"advanced\":\"pearl\"},\"amulet\":{\"basic\":\"herb\",\"advanced\":\"pearl\"}}",
+    "desc": "消耗基础材料打造当前最高关装等装备，保底【精良】，有概率出史诗/传说。"
+  },
+  {
+    "category": "craft_tier",
+    "id": "craft_epic",
+    "name": "史诗精铸",
+    "minRarityIndex": 3,
+    "basicQty": 6,
+    "advancedQty": 5,
+    "crystalQty": 1,
+    "coreQty": 0,
+    "goldBase": 160,
+    "extra": "{\"weapon\":{\"basic\":\"iron_ore\",\"advanced\":\"mithril_ore\"},\"armor\":{\"basic\":\"leather\",\"advanced\":\"thick_hide\"},\"helm\":{\"basic\":\"leather\",\"advanced\":\"thick_hide\"},\"ring\":{\"basic\":\"iron_ore\",\"advanced\":\"pearl\"},\"amulet\":{\"basic\":\"herb\",\"advanced\":\"pearl\"}}",
+    "desc": "消耗高阶材料与精炼晶石，保底【史诗】，高概率出传说。"
+  },
+  {
+    "category": "craft_tier",
+    "id": "craft_legendary",
+    "name": "传说秘铸",
+    "minRarityIndex": 4,
+    "basicQty": 0,
+    "advancedQty": 8,
+    "crystalQty": 3,
+    "coreQty": 1,
+    "goldBase": 360,
+    "extra": "{\"weapon\":{\"basic\":\"iron_ore\",\"advanced\":\"mithril_ore\"},\"armor\":{\"basic\":\"leather\",\"advanced\":\"thick_hide\"},\"helm\":{\"basic\":\"leather\",\"advanced\":\"thick_hide\"},\"ring\":{\"basic\":\"iron_ore\",\"advanced\":\"pearl\"},\"amulet\":{\"basic\":\"herb\",\"advanced\":\"pearl\"}}",
+    "desc": "消耗深海晶核、精炼晶石与高阶素材，100% 必出【传说】装备！"
+  },
+  {
+    "category": "enhance_config",
+    "id": "enhance_rules",
+    "name": "装备强化规则",
+    "minRarityIndex": "",
+    "basicQty": "",
+    "advancedQty": "",
+    "crystalQty": "",
+    "coreQty": "",
+    "goldBase": "",
+    "extra": "{\"MAX_LEVEL\":20,\"PRIMARY_BONUS_PER_LEVEL\":0.12,\"PITY_BONUS_PER_FAIL\":0.15,\"REQUIRED_COUNT\":3,\"GOLD_MULTIPLIER\":35}",
+    "desc": "主属性每级+12%，失败不降级叠加保底祝福，三合一升品"
+  }
+]

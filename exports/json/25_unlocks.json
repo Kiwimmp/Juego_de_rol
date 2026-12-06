@@ -1,0 +1,50 @@
+[
+  {
+    "id": "gacha",
+    "name": "英雄招募",
+    "unlockStage": 1,
+    "desc": "用英雄碎片招募新队员"
+  },
+  {
+    "id": "sweep",
+    "name": "一键扫荡",
+    "unlockStage": 5,
+    "desc": "快速扫荡已通关节点（有冷却）"
+  },
+  {
+    "id": "life",
+    "name": "养成建筑",
+    "unlockStage": 9,
+    "desc": "建造农田 / 渔场 / 牧场 / 矿场"
+  },
+  {
+    "id": "forge",
+    "name": "锻造工坊",
+    "unlockStage": 13,
+    "desc": "强化、打造、融合装备"
+  },
+  {
+    "id": "shop",
+    "name": "行商",
+    "unlockStage": 13,
+    "desc": "出售原料、购买消耗品"
+  },
+  {
+    "id": "sockets",
+    "name": "宝石镶嵌",
+    "unlockStage": 17,
+    "desc": "为装备钻孔并镶嵌宝石"
+  },
+  {
+    "id": "tower",
+    "name": "试炼塔",
+    "unlockStage": 21,
+    "desc": "主动爬塔，途中三选一圣遗物"
+  },
+  {
+    "id": "fusion",
+    "name": "装备融合",
+    "unlockStage": 25,
+    "desc": "两件装备融合，自选保留词条"
+  }
+]

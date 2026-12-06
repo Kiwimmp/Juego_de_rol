@@ -1,0 +1,230 @@
+[
+  {
+    "key": "DAMAGE_SCALE",
+    "value": 0.17,
+    "category": "combat",
+    "desc": "显式全局伤害与法强治疗缩放系数"
+  },
+  {
+    "key": "GRID_SIZE",
+    "value": 9,
+    "category": "party",
+    "desc": "九宫格站位格数 (3x3)"
+  },
+  {
+    "key": "MAX_PARTY_DEPLOY",
+    "value": 6,
+    "category": "party",
+    "desc": "最大同时上阵人数"
+  },
+  {
+    "key": "SPECIALIZATION_UNLOCK_LEVEL",
+    "value": 20,
+    "category": "class",
+    "desc": "20级职业专精解锁等级"
+  },
+  {
+    "key": "MAX_EQUIPPED_ACTIVES",
+    "value": 4,
+    "category": "skill",
+    "desc": "单角色最多装配主动技能数"
+  },
+  {
+    "key": "MAX_EQUIPPED_PASSIVES",
+    "value": 2,
+    "category": "skill",
+    "desc": "单角色最多装配被动技能数"
+  },
+  {
+    "key": "STAT_POINTS_FORMULA",
+    "value": "(lv-1)*2 + floor(lv/10)*5",
+    "category": "growth",
+    "desc": "每级+2属性点，每10级额外+5点"
+  },
+  {
+    "key": "TALENT_POINTS_FORMULA",
+    "value": "(lv-1) + (lv>=20?3:0)",
+    "category": "growth",
+    "desc": "每级+1天赋点，20级专职赠3点"
+  },
+  {
+    "key": "DEF_K",
+    "value": 92,
+    "category": "balance",
+    "desc": ""
+  },
+  {
+    "key": "MIN_MITIGATION",
+    "value": 0.05,
+    "category": "balance",
+    "desc": ""
+  },
+  {
+    "key": "MAX_MITIGATION",
+    "value": 0.7,
+    "category": "balance",
+    "desc": ""
+  },
+  {
+    "key": "MIN_DAMAGE_RATIO",
+    "value": 0.3,
+    "category": "balance",
+    "desc": ""
+  },
+  {
+    "key": "DAMAGE_VARIANCE",
+    "value": 0.05,
+    "category": "balance",
+    "desc": ""
+  },
+  {
+    "key": "MAX_ATTACK_SPEED",
+    "value": 12,
+    "category": "balance",
+    "desc": ""
+  },
+  {
+    "key": "MAX_CRIT_RATE",
+    "value": 0.95,
+    "category": "balance",
+    "desc": ""
+  },
+  {
+    "key": "MAX_LIFESTEAL",
+    "value": 0.4,
+    "category": "balance",
+    "desc": ""
+  },
+  {
+    "key": "MAX_DMG_REDUCTION",
+    "value": 0.55,
+    "category": "balance",
+    "desc": ""
+  },
+  {
+    "key": "MAX_CDR",
+    "value": 0.6,
+    "category": "balance",
+    "desc": ""
+  },
+  {
+    "key": "TURN_STEP_SECONDS",
+    "value": 0.65,
+    "category": "balance",
+    "desc": ""
+  },
+  {
+    "key": "WAVES_PER_STAGE",
+    "value": 3,
+    "category": "balance",
+    "desc": ""
+  },
+  {
+    "key": "BOSS_ROUND_LIMIT",
+    "value": 24,
+    "category": "balance",
+    "desc": ""
+  },
+  {
+    "key": "BOSS_TIME_LIMIT",
+    "value": 60,
+    "category": "balance",
+    "desc": ""
+  },
+  {
+    "key": "MAX_OFFLINE_SECONDS",
+    "value": 43200,
+    "category": "balance",
+    "desc": ""
+  },
+  {
+    "key": "OFFLINE_EFFICIENCY",
+    "value": 0.72,
+    "category": "balance",
+    "desc": ""
+  },
+  {
+    "key": "WAVE_CLEAR_HEAL_RATIO",
+    "value": 0.08,
+    "category": "balance",
+    "desc": ""
+  },
+  {
+    "key": "WAVE_CLEAR_REVIVE_RATIO",
+    "value": 0.25,
+    "category": "balance",
+    "desc": ""
+  },
+  {
+    "key": "AUTO_REWARD_MUL",
+    "value": 0.8,
+    "category": "balance",
+    "desc": ""
+  },
+  {
+    "key": "SWEEP_REWARD_MUL",
+    "value": 0.85,
+    "category": "balance",
+    "desc": ""
+  },
+  {
+    "key": "SWEEP_COOLDOWN_BASE",
+    "value": 30,
+    "category": "balance",
+    "desc": ""
+  },
+  {
+    "key": "SWEEP_COOLDOWN_PER_STAGE",
+    "value": 1.5,
+    "category": "balance",
+    "desc": ""
+  },
+  {
+    "key": "SWEEP_COOLDOWN_MAX",
+    "value": 300,
+    "category": "balance",
+    "desc": ""
+  },
+  {
+    "key": "RECRUIT_MAX_ROSTER_SIZE",
+    "value": 16,
+    "category": "recruit",
+    "desc": ""
+  },
+  {
+    "key": "RECRUIT_BASE_COST",
+    "value": 120,
+    "category": "recruit",
+    "desc": ""
+  },
+  {
+    "key": "RECRUIT_COST_GROWTH",
+    "value": 1.75,
+    "category": "recruit",
+    "desc": ""
+  },
+  {
+    "key": "RECRUIT_BENCH_EXP_RATIO",
+    "value": 0.3,
+    "category": "recruit",
+    "desc": ""
+  },
+  {
+    "key": "STAGE_MINOR_PER_CHAPTER",
+    "value": 3,
+    "category": "stage",
+    "desc": ""
+  },
+  {
+    "key": "STAGE_NODES_PER_CHAPTER",
+    "value": 4,
+    "category": "stage",
+    "desc": ""
+  },
+  {
+    "key": "STAGE_CHAPTERS_PER_ZONE",
+    "value": 3,
+    "category": "stage",
+    "desc": ""
+  }
+]

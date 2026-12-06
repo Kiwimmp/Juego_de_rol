@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Idle RPG Framework — 五模块架构与数值控制台</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <strong>IDLE RPG</strong>
+      <span class="tag mono" id="top-stage-pill">1-1 · 小关</span>
+      <span class="tag mono" id="top-dps-pill">有效DPS 0</span>
+      <span class="gold-pill mono" id="gold-display">金币: 0</span>
+      <span class="exp-pill mono" id="exp-pool-display">经验池: 0</span>
+      <span class="tag mono" id="shards-display">碎片: 0</span>
+    </div>
+    <div class="toolbar">
+      <div class="btn-group" id="speed-controls">
+        <button data-speed="1" class="active">1x</button>
+        <button data-speed="2">2x</button>
+        <button data-speed="5">5x</button>
+        <button data-speed="10">10x</button>
+      </div>
+      <button id="btn-offline-1h">模拟离线 +1h</button>
+      <button id="btn-export">导出存档</button>
+      <button id="btn-import">导入存档</button>
+      <button id="btn-reset" class="danger">重置</button>
+    </div>
+  </header>
+
+  <!-- 5 大主界面导航栏 -->
+  <nav class="main-nav" id="main-nav">
+    <button class="nav-tab active" data-tab="battle">⚔️ 推关</button>
+    <button class="nav-tab" data-tab="heroes">🛡️ 角色</button>
+    <button class="nav-tab" data-tab="life">🌾 养成</button>
+    <button class="nav-tab" data-tab="forge">🔨 锻造</button>
+    <button class="nav-tab" data-tab="shop">🏪 商店</button>
+    <button class="nav-tab" data-tab="tower">🗼 塔</button>
+  </nav>
+
+  <!-- Toast 系统提示条 -->
+  <div id="toast-bar" class="toast-bar hidden"></div>
+
+  <!-- ==================== 界面 1：推关 ==================== -->
+  <section class="tab-panel active" id="panel-battle">
+    <div class="grid-2col">
+      <div class="col">
+        <div class="card">
+          <div class="card-header">
+            <h2 id="stage-title">第 1-1 关 · 翠风平原</h2>
+            <div class="inline-actions">
+              <button id="btn-stage-prev">◀ 上一节</button>
+              <button id="btn-stage-next">下一节 ▶</button>
+              <button id="btn-challenge-frontier" class="accent">挑战下一关</button>
+              <button id="btn-sweep">⚡ 扫荡</button>
+              <button id="btn-boss-now">挑战本大关</button>
+            </div>
+          </div>
+          <div class="chapter-stepper" id="chapter-stepper"></div>
+          <div class="meta-row" id="stage-meta"></div>
+          <div class="meta-row mono" id="sweep-status" style="font-size:11px;color:var(--muted)"></div>
+          <div class="meta-row mono" id="manual-advance-hint" style="font-size:11px;color:var(--amber)"></div>
+
+          <!-- 回合制行动条与自动托管/手动指令栏 -->
+          <div class="turn-panel" id="turn-control-panel">
+            <div class="turn-panel-head">
+              <div class="inline-actions">
+                <span class="tag mono" id="turn-round-badge">第 1 回合</span>
+                <button id="btn-toggle-autobattle" class="btn-xs accent">🤖 自动托管：开</button>
+              </div>
+              <span class="row-desc mono" id="turn-last-action" style="margin:0">准备进入回合战斗...</span>
+            </div>
+            <div class="turn-order-bar mono" id="turn-order-bar"></div>
+            <div class="turn-action-bar" id="turn-action-bar"></div>
+            <div class="consumable-bar" id="consumable-bar"></div>
+          </div>
+
+          <div class="section-label-row">
+            <span class="section-label" id="enemy-squad-header">敌方小队</span>
+            <span class="mono" id="enemy-squad-buffs" style="font-size:11px;color:#fca5a5;"></span>
+          </div>
+          <div class="party-battle-grid" id="enemy-list"></div>
+
+          <div class="section-label-row">
+            <span class="section-label" id="battle-party-header">我方出战阵型（九宫格 · 点击成员跳转查看详情）</span>
+            <button id="btn-reset-meters" class="btn-xs">重置统计</button>
+          </div>
+          <div class="party-battle-grid" id="party-battle-grid"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>战斗与系统日志</h2>
+            <button id="btn-clear-log">清空</button>
+          </div>
+          <div class="log-box mono" id="combat-log"></div>
+        </div>
+      </div>
+
+      <div class="col">
+        <div class="card">
+          <div class="card-header">
+            <h2>挂机自动化策略</h2>
+          </div>
+          <div class="options-grid" id="options-panel"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>全局数值统计</h2>
+          </div>
+          <div class="kv-grid mono" id="tracker-panel"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 界面 2：角色（九宫格编队 / 属性点 / 专精 / 技能树 / 配装） ==================== -->
+  <section class="tab-panel" id="panel-heroes">
+    <div class="grid-2col">
+      <div class="col">
+        <div class="card">
+          <div class="card-header">
+            <h2>九宫格阵型 (<span id="deploy-count">4/6</span> 人上阵)</h2>
+            <span class="mono" id="party-power-summary"></span>
+          </div>
+          <div class="nine-grid-headers mono">
+            <span class="tag front">前排（高防减伤 · 降伤）</span>
+            <span class="tag mid">中排（中心位无加成削弱）</span>
+            <span class="tag back">后排（高伤增益 · 脆皮）</span>
+          </div>
+          <div class="nine-grid" id="party-editor-slots"></div>
+          <div class="sub-card">
+            <div class="sub-title">已激活羁绊、职业光环与生活设施光环</div>
+            <div id="synergy-aura-list" class="stack-sm"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>英雄招募（抽卡） & 替补席 (<span id="roster-count">4/16</span>)</h2>
+            <span class="tag">10 碎片 / 抽 · 抽出为 Lv.1 勇者</span>
+          </div>
+          <div class="recruit-bar">
+            <button id="btn-recruit" class="accent">🎴 招募（10 碎片）</button>
+            <span class="tag mono" id="gacha-shards-badge">碎片 0</span>
+          </div>
+          <div class="row-desc" id="recruit-class-desc" style="margin-bottom: 10px;"></div>
+          <div id="bench-list" class="stack-sm"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 id="equip-panel-title">已穿戴装备</h2>
+            <span class="mono" id="equip-score-total">边际评分: 0</span>
+          </div>
+          <div id="equipment-list" class="stack-sm"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>全队共享背包 (<span id="inv-count">0</span>)</h2>
+            <button id="btn-salvage-inferior">一键分解无提升装备</button>
+          </div>
+          <div id="inventory-list" class="stack-sm scroll-list"></div>
+        </div>
+      </div>
+
+      <div class="col">
+        <div class="card">
+          <div class="card-header">
+            <h2>共享经验池 · 指定角色升级与面板</h2>
+            <span class="exp-pill mono" id="hero-exp-pool-value">经验池: 0</span>
+          </div>
+          <div id="inspector-hero-card" class="hero-profile"></div>
+          <div class="hero-tabs" id="inspector-hero-tabs"></div>
+          <div class="meta-row mono" id="inspector-hero-meta"></div>
+          <div id="stats-bars" class="stat-bars"></div>
+          <div id="hero-exp-pool-actions" class="exp-action-box"></div>
+          <table class="data-table" style="margin-top: 10px;">
+            <thead>
+              <tr>
+                <th>属性</th>
+                <th>最终值</th>
+                <th>Base</th>
+                <th>Flat</th>
+                <th>Pct%</th>
+              </tr>
+            </thead>
+            <tbody id="stats-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>自由属性点分配</h2>
+            <div class="inline-actions">
+              <span class="tag mono" id="hero-stat-points-badge">剩余 0 / 0</span>
+              <button class="btn-xs accent" id="btn-recommend-stat">推荐分配</button>
+              <button class="btn-xs" id="btn-reset-stat-points">洗属性点</button>
+            </div>
+          </div>
+          <div class="row-desc" style="margin-bottom: 8px;">每升 1 级获得 2 点属性点，每逢 10 级（Lv.10/20/30...）额外多获得 +5 点。8 大维度按你投入的点数在雷达图上成形。</div>
+          <div id="hero-stat-radar" class="stat-radar"></div>
+          <div id="hero-stat-points" class="stack-sm"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Lv.20 职业专精（7 大方向）</h2>
+            <span class="tag" id="hero-spec-status">当前：勇者</span>
+          </div>
+          <div id="hero-spec-panel" class="spec-grid"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>技能装配（上限：4 主动 + 2 被动）</h2>
+            <span class="tag mono" id="hero-skill-slots-badge">主动 1/4 · 被动 1/2</span>
+          </div>
+          <div id="hero-skill-loadout" class="stack-sm"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>技能树（每 5 级 1 节点 · 消耗天赋点升级小阶段）</h2>
+            <div class="inline-actions">
+              <span class="tag mono" id="hero-talent-points-badge">天赋点 0 / 0</span>
+              <button class="btn-xs" id="btn-reset-skill-tree">重置技能树</button>
+            </div>
+          </div>
+          <div id="hero-skill-tree" class="skill-tree-grid"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 界面 3：养成产出（种田=经验 / 钓鱼=金币 / 养殖=双产 / 挖矿=强化石） ==================== -->
+  <section class="tab-panel" id="panel-life">
+    <div class="card" style="margin-bottom: 12px;">
+      <div class="card-header">
+        <h2>核心养成资源实时产出总览（随最高解锁关卡自动缩放）</h2>
+        <span class="tag">极简 3 大核心资源：经验值 / 金币 / 强化石</span>
+      </div>
+      <div class="grid-3col" id="life-core-summary"></div>
+    </div>
+    <div class="life-grid" id="life-activities-grid"></div>
+
+    <div class="card" style="margin-top: 12px;">
+      <div class="card-header">
+        <h2>八房间建造</h2>
+        <span class="tag">同类型房间收益递减 · 农田解锁九宫格 · 渔场可选河流</span>
+      </div>
+      <div id="room-grid" class="stack-sm"></div>
+    </div>
+
+    <div class="grid-2col" style="margin-top: 12px;">
+      <div class="card">
+        <div class="card-header"><h2>农田九宫格</h2><span class="tag">每格独立作物 / 成熟时间</span></div>
+        <div id="farm-grid-ui" class="stack-sm"></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h2>渔场河流 & 特殊材料</h2></div>
+        <div id="river-ui" class="stack-sm"></div>
+        <div id="special-mat-ui" class="stack-sm" style="margin-top: 8px;"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 界面 4：锻造（强化/定向打造/三合一升品/洗练） ==================== -->
+  <section class="tab-panel" id="panel-forge">
+    <div class="card" style="margin-bottom: 12px;">
+      <div class="card-header">
+        <h2>锻造与商贸独立原料库（来源：大关通关宝箱 / 商店采购置换）</h2>
+      </div>
+      <div class="mat-pill-row mono" id="forge-mat-bar"></div>
+    </div>
+
+    <div class="grid-2col">
+      <div class="col">
+        <div class="card">
+          <div class="card-header">
+            <h2>装备强化 (+1 ~ +20) & 词条洗练</h2>
+            <span class="tag">每级主属性 +12%，失败不降级并叠保底</span>
+          </div>
+          <div class="hero-tabs" id="forge-hero-tabs"></div>
+          <div id="forge-enhance-list" class="stack-sm"></div>
+        </div>
+      </div>
+
+      <div class="col">
+        <div class="card">
+          <div class="card-header">
+            <h2>定向装备打造</h2>
+            <span class="mono" id="forge-craft-ilvl">产出装等: Lv.1</span>
+          </div>
+          <div class="recruit-bar" style="margin-bottom: 10px;">
+            <label style="display:flex;align-items:center;gap:6px;">
+              <span>选择打造槽位：</span>
+              <select id="forge-slot-select"></select>
+            </label>
+          </div>
+          <div id="forge-craft-tiers" class="stack-sm"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>背包装备三合一升品合成</h2>
+            <span class="tag">3 件同品质 → 1 件更高品质</span>
+          </div>
+          <div id="forge-merge-list" class="stack-sm"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>宝石钻孔 / 镶嵌 / 装备融合</h2>
+            <span class="tag">第 4~5 章解锁</span>
+          </div>
+          <div id="forge-gem-panel" class="stack-sm"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 界面 5：商店（出售 / 置换 / 金币购买） ==================== -->
+  <section class="tab-panel" id="panel-shop">
+    <div class="grid-3col">
+      <div class="card">
+        <div class="card-header">
+          <h2>商贸原料出售 (原料 → 金币)</h2>
+          <span class="tag">仅限大关/商店独立原料</span>
+        </div>
+        <div id="shop-sell-list" class="stack-sm scroll-tall"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>锻造/商贸原料置换</h2>
+          <span class="tag">大关原料互换 / 炼制经验药</span>
+        </div>
+        <div id="shop-exchange-list" class="stack-sm scroll-tall"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>金币百货购买</h2>
+          <span class="tag">原料补给箱 / 强化石 / 晶石 / 盲盒</span>
+        </div>
+        <div id="shop-buy-list" class="stack-sm scroll-tall"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 界面 6：试炼塔（圣遗物 / 诅咒 / 神器） ==================== -->
+  <section class="tab-panel" id="panel-tower">
+    <div class="card" style="margin-bottom: 12px;">
+      <div class="card-header">
+        <h2>试炼塔 · 无限层</h2>
+        <div class="inline-actions">
+          <button id="btn-tower-enter" class="accent">进入试炼塔</button>
+          <button id="btn-tower-exit">退出</button>
+        </div>
+      </div>
+      <div class="meta-row" id="tower-meta"></div>
+      <div class="row-desc" id="tower-lock-hint"></div>
+    </div>
+
+    <div class="grid-2col">
+      <div class="col">
+        <div class="card">
+          <div class="card-header"><h2>圣遗物三选一（每 3 层）</h2></div>
+          <div id="tower-relic-pending" class="stack-sm"></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><h2>本局圣遗物</h2></div>
+          <div id="tower-relic-list" class="stack-sm"></div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="card">
+          <div class="card-header"><h2>永久神器（每 10 层）</h2></div>
+          <div id="tower-artifact-list" class="stack-sm"></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><h2>诅咒层数</h2></div>
+          <div id="tower-curse-info" class="stack-sm"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

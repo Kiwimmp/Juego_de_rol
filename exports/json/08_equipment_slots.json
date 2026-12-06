@@ -1,0 +1,62 @@
+[
+  {
+    "id": "weapon",
+    "name": "武器",
+    "primaryStat": "atk",
+    "baseValue": 9,
+    "scalePerLevel": 1.13,
+    "nameTier1_common": "铁铸长剑",
+    "nameTier2_uncommon": "猎魔战刃",
+    "nameTier3_rare": "符文重剑",
+    "nameTier4_epic": "秘银太刀",
+    "nameTier5_legendary": "破晓巨刃"
+  },
+  {
+    "id": "armor",
+    "name": "护甲",
+    "primaryStat": "maxHp",
+    "baseValue": 55,
+    "scalePerLevel": 1.13,
+    "nameTier1_common": "皮甲",
+    "nameTier2_uncommon": "锁子甲",
+    "nameTier3_rare": "精钢板甲",
+    "nameTier4_epic": "符文战铠",
+    "nameTier5_legendary": "龙鳞圣甲"
+  },
+  {
+    "id": "helm",
+    "name": "头盔",
+    "primaryStat": "def",
+    "baseValue": 5,
+    "scalePerLevel": 1.12,
+    "nameTier1_common": "旅人兜帽",
+    "nameTier2_uncommon": "铁面盔",
+    "nameTier3_rare": "骑士头盔",
+    "nameTier4_epic": "秘法冠冕",
+    "nameTier5_legendary": "深渊王冠"
+  },
+  {
+    "id": "ring",
+    "name": "戒指",
+    "primaryStat": "atk",
+    "baseValue": 5,
+    "scalePerLevel": 1.12,
+    "nameTier1_common": "铜戒",
+    "nameTier2_uncommon": "赤玉指环",
+    "nameTier3_rare": "鹰眼之戒",
+    "nameTier4_epic": "血誓魔戒",
+    "nameTier5_legendary": "永恒星环"
+  },
+  {
+    "id": "amulet",
+    "name": "护符",
+    "primaryStat": "maxHp",
+    "baseValue": 35,
+    "scalePerLevel": 1.12,
+    "nameTier1_common": "木雕护符",
+    "nameTier2_uncommon": "银月吊坠",
+    "nameTier3_rare": "守护徽记",
+    "nameTier4_epic": "灵魂晶核",
+    "nameTier5_legendary": "神谕圣印"
+  }
+]

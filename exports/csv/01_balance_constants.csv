@@ -1,0 +1,39 @@
+﻿key,value,category,desc
+DAMAGE_SCALE,0.17,combat,显式全局伤害与法强治疗缩放系数
+GRID_SIZE,9,party,九宫格站位格数 (3x3)
+MAX_PARTY_DEPLOY,6,party,最大同时上阵人数
+SPECIALIZATION_UNLOCK_LEVEL,20,class,20级职业专精解锁等级
+MAX_EQUIPPED_ACTIVES,4,skill,单角色最多装配主动技能数
+MAX_EQUIPPED_PASSIVES,2,skill,单角色最多装配被动技能数
+STAT_POINTS_FORMULA,(lv-1)*2 + floor(lv/10)*5,growth,每级+2属性点，每10级额外+5点
+TALENT_POINTS_FORMULA,(lv-1) + (lv>=20?3:0),growth,每级+1天赋点，20级专职赠3点
+DEF_K,92,balance,
+MIN_MITIGATION,0.05,balance,
+MAX_MITIGATION,0.7,balance,
+MIN_DAMAGE_RATIO,0.3,balance,
+DAMAGE_VARIANCE,0.05,balance,
+MAX_ATTACK_SPEED,12,balance,
+MAX_CRIT_RATE,0.95,balance,
+MAX_LIFESTEAL,0.4,balance,
+MAX_DMG_REDUCTION,0.55,balance,
+MAX_CDR,0.6,balance,
+TURN_STEP_SECONDS,0.65,balance,
+WAVES_PER_STAGE,3,balance,
+BOSS_ROUND_LIMIT,24,balance,
+BOSS_TIME_LIMIT,60,balance,
+MAX_OFFLINE_SECONDS,43200,balance,
+OFFLINE_EFFICIENCY,0.72,balance,
+WAVE_CLEAR_HEAL_RATIO,0.08,balance,
+WAVE_CLEAR_REVIVE_RATIO,0.25,balance,
+AUTO_REWARD_MUL,0.8,balance,
+SWEEP_REWARD_MUL,0.85,balance,
+SWEEP_COOLDOWN_BASE,30,balance,
+SWEEP_COOLDOWN_PER_STAGE,1.5,balance,
+SWEEP_COOLDOWN_MAX,300,balance,
+RECRUIT_MAX_ROSTER_SIZE,16,recruit,
+RECRUIT_BASE_COST,120,recruit,
+RECRUIT_COST_GROWTH,1.75,recruit,
+RECRUIT_BENCH_EXP_RATIO,0.3,recruit,
+STAGE_MINOR_PER_CHAPTER,3,stage,
+STAGE_NODES_PER_CHAPTER,4,stage,
+STAGE_CHAPTERS_PER_ZONE,3,stage,

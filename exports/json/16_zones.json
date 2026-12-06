@@ -1,0 +1,82 @@
+[
+  {
+    "zoneIndex": 1,
+    "id": "meadow",
+    "name": "翠风平原",
+    "factionName": "绿林劫掠团",
+    "minStage": 1,
+    "maxStage": 12,
+    "patrolCount": 4,
+    "eliteCount": 3
+  },
+  {
+    "zoneIndex": 2,
+    "id": "ruins",
+    "name": "沉寂遗迹",
+    "factionName": "亡灵远征军",
+    "minStage": 13,
+    "maxStage": 24,
+    "patrolCount": 4,
+    "eliteCount": 3
+  },
+  {
+    "zoneIndex": 3,
+    "id": "swamp",
+    "name": "迷雾沼泽",
+    "factionName": "毒沼教派",
+    "minStage": 25,
+    "maxStage": 36,
+    "patrolCount": 4,
+    "eliteCount": 3
+  },
+  {
+    "zoneIndex": 4,
+    "id": "frost",
+    "name": "寒霜哨站",
+    "factionName": "冰原铁骑",
+    "minStage": 37,
+    "maxStage": 48,
+    "patrolCount": 4,
+    "eliteCount": 3
+  },
+  {
+    "zoneIndex": 5,
+    "id": "volcano",
+    "name": "余烬裂谷",
+    "factionName": "炎魔战帮",
+    "minStage": 49,
+    "maxStage": 60,
+    "patrolCount": 4,
+    "eliteCount": 3
+  },
+  {
+    "zoneIndex": 6,
+    "id": "citadel",
+    "name": "苍穹圣殿",
+    "factionName": "堕落炽天使团",
+    "minStage": 61,
+    "maxStage": 72,
+    "patrolCount": 4,
+    "eliteCount": 3
+  },
+  {
+    "zoneIndex": 7,
+    "id": "crimson",
+    "name": "猩红堡垒",
+    "factionName": "血月议会",
+    "minStage": 73,
+    "maxStage": 84,
+    "patrolCount": 4,
+    "eliteCount": 3
+  },
+  {
+    "zoneIndex": 8,
+    "id": "abyss",
+    "name": "虚空终焉",
+    "factionName": "虚空教团",
+    "minStage": 85,
+    "maxStage": 96,
+    "patrolCount": 4,
+    "eliteCount": 3
+  }
+]

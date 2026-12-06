@@ -1,0 +1,9 @@
+﻿zoneIndex,id,name,factionName,minStage,maxStage,patrolCount,eliteCount
+1,meadow,翠风平原,绿林劫掠团,1,12,4,3
+2,ruins,沉寂遗迹,亡灵远征军,13,24,4,3
+3,swamp,迷雾沼泽,毒沼教派,25,36,4,3
+4,frost,寒霜哨站,冰原铁骑,37,48,4,3
+5,volcano,余烬裂谷,炎魔战帮,49,60,4,3
+6,citadel,苍穹圣殿,堕落炽天使团,61,72,4,3
+7,crimson,猩红堡垒,血月议会,73,84,4,3
+8,abyss,虚空终焉,虚空教团,85,96,4,3

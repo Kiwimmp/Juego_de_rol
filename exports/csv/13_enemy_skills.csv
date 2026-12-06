@@ -1,0 +1,14 @@
+﻿id,name,type,scope,targetType,cooldown,baseCooldownTurns,damageMultiplier,defScaling,armorPen,healRatio,healAtkMultiplier,healMaxHpRatio,modifiers,desc
+enemy_shield_bash,重盾撞击,active,,single_enemy,6,3,1.55,0.75,,,,,,
+enemy_bulwark_aura,铁壁战阵,passive,party,,,,,,,,,,def:pct:0.16 | maxHp:pct:0.08,敌方全队防御 +16%，最大生命 +8%
+enemy_cleave,裂地横扫,active,,front_row,6.5,3,1.45,,,,,,,
+enemy_blood_strike,嗜血猛击,active,,self_heal,8.5,4,1.85,,,0.18,,,,
+enemy_shadow_step,暗影突袭,active,,back_row_single,6,3,2,,0.22,,,,,
+enemy_venom_passive,致命毒刃,passive,self,,,,,,,,,,critRate:flat:0.1 | critDmg:flat:0.2,自身暴击率 +10%，暴击伤害 +20%
+enemy_dark_nova,暗影冲击,active,,all_enemies,7.5,3,1.25,,0.18,,,,,
+enemy_void_bolt,虚空裂解,active,,single_enemy,6.5,3,2.15,,0.3,,,,,
+enemy_mend,暗影愈合,active,,lowest_ally,6,3,,,,,2.2,0,,
+enemy_mass_heal,邪能祈祷,active,,all_allies,12,5,,,,,1.15,0,,
+enemy_blessing_aura,血祭祝福,passive,party,,,,,,,,,,maxHp:pct:0.08 | def:pct:0.08,敌方全队最大生命 +8%，防御 +8%
+enemy_war_cry,嗜血战吼,active,,all_enemies,7.5,3,1.15,,,,,,,
+enemy_war_drums_aura,战鼓光环,passive,party,,,,,,,,,,atk:pct:0.14 | atkSpeed:pct:0.1,敌方全队攻击 +14%，攻速 +10%

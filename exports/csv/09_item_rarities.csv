@@ -1,0 +1,6 @@
+﻿tierIndex,id,name,color,weight,statMul,affixCount,salvageGoldBase
+0,common,普通,#9ca3af,52,1,0,5
+1,uncommon,优秀,#22c55e,28,1.25,1,14
+2,rare,精良,#3b82f6,13,1.55,2,35
+3,epic,史诗,#a855f7,5.5,1.95,3,90
+4,legendary,传说,#f59e0b,1.5,2.5,4,240

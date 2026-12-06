@@ -1,0 +1,26 @@
+[
+  {
+    "id": "enemy_trinity",
+    "name": "敌方铁三角",
+    "modifiers": "atk:pct:0.1 | maxHp:pct:0.08",
+    "desc": "敌方含坦克+输出+治疗：敌方全队攻击 +10%，最大生命 +8%"
+  },
+  {
+    "id": "enemy_phalanx",
+    "name": "钢铁前阵",
+    "modifiers": "def:pct:0.14",
+    "desc": "敌方双前排驻守：敌方全队防御 +14%"
+  },
+  {
+    "id": "enemy_ambush",
+    "name": "暗影合围",
+    "modifiers": "critRate:flat:0.06 | atkSpeed:pct:0.1",
+    "desc": "敌方含刺客且输出 ≥ 2：敌方全队暴击率 +6%，攻速 +10%"
+  },
+  {
+    "id": "enemy_arcane_cabal",
+    "name": "秘法共鸣",
+    "modifiers": "atk:pct:0.12",
+    "desc": "敌方含法师+辅助/治疗：敌方全队攻击 +12%"
+  }
+]

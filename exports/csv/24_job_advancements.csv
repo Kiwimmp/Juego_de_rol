@@ -1,0 +1,22 @@
+﻿jobId,name,fromSpec,branch,unlockLevel,modifiers,desc
+paladin,圣盾骑士,tank,guard,70,maxHp:pct:0.1 | def:pct:0.1,守护流终极形态：护盾与团队减伤强化，站桩不死。
+warlord,战地统御者,tank,bulwark,70,maxHp:pct:0.08 | dmgReduction:flat:0.03,壁垒流终极形态：嘲讽与自身防御强化，把火力全部吃下。
+sunder_lord,碎甲领主,tank,suppress,70,armorPen:flat:0.08 | atk:pct:0.08,压制流终极形态：破甲与减攻强化，让敌阵整体崩解。
+sword_saint,剑圣,warrior,berserk,70,atk:pct:0.12 | critRate:flat:0.04,狂战流终极形态：暴击与斩杀强化，残局收割机器。
+blood_reaver,血怒者,warrior,bloodlust,70,lifesteal:flat:0.06 | atk:pct:0.08,嗜血流终极形态：吸血与续航强化，越打越难死。
+army_breaker,破军,warrior,breaker,70,armorPen:flat:0.1 | atk:pct:0.08,破阵流终极形态：群攻与穿甲强化，一刀削穿整排。
+shadow_king,影王,assassin,shadow,70,atk:pct:0.1 | critDmg:flat:0.2,影袭流终极形态：爆发与爆伤强化，绕后即秒。
+plague_king,毒王,assassin,venom,70,atk:pct:0.08 | armorPen:flat:0.1,剧毒流终极形态：剧毒与禁疗强化，让敌人无法被救。
+gale_blade,疾风刺客,assassin,swift,70,atkSpeed:pct:0.1 | critRate:flat:0.05,疾影流终极形态：攻速与暴击强化，快到看不清。
+deadeye,神箭手,archer,snipe,70,armorPen:flat:0.1 | critDmg:flat:0.2,狙击流终极形态：穿甲与爆伤强化，专杀后排核心。
+rain_lord,箭雨领主,archer,rain,70,atk:pct:0.1 | critRate:flat:0.03,箭雨流终极形态：群攻与攻击强化，清场专业户。
+ranger_lord,游侠,archer,hunt,70,atkSpeed:pct:0.12 | atk:pct:0.06,游猎流终极形态：攻速与机动强化，多段连射。
+pyromancer,炎帝,mage,pyro,70,atk:pct:0.12 | critDmg:flat:0.2,烈焰流终极形态：爆发与灼烧强化。
+arcane_master,奥术宗师,mage,arcane,70,armorPen:flat:0.12 | atk:pct:0.1,奥术流终极形态：穿防与单体强化。
+frost_queen,冰霜女王,mage,frost,70,dmgReduction:flat:0.05 | atk:pct:0.08,冰霜流终极形态：控制与削弱强化。
+saint,圣者,priest,holy,70,healPower:flat:0.2 | maxHp:pct:0.1,圣愈流终极形态：单体强疗与急救强化。
+wishgranter,祈愿者,priest,prayer,70,healPower:flat:0.15 | hpRegen:pct:0.3,祷言流终极形态：群疗与持续回复强化。
+inquisitor,审判官,priest,judgement,70,atk:pct:0.12 | armorPen:flat:0.05,惩戒流终极形态：审判与治疗转伤害强化。
+war_commander,战歌统帅,support,war,70,atk:pct:0.08 | atkSpeed:pct:0.08,战歌流终极形态：全队攻击与攻速再强化。
+warden,守护者,support,guard,70,dmgReduction:flat:0.05 | maxHp:pct:0.08,守护流终极形态：团队减伤与护盾强化。
+harvest_king,丰饶之王,support,harvest,70,goldBonus:flat:0.15 | expBonus:flat:0.15,丰饶流终极形态：金币与经验收益强化。

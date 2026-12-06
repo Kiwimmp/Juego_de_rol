@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>勇者纪元 · 竖屏手游版 (Idle RPG)</title>
+  <link rel="stylesheet" href="./mobile.css" />
+</head>
+<body>
+  <div class="phone-stage">
+    <div class="app-shell">
+      <!-- ==================== 顶部手游常驻 HUD ==================== -->
+      <header class="top-hud">
+        <div class="hud-row-top">
+          <div class="hud-stage-group">
+            <span class="stage-chip mono" id="m-hud-stage">1-1 · 小关</span>
+            <span class="dps-chip mono" id="m-hud-dps">DPS 0</span>
+          </div>
+          <div class="hud-actions">
+            <button class="pill-btn mono" id="m-btn-speed" title="切换战斗倍速">1x</button>
+            <button class="pill-btn icon-btn" id="m-btn-settings" title="设置与存档">⚙️</button>
+          </div>
+        </div>
+        <div class="hud-currencies mono">
+          <div class="res-pill gold"><img class="pixel-res-ico" src="../assets/pixel/ui/gold.png" alt="金币" /><span id="m-hud-gold">0</span></div>
+          <div class="res-pill exp"><img class="pixel-res-ico" src="../assets/pixel/ui/exp.png" alt="经验池" /><span id="m-hud-exp">0</span></div>
+          <div class="res-pill stone"><img class="pixel-res-ico" src="../assets/pixel/ui/stone.png" alt="强化石" /><span id="m-hud-stone">0</span></div>
+        </div>
+      </header>
+
+      <!-- Toast 悬浮提示 -->
+      <div id="m-toast" class="m-toast hidden"></div>
+
+      <!-- ==================== 主滚动视口 ==================== -->
+      <main class="main-viewport" id="m-viewport">
+
+        <!-- ========== 页签 1：冒险（竖屏回合战场） ========== -->
+        <section class="m-tab active" id="mtab-battle">
+          <div class="arena-card">
+            <div class="arena-header">
+              <div>
+                <div class="arena-title" id="m-stage-title">第 1-1 关 · 翠风平原</div>
+                <div class="arena-sub mono" id="m-stage-sub">势力 · 波次 0/3</div>
+              </div>
+              <div class="arena-nav-btns">
+                <button class="mini-btn" id="m-stage-prev">◀</button>
+                <button class="mini-btn" id="m-stage-next">▶</button>
+                <button class="mini-btn accent" id="m-btn-major">★大关</button>
+              </div>
+            </div>
+
+            <!-- 回合进度与自动托管 -->
+            <div class="turn-strip">
+              <div class="turn-strip-top">
+                <span class="round-pill mono" id="m-turn-round">第 1 回合</span>
+                <span class="enemy-buff-pill" id="m-enemy-buffs"></span>
+                <button class="auto-pill on" id="m-btn-autobattle">🤖 托管:开</button>
+              </div>
+              <div class="turn-order-scroll mono" id="m-turn-order"></div>
+            </div>
+
+            <!-- 上半战场：敌方小队 -->
+            <div class="arena-label-row">
+              <span id="m-enemy-squad-name">敌方小队</span>
+              <span class="hint-txt">点击敌方锁定目标</span>
+            </div>
+            <div class="arena-enemy-grid" id="m-enemy-grid"></div>
+
+            <!-- 中间实时战报条 -->
+            <div class="last-action-bar mono" id="m-last-action">准备进入回合战斗...</div>
+
+            <!-- 下半战场：我方九宫格出战迷你卡 -->
+            <div class="arena-label-row">
+              <span id="m-party-squad-name">我方阵型 (4/6)</span>
+              <span class="hint-txt">点击角色培养</span>
+            </div>
+            <div class="arena-party-grid" id="m-party-grid"></div>
+
+            <!-- 回合指令坞（手动出招 / 托管状态） -->
+            <div class="command-dock" id="m-command-dock"></div>
+          </div>
+
+          <!-- 折叠卡 1：章节进度 (3+1) -->
+          <div class="m-acc" data-acc-box="battle_chapter">
+            <button class="m-acc-head" data-acc-toggle="battle_chapter">
+              <span class="m-acc-title">🗺️ 章节进度 (3+1 关卡)</span>
+              <span class="m-acc-meta mono" id="m-acc-chapter-meta">1-1</span>
+              <span class="m-acc-chevron">▾</span>
+            </button>
+            <div class="m-acc-body" id="m-chapter-stepper"></div>
+          </div>
+
+          <!-- 折叠卡 2：可视化战损占比图 -->
+          <div class="m-acc" data-acc-box="battle_meters">
+            <button class="m-acc-head" data-acc-toggle="battle_meters">
+              <span class="m-acc-title">📊 实时输出 / 治疗 / 承伤占比</span>
+              <span class="m-acc-meta mono" id="m-acc-meters-meta">可视化</span>
+              <span class="m-acc-chevron">▾</span>
+            </button>
+            <div class="m-acc-body">
+              <div class="meter-toolbar">
+                <div class="seg-group" id="m-meter-tabs">
+                  <button class="seg-btn active" data-meter-mode="damage">伤害</button>
+                  <button class="seg-btn" data-meter-mode="healing">治疗</button>
+                  <button class="seg-btn" data-meter-mode="taken">承伤</button>
+                </div>
+                <button class="mini-btn" id="m-btn-reset-meters">清空</button>
+              </div>
+              <div id="m-meters-chart" class="meter-chart"></div>
+            </div>
+          </div>
+
+          <!-- 折叠卡 3：战斗日志 -->
+          <div class="m-acc" data-acc-box="battle_log">
+            <button class="m-acc-head" data-acc-toggle="battle_log">
+              <span class="m-acc-title">📜 战斗与掉落日志</span>
+              <span class="m-acc-meta mono" id="m-acc-log-meta">0 条</span>
+              <span class="m-acc-chevron">▾</span>
+            </button>
+            <div class="m-acc-body">
+              <div class="log-head-row">
+                <span class="hint-txt">按时间倒序展示</span>
+                <button class="mini-btn" id="m-btn-clear-log">清空</button>
+              </div>
+              <div class="m-log-box mono" id="m-combat-log"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========== 页签 2：英雄（角色卡 + 折叠培养体系） ========== -->
+        <section class="m-tab" id="mtab-heroes">
+          <!-- 横向滑动角色卡片栏 -->
+          <div class="hero-carousel" id="m-hero-carousel"></div>
+
+          <!-- 选中角色主立绘大卡 + 经验灌注 -->
+          <div class="hero-showcase-card" id="m-hero-showcase"></div>
+
+          <!-- 折叠卡 1：九宫格战术阵型（点选式交互） -->
+          <div class="m-acc" data-acc-box="hero_formation">
+            <button class="m-acc-head" data-acc-toggle="hero_formation">
+              <span class="m-acc-title">🧭 九宫格战术阵型</span>
+              <span class="m-acc-meta mono" id="m-acc-form-meta">4/6 上阵</span>
+              <span class="m-acc-chevron">▾</span>
+            </button>
+            <div class="m-acc-body">
+              <div class="nine-hint-bar mono">
+                <span class="f-tag front">前排·抗伤</span>
+                <span class="f-tag mid">中排·中心0增减</span>
+                <span class="f-tag back">后排·高伤</span>
+              </div>
+              <div class="m-nine-grid" id="m-nine-grid"></div>
+              <div class="form-action-tip" id="m-form-tip">点击任意格子选中，再点另一格即可换位；或点下方按钮上阵/下阵。</div>
+              <div class="m-synergy-box" id="m-synergy-list"></div>
+            </div>
+          </div>
+
+          <!-- 折叠卡 2：自由属性点 · 便捷加点与八维雷达图 -->
+          <div class="m-acc" data-acc-box="hero_alloc">
+            <button class="m-acc-head" data-acc-toggle="hero_alloc">
+              <span class="m-acc-title">✨ 自由属性点分配</span>
+              <span class="m-acc-meta mono" id="m-acc-alloc-meta">余 0 点</span>
+              <span class="m-acc-chevron">▾</span>
+            </button>
+            <div class="m-acc-body">
+              <div class="radar-wrap" id="m-stat-radar"></div>
+              <div class="alloc-toolbar">
+                <div class="seg-group" id="m-alloc-step-group">
+                  <button class="seg-btn active" data-alloc-step="1">+1</button>
+                  <button class="seg-btn" data-alloc-step="5">+5</button>
+                  <button class="seg-btn" data-alloc-step="10">+10</button>
+                  <button class="seg-btn" data-alloc-step="max">全投</button>
+                </div>
+                <div class="inline-gap">
+                  <button class="mini-btn gold-btn" id="m-btn-smart-alloc">✨ 智能配点</button>
+                  <button class="mini-btn" id="m-btn-reset-alloc">↺ 洗点</button>
+                </div>
+              </div>
+              <div class="alloc-rows" id="m-alloc-rows"></div>
+            </div>
+          </div>
+
+          <!-- 折叠卡 3：角色可视化数据面板（上限进度条 + 核心指标） -->
+          <div class="m-acc" data-acc-box="hero_stats">
+            <button class="m-acc-head" data-acc-toggle="hero_stats">
+              <span class="m-acc-title">📊 可视化属性面板</span>
+              <span class="m-acc-meta mono" id="m-acc-stats-meta">战力 0</span>
+              <span class="m-acc-chevron">▾</span>
+            </button>
+            <div class="m-acc-body" id="m-visual-stats"></div>
+          </div>
+
+          <!-- 折叠卡 4：Lv.20 职业专精 & Lv.70 进阶转职 -->
+          <div class="m-acc" data-acc-box="hero_spec">
+            <button class="m-acc-head" data-acc-toggle="hero_spec">
+              <span class="m-acc-title">🌟 职业专精 & 进阶转职</span>
+              <span class="m-acc-meta" id="m-acc-spec-meta">勇者</span>
+              <span class="m-acc-chevron">▾</span>
+            </button>
+            <div class="m-acc-body" id="m-spec-body"></div>
+          </div>
+
+          <!-- 折叠卡 5：技能装配 (4主/2被) -->
+          <div class="m-acc" data-acc-box="hero_loadout">
+            <button class="m-acc-head" data-acc-toggle="hero_loadout">
+              <span class="m-acc-title">⚡ 技能装配 (4主 / 2被)</span>
+              <span class="m-acc-meta mono" id="m-acc-loadout-meta">1/4 · 1/2</span>
+              <span class="m-acc-chevron">▾</span>
+            </button>
+            <div class="m-acc-body" id="m-skill-loadout"></div>
+          </div>
+
+          <!-- 折叠卡 6：分支技能树（主干 + 流派分段切换） -->
+          <div class="m-acc" data-acc-box="hero_tree">
+            <button class="m-acc-head" data-acc-toggle="hero_tree">
+              <span class="m-acc-title">🌳 分支技能树</span>
+              <span class="m-acc-meta mono" id="m-acc-tree-meta">天赋 0</span>
+              <span class="m-acc-chevron">▾</span>
+            </button>
+            <div class="m-acc-body">
+              <div class="tree-top-bar">
+                <span class="mono hint-txt" id="m-tree-points-info">剩余天赋点 0/0</span>
+                <button class="mini-btn" id="m-btn-reset-tree">↺ 重置技能树</button>
+              </div>
+              <div id="m-skill-tree-body"></div>
+            </div>
+          </div>
+
+          <!-- 折叠卡 7：装备配装 & 共享背包 -->
+          <div class="m-acc" data-acc-box="hero_equip">
+            <button class="m-acc-head" data-acc-toggle="hero_equip">
+              <span class="m-acc-title">🛡️ 装备与共享背包</span>
+              <span class="m-acc-meta mono" id="m-acc-equip-meta">背包 0</span>
+              <span class="m-acc-chevron">▾</span>
+            </button>
+            <div class="m-acc-body">
+              <div id="m-equip-list" class="stack-xs"></div>
+              <div class="sub-divider">
+                <span>全队共享背包 (<span id="m-inv-count">0</span>)</span>
+                <button class="mini-btn" id="m-btn-salvage-all">一键分解无提升</button>
+              </div>
+              <div id="m-inv-list" class="stack-xs"></div>
+            </div>
+          </div>
+
+          <!-- 折叠卡 8：招募中心 & 替补席 -->
+          <div class="m-acc" data-acc-box="hero_recruit">
+            <button class="m-acc-head" data-acc-toggle="hero_recruit">
+              <span class="m-acc-title">🤝 招募勇者 & 替补席</span>
+              <span class="m-acc-meta mono" id="m-acc-recruit-meta">4/16</span>
+              <span class="m-acc-chevron">▾</span>
+            </button>
+            <div class="m-acc-body">
+              <div class="recruit-row">
+                <input id="m-recruit-name" type="text" placeholder="勇者名字（可选）" maxlength="12" />
+                <button class="mini-btn accent" id="m-btn-recruit">招募勇者</button>
+              </div>
+              <div class="hint-txt" id="m-recruit-hint" style="margin-bottom:8px;"></div>
+              <div id="m-bench-list" class="stack-xs"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========== 页签 3：庄园（养成产出） ========== -->
+        <section class="m-tab" id="mtab-life">
+          <div class="kpi-strip-3" id="m-life-summary"></div>
+          <div id="m-life-list" class="stack-sm"></div>
+        </section>
+
+        <!-- ========== 页签 4：工坊（锻造） ========== -->
+        <section class="m-tab" id="mtab-forge">
+          <div class="m-acc" data-acc-box="forge_mats">
+            <button class="m-acc-head" data-acc-toggle="forge_mats">
+              <span class="m-acc-title">🎒 锻造原料库存</span>
+              <span class="m-acc-meta mono" id="m-forge-mats-meta">展开查看</span>
+              <span class="m-acc-chevron">▾</span>
+            </button>
+            <div class="m-acc-body">
+              <div class="mat-chip-grid mono" id="m-forge-mat-bar"></div>
+            </div>
+          </div>
+
+          <div class="m-acc" data-acc-box="forge_enhance">
+            <button class="m-acc-head" data-acc-toggle="forge_enhance">
+              <span class="m-acc-title">🔥 装备强化 (+1~+20) & 洗练</span>
+              <span class="m-acc-meta" id="m-forge-enh-meta">不降级叠保底</span>
+              <span class="m-acc-chevron">▾</span>
+            </button>
+            <div class="m-acc-body">
+              <div class="hero-pill-scroll" id="m-forge-hero-tabs"></div>
+              <div id="m-forge-enhance-list" class="stack-xs"></div>
+            </div>
+          </div>
+
+          <div class="m-acc" data-acc-box="forge_craft">
+            <button class="m-acc-head" data-acc-toggle="forge_craft">
+              <span class="m-acc-title">⚒️ 定向装备打造</span>
+              <span class="m-acc-meta mono" id="m-forge-ilvl">Lv.1</span>
+              <span class="m-acc-chevron">▾</span>
+            </button>
+            <div class="m-acc-body">
+              <div class="seg-group wrap-seg" id="m-craft-slot-tabs" style="margin-bottom:8px;"></div>
+              <div id="m-forge-craft-list" class="stack-xs"></div>
+            </div>
+          </div>
+
+          <div class="m-acc" data-acc-box="forge_merge">
+            <button class="m-acc-head" data-acc-toggle="forge_merge">
+              <span class="m-acc-title">✨ 背包装备三合一升品</span>
+              <span class="m-acc-meta">3件 → 高1阶</span>
+              <span class="m-acc-chevron">▾</span>
+            </button>
+            <div class="m-acc-body">
+              <div id="m-forge-merge-list" class="stack-xs"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========== 页签 5：集市（商店） ========== -->
+        <section class="m-tab" id="mtab-shop">
+          <div class="m-acc" data-acc-box="shop_buy">
+            <button class="m-acc-head" data-acc-toggle="shop_buy">
+              <span class="m-acc-title">🛍️ 金币百货采购</span>
+              <span class="m-acc-meta">强化石/补给/盲盒</span>
+              <span class="m-acc-chevron">▾</span>
+            </button>
+            <div class="m-acc-body">
+              <div id="m-shop-buy-list" class="stack-xs"></div>
+            </div>
+          </div>
+
+          <div class="m-acc" data-acc-box="shop_exchange">
+            <button class="m-acc-head" data-acc-toggle="shop_exchange">
+              <span class="m-acc-title">🔄 原料置换 & 经验秘药</span>
+              <span class="m-acc-meta">大关原料互换</span>
+              <span class="m-acc-chevron">▾</span>
+            </button>
+            <div class="m-acc-body">
+              <div id="m-shop-exchange-list" class="stack-xs"></div>
+            </div>
+          </div>
+
+          <div class="m-acc" data-acc-box="shop_sell">
+            <button class="m-acc-head" data-acc-toggle="shop_sell">
+              <span class="m-acc-title">💰 商贸原料出售</span>
+              <span class="m-acc-meta">原料 → 金币</span>
+              <span class="m-acc-chevron">▾</span>
+            </button>
+            <div class="m-acc-body">
+              <div id="m-shop-sell-list" class="stack-xs"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- ==================== 底部 5 大手游导航栏 ==================== -->
+      <nav class="bottom-nav" id="m-bottom-nav">
+        <button class="bnav-btn active" data-mtab="battle">
+          <span class="bnav-ico">⚔️</span>
+          <span class="bnav-txt">冒险</span>
+        </button>
+        <button class="bnav-btn" data-mtab="heroes">
+          <span class="bnav-ico">🦸<i class="red-dot hidden" id="m-dot-heroes"></i></span>
+          <span class="bnav-txt">英雄</span>
+        </button>
+        <button class="bnav-btn" data-mtab="life">
+          <span class="bnav-ico">🌾</span>
+          <span class="bnav-txt">庄园</span>
+        </button>
+        <button class="bnav-btn" data-mtab="forge">
+          <span class="bnav-ico">🔨</span>
+          <span class="bnav-txt">工坊</span>
+        </button>
+        <button class="bnav-btn" data-mtab="shop">
+          <span class="bnav-ico">🏪</span>
+          <span class="bnav-txt">集市</span>
+        </button>
+      </nav>
+
+      <!-- ==================== 设置与存档底部抽屉 (Bottom Sheet) ==================== -->
+      <div class="sheet-backdrop hidden" id="m-settings-backdrop">
+        <div class="bottom-sheet" id="m-settings-sheet">
+          <div class="sheet-handle"></div>
+          <div class="sheet-header">
+            <strong>⚙️ 游戏设置 · 自动化与存档</strong>
+            <button class="mini-btn" id="m-btn-close-settings">关闭</button>
+          </div>
+          <div class="sheet-section-title">挂机与战斗自动化</div>
+          <div class="sheet-options" id="m-options-panel"></div>
+
+          <div class="sheet-section-title">全局进度统计</div>
+          <div class="sheet-kv mono" id="m-tracker-grid"></div>
+
+          <div class="sheet-section-title">存档与调试工具</div>
+          <div class="sheet-btn-grid">
+            <button class="mini-btn accent" id="m-btn-offline-1h">⏱ 模拟离线 +1h</button>
+            <button class="mini-btn" id="m-btn-export">📤 导出存档</button>
+            <button class="mini-btn" id="m-btn-import">📥 导入存档</button>
+            <a class="mini-btn link-btn" href="../index.html">🖥 PC 调试版</a>
+            <button class="mini-btn danger" id="m-btn-reset" style="grid-column: 1 / -1;">🗑 重置全部存档</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

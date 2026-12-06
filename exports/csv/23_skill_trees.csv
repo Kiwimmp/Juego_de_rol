@@ -1,0 +1,109 @@
+﻿branch,nodeId,unlockLevel,name,maxRank,unlockSkills,perRankModifiers,desc
+novice,nov_n5,5,勇者启蒙,3,nov_sweep,atk:pct:0.04 | maxHp:pct:0.04,每阶攻击 +4%、生命 +4%（1阶解锁主动【回旋横斩】）
+novice,nov_n10,10,战备磨炼,3,nov_guard_strike | nov_p_bond,def:pct:0.05 | critRate:flat:0.015,每阶防御 +5%、暴击 +1.5%（1阶解锁【护盾突刺】与【同伴羁绊】）
+novice,nov_n15,15,战地素养,3,nov_first_aid,atkSpeed:pct:0.04 | hpRegen:pct:0.1,每阶攻速 +4%、回血 +10%（1阶解锁主动【战地包扎】）
+guard,tank_guard_t1,20,壁垒誓言,5,tank_fortress_vow,maxHp:pct:0.03 | def:pct:0.03,每阶生命 +3%、防御 +3%（解锁【壁垒誓言】群体护盾）
+guard,tank_guard_t2,30,神盾光环,5,tank_p_aegis_aura,def:pct:0.04,每阶防御 +4%（解锁【神盾光环】全队防御光环）
+guard,tank_guard_t3,40,圣盾脉动,5,tank_aegis_pulse,maxHp:pct:0.04 | healPower:flat:0.03,每阶生命 +4%、治疗 +3%（解锁【圣盾脉动】急救护盾）
+guard,tank_guard_t4,50,不动明王阵,5,tank_p_phalanx,dmgReduction:flat:0.012 | hpRegen:pct:0.06,每阶固定减伤 +1.2%、回血 +6%（解锁【不动明王阵】）
+guard,tank_guard_t5,60,泰坦神盾,5,tank_titan_bulwark,maxHp:pct:0.05 | dmgReduction:flat:0.015,【守护·招牌】每阶生命 +5%、减伤 +1.5%（解锁【泰坦神盾】全队大护盾）
+bulwark,tank_bulwark_t1,20,盾牌猛击,5,tank_shield_slam,def:pct:0.04,每阶防御 +4%（解锁【盾牌猛击】防御转伤）
+bulwark,tank_bulwark_t2,30,金刚之躯,5,tank_p_adamant,maxHp:pct:0.05 | dmgReduction:flat:0.01,每阶生命 +5%、减伤 +1%（解锁【金刚之躯】）
+bulwark,tank_bulwark_t3,40,钢铁复苏,5,tank_iron_recovery,def:pct:0.04 | lifesteal:flat:0.01,每阶防御 +4%、吸血 +1%（解锁【钢铁复苏】自愈打击）
+bulwark,tank_bulwark_t4,50,不屈血脉,5,tank_p_regen,hpRegen:pct:0.08 | def:pct:0.04,每阶回血 +8%、防御 +4%（解锁【不屈血脉】）
+bulwark,tank_bulwark_t5,60,堡垒碾压,5,tank_bastion_crush,def:pct:0.05 | atk:pct:0.04,【壁垒·招牌】每阶防御 +5%、攻击 +4%（解锁【堡垒碾压】强制嘲讽）
+suppress,tank_suppress_t1,20,震荡盾波,5,tank_shockwave,atk:pct:0.03 | armorPen:flat:0.01,每阶攻击 +3%、穿甲 +1%（解锁【震荡盾波】群体震击）
+suppress,tank_suppress_t2,30,破甲专精,5,tank_p_sunder,armorPen:flat:0.015,每阶穿甲 +1.5%（解锁【破甲专精】全队穿甲光环）
+suppress,tank_suppress_t3,40,裂地重压,5,tank_earthshatter,atk:pct:0.04 | armorPen:flat:0.01,每阶攻击 +4%、穿甲 +1%（解锁【裂地重压】前排破防）
+suppress,tank_suppress_t4,50,战栗威压,5,tank_p_intimidate,atk:pct:0.04 | critRate:flat:0.005,每阶攻击 +4%、暴击 +0.5%（解锁【战栗威压】）
+suppress,tank_suppress_t5,60,战栗领域,5,tank_dread_domain,atk:pct:0.05 | armorPen:flat:0.015,【压制·招牌】每阶攻击 +5%、穿甲 +1.5%（解锁【战栗领域】群体破甲减攻）
+berserk,warrior_berserk_t1,20,破甲猛斩,5,war_sunder,atk:pct:0.03 | critRate:flat:0.005,每阶攻击 +3%、暴击 +0.5%（解锁【破甲猛斩】穿甲斩击）
+berserk,warrior_berserk_t2,30,无双锋芒,5,war_p_berserk_edge,critRate:flat:0.008 | critDmg:flat:0.03,每阶暴击 +0.8%、爆伤 +3%（解锁【无双锋芒】）
+berserk,warrior_berserk_t3,40,血怒震爆,5,war_crimson_nova,atk:pct:0.04 | critDmg:flat:0.02,每阶攻击 +4%、爆伤 +2%（解锁【血怒震爆】群体爆发）
+berserk,warrior_berserk_t4,50,战神战意,5,war_p_war_banner,atk:pct:0.04 | lifesteal:flat:0.005,每阶攻击 +4%、吸血 +0.5%（解锁【战神战意】全队攻击光环）
+berserk,warrior_berserk_t5,60,处决风暴,5,war_execute,atk:pct:0.05 | critDmg:flat:0.04,【狂战·招牌】每阶攻击 +5%、爆伤 +4%（解锁【处决风暴】残血斩杀）
+bloodlust,warrior_bloodlust_t1,20,嗜血重劈,5,war_blood_cleave,lifesteal:flat:0.01 | maxHp:pct:0.03,每阶吸血 +1%、生命 +3%（解锁【嗜血重劈】自愈重击）
+bloodlust,warrior_bloodlust_t2,30,狂热血统,5,war_p_bloodlust,atk:pct:0.03 | atkSpeed:pct:0.02,每阶攻击 +3%、攻速 +2%（解锁【狂热血统】）
+bloodlust,warrior_bloodlust_t3,40,狂血连斩,5,war_vampiric_fury,lifesteal:flat:0.012 | atk:pct:0.03,每阶吸血 +1.2%、攻击 +3%（解锁【狂血连斩】）
+bloodlust,warrior_bloodlust_t4,50,百战之躯,5,war_p_battle_hardened,maxHp:pct:0.05 | def:pct:0.03,每阶生命 +5%、防御 +3%（解锁【百战之躯】）
+bloodlust,warrior_bloodlust_t5,60,裂空霸斩,5,war_sky_splitter,atk:pct:0.05 | lifesteal:flat:0.01,【嗜血·招牌】每阶攻击 +5%、吸血 +1%（解锁【裂空霸斩】群体吸血）
+breaker,warrior_breaker_t1,20,旋风横扫,5,war_whirlwind,atk:pct:0.03 | armorPen:flat:0.01,每阶攻击 +3%、穿甲 +1%（解锁【旋风横扫】群体横扫）
+breaker,warrior_breaker_t2,30,破阵专精,5,war_p_breaker,armorPen:flat:0.015,每阶穿甲 +1.5%（解锁【破阵专精】全队穿甲光环）
+breaker,warrior_breaker_t3,40,断阵重斧,5,war_front_breaker,atk:pct:0.04 | armorPen:flat:0.01,每阶攻击 +4%、穿甲 +1%（解锁【断阵重斧】前排重创）
+breaker,warrior_breaker_t4,50,乘胜追击,5,war_p_momentum,atk:pct:0.03 | atkSpeed:pct:0.02,每阶攻击 +3%、攻速 +2%（解锁【乘胜追击】）
+breaker,warrior_breaker_t5,60,崩阵践踏,5,war_dread_charge,atk:pct:0.05 | armorPen:flat:0.015,【破阵·招牌】每阶攻击 +5%、穿甲 +1.5%（解锁【崩阵践踏】群体破甲）
+shadow,assassin_shadow_t1,20,暗影背刺,5,asn_shadow_step,atk:pct:0.03 | critRate:flat:0.005,每阶攻击 +3%、暴击 +0.5%（解锁【暗影背刺】切后爆发）
+shadow,assassin_shadow_t2,30,致命要害,5,asn_p_lethal,critDmg:flat:0.03 | critRate:flat:0.008,每阶爆伤 +3%、暴击 +0.8%（解锁【致命要害】）
+shadow,assassin_shadow_t3,40,饮血瞬杀,5,asn_siphon_blade,atk:pct:0.04 | lifesteal:flat:0.005,每阶攻击 +4%、吸血 +0.5%（解锁【饮血瞬杀】）
+shadow,assassin_shadow_t4,50,猎杀直觉,5,asn_p_ambush_aura,atk:pct:0.04 | armorPen:flat:0.01,每阶攻击 +4%、穿甲 +1%（解锁【猎杀直觉】）
+shadow,assassin_shadow_t5,60,永夜千刃舞,5,asn_nightmare_dance,atk:pct:0.05 | critDmg:flat:0.04,【影袭·招牌】每阶攻击 +5%、爆伤 +4%（解锁【永夜千刃舞】）
+venom,assassin_venom_t1,20,淬毒割喉,5,asn_venom_cut,atk:pct:0.03 | armorPen:flat:0.008,每阶攻击 +3%、穿甲 +0.8%（解锁【淬毒割喉】）
+venom,assassin_venom_t2,30,剧毒专精,5,asn_p_venom,armorPen:flat:0.012 | atk:pct:0.02,每阶穿甲 +1.2%、攻击 +2%（解锁【剧毒专精】）
+venom,assassin_venom_t3,40,死神印记,5,asn_death_mark,atk:pct:0.04 | critRate:flat:0.005,每阶攻击 +4%、暴击 +0.5%（解锁【死神印记】）
+venom,assassin_venom_t4,50,慢性毒发,5,asn_p_chronic,critRate:flat:0.005 | atkSpeed:pct:0.02,每阶暴击 +0.5%、攻速 +2%（解锁【慢性毒发】）
+venom,assassin_venom_t5,60,瘟疫爆发,5,asn_plague_burst,atk:pct:0.05 | armorPen:flat:0.012,【剧毒·招牌】每阶攻击 +5%、穿甲 +1.2%（解锁【瘟疫爆发】群体剧毒+禁疗）
+swift,assassin_swift_t1,20,双刃连刺,5,asn_twin_fang,atk:pct:0.03 | atkSpeed:pct:0.02,每阶攻击 +3%、攻速 +2%（解锁【双刃连刺】）
+swift,assassin_swift_t2,30,影步疾行,5,asn_p_shadow_haste,atkSpeed:pct:0.025 | critRate:flat:0.005,每阶攻速 +2.5%、暴击 +0.5%（解锁【影步疾行】）
+swift,assassin_swift_t3,40,暗刃风暴,5,asn_blade_fan,atk:pct:0.04 | atkSpeed:pct:0.015,每阶攻击 +4%、攻速 +1.5%（解锁【暗刃风暴】）
+swift,assassin_swift_t4,50,暗影汲取,5,asn_p_leech,lifesteal:flat:0.01 | atkSpeed:pct:0.015,每阶吸血 +1%、攻速 +1.5%（解锁【暗影汲取】）
+swift,assassin_swift_t5,60,幻影十字斩,5,asn_phantom_slash,atk:pct:0.05 | critRate:flat:0.01,【疾影·招牌】每阶攻击 +5%、暴击 +1%（解锁【幻影十字斩】）
+snipe,archer_snipe_t1,20,穿云裂箭,5,arc_piercing_arrow,atk:pct:0.03 | armorPen:flat:0.01,每阶攻击 +3%、穿甲 +1%（解锁【穿云裂箭】狙杀后排）
+snipe,archer_snipe_t2,30,鹰眼专注,5,arc_p_eagle_eye,critRate:flat:0.008 | critDmg:flat:0.03,每阶暴击 +0.8%、爆伤 +3%（解锁【鹰眼专注】）
+snipe,archer_snipe_t3,40,精准爆头,5,arc_headshot,atk:pct:0.04 | armorPen:flat:0.01,每阶攻击 +4%、穿甲 +1%（解锁【精准爆头】）
+snipe,archer_snipe_t4,50,稳固瞄准,5,arc_p_steady_aim,critDmg:flat:0.03 | atk:pct:0.03,每阶爆伤 +3%、攻击 +3%（解锁【稳固瞄准】）
+snipe,archer_snipe_t5,60,星辰狙击,5,arc_sniper_shot,atk:pct:0.05 | armorPen:flat:0.015,【狙击·招牌】每阶攻击 +5%、穿甲 +1.5%（解锁【星辰狙击】）
+rain,archer_rain_t1,20,漫天箭雨,5,arc_arrow_rain,atk:pct:0.03,每阶攻击 +3%（解锁【漫天箭雨】群体覆盖）
+rain,archer_rain_t2,30,箭雨专精,5,arc_p_rainmaster,atk:pct:0.03 | critDmg:flat:0.03,每阶攻击 +3%、爆伤 +3%（解锁【箭雨专精】）
+rain,archer_rain_t3,40,飓风贯穿,5,arc_wind_pierce,atk:pct:0.04 | armorPen:flat:0.01,每阶攻击 +4%、穿甲 +1%（解锁【飓风贯穿】）
+rain,archer_rain_t4,50,破空箭袋,5,arc_p_quiver,armorPen:flat:0.012,每阶穿甲 +1.2%（解锁【破空箭袋】全队穿甲）
+rain,archer_rain_t5,60,风暴万箭诀,5,arc_tempest_storm,atk:pct:0.05 | armorPen:flat:0.01,【箭雨·招牌】每阶攻击 +5%、穿甲 +1%（解锁【风暴万箭诀】）
+hunt,archer_hunt_t1,20,疾风连射,5,arc_rapid_volley,atk:pct:0.03 | atkSpeed:pct:0.02,每阶攻击 +3%、攻速 +2%（解锁【疾风连射】）
+hunt,archer_hunt_t2,30,迅捷拉弦,5,arc_p_quickdraw,atkSpeed:pct:0.025 | critRate:flat:0.005,每阶攻速 +2.5%、暴击 +0.5%（解锁【迅捷拉弦】）
+hunt,archer_hunt_t3,40,苍穹齐射,5,arc_gale_barrage,atk:pct:0.04 | critRate:flat:0.005,每阶攻击 +4%、暴击 +0.5%（解锁【苍穹齐射】三段连射）
+hunt,archer_hunt_t4,50,疾风行军,5,arc_p_wind_aura,atkSpeed:pct:0.02 | atk:pct:0.02,每阶攻速 +2%、攻击 +2%（解锁【疾风行军】）
+hunt,archer_hunt_t5,60,天降箭幕,5,arc_skyfall,atk:pct:0.05 | critRate:flat:0.008,【游猎·招牌】每阶攻击 +5%、暴击 +0.8%（解锁【天降箭幕】两轮群射）
+pyro,mage_pyro_t1,20,烈阳焚天,5,mag_solar_flare,atk:pct:0.03 | critDmg:flat:0.02,每阶攻击 +3%、爆伤 +2%（解锁【烈阳焚天】）
+pyro,mage_pyro_t2,30,烈焰专精,5,mag_p_pyro,atk:pct:0.03 | critDmg:flat:0.03,每阶攻击 +3%、爆伤 +3%（解锁【烈焰专精】）
+pyro,mage_pyro_t3,40,焰浪,5,mag_flame_wave,atk:pct:0.04 | critDmg:flat:0.02,每阶攻击 +4%、爆伤 +2%（解锁【焰浪】前排灼烧）
+pyro,mage_pyro_t4,50,元素主宰,5,mag_p_elemental_mastery,atk:pct:0.04,每阶攻击 +4%（解锁【元素主宰】）
+pyro,mage_pyro_t5,60,末日星陨,5,mag_cataclysm,atk:pct:0.05 | critDmg:flat:0.04,【烈焰·招牌】每阶攻击 +5%、爆伤 +4%（解锁【末日星陨】）
+arcane,mage_arcane_t1,20,星陨射线,5,mag_meteor_lance,atk:pct:0.03 | armorPen:flat:0.01,每阶攻击 +3%、穿甲 +1%（解锁【星陨射线】）
+arcane,mage_arcane_t2,30,奥术洪流,5,mag_p_arcane_focus,atk:pct:0.03 | critDmg:flat:0.02,每阶攻击 +3%、爆伤 +2%（解锁【奥术洪流】）
+arcane,mage_arcane_t3,40,虚空穿刺,5,mag_void_lance,atk:pct:0.04 | armorPen:flat:0.01,每阶攻击 +4%、穿甲 +1%（解锁【虚空穿刺】）
+arcane,mage_arcane_t4,50,秘法共鸣,5,mag_p_wisdom_aura,atk:pct:0.03 | armorPen:flat:0.01,每阶攻击 +3%、穿甲 +1%（解锁【秘法共鸣】）
+arcane,mage_arcane_t5,60,奥术解离,5,mag_arcane_disintegrate,atk:pct:0.05 | armorPen:flat:0.015,【奥术·招牌】每阶攻击 +5%、穿甲 +1.5%（解锁【奥术解离】）
+frost,mage_frost_t1,20,奥术新星,5,mag_arcane_nova,atk:pct:0.03 | critRate:flat:0.005,每阶攻击 +3%、暴击 +0.5%（解锁【奥术新星】）
+frost,mage_frost_t2,30,永冻领域,5,mag_p_permafrost,dmgReduction:flat:0.008,每阶固定减伤 +0.8%（解锁【永冻领域】）
+frost,mage_frost_t3,40,雷霆链击,5,mag_chain_lightning,atk:pct:0.04,每阶攻击 +4%（解锁【雷霆链击】）
+frost,mage_frost_t4,50,碎冰,5,mag_p_shatter,critRate:flat:0.008,每阶暴击 +0.8%（解锁【碎冰】）
+frost,mage_frost_t5,60,极寒爆裂,5,mag_frost_burst,atk:pct:0.05 | armorPen:flat:0.01,【冰霜·招牌】每阶攻击 +5%、穿甲 +1%（解锁【极寒爆裂】减攻减防）
+holy,priest_holy_t1,20,圣光治愈,5,pri_holy_mend,healPower:flat:0.02 | maxHp:pct:0.02,每阶治疗 +2%、生命 +2%（解锁【圣光治愈】）
+holy,priest_holy_t2,30,恩典光环,5,pri_p_grace_aura,maxHp:pct:0.03 | hpRegen:pct:0.04,每阶生命 +3%、回血 +4%（解锁【恩典光环】）
+holy,priest_holy_t3,40,瞬发急救,5,pri_flash_heal,healPower:flat:0.03,每阶治疗 +3%（解锁【瞬发急救】）
+holy,priest_holy_t4,50,圣洁护体,5,pri_p_sanctified,maxHp:pct:0.04 | dmgReduction:flat:0.008,每阶生命 +4%、减伤 +0.8%（解锁【圣洁护体】）
+holy,priest_holy_t5,60,天使之触,5,pri_angelic_touch,healPower:flat:0.04 | maxHp:pct:0.03,【圣愈·招牌】每阶治疗 +4%、生命 +3%（解锁【天使之触】）
+prayer,priest_prayer_t1,20,神圣庇护,5,pri_divine_sanctuary,healPower:flat:0.02 | maxHp:pct:0.02,每阶治疗 +2%、生命 +2%（解锁【神圣庇护】群疗）
+prayer,priest_prayer_t2,30,虔诚祷告,5,pri_p_devotion,healPower:flat:0.03,每阶治疗 +3%（解锁【虔诚祷告】）
+prayer,priest_prayer_t3,40,生命赞美诗,5,pri_prayer_renewal,healPower:flat:0.03 | maxHp:pct:0.02,每阶治疗 +3%、生命 +2%（解锁【生命赞美诗】）
+prayer,priest_prayer_t4,50,圣光壁垒,5,pri_p_blessed_shield,dmgReduction:flat:0.008 | maxHp:pct:0.03,每阶减伤 +0.8%、生命 +3%（解锁【圣光壁垒】）
+prayer,priest_prayer_t5,60,神迹降临,5,pri_miracle,healPower:flat:0.04 | maxHp:pct:0.04,【祷言·招牌】每阶治疗 +4%、生命 +4%（解锁【神迹降临】）
+judgement,priest_judgement_t1,20,神圣惩击,5,pri_smite,atk:pct:0.03 | critRate:flat:0.005,每阶攻击 +3%、暴击 +0.5%（解锁【神圣惩击】）
+judgement,priest_judgement_t2,30,审判,5,pri_p_judgement,atk:pct:0.03 | armorPen:flat:0.008,每阶攻击 +3%、穿甲 +0.8%（解锁【审判】）
+judgement,priest_judgement_t3,40,圣光新星,5,pri_holy_nova,atk:pct:0.04,每阶攻击 +4%（解锁【圣光新星】伤害转治疗）
+judgement,priest_judgement_t4,50,慈悲,5,pri_p_mercy,healPower:flat:0.03 | atk:pct:0.02,每阶治疗 +3%、攻击 +2%（解锁【慈悲】）
+judgement,priest_judgement_t5,60,末日审判,5,pri_judgement_day,atk:pct:0.05 | armorPen:flat:0.01,【惩戒·招牌】每阶攻击 +5%、穿甲 +1%（解锁【末日审判】）
+war,support_war_t1,20,破阵乐章,5,sup_war_hymn,atk:pct:0.02 | atkSpeed:pct:0.015,每阶攻击 +2%、攻速 +1.5%（解锁【破阵乐章】）
+war,support_war_t2,30,战神颂歌,5,sup_p_war_anthem,atk:pct:0.03 | critRate:flat:0.005,每阶攻击 +3%、暴击 +0.5%（解锁【战神颂歌】）
+war,support_war_t3,40,鼓舞和弦,5,sup_rally_chord,atk:pct:0.03 | atkSpeed:pct:0.015,每阶攻击 +3%、攻速 +1.5%（解锁【鼓舞和弦】）
+war,support_war_t4,50,狂澜协奏,5,sup_p_crit_symphony,critDmg:flat:0.04 | lifesteal:flat:0.005,每阶爆伤 +4%、吸血 +0.5%（解锁【狂澜协奏】）
+war,support_war_t5,60,史诗终章,5,sup_heroic_finale,atk:pct:0.04 | critDmg:flat:0.03,【战歌·招牌】每阶攻击 +4%、爆伤 +3%（解锁【史诗终章】）
+guard,support_guard_t1,20,治愈小夜曲,5,sup_soothing_ballad,healPower:flat:0.02 | maxHp:pct:0.02,每阶治疗 +2%、生命 +2%（解锁【治愈小夜曲】）
+guard,support_guard_t2,30,守护进行曲,5,sup_p_guardian_march,def:pct:0.03 | maxHp:pct:0.03,每阶防御 +3%、生命 +3%（解锁【守护进行曲】）
+guard,support_guard_t3,40,生命交响曲,5,sup_symphony_heal,healPower:flat:0.03 | maxHp:pct:0.02,每阶治疗 +3%、生命 +2%（解锁【生命交响曲】）
+guard,support_guard_t4,50,守护和弦,5,sup_p_ward,dmgReduction:flat:0.008,每阶固定减伤 +0.8%（解锁【守护和弦】）
+guard,support_guard_t5,60,圣盾合唱,5,sup_aegis_chorus,healPower:flat:0.04 | maxHp:pct:0.03,【守护·招牌】每阶治疗 +4%、生命 +3%（解锁【圣盾合唱】全队护盾）
+harvest,support_harvest_t1,20,穿心音刃,5,sup_sonic_bolt,atk:pct:0.03 | critRate:flat:0.005,每阶攻击 +3%、暴击 +0.5%（解锁【穿心音刃】）
+harvest,support_harvest_t2,30,丰饶旋律,5,sup_p_fortune_tune,goldBonus:flat:0.02 | expBonus:flat:0.02,每阶金币 +2%、经验 +2%（解锁【丰饶旋律】）
+harvest,support_harvest_t3,40,破甲不协和音,5,sup_dissonance,atk:pct:0.03 | armorPen:flat:0.01,每阶攻击 +3%、穿甲 +1%（解锁【破甲不协和音】）
+harvest,support_harvest_t4,50,丰收,5,sup_p_harvest,goldBonus:flat:0.015 | expBonus:flat:0.015,每阶金币 +1.5%、经验 +1.5%（解锁【丰收】）
+harvest,support_harvest_t5,60,丰收圆舞曲,5,sup_harvest_waltz,atk:pct:0.04 | healPower:flat:0.03,【丰饶·招牌】每阶攻击 +4%、治疗 +3%（解锁【丰收圆舞曲】）

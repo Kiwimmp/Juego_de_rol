@@ -1,0 +1,19 @@
+﻿shopType,id,name,cost,reward,stageScale,desc
+exchange,ex_wheat_to_leather,饲料换兽皮,"{""wheat"":8}","{""leather"":4}",,用农田小麦向牧商换取坚韧兽皮
+exchange,ex_fish_to_iron,渔获换精铁,"{""fish"":8}","{""iron_ore"":5}",,用银鳞河鱼向矿工换取精铁矿石
+exchange,ex_wool_to_herb,羊毛换草药,"{""wool"":6}","{""herb"":3}",,用柔韧羊毛换取月光草药
+exchange,ex_iron_to_stone,精铁炼强化石,"{""iron_ore"":8}","{""enhance_stone"":3}",,提炼精铁矿石换取强化石
+exchange,ex_iron_to_mithril,精铁换秘银,"{""iron_ore"":12}","{""mithril_ore"":3}",,用大量精铁向商队兑换秘银矿石
+exchange,ex_leather_to_hide,兽皮换重甲硬皮,"{""leather"":10}","{""thick_hide"":3}",,压制坚韧兽皮兑换高阶重甲硬皮
+exchange,ex_pearl_to_crystal,珍珠换精炼晶石,"{""pearl"":3}","{""refine_crystal"":2}",,用辉光珍珠向炼金师兑换精炼晶石
+exchange,ex_deepfish_to_core,深海渔获换晶核,"{""deep_fish"":6}","{""abyss_core"":1}",,用深海蓝鳍向深海商人兑换深海晶核
+exchange,ex_fruit_to_exp,灵果草药炼制经验秘药,"{""spirit_fruit"":2,""herb"":4}","{""type"":""party_exp"",""wavesWorth"":18}",,立即为全队注入大量经验（随当前最高关自动缩放）
+gold_buy,buy_enhance_pack,强化石补给包 (×5),gold:90,"{""type"":""material"",""materialId"":""enhance_stone"",""qty"":5}",1.12,直接购买 5 颗强化石用于装备强化
+gold_buy,buy_iron_pack,精铁矿石箱 (×12),gold:75,"{""type"":""material"",""materialId"":""iron_ore"",""qty"":12}",1.12,采购武器/戒指锻造基础矿石
+gold_buy,buy_leather_pack,坚韧兽皮捆 (×10),gold:75,"{""type"":""material"",""materialId"":""leather"",""qty"":10}",1.12,采购护甲/头盔锻造基础皮料
+gold_buy,buy_herb_pack,月光草药箱 (×8),gold:80,"{""type"":""material"",""materialId"":""herb"",""qty"":8}",1.12,采购护符锻造与炼药所需草药
+gold_buy,buy_trade_crate,商贸特产补给箱,gold:130,"{""type"":""trade_crate""}",1.12,随机获得一批商贸/高阶锻造原料（小麦/鱼/羊毛/珍珠/秘银/硬皮）
+gold_buy,buy_crystal,精炼晶石 (×2),gold:220,"{""type"":""material"",""materialId"":""refine_crystal"",""qty"":2}",1.13,史诗/传说锻造必备稀有晶石
+gold_buy,buy_abyss_core,深海晶核 (×1),gold:320,"{""type"":""material"",""materialId"":""abyss_core"",""qty"":1}",1.13,传说秘铸核心素材
+gold_buy,buy_exp_potion,全队战斗经验秘药,gold:160,"{""type"":""party_exp"",""wavesWorth"":15}",1.14,立即为全队发放相当于当前最高关 15 波巡逻队的经验
+gold_buy,buy_mystery_box,神秘装备盲盒,gold:260,"{""type"":""mystery_gear"",""minRarityIndex"":2}",1.14,按当前最高关装等随机开出 1 件【精良~传说】品质装备

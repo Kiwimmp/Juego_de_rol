@@ -1,0 +1,13 @@
+﻿activityId,activityName,primaryOutputLabel,upgradeBaseCost,upgradeCostGrowth,maxLevel,speedPerLevel,doubleChancePerLevel,auraStat,auraPerLevel,taskId,taskName,unlockLevel,durationSec,expWaves,goldWaves,stoneRange
+farming,农田种田,全队经验值 (EXP),40,1.3,50,0.08,0.025,maxHp,0.008,farm_wheat,速生麦田,1,6,0.85,0,
+farming,农田种田,全队经验值 (EXP),40,1.3,50,0.08,0.025,maxHp,0.008,farm_herb,丰产药园,2,10,1.75,0,
+farming,农田种田,全队经验值 (EXP),40,1.3,50,0.08,0.025,maxHp,0.008,farm_spirit,灵泉果林,5,16,3.4,0,
+fishing,海湾钓鱼,金币 (Gold),45,1.3,50,0.08,0.025,critRate,0.0015,fish_stream,溪流浅滩,1,7,0,1.05,
+fishing,海湾钓鱼,金币 (Gold),45,1.3,50,0.08,0.025,critRate,0.0015,fish_reef,深海暗礁,3,12,0,2.3,
+fishing,海湾钓鱼,金币 (Gold),45,1.3,50,0.08,0.025,critRate,0.0015,fish_current,黄金洋流,6,18,0,4.1,
+ranching,牧场养殖,金币 + 经验双产,45,1.3,50,0.08,0.025,def,0.008,ranch_sheep,绒毛羊群,1,8,0.6,0.65,
+ranching,牧场养殖,金币 + 经验双产,45,1.3,50,0.08,0.025,def,0.008,ranch_boar,铁甲巨猪,3,13,1.25,1.35,
+ranching,牧场养殖,金币 + 经验双产,45,1.3,50,0.08,0.025,def,0.008,ranch_drake,龙裔牧场,6,18,2.2,2.35,
+mining,矿坑挖矿,强化石,50,1.3,50,0.08,0.025,atk,0.008,mine_iron,浅层矿脉,1,8,0,0,1~2
+mining,矿坑挖矿,强化石,50,1.3,50,0.08,0.025,atk,0.008,mine_mithril,深层铁矿,3,13,0,0,2~4
+mining,矿坑挖矿,强化石,50,1.3,50,0.08,0.025,atk,0.008,mine_crystal,晶核深井,6,18,0,0,4~7

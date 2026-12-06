@@ -1,0 +1,79 @@
+[
+  {
+    "id": "iron_oath",
+    "name": "铁血誓言",
+    "rarity": "common",
+    "desc": "全队攻击 +12%",
+    "modifiers": "atk:pct:0.12"
+  },
+  {
+    "id": "hawk_eye",
+    "name": "鹰眼徽记",
+    "rarity": "common",
+    "desc": "全队暴击 +6%",
+    "modifiers": "critRate:flat:0.06"
+  },
+  {
+    "id": "swift_boots",
+    "name": "疾风之靴",
+    "rarity": "common",
+    "desc": "全队攻速 +10%",
+    "modifiers": "atkSpeed:pct:0.1"
+  },
+  {
+    "id": "blood_chalice",
+    "name": "血杯",
+    "rarity": "common",
+    "desc": "全队吸血 +4%",
+    "modifiers": "lifesteal:flat:0.04"
+  },
+  {
+    "id": "hourglass",
+    "name": "时之沙漏",
+    "rarity": "rare",
+    "desc": "全队冷却缩减 +10%",
+    "modifiers": "cdr:flat:0.1"
+  },
+  {
+    "id": "titan_heart",
+    "name": "泰坦之心",
+    "rarity": "rare",
+    "desc": "全队生命 +18%",
+    "modifiers": "maxHp:pct:0.18"
+  },
+  {
+    "id": "sharp_edge",
+    "name": "锋芒之刃",
+    "rarity": "rare",
+    "desc": "全队穿甲 +8%、爆伤 +15%",
+    "modifiers": "armorPen:flat:0.08 | critDmg:flat:0.15"
+  },
+  {
+    "id": "bulwark",
+    "name": "不破壁垒",
+    "rarity": "rare",
+    "desc": "全队防御 +15%、减伤 +3%",
+    "modifiers": "def:pct:0.15 | dmgReduction:flat:0.03"
+  },
+  {
+    "id": "dragon_blood",
+    "name": "龙血结晶",
+    "rarity": "epic",
+    "desc": "全队攻击 +20%、爆伤 +25%",
+    "modifiers": "atk:pct:0.2 | critDmg:flat:0.25"
+  },
+  {
+    "id": "eternal_engine",
+    "name": "永动核心",
+    "rarity": "epic",
+    "desc": "全队冷却缩减 +18%、攻速 +12%",
+    "modifiers": "cdr:flat:0.18 | atkSpeed:pct:0.12"
+  },
+  {
+    "id": "aegis_core",
+    "name": "圣盾核心",
+    "rarity": "epic",
+    "desc": "全队生命 +25%、减伤 +5%",
+    "modifiers": "maxHp:pct:0.25 | dmgReduction:flat:0.05"
+  }
+]

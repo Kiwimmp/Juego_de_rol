@@ -1,0 +1,7 @@
+﻿id,name,stat,mode,valuePerLevel,desc
+ruby,赤红宝石,atk,pct,0.02,攻击力 +2%
+sapphire,湛蓝宝石,maxHp,pct,0.02,最大生命 +2%
+emerald,翠绿宝石,critRate,flat,0.012,暴击率 +1.2%
+topaz,雷光宝石,critDmg,flat,0.05,暴击伤害 +5%
+amethyst,虚空宝石,armorPen,flat,0.012,穿甲 +1.2%
+diamond,钻石,cdr,flat,0.012,冷却缩减 +1.2%

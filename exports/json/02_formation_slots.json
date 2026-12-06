@@ -1,0 +1,110 @@
+[
+  {
+    "slotIndex": 0,
+    "row": "front",
+    "col": 0,
+    "lane": 0,
+    "label": "前排·上",
+    "threatMul": 1.75,
+    "dmgTakenMul": 0.94,
+    "dmgDealtMul": 0.88,
+    "modifiers": "def:pct:0.2 | maxHp:pct:0.1",
+    "buffDesc": "防御 +20% / 生命 +10% · 伤害 -12%"
+  },
+  {
+    "slotIndex": 1,
+    "row": "front",
+    "col": 0,
+    "lane": 1,
+    "label": "前排·中(锋矢)",
+    "threatMul": 2,
+    "dmgTakenMul": 0.9,
+    "dmgDealtMul": 0.85,
+    "modifiers": "def:pct:0.28",
+    "buffDesc": "防御 +28% / 承伤 -10% · 伤害 -15%"
+  },
+  {
+    "slotIndex": 2,
+    "row": "front",
+    "col": 0,
+    "lane": 2,
+    "label": "前排·下",
+    "threatMul": 1.75,
+    "dmgTakenMul": 0.94,
+    "dmgDealtMul": 0.88,
+    "modifiers": "def:pct:0.2 | maxHp:pct:0.1",
+    "buffDesc": "防御 +20% / 生命 +10% · 伤害 -12%"
+  },
+  {
+    "slotIndex": 3,
+    "row": "mid",
+    "col": 1,
+    "lane": 0,
+    "label": "中排·上(侧翼)",
+    "threatMul": 1.05,
+    "dmgTakenMul": 1,
+    "dmgDealtMul": 1,
+    "modifiers": "atkSpeed:pct:0.1 | critRate:flat:0.05 | def:pct:-0.12",
+    "buffDesc": "攻速 +10% / 暴击 +5% · 防御 -12%"
+  },
+  {
+    "slotIndex": 4,
+    "row": "mid",
+    "col": 1,
+    "lane": 1,
+    "label": "中心位(标准)",
+    "threatMul": 1,
+    "dmgTakenMul": 1,
+    "dmgDealtMul": 1,
+    "modifiers": "",
+    "buffDesc": "无加成 · 无削弱（纯标准面板）"
+  },
+  {
+    "slotIndex": 5,
+    "row": "mid",
+    "col": 1,
+    "lane": 2,
+    "label": "中排·下(策应)",
+    "threatMul": 0.95,
+    "dmgTakenMul": 1,
+    "dmgDealtMul": 0.92,
+    "modifiers": "healPower:flat:0.14 | hpRegen:pct:0.15",
+    "buffDesc": "治疗 +14% / 回血 +15% · 伤害 -8%"
+  },
+  {
+    "slotIndex": 6,
+    "row": "back",
+    "col": 2,
+    "lane": 0,
+    "label": "后排·上(高地)",
+    "threatMul": 0.5,
+    "dmgTakenMul": 1.05,
+    "dmgDealtMul": 1.15,
+    "modifiers": "critDmg:flat:0.15 | maxHp:pct:-0.15 | def:pct:-0.15",
+    "buffDesc": "伤害 +15% / 爆伤 +15% · 生命 -15% / 防御 -15%"
+  },
+  {
+    "slotIndex": 7,
+    "row": "back",
+    "col": 2,
+    "lane": 1,
+    "label": "后排·中(中枢)",
+    "threatMul": 0.45,
+    "dmgTakenMul": 1.08,
+    "dmgDealtMul": 1.1,
+    "modifiers": "healPower:flat:0.1 | maxHp:pct:-0.12",
+    "buffDesc": "伤害 +10% / 治疗 +10% · 生命 -12% / 承伤 +8%"
+  },
+  {
+    "slotIndex": 8,
+    "row": "back",
+    "col": 2,
+    "lane": 2,
+    "label": "后排·下(法阵)",
+    "threatMul": 0.5,
+    "dmgTakenMul": 1.05,
+    "dmgDealtMul": 1.15,
+    "modifiers": "atkSpeed:pct:0.08 | cdr:flat:0.08 | maxHp:pct:-0.15 | def:pct:-0.15",
+    "buffDesc": "伤害 +15% / 攻速 +8% / 冷却缩减 +8% · 生命 -15% / 防御 -15%"
+  }
+]
