@@ -40,7 +40,7 @@ import { CONSUMABLE_LIST } from '../data/consumables.js';
 import { GEM_LIST } from '../data/items.js';
 import { ARTIFACTS, RELICS } from '../data/relics.js';
 import { FARM_CROPS, RIVERS, ROOM_TYPE_LIST, ROOM_TYPES } from '../data/rooms.js';
-import { heroPortraitSvg } from '../data/heroArt.js';
+import { enemySpriteImg, heroSpriteImg } from '../data/heroArt.js';
 import {
   calcMaterialSellPrice,
   calcShopGoodPrice,
@@ -758,6 +758,14 @@ export class DebugUI {
       });
     });
 
+    bus.on(Events.COMBAT_HIT, (e) => {
+      if (e.source === 'enemy') {
+        this._pushLog(`[敌方] ${e.attacker} 普攻 -> ${e.target} ${formatNum(e.damage)}`, 'danger');
+      } else {
+        this._pushLog(`${e.heroName} 普攻 -> ${e.target} ${formatNum(e.damage)}${e.isCrit ? ' [暴击!]' : ''}`, e.isCrit ? 'crit' : '');
+      }
+    });
+
     bus.on(Events.COMBAT_SKILL, (e) => {
       if (e.source === 'enemy') {
         this._pushLog(`[敌方] ${e.attacker}【${e.skillName}】-> ${e.target} ${formatNum(e.damage)}`, 'danger');
@@ -1064,6 +1072,7 @@ export class DebugUI {
             })
             .join('');
           return `<div class="unit-block clickable ${e.alive ? '' : 'dead'} ${isTurn ? 'active-turn' : ''} ${isTarget ? 'targeted' : ''}" data-enemy-uid="${e.uid}">
+            <div class="unit-art">${enemySpriteImg(e.classId, 44)}</div>
             <div class="unit-head">
               <span>${rowTag} <strong>${this._escape(e.name)}</strong> <span class="tag role-${e.role}">${e.className}</span>${sniper}${isTarget ? ' <span class="tag" style="color:#fca5a5">🎯锁定</span>' : ''}</span>
               <span class="mono">${formatNum(e.hp, 0)}/${formatNum(e.maxHp, 0)}</span>
@@ -1091,6 +1100,7 @@ export class DebugUI {
           const rowTag = `<span class="tag ${rowCls}">${formation.label}</span>`;
           const cls = CLASSES[hero.classId] || CLASSES.novice;
           return `<div class="unit-block clickable" data-select-hero="${hero.id}" data-battle-card="${hero.id}">
+            <div class="unit-art">${heroSpriteImg(hero.classId, 44)}</div>
             <div class="unit-head">
               <span>${rowTag} <strong>${this._escape(hero.name)}</strong> <span class="tag role-${cls.role}">${cls.name}</span></span>
               <span class="mono">Lv.${hero.level}</span>
@@ -1193,7 +1203,7 @@ export class DebugUI {
         ].join('');
         const tagCls = isCenter ? 'center' : formation.row;
         return `<div class="slot-card ${isCenter ? 'center-cell' : ''} ${hero ? 'occupied' : ''} ${isSwapSrc ? 'swap-source' : ''}">
-          <div class="slot-portrait">${hero ? heroPortraitSvg(hero.classId, 48) : '<span class="slot-empty-plus">＋</span>'}</div>
+          <div class="slot-portrait">${hero ? heroSpriteImg(hero.classId, 48) : '<span class="slot-empty-plus">＋</span>'}</div>
           <div class="unit-head">
             <span class="tag ${tagCls}">${formation.label}</span>
             ${hero ? `<span class="tag role-${(CLASSES[hero.classId] || CLASSES.novice).role}">${(CLASSES[hero.classId] || CLASSES.novice).name} Lv.${hero.level}</span>` : '<span class="row-desc" style="margin:0">空</span>'}
@@ -1214,7 +1224,7 @@ export class DebugUI {
               .map((h) => {
                 const cls = CLASSES[h.classId] || CLASSES.novice;
                 return `<div class="row-card hero-row">
-                  <span class="hero-row-art">${heroPortraitSvg(h.classId, 40)}</span>
+                  <span class="hero-row-art">${heroSpriteImg(h.classId, 40)}</span>
                   <div class="row-info"><div class="row-title">${this._escape(h.name)} <span class="tag role-${cls.role}">${cls.name}</span> <span class="tag mono">Lv.${h.level}</span></div></div>
                   <div class="inline-actions">
                     <button class="btn-xs" data-bench-inspect="${h.id}">培养</button>
@@ -1266,7 +1276,7 @@ export class DebugUI {
     const profileEl = document.getElementById('inspector-hero-card');
     if (profileEl) {
       profileEl.innerHTML = `
-        <div class="hero-profile-art">${heroPortraitSvg(hero.classId, 74)}</div>
+        <div class="hero-profile-art">${heroSpriteImg(hero.classId, 74)}</div>
         <div class="hero-profile-body">
           <div class="hero-profile-name">${this._escape(hero.name)}${jobTitle}</div>
           <div class="hero-profile-sub">${cls.name} · ${cls.roleLabel} · Lv.${hero.level}</div>
@@ -2094,7 +2104,7 @@ export class DebugUI {
         const active = h.id === this.selectedHeroId;
         const slotTag = slotIdx >= 0 ? `<span class="hero-chip-slot">${FORMATION_SLOTS[slotIdx].label}</span>` : '';
         return `<button class="hero-chip ${active ? 'active' : ''}" data-tab-hero="${h.id}">
-          <span class="hero-chip-art">${heroPortraitSvg(h.classId, 44)}</span>
+          <span class="hero-chip-art">${heroSpriteImg(h.classId, 44)}</span>
           <span class="hero-chip-meta">
             <strong>${this._escape(h.name)}</strong>
             <small>${cls.name} · Lv.${h.level}</small>

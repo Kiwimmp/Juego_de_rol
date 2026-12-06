@@ -147,7 +147,7 @@ console.log('\n== 6. 装备 / 宝石 / 融合 ==');
 }
 
 // ---------------------------------------------------------------------------
-console.log('\n== 7. 试炼塔 ==');
+console.log('\n== 7. 异界迷宫（棋盘走格 / 遗物 / 温泉 / 复活 / 马车） ==');
 {
   const e = makeEngine(16);
   e.state.stage.maxUnlocked = 30;
@@ -155,19 +155,80 @@ console.log('\n== 7. 试炼塔 ==');
   for (let i = 0; i < 12; i++) e.loot.handleAcquiredItem(e.state, e.loot.generateItem(e.state, 30, true, true));
   e.stats.recalculateAll(e.state);
   const enter = e.enterTower();
-  ok('进入塔', enter.ok, enter.reason || `第 ${enter.floor} 层`);
-  ok('塔内精英战', e.combat.enemies.length === 4 && e.combat.isBossEncounter);
-  e.simulateSeconds(200, 0.25);
-  const info = e.getTowerInfo();
-  ok('塔层数推进', info.floor > 1, `floor=${info.floor}, best=${info.best}`);
-  if (info.pendingRelics.length) {
-    const c = e.chooseTowerRelic(info.pendingRelics[0]);
-    ok('圣遗物三选一', c.ok, c.relicId);
-  } else {
-    ok('圣遗物候选（跳过）', true, '本次未到 3 层');
+  ok('进入异界迷宫', enter.ok, enter.reason || `第 ${enter.floor} 层`);
+  let info = e.getTowerInfo();
+  ok('生成 6 行棋盘(13格)', Array.isArray(info.board) && info.board.length === 6 && info.board.flat().length === 13);
+  ok('起点 2 格可达', info.reachableIds.length === 2, info.reachableIds.join(','));
+
+  // 走完第 1 层 6 行直至击败首领（自动处理战斗、遗物、温泉、复活、马车）
+  let sawRelic = false;
+  let sawUtility = false;
+  for (let step = 0; step < 6; step++) {
+    info = e.getTowerInfo();
+    if (info.reachableIds.length === 0) break;
+    // 优先尝试非战斗功能格以覆盖温泉/复活/马车逻辑
+    const nodes = info.board.flat().filter((n) => info.reachableIds.includes(n.id));
+    const pick = nodes.find((n) => !['battle', 'elite', 'boss'].includes(n.type)) || nodes[0];
+    const r = e.selectTowerNode(pick.id);
+    if (!r.ok) break;
+    if (r.kind === 'combat') {
+      e.simulateSeconds(120, 0.25);
+    } else if (r.kind === 'wagon') {
+      sawUtility = true;
+      const w = e.chooseTowerWagon(0);
+      ok('灵魂马车招募临时佣兵', w.ok && Boolean(w.hero?.isMercenary), w.hero?.name || w.reason);
+    } else {
+      sawUtility = true;
+    }
+    info = e.getTowerInfo();
+    if (info.pendingRelics.length > 0) {
+      const c = e.chooseTowerRelic(info.pendingRelics[0]);
+      if (c.ok) sawRelic = true;
+    }
   }
+  info = e.getTowerInfo();
+  ok('迷宫沿途三选一圣遗物', sawRelic && info.relics.length > 0, `relics=${info.relics.length}`);
+  ok('迷宫功能格触发(温泉/复活/马车)', sawUtility);
+  ok('击败第1层首领可进下层', info.floorCleared, `nodesCleared=${info.nodesCleared}`);
+  const adv = e.advanceTowerFloor();
+  ok('进入第 2 层迷宫', adv.ok && adv.floor === 2, `floor=${adv.floor}, curses=${adv.curses}`);
+
+  const rosterBeforeExit = e.state.roster.filter((h) => !h.isMercenary).length;
   const exit = e.exitTower();
-  ok('退出塔', exit.ok);
+  ok('退出迷宫并清理临时佣兵', exit.ok && e.state.roster.length === rosterBeforeExit);
+}
+
+// ---------------------------------------------------------------------------
+console.log('\n== 7.5 战斗真空期行动（普攻可见 / 防御 / 蓄力 / 道具 / 半自动） ==');
+{
+  const e = makeEngine(26);
+  e.setBattleMode('manual');
+  let hitCount = 0;
+  e.bus.on('combat:hit', () => { hitCount++; });
+  e.simulateSeconds(5, 0.1);
+  ok('手动模式暂停等待玩家指令', e.combat.awaitingPlayerAction);
+
+  const actDef = e.performPlayerAction('__defend__');
+  ok('防御格挡行动生效', actDef.ok && /防御格挡/.test(actDef.summary), actDef.summary);
+  const actFoc = e.performPlayerAction('__focus__');
+  ok('蓄力聚能行动生效', actFoc.ok && /蓄力聚能/.test(actFoc.summary), actFoc.summary);
+  const actAtk = e.performPlayerAction('__basic__');
+  ok('普攻行动生效且触发 COMBAT_HIT', actAtk.ok && hitCount > 0, `hits=${hitCount}`);
+
+  e.state.consumables.bomb = 1;
+  e.simulateSeconds(5, 0.1);
+  const actItem = e.performPlayerAction('__item__:bomb');
+  ok('回合内使用消耗品行动生效', actItem.ok && e.state.consumables.bomb === 0, actItem.summary);
+
+  // 半自动模式：全部技能在冷却时自动执行普攻/防御不卡死
+  e.setBattleMode('semi');
+  for (const m of e.party.getActiveMembers(e.state)) {
+    const rt = e.combat._ensureRuntime(m.hero.id);
+    for (const sk of e.stats.getUnlockedActiveSkills(m.hero)) rt.skillCooldowns[sk.id] = 5;
+  }
+  const turnsBefore = e.combat.turnCount;
+  e.simulateSeconds(4, 0.1);
+  ok('半自动在技能真空期自动推进不卡住', e.combat.turnCount > turnsBefore, `turns ${turnsBefore}->${e.combat.turnCount}`);
 }
 
 // ---------------------------------------------------------------------------

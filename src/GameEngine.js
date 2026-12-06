@@ -59,7 +59,25 @@ export function createInitialState() {
     gems: Object.fromEntries(Object.keys(GEMS).map((id) => [id, 0])),
     consumables: createEmptyConsumables(),
     sweep: { readyAt: 0, count: 0 },
-    tower: { active: false, floor: 1, best: 1, relics: [], curses: 0, artifacts: [], pendingRelics: null },
+    tower: {
+      active: false,
+      floor: 1,
+      best: 1,
+      relics: [],
+      curses: 0,
+      artifacts: [],
+      pendingRelics: null,
+      pendingWagon: null,
+      board: null,
+      currentRow: -1,
+      currentCol: -1,
+      activeNodeId: null,
+      inBattle: false,
+      floorCleared: false,
+      nodesCleared: 0,
+      savedSlots: null,
+      mercenaryIds: [],
+    },
     life: createInitialLifeState(),
     rooms: createEmptyRooms(),
     farmGrid: createEmptyFarmGrid(),
@@ -81,6 +99,7 @@ export function createInitialState() {
     inventory: [],
     options: {
       autoBattle: true,
+      semiAuto: false,
       autoEquip: true,
       autoSalvage: true,
       autoChallengeBoss: true,
@@ -159,6 +178,7 @@ export class GameEngine {
     this.gacha = new GachaSystem(this.bus, this.rng, this.party);
     this.sweep = new SweepSystem(this.bus, this.rng, this.party, this.stats, this.progression, this.loot);
     this.consumables = new ConsumableSystem(this.bus, this.party, this.stats, this.combat);
+    this.combat.setConsumables(this.consumables);
     this.tower = new TowerSystem(this.bus, this.rng, this.party, this.stats, this.gacha);
     this.tower.setCombat(this.combat);
     this.rooms = new RoomSystem(this.bus, this.rng, this.party, this.stats, this.progression, this.life, this.gacha);
@@ -212,7 +232,18 @@ export class GameEngine {
     }
 
     this.stats.recalculateAll(this.state);
-    this.combat.resetEncounter(this.state, false);
+    if (this.state.tower?.active && Array.isArray(this.state.tower.board)) {
+      this.state.tower.inBattle = false;
+      this.combat.towerStage = this.tower.getFloorStage(this.state);
+      this.combat.towerWaitingMap = true;
+      this.combat.enemies = [];
+    } else {
+      if (this.state.tower?.active) {
+        this.tower.exit(this.state);
+      } else {
+        this.combat.resetEncounter(this.state, false);
+      }
+    }
     this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
     return { offlineReport };
   }
@@ -664,6 +695,36 @@ export class GameEngine {
     return res;
   }
 
+  /** 异界迷宫：点选并踏入棋盘可达格子（战斗/精英/首领/温泉/复活圣坛/灵魂马车） */
+  selectTowerNode(nodeId) {
+    const res = this.tower.selectNode(this.state, nodeId);
+    if (res.ok) {
+      this.stats.recalculateAll(this.state);
+      this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
+    }
+    return res;
+  }
+
+  /** 异界迷宫：灵魂马车三选一招募临时佣兵（-1 跳过） */
+  chooseTowerWagon(choiceIndex) {
+    const res = this.tower.chooseWagonHero(this.state, choiceIndex);
+    if (res.ok) {
+      this.stats.recalculateAll(this.state);
+      this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
+    }
+    return res;
+  }
+
+  /** 异界迷宫：击败本层首领后进入下一层 */
+  advanceTowerFloor() {
+    const res = this.tower.advanceFloor(this.state);
+    if (res.ok) {
+      this.stats.recalculateAll(this.state);
+      this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
+    }
+    return res;
+  }
+
   getTowerInfo() {
     return this.tower.describe(this.state);
   }
@@ -727,7 +788,29 @@ export class GameEngine {
     }
   }
 
-  /** 回合制手动操作：执行当前行动英雄的技能 / 普攻 / 单回合托管 */
+  /** 切换三档战斗控制模式：auto (全自动) / semi (半自动·技能手操) / manual (全手动) */
+  setBattleMode(mode) {
+    if (mode === 'auto') {
+      this.state.options.autoBattle = true;
+      this.state.options.semiAuto = false;
+      this.combat.awaitingPlayerAction = false;
+    } else if (mode === 'semi') {
+      this.state.options.autoBattle = false;
+      this.state.options.semiAuto = true;
+      if (this.combat.activeTurnActor?.side === 'hero') {
+        this.combat.awaitingPlayerAction = this.combat._shouldPauseForPlayer(
+          this.state,
+          this.combat.activeTurnActor.id
+        );
+      }
+    } else if (mode === 'manual') {
+      this.state.options.autoBattle = false;
+      this.state.options.semiAuto = false;
+    }
+    this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
+  }
+
+  /** 回合制手动操作：执行当前行动英雄的技能 / 普攻 / 防御 / 蓄力 / 使用道具 / 单回合托管 */
   performPlayerAction(skillId = null, targetEnemyUid = null) {
     const res = this.combat.performPlayerAction(this.state, skillId, targetEnemyUid);
     if (res.ok) {
@@ -809,7 +892,14 @@ export class GameEngine {
       if (!hero) {
         return { formation, hero: null, stats: null, activeSkills: [], cooldowns: {}, meter: null };
       }
-      const rt = this.combat.heroRuntime[hero.id] || { skillCooldowns: {}, shield: 0, tauntTimer: 0, actionGauge: 0 };
+      const rt = this.combat.heroRuntime[hero.id] || {
+        skillCooldowns: {},
+        shield: 0,
+        tauntTimer: 0,
+        defendTimer: 0,
+        focusStacks: 0,
+        actionGauge: 0,
+      };
       const meter = this.combat.heroMeters[hero.id] || { damage: 0, healing: 0, taken: 0 };
       return {
         formation,
@@ -821,6 +911,8 @@ export class GameEngine {
         cooldowns: { ...rt.skillCooldowns },
         shield: rt.shield || 0,
         tauntTimer: rt.tauntTimer || 0,
+        defendTimer: rt.defendTimer || 0,
+        focusStacks: rt.focusStacks || 0,
         actionGauge: rt.actionGauge || 0,
         meter: { ...meter },
       };
@@ -850,6 +942,7 @@ export class GameEngine {
         activeTurnActor: this.combat.activeTurnActor,
         selectedTargetEnemyUid: this.combat.selectedTargetEnemyUid,
         lastActionSummary: this.combat.lastActionSummary,
+        battleMode: this.state.options.autoBattle ? 'auto' : this.state.options.semiAuto ? 'semi' : 'manual',
         turnOrder: this.combat.getTurnOrderPreview(this.state, 8),
       },
       timeScale: this.loop.timeScale,
@@ -905,6 +998,10 @@ export class GameEngine {
         relics: Array.isArray(loaded.tower?.relics) ? [...loaded.tower.relics] : [],
         artifacts: Array.isArray(loaded.tower?.artifacts) ? [...loaded.tower.artifacts] : [],
         pendingRelics: Array.isArray(loaded.tower?.pendingRelics) ? [...loaded.tower.pendingRelics] : null,
+        pendingWagon: Array.isArray(loaded.tower?.pendingWagon) ? [...loaded.tower.pendingWagon] : null,
+        board: Array.isArray(loaded.tower?.board) ? loaded.tower.board : null,
+        savedSlots: Array.isArray(loaded.tower?.savedSlots) ? [...loaded.tower.savedSlots] : null,
+        mercenaryIds: Array.isArray(loaded.tower?.mercenaryIds) ? [...loaded.tower.mercenaryIds] : [],
       },
       life: mergedLife,
       lifeTracker: { ...base.lifeTracker, ...(loaded.lifeTracker || {}) },

@@ -27,6 +27,9 @@ export const RELICS = {
   dragon_blood: { id: 'dragon_blood', name: '龙血结晶', rarity: 'epic', desc: '全队攻击 +20%、爆伤 +25%', mods: [{ stat: 'atk', mode: 'pct', value: 0.2 }, { stat: 'critDmg', mode: 'flat', value: 0.25 }] },
   eternal_engine: { id: 'eternal_engine', name: '永动核心', rarity: 'epic', desc: '全队冷却缩减 +18%、攻速 +12%', mods: [{ stat: 'cdr', mode: 'flat', value: 0.18 }, { stat: 'atkSpeed', mode: 'pct', value: 0.12 }] },
   aegis_core: { id: 'aegis_core', name: '圣盾核心', rarity: 'epic', desc: '全队生命 +25%、减伤 +5%', mods: [{ stat: 'maxHp', mode: 'pct', value: 0.25 }, { stat: 'dmgReduction', mode: 'flat', value: 0.05 }] },
+  sunstone: { id: 'sunstone', name: '烈阳圣石', rarity: 'epic', desc: '全队攻击 +16%、生命 +16%、暴击 +8%', mods: [{ stat: 'atk', mode: 'pct', value: 0.16 }, { stat: 'maxHp', mode: 'pct', value: 0.16 }, { stat: 'critRate', mode: 'flat', value: 0.08 }] },
+  moonstone: { id: 'moonstone', name: '月华圣石', rarity: 'epic', desc: '全队防御 +22%、吸血 +6%、冷却缩减 +10%', mods: [{ stat: 'def', mode: 'pct', value: 0.22 }, { stat: 'lifesteal', mode: 'flat', value: 0.06 }, { stat: 'cdr', mode: 'flat', value: 0.1 }] },
+  icebringer: { id: 'icebringer', name: '霜火双刃', rarity: 'rare', desc: '全队攻击 +14%、穿甲 +10%', mods: [{ stat: 'atk', mode: 'pct', value: 0.14 }, { stat: 'armorPen', mode: 'flat', value: 0.1 }] },
 };
 
 export const RELIC_LIST = Object.values(RELICS);

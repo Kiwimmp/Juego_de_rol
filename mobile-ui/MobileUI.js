@@ -60,7 +60,8 @@ const NINE_GRID_ORDER = [0, 3, 6, 1, 4, 7, 2, 5, 8];
 const SPEEDS = [1, 2, 5, 10];
 
 const OPTION_META = [
-  { key: 'autoBattle', label: '自动托管出招' },
+  { key: 'autoBattle', label: '全自动托管出招' },
+  { key: 'semiAuto', label: '半自动(仅手操技能)' },
   { key: 'autoEquip', label: '边际自动换装' },
   { key: 'autoSalvage', label: '自动分解低分' },
   { key: 'autoChallengeBoss', label: '自动挑战大关' },
@@ -361,11 +362,19 @@ export class MobileUI {
     });
 
     document.getElementById('m-btn-autobattle').addEventListener('click', () => {
-      const next = !this.engine.state.options.autoBattle;
-      this.engine.setOption('autoBattle', next);
-      const cb = document.querySelector('#m-options-panel input[data-mopt="autoBattle"]');
-      if (cb) cb.checked = next;
-      this._showToast(next ? '🤖 已开启智能自动托管' : '🎮 已切换手动回合操作');
+      const curMode = this.engine.state.options.autoBattle
+        ? 'auto'
+        : this.engine.state.options.semiAuto
+          ? 'semi'
+          : 'manual';
+      const next = curMode === 'auto' ? 'semi' : curMode === 'semi' ? 'manual' : 'auto';
+      this.engine.setBattleMode(next);
+      const tips = {
+        auto: '🤖 全自动：AI 自动释放技能，真空期自动普攻/低血防御',
+        semi: '⚡ 半自动：真空期自动普攻/防御，技能就绪时暂停由你释放',
+        manual: '🎮 全手动：每回合均可自由选择技能 / 攻击 / 防御 / 蓄力 / 道具',
+      };
+      this._showToast(tips[next]);
     });
 
     document.getElementById('m-command-dock').addEventListener('click', (e) => {
@@ -884,21 +893,30 @@ export class MobileUI {
       this.render(this.engine.getSnapshot(), true);
     });
 
-    // ---- 试炼塔页事件 (v7.2) ----
+    // ---- 异界迷宫页事件 (v7.8) ----
     document.getElementById('m-tower-hero-card').addEventListener('click', (e) => {
       if (e.target.closest('button[data-mtower-enter]')) {
         const res = this.engine.enterTower();
         if (res.ok) {
-          this._showToast(`🗼 已进入试炼塔第 ${res.floor} 层！`);
-          this._switchTab('battle');
+          this._showToast(`🧭 已进入异界迷宫第 ${res.floor} 层！点击高亮格子推进`);
         } else {
-          this._showToast(res.reason || '无法进入试炼塔', true);
+          this._showToast(res.reason || '无法进入异界迷宫', true);
         }
+        return;
+      }
+      if (e.target.closest('button[data-mtower-advance]')) {
+        const res = this.engine.advanceTowerFloor();
+        if (res.ok) this._showToast(`🚪 进入异界迷宫第 ${res.floor} 层（诅咒 ×${res.curses}）！`);
+        else this._showToast(res.reason || '尚未满足跨层条件', true);
+        return;
+      }
+      if (e.target.closest('button[data-mtower-battle]')) {
+        this._switchTab('battle');
         return;
       }
       if (e.target.closest('button[data-mtower-exit]')) {
         const res = this.engine.exitTower();
-        if (res.ok) this._showToast('🚪 已退出试炼塔，返回主线关卡');
+        if (res.ok) this._showToast('🚪 已退出异界迷宫，临时佣兵已遣返，返回主线');
       }
     });
     document.getElementById('m-tower-pending').addEventListener('click', (e) => {
@@ -908,6 +926,33 @@ export class MobileUI {
       const res = this.engine.chooseTowerRelic(rid);
       if (res.ok) this._showToast(`✨ 已选择圣遗物【${RELICS[rid]?.name || rid}】！`);
       else this._showToast(res.reason || '选择失败', true);
+    });
+    document.getElementById('m-tower-wagon').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-mwagon-pick]');
+      if (!btn) return;
+      const idx = Number(btn.dataset.mwagonPick);
+      const res = this.engine.chooseTowerWagon(idx);
+      if (res.ok) {
+        if (res.skipped) this._showToast('已跳过灵魂马车');
+        else this._showToast(`🛒 招募临时佣兵【${res.hero.name}】加入迷宫队伍！`);
+      } else {
+        this._showToast(res.reason || '招募失败', true);
+      }
+    });
+    document.getElementById('m-tower-board-card').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-mlab-node]');
+      if (!btn || btn.disabled) return;
+      const res = this.engine.selectTowerNode(btn.dataset.mlabNode);
+      if (!res.ok) {
+        this._showToast(res.reason || '无法前往该格', true);
+        return;
+      }
+      if (res.kind === 'combat') {
+        this._showToast(res.summary);
+        this._switchTab('battle');
+      } else if (res.summary) {
+        this._showToast(res.summary);
+      }
     });
 
     // ---- 集市页事件 ----
@@ -944,6 +989,13 @@ export class MobileUI {
       });
     });
 
+    bus.on(Events.COMBAT_HIT, (e) => {
+      if (e.source === 'enemy') {
+        this._pushLog(`[敌] ${e.attacker} 普攻 → ${e.target} ${formatNum(e.damage)}`, 'danger');
+      } else {
+        this._pushLog(`${e.heroName} ⚔️普攻 → ${e.target} ${formatNum(e.damage)}${e.isCrit ? ' 暴击!' : ''}`, e.isCrit ? 'crit' : '');
+      }
+    });
     bus.on(Events.COMBAT_SKILL, (e) => {
       if (e.source === 'enemy') {
         this._pushLog(`[敌] ${e.attacker}【${e.skillName}】→ ${e.target} ${formatNum(e.damage)}`, 'danger');
@@ -977,7 +1029,26 @@ export class MobileUI {
     }
     if (Events.TOWER_FLOOR_CLEARED) {
       bus.on(Events.TOWER_FLOOR_CLEARED, (e) => {
-        this._pushLog(`🗼 试炼塔通关第 ${e.floor} 层${e.artifact ? ` · 获永久神器【${e.artifact.name}】` : ''}`, 'loot');
+        const msg = `🧭 迷宫第${e.floor}层【${e.nodeName || '守卫'}】胜利！获碎片+${e.shards || 0}${e.artifact ? ` · 永久神器【${e.artifact.name}】` : ''}`;
+        this._pushLog(msg, 'loot');
+        if (this.activeTab === 'battle') {
+          this._showToast('✨ 节点胜利！点顶部「返回迷宫」选圣遗物并推进下一格');
+        }
+      });
+    }
+    if (Events.TOWER_NODE_ENTERED) {
+      bus.on(Events.TOWER_NODE_ENTERED, (e) => {
+        if (e.summary) this._pushLog(e.summary, 'system');
+      });
+    }
+    if (Events.TOWER_WAGON_CHOSEN) {
+      bus.on(Events.TOWER_WAGON_CHOSEN, (e) => {
+        if (e.hero) this._pushLog(`🛒 灵魂马车招募临时佣兵【${e.hero.name}】Lv.${e.hero.level}`, 'system');
+      });
+    }
+    if (Events.CONSUMABLE_USED) {
+      bus.on(Events.CONSUMABLE_USED, (e) => {
+        this._pushLog(`🧪 使用【${e.cfg?.name || e.type}】`, 'heal');
       });
     }
     if (Events.GACHA_PULLED) {
@@ -1022,7 +1093,7 @@ export class MobileUI {
     // 顶部 HUD 轻量纯文本更新
     const inTower = Boolean(state.tower?.active);
     document.getElementById('m-hud-stage').textContent = inTower
-      ? `🗼 塔 ${towerInfo?.floor || 1}层`
+      ? `🧭 迷宫 ${towerInfo?.floor || 1}层`
       : `${stageConfig.code} · ${stageConfig.isMajor ? '★大关' : '小关'}`;
     document.getElementById('m-hud-dps').textContent = `DPS ${formatNum(partySummary.totalEffectiveDps, 1)}`;
     document.getElementById('m-hud-gold').textContent = formatNum(state.currencies.gold, 0);
@@ -1034,8 +1105,12 @@ export class MobileUI {
     // 底部导航锁定状态 & 红点提示
     const anyHeroAlert = state.roster.some((h) => this._heroHasAlert(h));
     document.getElementById('m-dot-heroes').classList.toggle('hidden', !anyHeroAlert);
-    const hasPendingRelics = (towerInfo?.pendingRelics?.length || 0) > 0;
-    document.getElementById('m-dot-tower').classList.toggle('hidden', !hasPendingRelics);
+    const towerNeedsAttention =
+      (towerInfo?.pendingRelics?.length || 0) > 0 ||
+      (towerInfo?.pendingWagon?.length || 0) > 0 ||
+      Boolean(towerInfo?.floorCleared) ||
+      (inTower && !towerInfo?.inBattle);
+    document.getElementById('m-dot-tower').classList.toggle('hidden', !towerNeedsAttention);
 
     document.querySelectorAll('#m-bottom-nav .bnav-btn[data-unlock-key]').forEach((btn) => {
       const unlocked = isUnlocked(state, btn.dataset.unlockKey);
@@ -1060,10 +1135,10 @@ export class MobileUI {
     const inTower = Boolean(state.tower?.active);
 
     document.getElementById('m-stage-title').textContent = inTower
-      ? `🗼 试炼塔 第 ${towerInfo.floor} 层 (虚拟 ${towerInfo.stageCode})`
+      ? `🧭 异界迷宫 第 ${towerInfo.floor} 层${towerInfo.activeNode ? ` · ${towerInfo.activeNode.icon}${towerInfo.activeNode.name}` : ' · 棋盘待命'}`
       : `${stageConfig.code} · ${stageConfig.zoneName}`;
     const waveTxt = inTower
-      ? `诅咒 ×${towerInfo.curses} (敌+${Math.round((towerInfo.curseMul - 1) * 100)}%) · 最高 ${towerInfo.best} 层`
+      ? `诅咒 ×${towerInfo.curses} (敌+${Math.round((towerInfo.curseMul - 1) * 100)}%) · 已清 ${towerInfo.nodesCleared} 格`
       : stageConfig.isMajor
         ? '★ 4v4精英大关 · 掉装备、原料箱与英雄碎片'
         : `波次 ${state.stage.stageWaves || 0}/${stageConfig.waves} · 钱×${stageConfig.rewardProfile.goldMul.toFixed(1)} 经×${stageConfig.rewardProfile.expMul.toFixed(1)}`;
@@ -1072,21 +1147,29 @@ export class MobileUI {
     document.getElementById('m-stage-next').disabled = inTower || state.stage.current >= state.stage.maxUnlocked;
     document.getElementById('m-btn-major').disabled = inTower;
 
-    // 试炼塔进行中浮条
+    // 异界迷宫进行中浮条
     const towerBannerEl = document.getElementById('m-battle-tower-banner');
-    const towerBannerSig = inTower ? `1:${towerInfo.floor}:${towerInfo.pendingRelics.length}:${towerInfo.curses}` : '0';
+    const towerBannerSig = inTower
+      ? `1:${towerInfo.floor}:${towerInfo.inBattle ? 1 : 0}:${towerInfo.pendingRelics.length}:${towerInfo.pendingWagon.length}:${towerInfo.floorCleared ? 1 : 0}`
+      : '0';
     this._renderIfChanged('mBattleTowerBanner', towerBannerSig, () => {
       towerBannerEl.classList.toggle('hidden', !inTower);
       if (inTower) {
-        const pendingBtn =
+        const ctaLabel =
           towerInfo.pendingRelics.length > 0
-            ? `<button class="mini-btn gold-btn" data-mtower-goto="1">✨ 选圣遗物</button>`
-            : '';
+            ? '✨ 选圣遗物'
+            : towerInfo.pendingWagon.length > 0
+              ? '🛒 选马车佣兵'
+              : towerInfo.floorCleared
+                ? '🚪 去下一层'
+                : !towerInfo.inBattle
+                  ? '🧭 返回迷宫选格'
+                  : '🧭 看棋盘';
         towerBannerEl.innerHTML = `
-          <span>🗼 爬塔中 · <strong>${towerInfo.floor} 层</strong> · 圣遗物 ${towerInfo.relics.length}</span>
+          <span>🧭 迷宫 <strong>${towerInfo.floor}层</strong> · 遗物 ${towerInfo.relics.length}</span>
           <div class="inline-gap">
-            ${pendingBtn}
-            <button class="mini-btn danger" data-mtower-exit="1">退塔</button>
+            <button class="mini-btn gold-btn" data-mtower-goto="1">${ctaLabel}</button>
+            <button class="mini-btn danger" data-mtower-exit="1">退迷宫</button>
           </div>`;
       }
     });
@@ -1117,10 +1200,11 @@ export class MobileUI {
     else if (state.stage.current < state.stage.maxUnlocked) rateBadge.textContent = '已通刷图 0.8×';
     else rateBadge.textContent = '前沿开荒 1.0×';
 
-    const autoOn = state.options?.autoBattle !== false;
+    const battleMode = turnState.battleMode || (state.options?.autoBattle !== false ? 'auto' : 'manual');
     const autoBtn = document.getElementById('m-btn-autobattle');
-    autoBtn.textContent = autoOn ? '🤖 托管:开' : '🎮 手动中';
-    autoBtn.classList.toggle('on', autoOn);
+    autoBtn.textContent = battleMode === 'auto' ? '🤖 全自动' : battleMode === 'semi' ? '⚡ 半自动' : '🎮 全手动';
+    autoBtn.classList.toggle('on', battleMode === 'auto');
+    autoBtn.classList.toggle('semi', battleMode === 'semi');
 
     document.getElementById('m-turn-round').textContent = isBossEncounter
       ? `第 ${turnState.round}/${turnState.bossMaxRounds} 回合`
@@ -1147,7 +1231,9 @@ export class MobileUI {
     // 敌方 2×2 卡片
     const enemyGrid = document.getElementById('m-enemy-grid');
     if (enemies.length === 0) {
-      enemyGrid.innerHTML = '<div class="empty-hint" style="grid-column:1/-1">搜寻下一支敌方小队...</div>';
+      enemyGrid.innerHTML = inTower && !towerInfo.inBattle
+        ? '<div class="empty-hint" style="grid-column:1/-1">🧭 本格已结束！请点击上方「返回迷宫」选择圣遗物并踏入下一个棋盘格子</div>'
+        : '<div class="empty-hint" style="grid-column:1/-1">搜寻下一支敌方小队...</div>';
     } else {
       enemyGrid.innerHTML = [...enemies]
         .sort((a, b) => a.slotIndex - b.slotIndex)
@@ -1205,7 +1291,7 @@ export class MobileUI {
         .join('');
     });
 
-    for (const { hero, stats, activeSkills, cooldowns, shield, tauntTimer } of deployed) {
+    for (const { hero, stats, activeSkills, cooldowns, shield, tauntTimer, defendTimer, focusStacks } of deployed) {
       if (!stats) continue;
       const card = document.querySelector(`[data-mbcard="${hero.id}"]`);
       if (!card) continue;
@@ -1224,8 +1310,11 @@ export class MobileUI {
           const cd = cooldowns[sk.id] || 0;
           return `<span class="cd-pip mono ${cd <= 0 ? 'ready' : ''}">${sk.name.slice(0, 2)}${cd <= 0 ? '✓' : cd}</span>`;
         });
+        if (hero.isMercenary) pips.push('<span class="cd-pip taunt">佣</span>');
         if (tauntTimer > 0) pips.push(`<span class="cd-pip taunt">嘲${tauntTimer}</span>`);
-        if (shield > 0) pips.push(`<span class="cd-pip shield">盾</span>`);
+        if (defendTimer > 0) pips.push(`<span class="cd-pip defend">防${defendTimer}</span>`);
+        if (focusStacks > 0) pips.push('<span class="cd-pip focus">⚡蓄</span>');
+        if (shield > 0) pips.push('<span class="cd-pip shield">盾</span>');
         cdBox.innerHTML = pips.join('');
       }
     }
@@ -1242,15 +1331,18 @@ export class MobileUI {
       }).join('');
     });
 
-    // 回合指令坞（严格签名防抖，手动点技能不吞事件）
+    // 回合指令坞（严格签名防抖，支持 技能 / 普攻 / 防御 / 蓄力 / 使用道具 + 三档控制）
     const activeHeroSlot =
       turnState.activeTurnActor?.side === 'hero'
         ? activeSlots.find((s) => s.hero && s.hero.id === turnState.activeTurnActor.id)
         : null;
     const dockSig = [
-      autoOn ? 'auto' : 'manual',
+      battleMode,
       turnState.awaitingPlayerAction ? 'wait' : 'run',
-      activeHeroSlot ? `${activeHeroSlot.hero.id}:${Math.round((activeHeroSlot.stats?.cdr || 0) * 100)}` : 'none',
+      consSig,
+      activeHeroSlot
+        ? `${activeHeroSlot.hero.id}:${Math.round((activeHeroSlot.stats?.cdr || 0) * 100)}:${activeHeroSlot.focusStacks || 0}`
+        : 'none',
       activeHeroSlot
         ? activeHeroSlot.activeSkills.map((sk) => `${sk.id}:${activeHeroSlot.cooldowns[sk.id] || 0}`).join(',')
         : '',
@@ -1259,19 +1351,23 @@ export class MobileUI {
 
     this._renderIfChanged('mCommandDock', dockSig, () => {
       const dock = document.getElementById('m-command-dock');
-      dock.classList.toggle('awaiting', !autoOn && turnState.awaitingPlayerAction && Boolean(activeHeroSlot));
+      dock.classList.toggle('awaiting', battleMode !== 'auto' && turnState.awaitingPlayerAction && Boolean(activeHeroSlot));
 
-      if (autoOn) {
-        dock.innerHTML = `<div class="hint-txt">🤖 自动托管运行中：AI 自动按「急救 › 嘲讽/护盾 › 破甲/禁疗/DoT › 斩杀/群攻」最优顺序出招</div>`;
+      if (battleMode === 'auto') {
+        dock.innerHTML = `<div class="hint-txt">🤖 全自动托管中：技能就绪自动最优释放，技能真空期自动普攻或低血防御（点上方切换「⚡半自动 / 🎮全手动」）</div>`;
         return;
       }
       if (!turnState.awaitingPlayerAction || !activeHeroSlot) {
-        dock.innerHTML = `<div class="hint-txt">⏳ 敌方回合行动中...</div>`;
+        dock.innerHTML =
+          battleMode === 'semi'
+            ? `<div class="hint-txt">⚡ 半自动推进中：敌方行动或技能真空期自动普攻/防御，英雄技能就绪时将自动暂停由你释放</div>`
+            : `<div class="hint-txt">⏳ 敌方回合行动中...</div>`;
         return;
       }
 
-      const { hero, stats, activeSkills, cooldowns } = activeHeroSlot;
+      const { hero, stats, activeSkills, cooldowns, focusStacks } = activeHeroSlot;
       const cdr = stats?.cdr || 0;
+      const allOnCd = activeSkills.every((sk) => (cooldowns[sk.id] || 0) > 0);
       const skillBtns = activeSkills
         .map((sk) => {
           const cd = cooldowns[sk.id] || 0;
@@ -1283,18 +1379,35 @@ export class MobileUI {
         })
         .join('');
 
+      const itemBtns = CONSUMABLE_LIST.map((c) => {
+        const qty = state.consumables?.[c.id] || 0;
+        return `<button class="consumable-btn ${qty > 0 ? 'has-stock' : ''}" data-mturn-skill="__item__:${c.id}" ${qty > 0 ? '' : 'disabled'}>
+          <span>${c.icon}${c.name.slice(0, 2)}</span>
+          <span class="mono">×${qty}</span>
+        </button>`;
+      }).join('');
+
       dock.innerHTML = `
         <div class="turn-strip-top">
-          <strong style="color:#fde68a">⚡ 轮到【${this._escape(hero.name)}】出招</strong>
+          <strong style="color:#fde68a">⚡ 轮到【${this._escape(hero.name)}】${focusStacks > 0 ? '🔥已蓄力' : ''}${allOnCd ? ' (技能冷却·请选战术行动)' : ''}</strong>
           <button class="mini-btn" data-mturn-skill="__auto__">🤖 本回合托管</button>
         </div>
-        <div class="dock-skills-grid">
-          ${skillBtns}
-          <button class="dock-skill-btn basic" data-mturn-skill="__basic__">
-            <span class="dsk-name">⚔️ 普通攻击</span>
-            <span class="dsk-meta">无冷却 · 稳定输出</span>
+        <div class="dock-skills-grid">${skillBtns}</div>
+        <div class="dock-tactics-grid">
+          <button class="dock-act-btn attack" data-mturn-skill="__basic__">
+            <strong>⚔️ 攻击</strong>
+            <small>稳定伤害</small>
           </button>
-        </div>`;
+          <button class="dock-act-btn defend" data-mturn-skill="__defend__">
+            <strong>🛡️ 防御</strong>
+            <small>盾+减伤·CD-1</small>
+          </button>
+          <button class="dock-act-btn focus" data-mturn-skill="__focus__">
+            <strong>⚡ 蓄力</strong>
+            <small>+45%伤·CD-1</small>
+          </button>
+        </div>
+        <div class="dock-items-row">${itemBtns}</div>`;
     });
 
     // 折叠卡 1：章节进度 (3+1)
@@ -2401,36 +2514,81 @@ export class MobileUI {
     });
   }
 
-  // ==================== 6. 试炼塔页（v7.2 爬塔 / 圣遗物三选一 / 永久神器） ====================
+  // ==================== 6. 异界迷宫页（v7.8 剑与远征式走格棋盘 / 圣遗物 / 温泉复活马车） ====================
   _renderTowerTab(snap) {
-    const { state, towerInfo } = snap;
+    const { state, towerInfo, activeSlots } = snap;
     this._renderUnlockBanner('m-tower-lock-banner', state, 'tower');
     if (!towerInfo) return;
 
     const unlocked = isUnlocked(state, 'tower');
-    const active = Boolean(state.tower?.active);
-    const heroSig = `${unlocked ? 1 : 0}|${active ? 1 : 0}|${towerInfo.floor}|${towerInfo.best}|${towerInfo.curses}|${towerInfo.stageCode}`;
+    const active = Boolean(towerInfo.active);
+    const heroSig = [
+      unlocked ? 1 : 0,
+      active ? 1 : 0,
+      towerInfo.floor,
+      towerInfo.best,
+      towerInfo.curses,
+      towerInfo.nodesCleared,
+      towerInfo.inBattle ? 1 : 0,
+      towerInfo.floorCleared ? 1 : 0,
+      towerInfo.pendingRelics.length,
+      towerInfo.mercenaryCount,
+    ].join('|');
+
     this._renderIfChanged('mTowerHero', heroSig, () => {
+      let actionBtns = '';
+      if (!active) {
+        actionBtns = `<button class="mini-btn gold-btn" style="flex:1" data-mtower-enter="1" ${unlocked ? '' : 'disabled'}>${unlocked ? '🧭 进入异界迷宫' : '🔒 推关至第 6 章 (6-1) 解锁'}</button>`;
+      } else {
+        const parts = [];
+        if (towerInfo.inBattle) {
+          parts.push(`<button class="mini-btn accent" style="flex:1" data-mtower-battle="1">⚔️ 回到战斗</button>`);
+        } else if (towerInfo.floorCleared) {
+          parts.push(
+            `<button class="mini-btn gold-btn" style="flex:1" data-mtower-advance="1" ${towerInfo.pendingRelics.length ? 'disabled' : ''}>🚪 进入第 ${towerInfo.floor + 1} 层</button>`
+          );
+        }
+        parts.push(`<button class="mini-btn danger" data-mtower-exit="1">退出迷宫</button>`);
+        actionBtns = parts.join('');
+      }
+
       document.getElementById('m-tower-hero-card').innerHTML = `
         <div class="turn-strip-top">
           <div>
-            <strong style="font-size:15px">🗼 试炼塔</strong>
-            <div class="hint-txt">每层掉落英雄碎片 · 每 3 层三选一圣遗物 · 每 10 层解锁永久神器</div>
+            <strong style="font-size:15px">🧭 异界迷宫</strong>
+            <div class="hint-txt">走格分支探索 · 三选一遗物 · 温泉回血 / 圣坛复活 / 马车补佣兵</div>
           </div>
           <span class="m-acc-meta mono">最高 ${towerInfo.best} 层</span>
         </div>
         <div class="kpi-strip-3 mono">
           <div class="kpi-card"><small>当前层数</small><strong>${active ? `第 ${towerInfo.floor} 层` : '待进入'}</strong></div>
-          <div class="kpi-card"><small>对应强度</small><strong>${towerInfo.stageCode}</strong></div>
-          <div class="kpi-card"><small>诅咒层数</small><strong style="color:#fca5a5">×${towerInfo.curses} (+${Math.round((towerInfo.curseMul - 1) * 100)}%)</strong></div>
+          <div class="kpi-card"><small>已清格 / 佣兵</small><strong>${towerInfo.nodesCleared}格 / ${towerInfo.mercenaryCount}佣</strong></div>
+          <div class="kpi-card"><small>迷宫诅咒</small><strong style="color:#fca5a5">×${towerInfo.curses} (+${Math.round((towerInfo.curseMul - 1) * 100)}%)</strong></div>
         </div>
-        <div class="inline-gap" style="justify-content:stretch">
-          ${
-            active
-              ? `<button class="mini-btn danger" style="flex:1" data-mtower-exit="1">🚪 退出试炼塔 (返回主线)</button>`
-              : `<button class="mini-btn gold-btn" style="flex:1" data-mtower-enter="1" ${unlocked ? '' : 'disabled'}>${unlocked ? '🗼 进入试炼塔挑战' : '🔒 推关至第 6 章 (6-1) 解锁'}</button>`
-          }
-        </div>`;
+        <div class="inline-gap" style="justify-content:stretch">${actionBtns}</div>`;
+    });
+
+    // 迷宫小队实时战损状态条（血量跨格继承，方便决定走温泉/复活/马车）
+    const partyStripEl = document.getElementById('m-tower-party-strip');
+    const deployed = activeSlots.filter((s) => s.hero);
+    const partySig = active
+      ? deployed.map((s) => `${s.hero.id}:${s.hero.alive ? 1 : 0}:${Math.round(s.hero.hp)}/${Math.round(s.stats?.maxHp || 1)}`).join('|')
+      : 'off';
+    this._renderIfChanged('mTowerParty', partySig, () => {
+      partyStripEl.classList.toggle('hidden', !active);
+      if (!active) return;
+      partyStripEl.innerHTML = deployed
+        .map(({ hero, stats }) => {
+          const pct = hero.alive ? Math.min(100, Math.round((hero.hp / Math.max(1, stats?.maxHp || 1)) * 100)) : 0;
+          return `<div class="lab-hero-chip ${hero.alive ? '' : 'dead'} ${hero.isMercenary ? 'merc' : ''}">
+            <div class="turn-strip-top" style="font-size:10px">
+              <strong>${hero.isMercenary ? '佣·' : ''}${this._escape(hero.name.slice(0, 5))}</strong>
+              <span class="mono">${hero.alive ? `${pct}%` : '💀'}</span>
+            </div>
+            <div class="hp-track"><div class="hp-fill ally" style="width:${pct}%"></div></div>
+          </div>`;
+        })
+        .join('');
     });
 
     // 圣遗物三选一
@@ -2442,7 +2600,7 @@ export class MobileUI {
       if (pending.length === 0) return;
       box.innerHTML = `
         <div class="turn-strip-top">
-          <strong style="color:#fde68a">✨ 圣遗物三选一（本局爬塔生效）</strong>
+          <strong style="color:#fde68a">✨ 圣遗物三选一（本局迷宫持续叠加）</strong>
           <span class="m-acc-meta">点击选择</span>
         </div>
         <div class="relic-pick-grid">${pending
@@ -2461,12 +2619,112 @@ export class MobileUI {
           .join('')}</div>`;
     });
 
+    // 灵魂马车三选一临时佣兵
+    const wagon = towerInfo.pendingWagon || [];
+    const wagonSig = wagon.map((w) => `${w.name}:${w.classId}:${w.level}`).join('|');
+    this._renderIfChanged('mTowerWagon', wagonSig, () => {
+      const box = document.getElementById('m-tower-wagon');
+      box.classList.toggle('hidden', wagon.length === 0);
+      if (wagon.length === 0) return;
+      box.innerHTML = `
+        <div class="turn-strip-top">
+          <strong style="color:#7dd3fc">🛒 灵魂马车 · 三选一临时佣兵</strong>
+          <button class="mini-btn" data-mwagon-pick="-1">跳过</button>
+        </div>
+        <div class="hint-txt">佣兵自带满级自由加点与专精技能，自动补位上阵（离迷宫自动遣返）</div>
+        <div class="stack-xs">${wagon
+          .map(
+            (w, idx) => `<button class="wagon-pick-btn" data-mwagon-pick="${idx}">
+              ${renderHeroPortraitSvg(w.classId, null, true)}
+              <div style="flex:1;min-width:0">
+                <div style="font-weight:700;color:#e0f2fe">${this._escape(w.name)} <span class="m-acc-meta mono">Lv.${w.level}</span></div>
+                <div class="m-row-desc">${w.className} (${w.roleLabel}) · ${w.specFocus}</div>
+              </div>
+              <span class="mini-btn accent">招募</span>
+            </button>`
+          )
+          .join('')}</div>`;
+    });
+
+    // 六层菱形六角棋盘（自下而上推进：Row 5 Boss 在顶，Row 0 起点在底）
+    const boardEl = document.getElementById('m-tower-board-card');
+    const reachSet = new Set(towerInfo.reachableIds || []);
+    const boardSig = active && towerInfo.board
+      ? [
+          towerInfo.floor,
+          towerInfo.currentRow,
+          towerInfo.currentCol,
+          towerInfo.activeNodeId || '',
+          towerInfo.reachableIds.join(','),
+          towerInfo.board.flat().map((n) => `${n.id}:${n.visited ? 1 : 0}:${n.cleared ? 1 : 0}`).join('|'),
+        ].join('#')
+      : 'off';
+
+    this._renderIfChanged('mTowerBoard', boardSig, () => {
+      boardEl.classList.toggle('hidden', !active || !towerInfo.board);
+      if (!active || !towerInfo.board) return;
+
+      const rowsTopDown = [...towerInfo.board].reverse();
+      const rowsHtml = rowsTopDown
+        .map((rowNodes) => {
+          const rowIdx = rowNodes[0]?.row ?? 0;
+          const cells = rowNodes
+            .map((n) => {
+              const isReach = reachSet.has(n.id);
+              const isCur = n.row === towerInfo.currentRow && n.col === towerInfo.currentCol;
+              const isPastMissed = n.row <= towerInfo.currentRow && !n.visited;
+              const badge = isCur ? '🚩' : n.cleared ? '✓' : isReach ? '▶' : '';
+              const subTxt = n.cleared
+                ? '已通关'
+                : isReach
+                  ? '点击前往'
+                  : n.type === 'fountain'
+                    ? '回血50%'
+                    : n.type === 'revive'
+                      ? '复活/药水'
+                      : n.type === 'wagon'
+                        ? '三选佣兵'
+                        : `Lv.${n.stage}`;
+              return `<button class="lab-node-btn type-${n.type} ${isReach ? 'reachable' : ''} ${isCur ? 'current' : ''} ${n.cleared ? 'cleared' : ''} ${isPastMissed ? 'dimmed' : ''}" data-mlab-node="${n.id}" ${isReach ? '' : 'disabled'}>
+                ${badge ? `<span class="lab-node-badge">${badge}</span>` : ''}
+                <span class="lab-node-ico">${n.icon}</span>
+                <span class="lab-node-name">${n.name}</span>
+                <span class="lab-node-sub mono">${subTxt}</span>
+              </button>`;
+            })
+            .join('');
+          return `<div class="lab-board-row" data-lab-row="${rowIdx}">${cells}</div>`;
+        })
+        .join('');
+
+      const statusTip =
+        pending.length > 0
+          ? '✨ 请先在上方完成圣遗物三选一'
+          : wagon.length > 0
+            ? '🛒 请先在上方选择马车临时佣兵'
+            : towerInfo.inBattle
+              ? '⚔️ 当前正在战斗中，可点击上方「回到战斗」'
+              : towerInfo.floorCleared
+                ? `👑 第 ${towerInfo.floor} 层首领已击败！可进入下一层`
+                : towerInfo.currentRow < 0
+                  ? '👇 从底部起点选择一个高亮格子开始探索迷宫'
+                  : '👆 点击上方高亮相连的格子继续向首领推进';
+
+      boardEl.innerHTML = `
+        <div class="turn-strip-top">
+          <strong>🗺️ 第 ${towerInfo.floor} 层棋盘 (自下而上推进)</strong>
+          <span class="m-acc-meta mono">行 ${Math.max(0, towerInfo.currentRow + 1)}/6</span>
+        </div>
+        <div class="hint-txt">${statusTip}</div>
+        <div class="lab-board-wrap">${rowsHtml}</div>`;
+    });
+
     // 本局已选圣遗物
     document.getElementById('m-acc-relics-meta').textContent = `${towerInfo.relics.length} 件`;
     this._renderIfChanged('mTowerRelics', towerInfo.relics.join(','), () => {
       document.getElementById('m-tower-relics-list').innerHTML =
         towerInfo.relics.length === 0
-          ? '<div class="empty-hint">暂无本局圣遗物（每通关 3 层获得一次三选一）</div>'
+          ? '<div class="empty-hint">暂无本局圣遗物（每次击败迷宫守卫即可三选一）</div>'
           : towerInfo.relics
               .map((rid) => {
                 const r = RELICS[rid];

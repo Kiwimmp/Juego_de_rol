@@ -14,7 +14,7 @@ export const UNLOCKS = {
   forge: { id: 'forge', name: '锻造工坊', stage: 13, icon: '⚒️', desc: '强化、打造、融合装备' },
   shop: { id: 'shop', name: '行商', stage: 13, icon: '🏪', desc: '出售原料、购买消耗品' },
   sockets: { id: 'sockets', name: '宝石镶嵌', stage: 17, icon: '💎', desc: '为装备钻孔并镶嵌宝石' },
-  tower: { id: 'tower', name: '试炼塔', stage: 21, icon: '🗼', desc: '主动爬塔，途中三选一圣遗物' },
+  tower: { id: 'tower', name: '异界迷宫', stage: 21, icon: '🧭', desc: '棋盘走格推进、三选一圣遗物、温泉/复活/马车补人' },
   fusion: { id: 'fusion', name: '装备融合', stage: 25, icon: '🔗', desc: '两件装备融合，自选保留词条' },
 };
 

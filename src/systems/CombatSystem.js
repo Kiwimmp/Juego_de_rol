@@ -59,13 +59,20 @@ export class CombatSystem {
     this.selectedTargetEnemyUid = null;
     this.lastActionSummary = '';
 
-    /** 试炼塔：非空时所有刷怪/结算走塔逻辑，stage 为虚拟层数关卡号 */
+    /** 试炼塔 / 异界迷宫：非空时所有刷怪/结算走迷宫逻辑 */
     this.towerStage = null;
     this.tower = null;
+    this.towerWaitingMap = false;
+    this.towerEnemyMul = 1.0;
+    this.consumables = null;
 
     this.heroRuntime = {};
     this.heroMeters = {};
     this._enemyUid = 0;
+  }
+
+  setConsumables(consumables) {
+    this.consumables = consumables;
   }
 
   _ensureRuntime(heroId) {
@@ -76,6 +83,8 @@ export class CombatSystem {
         shield: 0,
         shieldTimer: 0,
         tauntTimer: 0,
+        defendTimer: 0,
+        focusStacks: 0,
       };
     }
     if (!this.heroMeters[heroId]) {
@@ -183,9 +192,9 @@ export class CombatSystem {
       stageCfg.eliteAffix
     );
 
-    // 试炼塔：诅咒层数提升敌方生命与攻击
+    // 试炼塔 / 异界迷宫：诅咒层数与节点难度倍率提升敌方生命与攻击
     if (towerActive) {
-      const curseMul = 1 + TOWER_CURSE_PER_STACK * (state.tower?.curses || 0);
+      const curseMul = (1 + TOWER_CURSE_PER_STACK * (state.tower?.curses || 0)) * (this.towerEnemyMul || 1);
       for (const u of units) {
         u.maxHp = Math.round(u.maxHp * curseMul);
         u.hp = u.maxHp;
@@ -243,9 +252,25 @@ export class CombatSystem {
   }
 
   /**
+   * 判定当前我方英雄回合是否需要暂停等待玩家手动输入：
+   * - 全自动 (autoBattle = true)：不暂停；
+   * - 半自动 (autoBattle = false, semiAuto = true)：仅当该英雄有就绪主动技能时暂停，技能真空期自动普攻/防御；
+   * - 全手动 (autoBattle = false, semiAuto = false)：每回合均暂停，可选技能/普攻/防御/蓄力/道具。
+   */
+  _shouldPauseForPlayer(state, heroId) {
+    if (state.options?.autoBattle !== false) return false;
+    if (!state.options?.semiAuto) return true;
+    const hero = this.party.getHeroById(state, heroId);
+    if (!hero || !hero.alive) return false;
+    const rt = this._ensureRuntime(heroId);
+    const equipped = this.statSystem.getUnlockedActiveSkills(hero);
+    return equipped.some((sk) => (rt.skillCooldowns[sk.id] || 0) <= 0);
+  }
+
+  /**
    * 推进回合制战斗时钟：
-   * - 自动托管 (autoBattle = true) 或敌方回合：每隔 TURN_STEP_SECONDS 执行一个完整行动回合；
-   * - 手动模式 (autoBattle = false) 且轮到我方英雄：暂停并设置 awaitingPlayerAction = true 等待操作。
+   * - 全自动 / 敌方回合 / 半自动技能真空期：按 TURN_STEP_SECONDS 推进单步行动；
+   * - 手动或半自动技能就绪时：暂停并设置 awaitingPlayerAction = true 等待操作。
    */
   update(state, dt) {
     const activeMembers = this.party.getActiveMembers(state);
@@ -255,11 +280,19 @@ export class CombatSystem {
       state.stage.bossRetryCooldown = Math.max(0, state.stage.bossRetryCooldown - dt);
     }
 
+    // 异界迷宫棋盘阶段（尚未点选战斗格子或等待选遗物/马车）：暂停刷怪
+    if (this.towerStage && this.towerWaitingMap) {
+      this.awaitingPlayerAction = false;
+      this.activeTurnActor = null;
+      return;
+    }
+
     const aliveEnemies = this.enemies.filter((e) => e.alive);
     if (aliveEnemies.length === 0) {
       this.awaitingPlayerAction = false;
       this.activeTurnActor = null;
       this._activeActorTurnStarted = false;
+      if (this.towerStage) return;
       this.respawnTimer -= dt;
       if (this.respawnTimer <= 0) {
         const shouldElite = state.stage.bossPending || getStageConfig(state.stage.current).isMajor;
@@ -284,24 +317,26 @@ export class CombatSystem {
       }
     }
 
-    const autoBattle = state.options?.autoBattle !== false;
-
-    // 手动模式下轮到我方英雄：初始化该英雄回合开始状态后暂停等待玩家点击操作
-    if (this.activeTurnActor.side === 'hero' && !autoBattle) {
+    // 我方英雄回合：先结算回合开始（冷却 -1），再判断是否需暂停等待玩家指令
+    if (this.activeTurnActor.side === 'hero' && state.options?.autoBattle === false) {
       if (!this._activeActorTurnStarted) {
         this._beginHeroTurn(state, this.activeTurnActor.id);
         this._activeActorTurnStarted = true;
-        this.awaitingPlayerAction = true;
-        this.bus.emit(Events.COMBAT_AWAITING_INPUT, {
-          heroId: this.activeTurnActor.id,
-          heroName: this.activeTurnActor.name,
-          round: this.round,
-        });
       }
-      return;
+      if (this._shouldPauseForPlayer(state, this.activeTurnActor.id)) {
+        if (!this.awaitingPlayerAction) {
+          this.awaitingPlayerAction = true;
+          this.bus.emit(Events.COMBAT_AWAITING_INPUT, {
+            heroId: this.activeTurnActor.id,
+            heroName: this.activeTurnActor.name,
+            round: this.round,
+          });
+        }
+        return;
+      }
     }
 
-    // 切回自动托管时立即解除手动等待
+    // 切回自动托管（或半自动技能真空期）立即解除手动等待
     this.awaitingPlayerAction = false;
 
     // 按回合展示节奏推进单步行动（支持 1x~10x 倍速与 Node 高速仿真）
@@ -322,18 +357,22 @@ export class CombatSystem {
         return;
       }
 
-      // 若手动模式恰好推进到我方英雄（例如敌方刚打完），立刻停下等玩家指令
+      // 若推进到我方英雄且当前模式需手操，立刻停下等玩家指令
       if (this.activeTurnActor.side === 'hero' && state.options?.autoBattle === false) {
-        this._beginHeroTurn(state, this.activeTurnActor.id);
-        this._activeActorTurnStarted = true;
-        this.awaitingPlayerAction = true;
-        this.turnStepTimer = 0;
-        this.bus.emit(Events.COMBAT_AWAITING_INPUT, {
-          heroId: this.activeTurnActor.id,
-          heroName: this.activeTurnActor.name,
-          round: this.round,
-        });
-        return;
+        if (!this._activeActorTurnStarted) {
+          this._beginHeroTurn(state, this.activeTurnActor.id);
+          this._activeActorTurnStarted = true;
+        }
+        if (this._shouldPauseForPlayer(state, this.activeTurnActor.id)) {
+          this.awaitingPlayerAction = true;
+          this.turnStepTimer = 0;
+          this.bus.emit(Events.COMBAT_AWAITING_INPUT, {
+            heroId: this.activeTurnActor.id,
+            heroName: this.activeTurnActor.name,
+            round: this.round,
+          });
+          return;
+        }
       }
 
       const ended = this._executeCurrentActorTurnAuto(state, activeMembers);
@@ -345,9 +384,11 @@ export class CombatSystem {
         if (this.activeTurnActor?.side === 'hero' && state.options?.autoBattle === false) {
           this._beginHeroTurn(state, this.activeTurnActor.id);
           this._activeActorTurnStarted = true;
-          this.awaitingPlayerAction = true;
-          this.turnStepTimer = 0;
-          return;
+          if (this._shouldPauseForPlayer(state, this.activeTurnActor.id)) {
+            this.awaitingPlayerAction = true;
+            this.turnStepTimer = 0;
+            return;
+          }
         }
       } else {
         return;
@@ -358,10 +399,16 @@ export class CombatSystem {
   /**
    * 玩家手动执行当前回合英雄的行动
    * @param {object} state
-   * @param {string|null} skillId null/'__basic__' 表示普攻；'__auto__' 表示本回合交由 AI 推荐执行；否则为已装备主动技能 ID
+   * @param {string|null} actionId
+   *   - null / '__basic__': ⚔️ 普通攻击
+   *   - '__defend__': 🛡️ 防御格挡（+20%护盾、-40%承伤、冷却额外 -1）
+   *   - '__focus__': ⚡ 蓄力聚能（下次攻击/技能 +45%伤害 & +20%暴击、回血8%、冷却额外 -1）
+   *   - '__item__:<type>': 🧪 使用局外消耗品 (potion / bomb / trap)
+   *   - '__auto__': 🤖 本回合交给 AI 托管
+   *   - 其他：已装备的主动技能 ID
    * @param {string|null} [targetEnemyUid] 可选单体目标敌方 uid
    */
-  performPlayerAction(state, skillId = null, targetEnemyUid = null) {
+  performPlayerAction(state, actionId = null, targetEnemyUid = null) {
     const activeMembers = this.party.getActiveMembers(state);
     if (!this.activeTurnActor || this.activeTurnActor.side !== 'hero') {
       return { ok: false, reason: '当前不是我方行动回合' };
@@ -379,24 +426,53 @@ export class CombatSystem {
     }
 
     const lockedUid = targetEnemyUid || this.selectedTargetEnemyUid;
+    let actionType = 'basic';
     let chosenSkill = null;
+    let itemType = null;
     let reason = '手动操作';
 
-    if (skillId === '__auto__') {
+    if (actionId === '__auto__') {
       const plan = this.selectAutoAction(state, member, stats, activeMembers);
-      chosenSkill = plan.skill;
+      actionType = plan.type || (plan.skill ? 'skill' : 'basic');
+      chosenSkill = plan.skill || null;
       reason = `单回合托管 · ${plan.reason}`;
-    } else if (skillId && skillId !== '__basic__') {
+    } else if (actionId === '__defend__') {
+      actionType = 'defend';
+      reason = '手动防御';
+    } else if (actionId === '__focus__') {
+      actionType = 'focus';
+      reason = '手动蓄力';
+    } else if (typeof actionId === 'string' && actionId.startsWith('__item__:')) {
+      itemType = actionId.slice('__item__:'.length);
+      if (!this.consumables) return { ok: false, reason: '道具系统未就绪' };
+      const check = this.consumables.canUse(state, itemType);
+      if (!check.ok) return check;
+      actionType = 'item';
+      reason = `使用道具·${check.cfg.name}`;
+    } else if (actionId && actionId !== '__basic__') {
       const equipped = this.statSystem.getUnlockedActiveSkills(member.hero);
-      const sk = equipped.find((s) => s.id === skillId);
+      const sk = equipped.find((s) => s.id === actionId);
       if (!sk) return { ok: false, reason: '该技能未装备' };
       if ((rt.skillCooldowns[sk.id] || 0) > 0) {
         return { ok: false, reason: `技能冷却中（剩余 ${rt.skillCooldowns[sk.id]} 回合）` };
       }
+      actionType = 'skill';
       chosenSkill = sk;
+    } else {
+      actionType = 'basic';
+      reason = '手动普攻';
     }
 
-    const summary = this._executeHeroAction(state, member, stats, activeMembers, chosenSkill, lockedUid, reason, false);
+    const summary = this._executeHeroAction(
+      state,
+      member,
+      stats,
+      activeMembers,
+      { type: actionType, skill: chosenSkill, itemType },
+      lockedUid,
+      reason,
+      false
+    );
     this._finishActorTurn(rt);
     this.awaitingPlayerAction = false;
     this.turnStepTimer = 0;
@@ -406,7 +482,9 @@ export class CombatSystem {
       if (this.activeTurnActor?.side === 'hero' && state.options?.autoBattle === false) {
         this._beginHeroTurn(state, this.activeTurnActor.id);
         this._activeActorTurnStarted = true;
-        this.awaitingPlayerAction = true;
+        if (this._shouldPauseForPlayer(state, this.activeTurnActor.id)) {
+          this.awaitingPlayerAction = true;
+        }
       }
     }
 
@@ -505,7 +583,13 @@ export class CombatSystem {
     const readySkills = equippedSkills.filter((sk) => (rt.skillCooldowns[sk.id] || 0) <= 0);
 
     if (readySkills.length === 0) {
-      return { type: 'basic', skill: null, targetEnemy: null, reason: '技能冷却中·普攻' };
+      const cls = CLASSES[member.hero.classId] || CLASSES.novice;
+      const selfHpRatio = heroStats.maxHp > 0 ? member.hero.hp / heroStats.maxHp : 1;
+      const defendThreshold = cls.role === 'tank' ? 0.52 : 0.36;
+      if (selfHpRatio < defendThreshold && (rt.shield || 0) <= 0 && (rt.defendTimer || 0) <= 0) {
+        return { type: 'defend', skill: null, targetEnemy: null, reason: '低血防御保命·减CD' };
+      }
+      return { type: 'basic', skill: null, targetEnemy: null, reason: '技能冷却·普攻' };
     }
 
     // 汇总我方血线与护盾状况
@@ -758,6 +842,7 @@ export class CombatSystem {
       }
     }
     if (rt.tauntTimer > 0) rt.tauntTimer = Math.max(0, rt.tauntTimer - 1);
+    if (rt.defendTimer > 0) rt.defendTimer = Math.max(0, rt.defendTimer - 1);
 
     if (hero.hp < stats.maxHp && stats.hpRegen > 0) {
       hero.hp = Math.min(stats.maxHp, hero.hp + stats.hpRegen * 1.4);
@@ -805,7 +890,7 @@ export class CombatSystem {
         member,
         stats,
         activeMembers,
-        plan.skill,
+        { type: plan.type || (plan.skill ? 'skill' : 'basic'), skill: plan.skill || null },
         plan.targetEnemy?.uid || null,
         plan.reason,
         true
@@ -896,27 +981,89 @@ export class CombatSystem {
     return this._checkPartyWipe(state, activeMembers, enemy.name);
   }
 
-  _executeHeroAction(state, member, heroStats, activeMembers, skill, preferredTargetUid, reason, isAuto) {
+  _executeHeroAction(state, member, heroStats, activeMembers, actionOrSkill, preferredTargetUid, reason, isAuto) {
     const rt = this._ensureRuntime(member.hero.id);
-    const prefix = isAuto ? '【自动托管】' : '【手动】';
-    let summary = '';
+    const prefix = isAuto ? '【自动】' : '【手动】';
+    const action =
+      actionOrSkill && typeof actionOrSkill === 'object' && 'type' in actionOrSkill
+        ? actionOrSkill
+        : { type: actionOrSkill ? 'skill' : 'basic', skill: actionOrSkill || null };
 
-    if (skill) {
+    let summary = '';
+    const reduceAllCooldowns = (turns = 1) => {
+      for (const sid of Object.keys(rt.skillCooldowns)) {
+        if (rt.skillCooldowns[sid] > 0) {
+          rt.skillCooldowns[sid] = Math.max(0, rt.skillCooldowns[sid] - turns);
+        }
+      }
+    };
+
+    if (action.type === 'defend') {
+      const shieldAmt = Math.max(1, Math.round((heroStats.maxHp || 100) * 0.2));
+      rt.shield = Math.min(heroStats.maxHp || shieldAmt, (rt.shield || 0) + shieldAmt);
+      rt.shieldTimer = Math.max(rt.shieldTimer || 0, 2);
+      rt.defendTimer = 2;
+      reduceAllCooldowns(1);
+      this.bus.emit(Events.COMBAT_HEAL, {
+        side: 'hero',
+        casterName: member.hero.name,
+        targetName: member.hero.name,
+        skillName: '防御格挡',
+        amount: shieldAmt,
+        actualHeal: shieldAmt,
+        isCrit: false,
+        isShield: true,
+      });
+      summary = `[第${this.round}回合] ${prefix}${member.hero.name} 🛡️防御格挡 (护盾+${shieldAmt} · 减伤40% · 技能CD-1)`;
+    } else if (action.type === 'focus') {
+      rt.focusStacks = 1;
+      reduceAllCooldowns(1);
+      const healAmt = Math.max(1, Math.round((heroStats.maxHp || 100) * 0.08));
+      const before = member.hero.hp;
+      member.hero.hp = Math.min(heroStats.maxHp, member.hero.hp + healAmt);
+      const actualHeal = Math.max(0, Math.round(member.hero.hp - before));
+      if (actualHeal > 0) {
+        this.heroMeters[member.hero.id].healing += actualHeal;
+        this.bus.emit(Events.COMBAT_HEAL, {
+          side: 'hero',
+          casterName: member.hero.name,
+          targetName: member.hero.name,
+          skillName: '蓄力聚能',
+          amount: healAmt,
+          actualHeal,
+          isCrit: false,
+        });
+      }
+      summary = `[第${this.round}回合] ${prefix}${member.hero.name} ⚡蓄力聚能 (下击+45%伤/+20%暴 · 回血+${actualHeal} · CD-1)`;
+    } else if (action.type === 'item' && action.itemType && this.consumables) {
+      const res = this.consumables.use(state, action.itemType);
+      const itemName = res.cfg?.name || action.itemType;
+      summary = `[第${this.round}回合] ${prefix}${member.hero.name} 🧪使用【${itemName}】`;
+    } else if (action.type === 'skill' && action.skill) {
+      const skill = action.skill;
+      const hadFocus = (rt.focusStacks || 0) > 0;
       const casted = this._tryCastHeroSkill(state, member, heroStats, skill, activeMembers, preferredTargetUid);
       if (casted) {
+        if (hadFocus && (skill.damageMultiplier || 0) > 0) rt.focusStacks = 0;
         const cdTurns = calcEffectiveCooldownTurns(skill, heroStats.cdr || 0);
         rt.skillCooldowns[skill.id] = cdTurns;
         summary = `[第${this.round}回合] ${prefix}${member.hero.name} 施放【${skill.name}】(${reason} · CD ${cdTurns}回合)`;
       } else {
-        // 技能无需释放（如全队满血点治疗），降级执行普攻
         const target = this._resolveHeroTarget(preferredTargetUid, false);
-        if (target) this._heroDealDamage(state, member, heroStats, target, { skillMultiplier: 1.0 }, null);
-        summary = `[第${this.round}回合] ${prefix}${member.hero.name} 执行普攻`;
+        const hit = target ? this._heroDealDamage(state, member, heroStats, target, { skillMultiplier: 1.0 }, null) : null;
+        if (hadFocus && hit) rt.focusStacks = 0;
+        summary = target && hit
+          ? `[第${this.round}回合] ${prefix}${member.hero.name} ⚔️普攻 → ${target.name} ${hit.damage}${hit.isCrit ? ' 暴击!' : ''}`
+          : `[第${this.round}回合] ${prefix}${member.hero.name} ⚔️普攻`;
       }
     } else {
+      const hadFocus = (rt.focusStacks || 0) > 0;
       const target = this._resolveHeroTarget(preferredTargetUid, false);
-      if (target) this._heroDealDamage(state, member, heroStats, target, { skillMultiplier: 1.0 }, null);
-      summary = `[第${this.round}回合] ${prefix}${member.hero.name} 普攻 (${reason})`;
+      const hit = target ? this._heroDealDamage(state, member, heroStats, target, { skillMultiplier: 1.0 }, null) : null;
+      if (hadFocus && hit) rt.focusStacks = 0;
+      summary = target && hit
+        ? `[第${this.round}回合] ${prefix}${member.hero.name} ⚔️普攻 → ${target.name} ${hit.damage}${hit.isCrit ? ' 暴击!' : ''} (${reason})`
+        : `[第${this.round}回合] ${prefix}${member.hero.name} ⚔️普攻 (${reason})`;
     }
 
     this.lastActionSummary = summary;
@@ -926,7 +1073,8 @@ export class CombatSystem {
       side: 'hero',
       heroId: member.hero.id,
       actorName: member.hero.name,
-      skillId: skill?.id || null,
+      actionType: action.type,
+      skillId: action.skill?.id || null,
       isAuto,
       summary,
     });
@@ -1171,14 +1319,20 @@ export class CombatSystem {
 
   _heroDealDamage(state, member, heroStats, enemy, opts, skill) {
     if (!enemy || !enemy.alive) return null;
+    const rt = this._ensureRuntime(member.hero.id);
+    const focusMul = (rt.focusStacks || 0) > 0 ? 1.45 : 1.0;
+    const effAttacker =
+      (rt.focusStacks || 0) > 0
+        ? { ...heroStats, critRate: Math.min(1, (heroStats.critRate || 0) + 0.2) }
+        : heroStats;
     const defender =
       (enemy.defDownPct || 0) > 0 ? { ...enemy, def: enemy.def * (1 - enemy.defDownPct) } : enemy;
     const res = calcDamage(
-      heroStats,
+      effAttacker,
       defender,
       {
         ...opts,
-        attackerDmgMul: member.formation.dmgDealtMul,
+        attackerDmgMul: member.formation.dmgDealtMul * focusMul,
         defenderTakenMul: enemy.formation.dmgTakenMul,
         attackerLevel: member.hero.level,
         defenderLevel: enemy.level,
@@ -1337,7 +1491,7 @@ export class CombatSystem {
       {
         ...opts,
         attackerDmgMul: enemy.formation.dmgDealtMul,
-        defenderTakenMul: targetMember.formation.dmgTakenMul,
+        defenderTakenMul: targetMember.formation.dmgTakenMul * ((rt.defendTimer || 0) > 0 ? 0.6 : 1.0),
         attackerLevel: enemy.level,
         defenderLevel: targetMember.hero.level,
       },
@@ -1482,17 +1636,27 @@ export class CombatSystem {
       }
     }
 
-    for (const m of this.party.getActiveMembers(state)) {
-      const st = this.statSystem.getHeroStats(m.hero.id);
-      if (!st) continue;
-      if (!m.hero.alive) {
-        m.hero.alive = true;
-        m.hero.hp = Math.max(1, Math.round(st.maxHp * BALANCE_CONSTANTS.WAVE_CLEAR_REVIVE_RATIO));
-      } else {
-        m.hero.hp = Math.min(
-          st.maxHp,
-          m.hero.hp + Math.round(st.maxHp * BALANCE_CONSTANTS.WAVE_CLEAR_HEAL_RATIO)
-        );
+    // 主线波次通关自动复活/回血；异界迷宫中保留战损血量与阵亡状态（由温泉/复活圣坛续航）
+    if (this.towerStage) {
+      for (const m of this.party.getActiveMembers(state)) {
+        const st = this.statSystem.getHeroStats(m.hero.id);
+        if (st && m.hero.alive) {
+          m.hero.hp = Math.min(st.maxHp, m.hero.hp + Math.round(st.maxHp * 0.05));
+        }
+      }
+    } else {
+      for (const m of this.party.getActiveMembers(state)) {
+        const st = this.statSystem.getHeroStats(m.hero.id);
+        if (!st) continue;
+        if (!m.hero.alive) {
+          m.hero.alive = true;
+          m.hero.hp = Math.max(1, Math.round(st.maxHp * BALANCE_CONSTANTS.WAVE_CLEAR_REVIVE_RATIO));
+        } else {
+          m.hero.hp = Math.min(
+            st.maxHp,
+            m.hero.hp + Math.round(st.maxHp * BALANCE_CONSTANTS.WAVE_CLEAR_HEAL_RATIO)
+          );
+        }
       }
     }
 
@@ -1521,13 +1685,17 @@ export class CombatSystem {
     } else {
       state.statsTracker.partyWipes += 1;
     }
-    // 试炼塔失败：直接退出塔，保留历史最高层
+    // 异界迷宫失败：委托迷宫系统清理佣兵/恢复原阵型并退回主线
     if (this.towerStage) {
       state.statsTracker.towerFails = (state.statsTracker.towerFails || 0) + 1;
-      state.tower.active = false;
-      state.tower.floor = Math.max(1, state.tower.best || 1);
-      this.towerStage = null;
-      this.resetEncounter(state, false);
+      if (this.tower?.onPartyWipe) {
+        this.tower.onPartyWipe(state);
+      } else {
+        state.tower.active = false;
+        this.towerStage = null;
+        this.towerWaitingMap = false;
+        this.resetEncounter(state, false);
+      }
       return;
     }
     const wasElite = this.isBossEncounter;

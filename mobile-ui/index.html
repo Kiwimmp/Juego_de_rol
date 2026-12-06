@@ -459,13 +459,22 @@
           </div>
         </section>
 
-        <!-- ========== 页签 6：试炼塔（v7.2 爬塔 / 圣遗物三选一 / 永久神器） ========== -->
+        <!-- ========== 页签 6：异界迷宫（剑与远征式走格棋盘 / 圣遗物三选一 / 温泉复活马车） ========== -->
         <section class="m-tab" id="mtab-tower">
           <div class="unlock-gate-banner hidden" id="m-tower-lock-banner"></div>
           <div class="tower-hero-card" id="m-tower-hero-card"></div>
 
+          <!-- 迷宫小队实时血量与存活状态条 -->
+          <div class="lab-party-strip hidden" id="m-tower-party-strip"></div>
+
           <!-- 圣遗物三选一面板 -->
           <div class="tower-pending-card hidden" id="m-tower-pending"></div>
+
+          <!-- 灵魂马车三选一佣兵面板 -->
+          <div class="tower-wagon-card hidden" id="m-tower-wagon"></div>
+
+          <!-- 六层菱形六角迷宫棋盘 -->
+          <div class="lab-board-card hidden" id="m-tower-board-card"></div>
 
           <div class="m-acc" data-acc-box="tower_relics">
             <button class="m-acc-head" data-acc-toggle="tower_relics">
@@ -480,7 +489,7 @@
 
           <div class="m-acc" data-acc-box="tower_artifacts">
             <button class="m-acc-head" data-acc-toggle="tower_artifacts">
-              <span class="m-acc-title">👑 永久神器库 (每10层获取)</span>
+              <span class="m-acc-title">👑 永久神器库 (每通3层解锁)</span>
               <span class="m-acc-meta mono" id="m-acc-artifacts-meta">0/4</span>
               <span class="m-acc-chevron">▾</span>
             </button>
@@ -514,8 +523,8 @@
           <span class="bnav-txt">集市</span>
         </button>
         <button class="bnav-btn" data-mtab="tower" data-unlock-key="tower">
-          <span class="bnav-ico">🗼<i class="red-dot hidden" id="m-dot-tower"></i></span>
-          <span class="bnav-txt">试炼塔</span>
+          <span class="bnav-ico">🧭<i class="red-dot hidden" id="m-dot-tower"></i></span>
+          <span class="bnav-txt">迷宫</span>
         </button>
       </nav>
 
