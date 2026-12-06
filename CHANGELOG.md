@@ -4,6 +4,37 @@
 
 ---
 
+## [v7.9.0] - 2026-12-06
+
+### 新增 (Added)
+- **LibreSprite 1.3 全量分层像素素材库 (`assets/libresprite/`)**：
+  - 使用本机 **LibreSprite 1.3** 通过 [generate_all.js](assets/libresprite/generate_all.js) 在 4 图层模板 `_base32_4layers.ase` 上原生绘制并导出全部 **32 套可编辑 `.ase` 工程文件** 与对应的 32×32 PNG 素材：
+    - 8 大职业英雄（`heroes/`：`novice / tank / warrior / assassin / archer / mage / priest / support`）；
+    - 6 大敌方怪物（`enemies/`：`vanguard / bruiser / assassin / caster / healer / commander`）；
+    - 5 大装备槽位（`items/`：`weapon / armor / helm / ring / amulet`）；
+    - 4 大顶栏货币（`ui/`：`gold / exp / stone / shard`，统一 32×32 像素风格与尺寸）；
+    - 3 大战斗消耗品（`consumables/`：`potion / bomb / trap`）；
+    - 6 大异界迷宫棋盘节点（`labyrinth/`：`battle / elite / boss / fountain / revive / wagon`）。
+  - 每个 `.ase` 均包含 **`Shadow / Base / Detail / Outline`** 4 个独立命名图层，支持在 LibreSprite 中直接局部换色、换武器或调整描边。
+  - 新增 `assets/libresprite/preview_all.png`（4× 放大总览拼图）、`assets/libresprite/README.md` 及一键再导出脚本 `scripts/export-libresprite.ps1`（`npm run art:export`），修改任意 `.ase` 后一条命令即可同步导出到 `assets/pixel/` 与 `assets/sprites/`。
+
+### 变更 (Changed)
+- `mobile-ui/` 消耗品快捷栏、回合指令坞道具栏与异界迷宫 6 层棋盘节点全部接入 LibreSprite 绘制的 32×32 像素 PNG 图标（`portraits.js` 新增 `renderConsumableIcon` 与 `renderLabNodeIcon`）。
+
+---
+
+## [v7.8.1] - 2026-12-06
+
+### 新增 (Added)
+- **本机手绘像素立绘（LibreSprite 1.3）**：8 大职业基础人物 + 6 种基础敌人，全部 32×32、统一 1px 深色描边，逐像素绘制并导出 PNG。
+  - 绘制脚本 `assets/pixelart/gen.js`，可在任意机器用 LibreSprite 重新生成；
+  - 6× 预览拼图 `assets/sprites/preview.png`；
+  - 同时输出 `assets/sprites/`（DebugUI）与 `assets/pixel/heroes|enemies/`（mobile-ui 固定路径）。
+- **UI 接入**：DebugUI 的英雄选择横滑卡、九宫格上阵位、战斗卡、角色大卡与敌方战斗卡全部改用像素立绘；`mobile-ui/` 自动加载同名新素材。
+- 原 CC0 英雄 / 敌人立绘已备份至 `assets/pixel/_cc0_original/`（items / ui 仍沿用 CC0）。
+
+---
+
 ## [v7.8.0] - 2026-12-06
 
 ### 新增 (Added)

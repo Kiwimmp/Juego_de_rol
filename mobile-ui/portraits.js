@@ -21,6 +21,8 @@ export const CLASS_PALETTES = {
 const VALID_HERO_SPRITES = new Set(['novice', 'tank', 'warrior', 'assassin', 'archer', 'mage', 'priest', 'support']);
 const VALID_ENEMY_SPRITES = new Set(['vanguard', 'bruiser', 'assassin', 'caster', 'healer', 'commander']);
 const VALID_ITEM_SPRITES = new Set(['weapon', 'armor', 'helm', 'ring', 'amulet']);
+const VALID_CONS_SPRITES = new Set(['potion', 'bomb', 'trap']);
+const VALID_LAB_SPRITES = new Set(['battle', 'elite', 'boss', 'fountain', 'revive', 'wagon']);
 
 /**
  * 渲染英雄像素立绘卡片（带职业背景光环、SSR 金边与像素缩放保真）
@@ -64,4 +66,20 @@ export function renderEnemyEmblem(role = 'dps', isBoss = false, classId = null) 
 export function renderItemIcon(slotId) {
   const safeSlot = VALID_ITEM_SPRITES.has(slotId) ? slotId : 'weapon';
   return `<img class="pixel-item-ico" src="../assets/pixel/items/${safeSlot}.png" alt="${safeSlot}" loading="lazy" />`;
+}
+
+/**
+ * 渲染战斗消耗品像素图标（LibreSprite 绘制）
+ */
+export function renderConsumableIcon(consId) {
+  const safeId = VALID_CONS_SPRITES.has(consId) ? consId : 'potion';
+  return `<img class="pixel-item-ico" src="../assets/pixel/consumables/${safeId}.png" alt="${safeId}" loading="lazy" />`;
+}
+
+/**
+ * 渲染异界迷宫棋盘节点像素图标（LibreSprite 绘制）
+ */
+export function renderLabNodeIcon(nodeType) {
+  const safeId = VALID_LAB_SPRITES.has(nodeType) ? nodeType : 'battle';
+  return `<img class="pixel-lab-ico" src="../assets/pixel/labyrinth/${safeId}.png" alt="${safeId}" loading="lazy" />`;
 }

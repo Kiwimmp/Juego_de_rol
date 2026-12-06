@@ -54,7 +54,14 @@ import { SKILLS_MAP } from '../src/data/skills.js';
 import { getHeroSkillTreeNodes, getSpecBranches } from '../src/data/skillTrees.js';
 import { UNLOCK_LIST, getUnlockInfo, isUnlocked } from '../src/data/unlocks.js';
 import { GACHA_COST_SHARDS } from '../src/systems/GachaSystem.js';
-import { CLASS_PALETTES, renderEnemyEmblem, renderHeroPortraitSvg, renderItemIcon } from './portraits.js';
+import {
+  CLASS_PALETTES,
+  renderConsumableIcon,
+  renderEnemyEmblem,
+  renderHeroPortraitSvg,
+  renderItemIcon,
+  renderLabNodeIcon,
+} from './portraits.js';
 
 const NINE_GRID_ORDER = [0, 3, 6, 1, 4, 7, 2, 5, 8];
 const SPEEDS = [1, 2, 5, 10];
@@ -1325,7 +1332,7 @@ export class MobileUI {
       document.getElementById('m-consumables-bar').innerHTML = CONSUMABLE_LIST.map((c) => {
         const qty = state.consumables?.[c.id] || 0;
         return `<button class="consumable-btn ${qty > 0 ? 'has-stock' : ''}" data-mcons="${c.id}" title="${this._escape(c.desc)}" ${qty > 0 ? '' : 'disabled'}>
-          <span>${c.icon} ${c.name.slice(0, 2)}</span>
+          <span style="display:inline-flex;align-items:center;gap:3px">${renderConsumableIcon(c.id)}${c.name.slice(0, 2)}</span>
           <span class="mono">×${qty}</span>
         </button>`;
       }).join('');
@@ -1382,7 +1389,7 @@ export class MobileUI {
       const itemBtns = CONSUMABLE_LIST.map((c) => {
         const qty = state.consumables?.[c.id] || 0;
         return `<button class="consumable-btn ${qty > 0 ? 'has-stock' : ''}" data-mturn-skill="__item__:${c.id}" ${qty > 0 ? '' : 'disabled'}>
-          <span>${c.icon}${c.name.slice(0, 2)}</span>
+          <span style="display:inline-flex;align-items:center;gap:3px">${renderConsumableIcon(c.id)}${c.name.slice(0, 2)}</span>
           <span class="mono">×${qty}</span>
         </button>`;
       }).join('');
@@ -2687,7 +2694,7 @@ export class MobileUI {
                         : `Lv.${n.stage}`;
               return `<button class="lab-node-btn type-${n.type} ${isReach ? 'reachable' : ''} ${isCur ? 'current' : ''} ${n.cleared ? 'cleared' : ''} ${isPastMissed ? 'dimmed' : ''}" data-mlab-node="${n.id}" ${isReach ? '' : 'disabled'}>
                 ${badge ? `<span class="lab-node-badge">${badge}</span>` : ''}
-                <span class="lab-node-ico">${n.icon}</span>
+                <span class="lab-node-ico">${renderLabNodeIcon(n.type)}</span>
                 <span class="lab-node-name">${n.name}</span>
                 <span class="lab-node-sub mono">${subTxt}</span>
               </button>`;
