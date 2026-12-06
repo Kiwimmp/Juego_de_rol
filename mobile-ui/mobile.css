@@ -134,26 +134,28 @@ html, body {
 
 .hud-currencies {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
 }
 
 .res-pill {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 4px 6px;
+  gap: 3px;
+  padding: 4px 4px;
   border-radius: 8px;
   background: rgba(15, 23, 42, 0.72);
   border: 1px solid var(--border);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
+  min-width: 0;
 }
 
 .res-pill.gold { color: #fbbf24; border-color: rgba(245, 158, 11, 0.25); }
 .res-pill.exp { color: #60a5fa; border-color: rgba(59, 130, 246, 0.25); }
 .res-pill.stone { color: #67e8f9; border-color: rgba(6, 182, 212, 0.25); }
+.res-pill.shard { color: #e879f9; border-color: rgba(217, 70, 239, 0.3); }
 
 /* ==================== 主滚动视口 ==================== */
 .main-viewport {
@@ -1321,10 +1323,10 @@ button:disabled { opacity: 0.38; cursor: not-allowed; }
 .bottom-nav {
   flex-shrink: 0;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   background: rgba(11, 16, 32, 0.96);
   border-top: 1px solid var(--border);
-  padding: 5px 4px 8px;
+  padding: 5px 3px 8px;
   backdrop-filter: blur(10px);
 }
 
@@ -1338,6 +1340,16 @@ button:disabled { opacity: 0.38; cursor: not-allowed; }
   gap: 2px;
   padding: 4px 2px;
   border-radius: 10px;
+}
+
+.bnav-btn.locked {
+  opacity: 0.55;
+}
+
+.bnav-btn.locked .bnav-txt::after {
+  content: "🔒";
+  font-size: 8.5px;
+  margin-left: 1px;
 }
 
 .bnav-btn.active {
@@ -1462,3 +1474,337 @@ button:disabled { opacity: 0.38; cursor: not-allowed; }
 .m-toast.error { border-color: #ef4444; color: #fecaca; }
 
 .empty-hint { text-align: center; color: var(--muted); font-size: 11px; padding: 10px 0; }
+
+/* ==================== v7 适配新增组件样式 ==================== */
+.unlock-gate-banner {
+  padding: 8px 11px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, rgba(120, 53, 15, 0.35), rgba(30, 41, 59, 0.85));
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+  font-size: 11.5px;
+  font-weight: 600;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.arena-quick-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.farm-rate-pill {
+  margin-left: auto;
+  font-size: 10px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.8);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.farm-rate-pill.tower {
+  color: #e9d5ff;
+  border-color: rgba(168, 85, 247, 0.55);
+  background: rgba(126, 34, 206, 0.25);
+}
+
+.tower-live-banner {
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(126, 34, 206, 0.32), rgba(30, 27, 75, 0.9));
+  border: 1px solid rgba(192, 132, 252, 0.55);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.consumable-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.consumable-btn {
+  padding: 5px 6px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.consumable-btn.has-stock {
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(14, 116, 144, 0.2);
+}
+
+.unlock-chip-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.unlock-chip {
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.unlock-chip.done {
+  border-color: rgba(34, 197, 94, 0.4);
+  background: rgba(20, 83, 45, 0.22);
+}
+
+.gacha-banner-box {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.22), rgba(59, 130, 246, 0.16));
+  border: 1px solid rgba(217, 70, 239, 0.4);
+}
+
+.gacha-title {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #f5d0fe;
+}
+
+/* 庄园：八房间 + 九宫格农田 + 河流 */
+.room-type-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.room-type-pill {
+  padding: 4px 7px;
+  border-radius: 8px;
+  font-size: 10.5px;
+  font-weight: 600;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.room-type-pill.active {
+  background: rgba(59, 130, 246, 0.26);
+  border-color: #60a5fa;
+  color: #fff;
+}
+
+.room-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.room-slot-card {
+  padding: 8px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.room-slot-card.empty {
+  border-style: dashed;
+  background: rgba(15, 23, 42, 0.45);
+  justify-content: space-between;
+}
+
+.farm-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.farm-grid-3x3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.farm-plot-btn {
+  min-height: 66px;
+  padding: 6px 4px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  text-align: center;
+}
+
+.farm-plot-btn.growing {
+  border-color: rgba(34, 197, 94, 0.45);
+  background: rgba(20, 83, 45, 0.22);
+}
+
+.farm-plot-btn.ready {
+  border-color: #fbbf24;
+  background: linear-gradient(135deg, rgba(217, 119, 6, 0.34), rgba(180, 83, 9, 0.22));
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.25);
+}
+
+.river-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.river-card-btn {
+  padding: 8px 6px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+}
+
+.river-card-btn.active {
+  border-color: #38bdf8;
+  background: rgba(14, 116, 144, 0.28);
+  color: #e0f2fe;
+}
+
+/* 工坊：宝石镶嵌 & 装备融合 */
+.gem-chip-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.gem-pick-btn {
+  padding: 6px 5px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  font-size: 10.5px;
+}
+
+.gem-pick-btn.active {
+  border-color: #c084fc;
+  background: rgba(147, 51, 234, 0.25);
+}
+
+.socket-pips {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: 4px;
+  font-size: 10px;
+}
+
+.fusion-select-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.fusion-select-row select {
+  width: 100%;
+  padding: 6px;
+  font-size: 11px;
+  background: rgba(8, 12, 24, 0.9);
+  border: 1px solid var(--border);
+}
+
+.fusion-affix-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 6px 0 8px;
+}
+
+.fusion-affix-opt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: rgba(15, 23, 42, 0.8);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+/* 试炼塔页 */
+.tower-hero-card {
+  background: linear-gradient(160deg, rgba(88, 28, 135, 0.42), rgba(15, 23, 42, 0.95));
+  border: 1px solid rgba(192, 132, 252, 0.4);
+  border-radius: 16px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tower-pending-card {
+  background: linear-gradient(160deg, rgba(180, 83, 9, 0.35), rgba(20, 28, 48, 0.95));
+  border: 1.5px solid #fbbf24;
+  border-radius: 14px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.relic-pick-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+
+.relic-pick-btn {
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1.5px solid var(--border);
+  text-align: left;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.relic-pick-btn:hover {
+  border-color: #fbbf24;
+}

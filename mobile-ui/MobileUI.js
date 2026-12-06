@@ -11,6 +11,7 @@ import {
   SPECIALIZATION_LIST,
   SPECIALIZATION_UNLOCK_LEVEL,
 } from '../src/data/classes.js';
+import { CONSUMABLE_LIST } from '../src/data/consumables.js';
 import {
   calcCraftRecipe,
   calcEnhanceSpec,
@@ -26,7 +27,7 @@ import {
   calcRecruitCost,
   calcReforgeCost,
 } from '../src/data/formulas.js';
-import { EQUIPMENT_SLOTS, ITEM_RARITIES } from '../src/data/items.js';
+import { EQUIPMENT_SLOTS, GEMS, GEM_LIST, getItemLevelBand, ITEM_RARITIES } from '../src/data/items.js';
 import {
   calcLifeUpgradeCost,
   FORGE_TRADE_MATERIALS,
@@ -34,6 +35,15 @@ import {
   MATERIALS,
 } from '../src/data/lifeSkills.js';
 import { parseStageIndex } from '../src/data/monsters.js';
+import { ARTIFACT_LIST, ARTIFACTS, RELIC_RARITIES, RELICS } from '../src/data/relics.js';
+import {
+  FARM_CROPS,
+  RIVERS,
+  ROOM_TYPES,
+  ROOM_TYPE_LIST,
+  SPECIAL_MATERIALS,
+  roomDiminishing,
+} from '../src/data/rooms.js';
 import {
   calcMaterialSellPrice,
   calcShopGoodPrice,
@@ -42,6 +52,8 @@ import {
 } from '../src/data/shop.js';
 import { SKILLS_MAP } from '../src/data/skills.js';
 import { getHeroSkillTreeNodes, getSpecBranches } from '../src/data/skillTrees.js';
+import { UNLOCK_LIST, getUnlockInfo, isUnlocked } from '../src/data/unlocks.js';
+import { GACHA_COST_SHARDS } from '../src/systems/GachaSystem.js';
 import { CLASS_PALETTES, renderEnemyEmblem, renderHeroPortraitSvg, renderItemIcon } from './portraits.js';
 
 const NINE_GRID_ORDER = [0, 3, 6, 1, 4, 7, 2, 5, 8];
@@ -143,6 +155,12 @@ export class MobileUI {
     this.selectedBranchIdx = 0;
     this.allocStep = 1; // 1 | 5 | 10 | 'max'
     this.meterMode = 'damage'; // damage | healing | taken
+    this.selectedRoomType = 'farm';
+    this.selectedCropId = 'wheat';
+    this.selectedGemId = 'ruby';
+    this.fusionBaseId = null;
+    this.fusionFeedId = null;
+    this.fusionPicks = new Set();
     this.logs = [];
     this.maxLogs = 80;
     this._sigs = {};
@@ -154,7 +172,10 @@ export class MobileUI {
       'hero_alloc',
       'forge_enhance',
       'shop_buy',
+      'life_rooms',
       'life_farming',
+      'tower_relics',
+      'tower_artifacts',
     ]);
 
     this._initStatic();
@@ -304,6 +325,40 @@ export class MobileUI {
       if (current < maxUnlocked) this.engine.setStage(current + 1);
     });
     document.getElementById('m-btn-major').addEventListener('click', () => this.engine.challengeBossNow());
+
+    document.getElementById('m-btn-frontier').addEventListener('click', () => {
+      const stage = this.engine.challengeFrontier();
+      this._showToast(`⚔️ 向最高前沿 ${parseStageIndex(stage).code} 发起挑战！`);
+    });
+
+    document.getElementById('m-btn-sweep').addEventListener('click', () => {
+      const res = this.engine.sweepStage(this.engine.state.stage.current);
+      if (res.ok) {
+        const dropTxt = res.item ? ` · 掉[${res.item.name}]` : '';
+        this._showToast(`⚡ 扫荡完成：+${formatNum(res.gold, 0)}金 +${formatNum(res.exp, 0)}经${dropTxt}`);
+      } else {
+        this._showToast(res.reason || '当前无法扫荡', true);
+      }
+    });
+
+    document.getElementById('m-battle-tower-banner').addEventListener('click', (e) => {
+      if (e.target.closest('button[data-mtower-goto]')) {
+        this._switchTab('tower');
+        return;
+      }
+      if (e.target.closest('button[data-mtower-exit]')) {
+        const res = this.engine.exitTower();
+        if (res.ok) this._showToast('已退出试炼塔，返回主线关卡');
+      }
+    });
+
+    document.getElementById('m-consumables-bar').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-mcons]');
+      if (!btn || btn.disabled) return;
+      const res = this.engine.useConsumable(btn.dataset.mcons);
+      if (res.ok) this._showToast(`使用【${res.cfg?.name || btn.dataset.mcons}】成功！`);
+      else this._showToast(res.reason || '无法使用消耗品', true);
+    });
 
     document.getElementById('m-btn-autobattle').addEventListener('click', () => {
       const next = !this.engine.state.options.autoBattle;
@@ -571,6 +626,15 @@ export class MobileUI {
     });
 
     // 招募 & 替补
+    document.getElementById('m-btn-gacha').addEventListener('click', () => {
+      const res = this.engine.gachaPull();
+      if (res.ok) {
+        this.selectedHeroId = res.hero.id;
+        this._showToast(`🎴 碎片抽卡成功：获得 Lv.1 勇者【${res.hero.name}】！`);
+      } else {
+        this._showToast(res.reason || '碎片不足', true);
+      }
+    });
     document.getElementById('m-btn-recruit').addEventListener('click', () => {
       const inp = document.getElementById('m-recruit-name');
       const res = this.engine.recruitHero(inp.value);
@@ -596,6 +660,93 @@ export class MobileUI {
     });
 
     // ---- 庄园页事件 ----
+    document.getElementById('m-room-type-picker').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-mroom-type]');
+      if (!btn) return;
+      this.selectedRoomType = btn.dataset.mroomType;
+      this.render(this.engine.getSnapshot(), true);
+    });
+    document.getElementById('m-rooms-grid').addEventListener('click', (e) => {
+      const bld = e.target.closest('button[data-mroom-build]');
+      if (bld) {
+        const res = this.engine.buildRoom(Number(bld.dataset.mroomBuild), this.selectedRoomType);
+        if (res.ok) this._showToast(`建造【${ROOM_TYPES[this.selectedRoomType]?.name}】成功！`);
+        else this._showToast(res.reason || '建造失败', true);
+        return;
+      }
+      const up = e.target.closest('button[data-mroom-up]');
+      if (up) {
+        const res = this.engine.upgradeRoom(Number(up.dataset.mroomUp));
+        if (res.ok) this._showToast(`房间升级至 Lv.${res.level}！`);
+        else this._showToast(res.reason || '升级失败', true);
+      }
+    });
+    document.getElementById('m-crop-picker').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-mcrop]');
+      if (!btn) return;
+      this.selectedCropId = btn.dataset.mcrop;
+      this.render(this.engine.getSnapshot(), true);
+    });
+    document.getElementById('m-farm-grid').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-mfarm-plot]');
+      if (!btn) return;
+      const idx = Number(btn.dataset.mfarmPlot);
+      const action = btn.dataset.mfarmAction;
+      if (action === 'harvest') {
+        const res = this.engine.harvestCrop(idx);
+        if (res.ok) this._showToast(`收获${res.crop}：+${formatNum(res.gold, 0)}金 +${formatNum(res.exp, 0)}经`);
+        else this._showToast(res.reason, true);
+      } else if (action === 'plant') {
+        const res = this.engine.plantCrop(idx, this.selectedCropId);
+        if (res.ok) {
+          this.render(this.engine.getSnapshot(), true);
+          this._showToast(`已种下【${res.crop}】`);
+        } else {
+          this._showToast(res.reason || '种植失败', true);
+        }
+      }
+    });
+    document.getElementById('m-btn-farm-plant-all').addEventListener('click', () => {
+      let count = 0;
+      let errMsg = '';
+      for (let i = 0; i < 9; i++) {
+        const plot = this.engine.state.farmGrid?.[i];
+        if (plot && !plot.cropId) {
+          const res = this.engine.plantCrop(i, this.selectedCropId);
+          if (res.ok) count++;
+          else if (!errMsg) errMsg = res.reason;
+        }
+      }
+      this.render(this.engine.getSnapshot(), true);
+      if (count > 0) this._showToast(`🌱 已一键种植 ${count} 块农田`);
+      else this._showToast(errMsg || '当前没有空闲地块可种植', true);
+    });
+    document.getElementById('m-btn-farm-harvest-all').addEventListener('click', () => {
+      let count = 0;
+      let gold = 0;
+      let exp = 0;
+      for (let i = 0; i < 9; i++) {
+        const plot = this.engine.state.farmGrid?.[i];
+        if (plot?.ready) {
+          const res = this.engine.harvestCrop(i);
+          if (res.ok) {
+            count++;
+            gold += res.gold;
+            exp += res.exp;
+          }
+        }
+      }
+      if (count > 0) this._showToast(`🌾 收获 ${count} 块：+${formatNum(gold, 0)}金 +${formatNum(exp, 0)}经`);
+      else this._showToast('暂无已成熟的作物', true);
+    });
+    document.getElementById('m-river-list').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-mriver]');
+      if (!btn || btn.disabled) return;
+      const res = this.engine.setFishingRiver(btn.dataset.mriver);
+      if (res.ok) this._showToast(`🎣 渔场已切换至【${res.name}】`);
+      else this._showToast(res.reason || '切换失败', true);
+    });
+
     document.getElementById('m-life-list').addEventListener('click', (e) => {
       const up = e.target.closest('button[data-mlife-up]');
       if (up) {
@@ -659,6 +810,106 @@ export class MobileUI {
       else this._showToast(res.reason, true);
     });
 
+    // 工坊 v7.1：宝石钻孔 & 镶嵌
+    document.getElementById('m-gem-inventory').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-mgem-pick]');
+      if (!btn) return;
+      this.selectedGemId = btn.dataset.mgemPick;
+      this.render(this.engine.getSnapshot(), true);
+    });
+    document.getElementById('m-forge-gems-list').addEventListener('click', (e) => {
+      const drill = e.target.closest('button[data-mdrill]');
+      if (drill) {
+        const res = this.engine.drillItem(drill.dataset.mdrill);
+        if (res.ok) this._showToast(`钻孔成功！当前孔位：${res.sockets}/3`);
+        else this._showToast(res.reason || '钻孔失败', true);
+        return;
+      }
+      const sock = e.target.closest('button[data-msocket]');
+      if (sock) {
+        const res = this.engine.socketGem(sock.dataset.msocket, this.selectedGemId);
+        if (res.ok) this._showToast(`💎 镶嵌【${res.gem.name}】成功 (${res.socketsUsed}/${res.sockets})`);
+        else this._showToast(res.reason || '镶嵌失败', true);
+      }
+    });
+
+    // 工坊 v7.1：同部位装备融合
+    const fusionPanel = document.getElementById('m-fusion-panel');
+    fusionPanel.addEventListener('change', (e) => {
+      const selBase = e.target.closest('select[data-mfuse-base]');
+      if (selBase) {
+        this.fusionBaseId = selBase.value || null;
+        this.fusionFeedId = null;
+        this.fusionPicks.clear();
+        this.render(this.engine.getSnapshot(), true);
+        return;
+      }
+      const selFeed = e.target.closest('select[data-mfuse-feed]');
+      if (selFeed) {
+        this.fusionFeedId = selFeed.value || null;
+        this.fusionPicks.clear();
+        this.render(this.engine.getSnapshot(), true);
+        return;
+      }
+      const cb = e.target.closest('input[data-mfuse-affix]');
+      if (cb) {
+        const idx = Number(cb.dataset.mfuseAffix);
+        if (cb.checked) {
+          if (this.fusionPicks.size >= 4) {
+            cb.checked = false;
+            this._showToast('最多选择 4 条保留副词条', true);
+            return;
+          }
+          this.fusionPicks.add(idx);
+        } else {
+          this.fusionPicks.delete(idx);
+        }
+        const cntEl = fusionPanel.querySelector('[data-mfuse-pick-cnt]');
+        if (cntEl) cntEl.textContent = `${this.fusionPicks.size}/4`;
+      }
+    });
+    fusionPanel.addEventListener('click', (e) => {
+      const exec = e.target.closest('button[data-mfuse-exec]');
+      if (!exec || exec.disabled) return;
+      const res = this.engine.fuseItems(this.fusionBaseId, this.fusionFeedId, [...this.fusionPicks]);
+      this.fusionPicks.clear();
+      if (res.ok) {
+        this.fusionBaseId = null;
+        this.fusionFeedId = null;
+        this._showToast(`🔗 融合成功！获得 [${res.item.name}]`);
+      } else {
+        this.fusionFeedId = null;
+        this._showToast(res.reason || '融合失败', true);
+      }
+      this.render(this.engine.getSnapshot(), true);
+    });
+
+    // ---- 试炼塔页事件 (v7.2) ----
+    document.getElementById('m-tower-hero-card').addEventListener('click', (e) => {
+      if (e.target.closest('button[data-mtower-enter]')) {
+        const res = this.engine.enterTower();
+        if (res.ok) {
+          this._showToast(`🗼 已进入试炼塔第 ${res.floor} 层！`);
+          this._switchTab('battle');
+        } else {
+          this._showToast(res.reason || '无法进入试炼塔', true);
+        }
+        return;
+      }
+      if (e.target.closest('button[data-mtower-exit]')) {
+        const res = this.engine.exitTower();
+        if (res.ok) this._showToast('🚪 已退出试炼塔，返回主线关卡');
+      }
+    });
+    document.getElementById('m-tower-pending').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-mrelic-pick]');
+      if (!btn) return;
+      const rid = btn.dataset.mrelicPick;
+      const res = this.engine.chooseTowerRelic(rid);
+      if (res.ok) this._showToast(`✨ 已选择圣遗物【${RELICS[rid]?.name || rid}】！`);
+      else this._showToast(res.reason || '选择失败', true);
+    });
+
     // ---- 集市页事件 ----
     document.getElementById('m-shop-buy-list').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-mbuy]');
@@ -719,6 +970,21 @@ export class MobileUI {
     bus.on(Events.COMBAT_PARTY_WIPE, ({ reason, killer }) => {
       this._pushLog(reason === 'timeout' ? `超过最大回合数，退回小关发育` : `全队不敌【${killer}】，重整旗鼓`, 'danger');
     });
+    if (Events.STAGE_SWEPT) {
+      bus.on(Events.STAGE_SWEPT, (e) => {
+        this._pushLog(`⚡ 扫荡 ${parseStageIndex(e.stage).code}：+${formatNum(e.goldGain, 0)}金 +${formatNum(e.expGain, 0)}经`, 'system');
+      });
+    }
+    if (Events.TOWER_FLOOR_CLEARED) {
+      bus.on(Events.TOWER_FLOOR_CLEARED, (e) => {
+        this._pushLog(`🗼 试炼塔通关第 ${e.floor} 层${e.artifact ? ` · 获永久神器【${e.artifact.name}】` : ''}`, 'loot');
+      });
+    }
+    if (Events.GACHA_PULLED) {
+      bus.on(Events.GACHA_PULLED, (e) => {
+        this._pushLog(`🎴 碎片招募新勇者【${e.hero?.name || '勇者'}】`, 'system');
+      });
+    }
   }
 
   _pushLog(text, cls = '') {
@@ -747,29 +1013,41 @@ export class MobileUI {
   render(snap, forceRebuild = false) {
     if (forceRebuild) this._sigs = {};
 
-    const { state, stageConfig, activeSlots, partySummary } = snap;
+    const { state, stageConfig, activeSlots, partySummary, towerInfo } = snap;
     if (!this.selectedHeroId || !state.roster.some((h) => h.id === this.selectedHeroId)) {
       const firstActive = activeSlots.find((s) => s.hero)?.hero;
       this.selectedHeroId = firstActive ? firstActive.id : state.roster[0]?.id || null;
     }
 
     // 顶部 HUD 轻量纯文本更新
-    document.getElementById('m-hud-stage').textContent = `${stageConfig.code} · ${stageConfig.isMajor ? '★大关' : '小关'}`;
+    const inTower = Boolean(state.tower?.active);
+    document.getElementById('m-hud-stage').textContent = inTower
+      ? `🗼 塔 ${towerInfo?.floor || 1}层`
+      : `${stageConfig.code} · ${stageConfig.isMajor ? '★大关' : '小关'}`;
     document.getElementById('m-hud-dps').textContent = `DPS ${formatNum(partySummary.totalEffectiveDps, 1)}`;
     document.getElementById('m-hud-gold').textContent = formatNum(state.currencies.gold, 0);
     document.getElementById('m-hud-exp').textContent = formatNum(state.currencies.expPool || 0, 0);
     document.getElementById('m-hud-stone').textContent = formatNum(state.materials.enhance_stone || 0, 0);
+    document.getElementById('m-hud-shards').textContent = formatNum(state.currencies.shards || 0, 0);
     document.getElementById('m-btn-speed').textContent = `${snap.timeScale || 1}x`;
 
-    // 底部导航英雄红点提示
+    // 底部导航锁定状态 & 红点提示
     const anyHeroAlert = state.roster.some((h) => this._heroHasAlert(h));
     document.getElementById('m-dot-heroes').classList.toggle('hidden', !anyHeroAlert);
+    const hasPendingRelics = (towerInfo?.pendingRelics?.length || 0) > 0;
+    document.getElementById('m-dot-tower').classList.toggle('hidden', !hasPendingRelics);
+
+    document.querySelectorAll('#m-bottom-nav .bnav-btn[data-unlock-key]').forEach((btn) => {
+      const unlocked = isUnlocked(state, btn.dataset.unlockKey);
+      btn.classList.toggle('locked', !unlocked);
+    });
 
     if (this.activeTab === 'battle') this._renderBattleTab(snap);
     else if (this.activeTab === 'heroes') this._renderHeroesTab(snap);
     else if (this.activeTab === 'life') this._renderLifeTab(snap);
     else if (this.activeTab === 'forge') this._renderForgeTab(snap);
     else if (this.activeTab === 'shop') this._renderShopTab(snap);
+    else if (this.activeTab === 'tower') this._renderTowerTab(snap);
 
     if (!document.getElementById('m-settings-backdrop').classList.contains('hidden')) {
       this._renderSettingsSheet(snap);
@@ -778,15 +1056,66 @@ export class MobileUI {
 
   // ==================== 1. 冒险页（回合制战场 + 折叠卡片） ====================
   _renderBattleTab(snap) {
-    const { state, stageConfig, activeSlots, enemies, enemySquadInfo, isBossEncounter, turnState } = snap;
+    const { state, stageConfig, activeSlots, enemies, enemySquadInfo, isBossEncounter, turnState, towerInfo, sweepCooldown } = snap;
+    const inTower = Boolean(state.tower?.active);
 
-    document.getElementById('m-stage-title').textContent = `${stageConfig.code} · ${stageConfig.zoneName}`;
-    const waveTxt = stageConfig.isMajor
-      ? '★ 4v4精英大关 · 掉装备与原料箱'
-      : `波次 ${state.stage.stageWaves || 0}/${stageConfig.waves} · 钱×${stageConfig.rewardProfile.goldMul.toFixed(1)} 经×${stageConfig.rewardProfile.expMul.toFixed(1)}`;
-    document.getElementById('m-stage-sub').textContent = `${stageConfig.factionName} | ${waveTxt}`;
-    document.getElementById('m-stage-prev').disabled = state.stage.current <= 1;
-    document.getElementById('m-stage-next').disabled = state.stage.current >= state.stage.maxUnlocked;
+    document.getElementById('m-stage-title').textContent = inTower
+      ? `🗼 试炼塔 第 ${towerInfo.floor} 层 (虚拟 ${towerInfo.stageCode})`
+      : `${stageConfig.code} · ${stageConfig.zoneName}`;
+    const waveTxt = inTower
+      ? `诅咒 ×${towerInfo.curses} (敌+${Math.round((towerInfo.curseMul - 1) * 100)}%) · 最高 ${towerInfo.best} 层`
+      : stageConfig.isMajor
+        ? '★ 4v4精英大关 · 掉装备、原料箱与英雄碎片'
+        : `波次 ${state.stage.stageWaves || 0}/${stageConfig.waves} · 钱×${stageConfig.rewardProfile.goldMul.toFixed(1)} 经×${stageConfig.rewardProfile.expMul.toFixed(1)}`;
+    document.getElementById('m-stage-sub').textContent = inTower ? waveTxt : `${stageConfig.factionName} | ${waveTxt}`;
+    document.getElementById('m-stage-prev').disabled = inTower || state.stage.current <= 1;
+    document.getElementById('m-stage-next').disabled = inTower || state.stage.current >= state.stage.maxUnlocked;
+    document.getElementById('m-btn-major').disabled = inTower;
+
+    // 试炼塔进行中浮条
+    const towerBannerEl = document.getElementById('m-battle-tower-banner');
+    const towerBannerSig = inTower ? `1:${towerInfo.floor}:${towerInfo.pendingRelics.length}:${towerInfo.curses}` : '0';
+    this._renderIfChanged('mBattleTowerBanner', towerBannerSig, () => {
+      towerBannerEl.classList.toggle('hidden', !inTower);
+      if (inTower) {
+        const pendingBtn =
+          towerInfo.pendingRelics.length > 0
+            ? `<button class="mini-btn gold-btn" data-mtower-goto="1">✨ 选圣遗物</button>`
+            : '';
+        towerBannerEl.innerHTML = `
+          <span>🗼 爬塔中 · <strong>${towerInfo.floor} 层</strong> · 圣遗物 ${towerInfo.relics.length}</span>
+          <div class="inline-gap">
+            ${pendingBtn}
+            <button class="mini-btn danger" data-mtower-exit="1">退塔</button>
+          </div>`;
+      }
+    });
+
+    // 前沿挑战 & 一键扫荡快捷条
+    const frontierCode = parseStageIndex(state.stage.maxUnlocked).code;
+    const frontierBtn = document.getElementById('m-btn-frontier');
+    frontierBtn.textContent = `⚔️ 挑战 ${frontierCode}`;
+    frontierBtn.disabled = inTower || state.stage.current >= state.stage.maxUnlocked;
+
+    const sweepUnlocked = isUnlocked(state, 'sweep');
+    const cdSec = Math.ceil(sweepCooldown || 0);
+    const sweepBtn = document.getElementById('m-btn-sweep');
+    if (!sweepUnlocked) {
+      sweepBtn.textContent = '🔒 扫荡(2章)';
+      sweepBtn.disabled = true;
+    } else if (cdSec > 0) {
+      sweepBtn.textContent = `⚡ ${cdSec}s`;
+      sweepBtn.disabled = true;
+    } else {
+      sweepBtn.textContent = '⚡ 扫荡';
+      sweepBtn.disabled = inTower || state.stage.current >= state.stage.maxUnlocked;
+    }
+
+    const rateBadge = document.getElementById('m-farm-rate-badge');
+    rateBadge.classList.toggle('tower', inTower);
+    if (inTower) rateBadge.textContent = `🗼 塔内 · 每层+1碎片`;
+    else if (state.stage.current < state.stage.maxUnlocked) rateBadge.textContent = '已通刷图 0.8×';
+    else rateBadge.textContent = '前沿开荒 1.0×';
 
     const autoOn = state.options?.autoBattle !== false;
     const autoBtn = document.getElementById('m-btn-autobattle');
@@ -901,6 +1230,18 @@ export class MobileUI {
       }
     }
 
+    // 局外消耗品快捷栏 (v7)
+    const consSig = CONSUMABLE_LIST.map((c) => `${c.id}:${state.consumables?.[c.id] || 0}`).join('|');
+    this._renderIfChanged('mConsumables', consSig, () => {
+      document.getElementById('m-consumables-bar').innerHTML = CONSUMABLE_LIST.map((c) => {
+        const qty = state.consumables?.[c.id] || 0;
+        return `<button class="consumable-btn ${qty > 0 ? 'has-stock' : ''}" data-mcons="${c.id}" title="${this._escape(c.desc)}" ${qty > 0 ? '' : 'disabled'}>
+          <span>${c.icon} ${c.name.slice(0, 2)}</span>
+          <span class="mono">×${qty}</span>
+        </button>`;
+      }).join('');
+    });
+
     // 回合指令坞（严格签名防抖，手动点技能不吞事件）
     const activeHeroSlot =
       turnState.activeTurnActor?.side === 'hero'
@@ -979,6 +1320,26 @@ export class MobileUI {
     if (this.openAcc.has('battle_meters')) {
       this._renderMetersChart(snap);
     }
+
+    // 折叠卡 3：玩法解锁路线 (v7)
+    const unlockSig = String(state.stage.maxUnlocked);
+    this._renderIfChanged('mUnlocks', unlockSig, () => {
+      const infos = UNLOCK_LIST.map((u) => getUnlockInfo(state, u.id));
+      const doneCnt = infos.filter((u) => u.unlocked).length;
+      document.getElementById('m-acc-unlocks-meta').textContent = `${doneCnt}/${infos.length} 已开放`;
+      document.getElementById('m-unlocks-list').innerHTML = infos
+        .map((u) => {
+          const st = parseStageIndex(u.stage);
+          return `<div class="unlock-chip ${u.unlocked ? 'done' : ''}">
+            <div class="turn-strip-top">
+              <strong>${u.icon} ${u.name}</strong>
+              <span class="m-acc-meta mono">${u.unlocked ? '✓' : st.code}</span>
+            </div>
+            <div class="m-row-desc">${u.desc}</div>
+          </div>`;
+        })
+        .join('');
+    });
   }
 
   _renderMetersChart(snap) {
@@ -1412,18 +1773,19 @@ export class MobileUI {
     document.getElementById('m-inv-count').textContent = String(state.inventory.length);
     const eqSig = `${hero.id}:${hero.level}|${EQUIPMENT_SLOTS.map((s) => {
       const it = hero.equipment[s.id];
-      return it ? `${it.id}:${it.enhanceLevel || 0}:${it.score}` : 'e';
-    }).join(',')}|${state.inventory.map((i) => i.id).join(',')}`;
+      return it ? `${it.id}:${it.enhanceLevel || 0}:${it.sockets || 0}:${(it.gems || []).length}:${it.score}` : 'e';
+    }).join(',')}|${state.inventory.map((i) => `${i.id}:${i.sockets || 0}:${(i.gems || []).length}`).join(',')}`;
 
     this._renderIfChanged('mEquipBag', eqSig, () => {
       document.getElementById('m-equip-list').innerHTML = EQUIPMENT_SLOTS.map((slot) => {
         const it = hero.equipment[slot.id];
         if (!it) return `<div class="m-row-card"><span class="hint-txt">${slot.name}：未穿戴</span></div>`;
         const sc = calcItemScore(it, hero.classId, stats, hero.level);
+        const band = getItemLevelBand(it.itemLevel);
         return `<div class="m-row-card">
           <div class="m-row-info">
-            <div class="m-row-title" style="color:${it.color}">${renderItemIcon(slot.id)}[${slot.name}]${it.enhanceLevel ? ` +${it.enhanceLevel}` : ''} ${this._escape(it.name)}</div>
-            <div class="m-row-desc mono">${this._formatMods(it)}</div>
+            <div class="m-row-title" style="color:${it.color}">${renderItemIcon(slot.id)}[${slot.name}]${it.enhanceLevel ? ` +${it.enhanceLevel}` : ''} ${this._escape(it.name)}${this._renderSocketPips(it)}</div>
+            <div class="m-row-desc mono">${band.label} · ${this._formatMods(it)}</div>
           </div>
           <div class="inline-gap">
             <span class="m-acc-meta mono">${formatNum(sc, 0)}</span>
@@ -1441,10 +1803,11 @@ export class MobileUI {
                 const cur = hero.equipment[it.slot];
                 const diff = sc - (cur ? calcItemScore(cur, hero.classId, stats, hero.level) : 0);
                 const dHtml = diff > 0 ? `<span class="delta-pos">+${formatNum(diff, 0)}</span>` : `<span class="delta-neg">${formatNum(diff, 0)}</span>`;
+                const band = getItemLevelBand(it.itemLevel);
                 return `<div class="m-row-card">
                   <div class="m-row-info">
-                    <div class="m-row-title" style="color:${it.color}">${renderItemIcon(it.slot)}[${it.slotName}] ${this._escape(it.name)}</div>
-                    <div class="m-row-desc mono">评分 ${formatNum(sc, 0)} (${dHtml}) · ${this._formatMods(it)}</div>
+                    <div class="m-row-title" style="color:${it.color}">${renderItemIcon(it.slot)}[${it.slotName}] ${this._escape(it.name)}${this._renderSocketPips(it)}</div>
+                    <div class="m-row-desc mono">${band.label} · 评${formatNum(sc, 0)}(${dHtml}) · ${this._formatMods(it)}</div>
                   </div>
                   <div class="inline-gap">
                     <button class="mini-btn accent" data-mequip="${it.id}">穿</button>
@@ -1455,10 +1818,16 @@ export class MobileUI {
               .join('');
     });
 
-    // 2.10 折叠卡：招募与替补席
+    // 2.10 折叠卡：碎片抽卡、招募与替补席
+    const shards = state.currencies.shards || 0;
+    document.getElementById('m-gacha-shards-txt').textContent = `${shards}/${GACHA_COST_SHARDS}`;
+    const gachaBtn = document.getElementById('m-btn-gacha');
+    gachaBtn.disabled = !this.engine.gacha.canPull(state).ok;
+    gachaBtn.textContent = shards >= GACHA_COST_SHARDS ? `🎴 抽卡 (${GACHA_COST_SHARDS})` : `碎片 ${shards}/${GACHA_COST_SHARDS}`;
+
     const recCost = calcRecruitCost(state.roster.length);
     document.getElementById('m-acc-recruit-meta').textContent = `${state.roster.length}/${RECRUIT_CONFIG.MAX_ROSTER_SIZE}`;
-    document.getElementById('m-recruit-hint').textContent = `招募费用：${formatNum(recCost, 0)} 金币 · 新角色均从 Lv.1 勇者起步`;
+    document.getElementById('m-recruit-hint').textContent = `金币招募：${formatNum(recCost, 0)} 金币 · 新角色均从 Lv.1 勇者起步`;
     const recBtn = document.getElementById('m-btn-recruit');
     recBtn.textContent = `招募 (${formatNum(recCost, 0)})`;
     recBtn.disabled = state.roster.length >= RECRUIT_CONFIG.MAX_ROSTER_SIZE || state.currencies.gold < recCost;
@@ -1485,9 +1854,11 @@ export class MobileUI {
     });
   }
 
-  // ==================== 3. 庄园页（折叠式设施卡片） ====================
+  // ==================== 3. 庄园页（v7.3 八房间/九宫格农田/河流 + 基础设施） ====================
   _renderLifeTab(snap) {
-    const { state } = snap;
+    const { state, roomsInfo } = snap;
+    this._renderUnlockBanner('m-life-lock-banner', state, 'life');
+
     let expM = 0;
     let goldM = 0;
     let stoneM = 0;
@@ -1507,6 +1878,143 @@ export class MobileUI {
       <div class="kpi-card"><small>🌾 经验池/分</small><strong class="mono" style="color:#60a5fa">${formatNum(expM, 0)}</strong></div>
       <div class="kpi-card"><small>🎣 金币/分</small><strong class="mono" style="color:#fbbf24">${formatNum(goldM, 0)}</strong></div>
       <div class="kpi-card"><small>⛏️ 强化石/分</small><strong class="mono" style="color:#67e8f9">${stoneM.toFixed(1)}</strong></div>`;
+
+    // v7.3 八房间建造与升级
+    if (roomsInfo) {
+      const lifeUnlocked = isUnlocked(state, 'life');
+      const builtCount = roomsInfo.rooms.filter((r) => r.typeId).length;
+      document.getElementById('m-acc-rooms-meta').textContent = `${builtCount}/8 间`;
+
+      const typeCounts = {};
+      for (const r of roomsInfo.rooms) {
+        if (r.typeId) typeCounts[r.typeId] = (typeCounts[r.typeId] || 0) + 1;
+      }
+
+      const pickerSig = `${this.selectedRoomType}|${Object.entries(typeCounts).map(([k, v]) => `${k}:${v}`).join(',')}`;
+      this._renderIfChanged('mRoomPicker', pickerSig, () => {
+        document.getElementById('m-room-type-picker').innerHTML = ROOM_TYPE_LIST.map((rt) => {
+          const cnt = typeCounts[rt.id] || 0;
+          return `<button class="room-type-pill ${rt.id === this.selectedRoomType ? 'active' : ''}" data-mroom-type="${rt.id}" title="${this._escape(rt.desc)}">
+            ${rt.icon} ${rt.name}${cnt > 0 ? `×${cnt}` : ''}
+          </button>`;
+        }).join('');
+      });
+
+      const roomsSig =
+        `${lifeUnlocked ? 1 : 0}|${this.selectedRoomType}|${roomsInfo.buildCost}|` +
+        roomsInfo.rooms
+          .map((r) => `${r.slot}:${r.typeId || 'e'}:${r.level}:${state.currencies.gold >= (r.typeId ? r.upgradeCost : r.buildCost) ? 1 : 0}`)
+          .join('|');
+      this._renderIfChanged('mRoomsGrid', roomsSig, () => {
+        const selCfg = ROOM_TYPES[this.selectedRoomType] || ROOM_TYPE_LIST[0];
+        document.getElementById('m-rooms-grid').innerHTML = roomsInfo.rooms
+          .map((r) => {
+            if (!r.typeId) {
+              const canBuild = lifeUnlocked && state.currencies.gold >= r.buildCost;
+              return `<div class="room-slot-card empty">
+                <div class="turn-strip-top">
+                  <span class="hint-txt">空地 #${r.slot + 1}</span>
+                  <span class="m-acc-meta mono">${formatNum(r.buildCost, 0)}金</span>
+                </div>
+                <button class="mini-btn accent" data-mroom-build="${r.slot}" ${canBuild ? '' : 'disabled'}>建 ${selCfg.icon}${selCfg.name}</button>
+              </div>`;
+            }
+            const dim = Math.round(roomDiminishing(typeCounts[r.typeId] || 1) * 100);
+            const maxed = r.level >= 10;
+            const canUp = lifeUnlocked && !maxed && state.currencies.gold >= r.upgradeCost;
+            return `<div class="room-slot-card">
+              <div class="turn-strip-top">
+                <strong>${r.cfg.icon} ${r.cfg.name}</strong>
+                <span class="m-acc-meta mono">Lv.${r.level}</span>
+              </div>
+              <div class="hint-txt mono">效率 ${dim}% · ${r.cfg.desc.slice(0, 12)}</div>
+              <div class="hp-track"><div class="hp-fill life" data-mroom-bar="${r.slot}"></div></div>
+              <button class="mini-btn ${canUp ? 'accent' : ''}" data-mroom-up="${r.slot}" ${canUp ? '' : 'disabled'}>
+                ${maxed ? '已满级' : `升级 (${formatNum(r.upgradeCost, 0)})`}
+              </button>
+            </div>`;
+          })
+          .join('');
+      });
+
+      for (const r of roomsInfo.rooms) {
+        if (!r.typeId || !r.cfg) continue;
+        const bEl = document.querySelector(`[data-mroom-bar="${r.slot}"]`);
+        if (bEl) bEl.style.width = `${Math.min(100, ((r.progress || 0) / Math.max(1, r.cfg.cycle)) * 100)}%`;
+      }
+
+      // v7.3 农田九宫格种植
+      const hasFarm = (typeCounts.farm || 0) > 0;
+      const readyCnt = roomsInfo.farmGrid.filter((p) => p.ready).length;
+      const plantedCnt = roomsInfo.farmGrid.filter((p) => p.crop).length;
+      document.getElementById('m-acc-farm-meta').textContent = readyCnt > 0 ? `可收 ${readyCnt}!` : `${plantedCnt}/9 种植中`;
+
+      this._renderIfChanged('mCropPicker', this.selectedCropId, () => {
+        document.getElementById('m-crop-picker').innerHTML = FARM_CROPS.map(
+          (c) =>
+            `<button class="seg-btn ${c.id === this.selectedCropId ? 'active' : ''}" data-mcrop="${c.id}">${c.name}</button>`
+        ).join('');
+      });
+
+      const farmSig =
+        `${hasFarm ? 1 : 0}|${this.selectedCropId}|` +
+        roomsInfo.farmGrid.map((p) => `${p.idx}:${p.crop?.id || 'e'}:${p.ready ? 1 : 0}:${p.remain}`).join('|');
+      this._renderIfChanged('mFarmGrid', farmSig, () => {
+        document.getElementById('m-btn-farm-plant-all').disabled = !hasFarm;
+        document.getElementById('m-btn-farm-harvest-all').disabled = readyCnt <= 0;
+        document.getElementById('m-farm-grid').innerHTML = roomsInfo.farmGrid
+          .map((p) => {
+            if (!p.crop) {
+              return `<button class="farm-plot-btn" data-mfarm-plot="${p.idx}" data-mfarm-action="plant" ${hasFarm ? '' : 'disabled'}>
+                <span style="font-size:14px">🟫</span>
+                <small class="hint-txt">${hasFarm ? '点此种植' : '需建农田'}</small>
+              </button>`;
+            }
+            if (p.ready) {
+              return `<button class="farm-plot-btn ready" data-mfarm-plot="${p.idx}" data-mfarm-action="harvest">
+                <strong style="color:#fde68a">✨ ${p.crop.name}</strong>
+                <small class="mono" style="color:#fef3c7">点击收获</small>
+              </button>`;
+            }
+            return `<button class="farm-plot-btn growing" data-mfarm-plot="${p.idx}" data-mfarm-action="wait" disabled>
+              <strong>🌱 ${p.crop.name}</strong>
+              <small class="mono hint-txt">${p.remain}s</small>
+            </button>`;
+          })
+          .join('');
+      });
+
+      // v7.3 渔场河流 & 特殊材料
+      const hasFishing = (typeCounts.fishing || 0) > 0;
+      const deepUnlocked = isUnlocked(state, 'sockets');
+      const curRiver = RIVERS.find((rv) => rv.id === roomsInfo.riverId) || RIVERS[0];
+      document.getElementById('m-acc-river-meta').textContent = `${curRiver.name} ${curRiver.mul}×`;
+
+      const riverSig = `${roomsInfo.riverId}|${hasFishing ? 1 : 0}|${deepUnlocked ? 1 : 0}`;
+      this._renderIfChanged('mRivers', riverSig, () => {
+        document.getElementById('m-river-list').innerHTML = RIVERS.map((rv) => {
+          const active = rv.id === roomsInfo.riverId;
+          const locked = rv.id === 'deep' && !deepUnlocked;
+          return `<button class="river-card-btn ${active ? 'active' : ''}" data-mriver="${rv.id}" ${!hasFishing || locked ? 'disabled' : ''}>
+            <strong>${rv.name}</strong>
+            <span class="mono" style="color:#38bdf8">${rv.mul}×</span>
+            <small class="hint-txt">${locked ? '5章解锁' : !hasFishing ? '需建渔场' : active ? '当前' : '切换'}</small>
+          </button>`;
+        }).join('');
+      });
+
+      const spMatSig = Object.keys(SPECIAL_MATERIALS)
+        .map((k) => `${k}:${state.specialMaterials?.[k] || 0}`)
+        .join(',');
+      this._renderIfChanged('mSpecialMats', spMatSig, () => {
+        document.getElementById('m-special-mats').innerHTML = Object.values(SPECIAL_MATERIALS)
+          .map((m) => {
+            const qty = state.specialMaterials?.[m.id] || 0;
+            return `<div class="mat-chip" title="${this._escape(m.desc)}"><span>${m.name}</span><strong style="color:${qty > 0 ? '#a7f3d0' : 'var(--muted)'}">${qty}</strong></div>`;
+          })
+          .join('');
+      });
+    }
 
     const lifeSig =
       `${state.stage.maxUnlocked}|` +
@@ -1574,9 +2082,10 @@ export class MobileUI {
     }
   }
 
-  // ==================== 4. 工坊页（锻造） ====================
+  // ==================== 4. 工坊页（锻造 + 宝石钻孔 + 装备融合） ====================
   _renderForgeTab(snap) {
     const { state } = snap;
+    this._renderUnlockBanner('m-forge-lock-banner', state, 'forge');
     const matSig = FORGE_KEY_MATS.map((id) => state.materials[id] || 0).join(',');
     this._renderIfChanged('mForgeMats', matSig, () => {
       document.getElementById('m-forge-mat-bar').innerHTML = FORGE_KEY_MATS.map((id) => {
@@ -1620,8 +2129,8 @@ export class MobileUI {
 
           return `<div class="m-row-card">
             <div class="m-row-info">
-              <div class="m-row-title" style="color:${it.color}">${renderItemIcon(slot.id)}[${slot.name}] +${sp.currentLevel} ${this._escape(it.name)}</div>
-              <div class="m-row-desc mono">${maxed ? '已满级 (+20)' : `石×${sp.stoneCost} 金${formatNum(sp.goldCost, 0)} · 率${formatPercent(rate, 0)}`}</div>
+              <div class="m-row-title" style="color:${it.color}">${renderItemIcon(slot.id)}[${slot.name}] +${sp.currentLevel} ${this._escape(it.name)}${this._renderSocketPips(it)}</div>
+              <div class="m-row-desc mono">${getItemLevelBand(it.itemLevel).label} · ${maxed ? '已满级 (+20)' : `石×${sp.stoneCost} 金${formatNum(sp.goldCost, 0)} · 率${formatPercent(rate, 0)}`}</div>
             </div>
             <div class="inline-gap">
               <button class="mini-btn accent" data-menh="${slot.id}" ${canEnh ? '' : 'disabled'}>+1</button>
@@ -1679,11 +2188,167 @@ export class MobileUI {
         })
         .join('');
     });
+
+    // v7.1 宝石钻孔与镶嵌
+    const sockUnlocked = isUnlocked(state, 'sockets');
+    const totalGems = GEM_LIST.reduce((s, g) => s + (state.gems?.[g.id] || 0), 0);
+    document.getElementById('m-forge-gems-meta').textContent = sockUnlocked ? `宝石 ×${totalGems}` : '第5章(5-1)解锁';
+
+    const gemInvSig = `${this.selectedGemId}|${GEM_LIST.map((g) => state.gems?.[g.id] || 0).join(',')}`;
+    this._renderIfChanged('mGemInv', gemInvSig, () => {
+      document.getElementById('m-gem-inventory').innerHTML = GEM_LIST.map((g) => {
+        const cnt = state.gems?.[g.id] || 0;
+        return `<button class="gem-pick-btn ${g.id === this.selectedGemId ? 'active' : ''}" data-mgem-pick="${g.id}" title="${g.desc}">
+          <span>💎 ${g.name.replace('宝石', '')}</span>
+          <strong class="mono" style="color:${cnt > 0 ? '#e879f9' : 'var(--muted)'}">×${cnt}</strong>
+          <small class="hint-txt">${g.desc}</small>
+        </button>`;
+      }).join('');
+    });
+
+    const gemTargets = [];
+    if (hero) {
+      for (const s of EQUIPMENT_SLOTS) {
+        if (hero.equipment[s.id]) gemTargets.push({ it: hero.equipment[s.id], tag: hero.name });
+      }
+    }
+    for (const it of state.inventory.slice(0, 8)) gemTargets.push({ it, tag: '背包' });
+
+    const gemListSig =
+      `${sockUnlocked ? 1 : 0}|${this.selectedGemId}:${state.gems?.[this.selectedGemId] || 0}|${state.materials.enhance_stone || 0}|` +
+      gemTargets.map(({ it }) => `${it.id}:${it.sockets || 0}:${(it.gems || []).join('.')}`).join('|');
+    this._renderIfChanged('mForgeGemsList', gemListSig, () => {
+      const listEl = document.getElementById('m-forge-gems-list');
+      if (!sockUnlocked) {
+        listEl.innerHTML = `<div class="empty-hint">🔒 推关至第 5 章 (5-1) 解锁宝石钻孔与镶嵌</div>`;
+        return;
+      }
+      if (gemTargets.length === 0) {
+        listEl.innerHTML = `<div class="empty-hint">暂无可操作装备</div>`;
+        return;
+      }
+      const selGem = GEMS[this.selectedGemId];
+      const ownSelGem = state.gems?.[this.selectedGemId] || 0;
+      listEl.innerHTML = gemTargets
+        .map(({ it, tag }) => {
+          const sockets = it.sockets || 0;
+          const gems = it.gems || [];
+          const canDrill = sockets < 3 && !it.socketsLocked;
+          const drillStone = 3 + sockets * 2;
+          const drillGold = Math.floor(80 * Math.pow(1.12, Math.max(0, (it.itemLevel || 1) - 1)));
+          const drillAffordable =
+            canDrill && (state.materials.enhance_stone || 0) >= drillStone && state.currencies.gold >= drillGold;
+          const canSocket = gems.length < sockets && ownSelGem > 0 && !gems.includes(this.selectedGemId);
+          const gemNames = gems.map((gid) => GEMS[gid]?.name || gid).join(' · ');
+          return `<div class="m-row-card">
+            <div class="m-row-info">
+              <div class="m-row-title" style="color:${it.color}">${renderItemIcon(it.slot)}[${tag}] ${this._escape(it.name)}${this._renderSocketPips(it)}</div>
+              <div class="m-row-desc mono">${gemNames ? `已嵌: ${gemNames}` : `孔位 ${gems.length}/${sockets}`} ${canDrill ? `· 钻孔:${drillStone}石/${formatNum(drillGold, 0)}金` : '· 孔满'}</div>
+            </div>
+            <div class="inline-gap">
+              <button class="mini-btn" data-mdrill="${it.id}" ${drillAffordable ? '' : 'disabled'}>钻孔</button>
+              <button class="mini-btn accent" data-msocket="${it.id}" ${canSocket ? '' : 'disabled'}>嵌${selGem?.name.slice(0, 2) || ''}</button>
+            </div>
+          </div>`;
+        })
+        .join('');
+    });
+
+    // v7.1 同部位装备融合
+    const fuseUnlocked = isUnlocked(state, 'fusion');
+    document.getElementById('m-forge-fusion-meta').textContent = fuseUnlocked ? '同部位自选词条' : '第7章(7-1)解锁';
+
+    const allItems = [];
+    for (const h of state.roster) {
+      for (const s of EQUIPMENT_SLOTS) {
+        if (h.equipment[s.id]) allItems.push({ it: h.equipment[s.id], tag: h.name });
+      }
+    }
+    for (const it of state.inventory) allItems.push({ it, tag: '背包' });
+
+    if (this.fusionBaseId && !allItems.some((x) => x.it.id === this.fusionBaseId)) this.fusionBaseId = null;
+    if (this.fusionFeedId && !allItems.some((x) => x.it.id === this.fusionFeedId)) this.fusionFeedId = null;
+
+    const baseEntry = allItems.find((x) => x.it.id === this.fusionBaseId) || null;
+    const sameSlotFeeds = baseEntry
+      ? allItems.filter((x) => x.it.id !== baseEntry.it.id && x.it.slot === baseEntry.it.slot)
+      : [];
+    if (this.fusionFeedId && !sameSlotFeeds.some((x) => x.it.id === this.fusionFeedId)) this.fusionFeedId = null;
+    const feedEntry = sameSlotFeeds.find((x) => x.it.id === this.fusionFeedId) || null;
+
+    const fuseSig = `${fuseUnlocked ? 1 : 0}|${this.fusionBaseId || ''}|${this.fusionFeedId || ''}|${allItems.map((x) => x.it.id).join(',')}|${Math.floor(state.currencies.gold / 50)}`;
+    this._renderIfChanged('mForgeFusion', fuseSig, () => {
+      const panel = document.getElementById('m-fusion-panel');
+      if (!fuseUnlocked) {
+        panel.innerHTML = `<div class="empty-hint">🔒 推关至第 7 章 (7-1) 解锁同部位装备融合</div>`;
+        return;
+      }
+      const baseOpts = [
+        '<option value="">选择主装备...</option>',
+        ...allItems.map(
+          ({ it, tag }) =>
+            `<option value="${it.id}" ${it.id === this.fusionBaseId ? 'selected' : ''}>[${tag}·${it.slotName}] ${this._escape(it.name)}</option>`
+        ),
+      ].join('');
+      const feedOpts = [
+        `<option value="">${baseEntry ? '选择同部位素材装备...' : '请先选主装备'}</option>`,
+        ...sameSlotFeeds.map(
+          ({ it, tag }) =>
+            `<option value="${it.id}" ${it.id === this.fusionFeedId ? 'selected' : ''}>[${tag}·${it.slotName}] ${this._escape(it.name)}</option>`
+        ),
+      ].join('');
+
+      let detailHtml = '<div class="empty-hint">选择两件同部位装备后，可自选最多 4 条副词条保留</div>';
+      if (baseEntry && feedEntry) {
+        const rIdx = (it) => Math.max(0, ITEM_RARITIES.findIndex((r) => r.id === it.rarity));
+        const rA = rIdx(baseEntry.it);
+        const rB = rIdx(feedEntry.it);
+        const rate = Math.max(0.3, Math.min(0.85, 0.6 - Math.abs(rA - rB) * 0.1));
+        const goldCost = Math.floor(
+          120 * Math.pow(1.12, Math.max(0, Math.max(baseEntry.it.itemLevel, feedEntry.it.itemLevel) - 1))
+        );
+        const affixes = [
+          ...(baseEntry.it.modifiers || []).filter((m) => !m.isPrimary).map((m) => ({ m, src: '主' })),
+          ...(feedEntry.it.modifiers || []).filter((m) => !m.isPrimary).map((m) => ({ m, src: '材' })),
+        ];
+        const affixRows = affixes
+          .map(({ m, src }, idx) => {
+            const label = STAT_LABELS[m.stat] || m.stat;
+            const val =
+              m.mode === 'pct' || ['cdr', 'critRate', 'critDmg', 'armorPen', 'lifesteal', 'goldBonus', 'expBonus'].includes(m.stat)
+                ? `+${formatPercent(m.value, 1)}`
+                : `+${formatNum(m.value, 0)}`;
+            return `<label class="fusion-affix-opt">
+              <input type="checkbox" data-mfuse-affix="${idx}" ${this.fusionPicks.has(idx) ? 'checked' : ''} />
+              <span class="m-acc-meta">${src}</span>
+              <span class="mono">${label} ${val}</span>
+            </label>`;
+          })
+          .join('');
+        detailHtml = `
+          <div class="turn-strip-top hint-txt mono">
+            <span>自选保留副词条 (<strong data-mfuse-pick-cnt>${this.fusionPicks.size}/4</strong>)</span>
+            <span>成功率 <strong style="color:#fde68a">${Math.round(rate * 100)}%</strong> · ${formatNum(goldCost, 0)}金</span>
+          </div>
+          <div class="fusion-affix-list">${affixRows || '<div class="empty-hint">两件装备均无副词条</div>'}</div>
+          <button class="mini-btn gold-btn" style="width:100%" data-mfuse-exec="1" ${state.currencies.gold >= goldCost ? '' : 'disabled'}>
+            🔗 执行装备融合 (失败消耗素材装备)
+          </button>`;
+      }
+
+      panel.innerHTML = `
+        <div class="fusion-select-row">
+          <select data-mfuse-base="1">${baseOpts}</select>
+          <select data-mfuse-feed="1" ${baseEntry ? '' : 'disabled'}>${feedOpts}</select>
+        </div>
+        ${detailHtml}`;
+    });
   }
 
   // ==================== 5. 集市页（商店） ====================
   _renderShopTab(snap) {
     const { state } = snap;
+    this._renderUnlockBanner('m-shop-lock-banner', state, 'shop');
     const maxStage = state.stage.maxUnlocked;
 
     const buySig = `${maxStage}|${SHOP_GOLD_GOODS.map((g) => (state.currencies.gold >= calcShopGoodPrice(g, maxStage) ? 1 : 0)).join('')}`;
@@ -1736,12 +2401,131 @@ export class MobileUI {
     });
   }
 
+  // ==================== 6. 试炼塔页（v7.2 爬塔 / 圣遗物三选一 / 永久神器） ====================
+  _renderTowerTab(snap) {
+    const { state, towerInfo } = snap;
+    this._renderUnlockBanner('m-tower-lock-banner', state, 'tower');
+    if (!towerInfo) return;
+
+    const unlocked = isUnlocked(state, 'tower');
+    const active = Boolean(state.tower?.active);
+    const heroSig = `${unlocked ? 1 : 0}|${active ? 1 : 0}|${towerInfo.floor}|${towerInfo.best}|${towerInfo.curses}|${towerInfo.stageCode}`;
+    this._renderIfChanged('mTowerHero', heroSig, () => {
+      document.getElementById('m-tower-hero-card').innerHTML = `
+        <div class="turn-strip-top">
+          <div>
+            <strong style="font-size:15px">🗼 试炼塔</strong>
+            <div class="hint-txt">每层掉落英雄碎片 · 每 3 层三选一圣遗物 · 每 10 层解锁永久神器</div>
+          </div>
+          <span class="m-acc-meta mono">最高 ${towerInfo.best} 层</span>
+        </div>
+        <div class="kpi-strip-3 mono">
+          <div class="kpi-card"><small>当前层数</small><strong>${active ? `第 ${towerInfo.floor} 层` : '待进入'}</strong></div>
+          <div class="kpi-card"><small>对应强度</small><strong>${towerInfo.stageCode}</strong></div>
+          <div class="kpi-card"><small>诅咒层数</small><strong style="color:#fca5a5">×${towerInfo.curses} (+${Math.round((towerInfo.curseMul - 1) * 100)}%)</strong></div>
+        </div>
+        <div class="inline-gap" style="justify-content:stretch">
+          ${
+            active
+              ? `<button class="mini-btn danger" style="flex:1" data-mtower-exit="1">🚪 退出试炼塔 (返回主线)</button>`
+              : `<button class="mini-btn gold-btn" style="flex:1" data-mtower-enter="1" ${unlocked ? '' : 'disabled'}>${unlocked ? '🗼 进入试炼塔挑战' : '🔒 推关至第 6 章 (6-1) 解锁'}</button>`
+          }
+        </div>`;
+    });
+
+    // 圣遗物三选一
+    const pending = towerInfo.pendingRelics || [];
+    const pendingSig = pending.join(',');
+    this._renderIfChanged('mTowerPending', pendingSig, () => {
+      const box = document.getElementById('m-tower-pending');
+      box.classList.toggle('hidden', pending.length === 0);
+      if (pending.length === 0) return;
+      box.innerHTML = `
+        <div class="turn-strip-top">
+          <strong style="color:#fde68a">✨ 圣遗物三选一（本局爬塔生效）</strong>
+          <span class="m-acc-meta">点击选择</span>
+        </div>
+        <div class="relic-pick-grid">${pending
+          .map((rid) => {
+            const r = RELICS[rid];
+            if (!r) return '';
+            const rar = RELIC_RARITIES[r.rarity] || RELIC_RARITIES.common;
+            return `<button class="relic-pick-btn" data-mrelic-pick="${r.id}" style="border-color:${rar.color}">
+              <div>
+                <div style="font-weight:700;color:${rar.color}">[${rar.name}] ${r.name}</div>
+                <div class="m-row-desc">${r.desc}</div>
+              </div>
+              <span class="mini-btn gold-btn">选择</span>
+            </button>`;
+          })
+          .join('')}</div>`;
+    });
+
+    // 本局已选圣遗物
+    document.getElementById('m-acc-relics-meta').textContent = `${towerInfo.relics.length} 件`;
+    this._renderIfChanged('mTowerRelics', towerInfo.relics.join(','), () => {
+      document.getElementById('m-tower-relics-list').innerHTML =
+        towerInfo.relics.length === 0
+          ? '<div class="empty-hint">暂无本局圣遗物（每通关 3 层获得一次三选一）</div>'
+          : towerInfo.relics
+              .map((rid) => {
+                const r = RELICS[rid];
+                if (!r) return '';
+                const rar = RELIC_RARITIES[r.rarity] || RELIC_RARITIES.common;
+                return `<div class="m-row-card">
+                  <div class="m-row-info">
+                    <div class="m-row-title" style="color:${rar.color}">[${rar.name}] ${r.name}</div>
+                    <div class="m-row-desc">${r.desc}</div>
+                  </div>
+                </div>`;
+              })
+              .join('');
+    });
+
+    // 永久神器库
+    const ownedArts = new Set(towerInfo.artifacts || []);
+    document.getElementById('m-acc-artifacts-meta').textContent = `${ownedArts.size}/${ARTIFACT_LIST.length}`;
+    this._renderIfChanged('mTowerArts', [...ownedArts].join(','), () => {
+      document.getElementById('m-tower-artifacts-list').innerHTML = ARTIFACT_LIST.map((art) => {
+        const has = ownedArts.has(art.id);
+        return `<div class="m-row-card" style="opacity:${has ? 1 : 0.5}">
+          <div class="m-row-info">
+            <div class="m-row-title" style="color:${has ? '#fde68a' : 'var(--muted)'}">${has ? '👑 ' : '🔒 '}${art.name}</div>
+            <div class="m-row-desc">${art.desc}</div>
+          </div>
+          <span class="m-acc-meta">${has ? '已激活' : '未获得'}</span>
+        </div>`;
+      }).join('');
+    });
+  }
+
+  _renderUnlockBanner(elId, state, unlockKey) {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    const info = getUnlockInfo(state, unlockKey);
+    el.classList.toggle('hidden', info.unlocked);
+    if (!info.unlocked) {
+      const targetCode = parseStageIndex(info.stage).code;
+      el.innerHTML = `<span>🔒 【${info.name}】需推关至 ${targetCode} 解锁（还差 ${info.remaining} 关）</span><span class="mono">${info.desc}</span>`;
+    }
+  }
+
+  _renderSocketPips(item) {
+    const total = item?.sockets || 0;
+    if (total <= 0) return '';
+    const used = (item.gems || []).length;
+    const pips = Array.from({ length: total }, (_, i) => (i < used ? '●' : '○')).join('');
+    return `<span class="socket-pips" style="color:${used > 0 ? '#e879f9' : '#94a3b8'}" title="宝石孔位 ${used}/${total}">${pips}</span>`;
+  }
+
   _renderSettingsSheet(snap) {
     const t = snap.state.statsTracker;
     const rows = [
       ['挂机时长', formatDuration(snap.state.meta.playTimeSeconds)],
       ['总击杀', formatNum(t.totalKills, 0)],
       ['大关通关', formatNum(t.bossKills, 0)],
+      ['试炼塔最高', `${snap.state.tower?.best || 0} 层`],
+      ['扫荡 / 抽卡', `${snap.sweepCount || 0} / ${t.gachaPulls || 0}`],
       ['倒地/团灭', `${t.heroDeaths}/${t.partyWipes}`],
       ['累计伤害', formatNum(t.totalDamageDealt, 1)],
       ['累计金币', formatNum(t.totalGoldEarned, 0)],

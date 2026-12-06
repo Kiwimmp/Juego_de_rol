@@ -22,9 +22,10 @@
           </div>
         </div>
         <div class="hud-currencies mono">
-          <div class="res-pill gold"><img class="pixel-res-ico" src="../assets/pixel/ui/gold.png" alt="金币" /><span id="m-hud-gold">0</span></div>
-          <div class="res-pill exp"><img class="pixel-res-ico" src="../assets/pixel/ui/exp.png" alt="经验池" /><span id="m-hud-exp">0</span></div>
-          <div class="res-pill stone"><img class="pixel-res-ico" src="../assets/pixel/ui/stone.png" alt="强化石" /><span id="m-hud-stone">0</span></div>
+          <div class="res-pill gold" title="金币"><img class="pixel-res-ico" src="../assets/pixel/ui/gold.png" alt="金币" /><span id="m-hud-gold">0</span></div>
+          <div class="res-pill exp" title="共享经验池"><img class="pixel-res-ico" src="../assets/pixel/ui/exp.png" alt="经验池" /><span id="m-hud-exp">0</span></div>
+          <div class="res-pill stone" title="强化石"><img class="pixel-res-ico" src="../assets/pixel/ui/stone.png" alt="强化石" /><span id="m-hud-stone">0</span></div>
+          <div class="res-pill shard" title="英雄碎片"><img class="pixel-res-ico" src="../assets/pixel/ui/shard.png" alt="碎片" /><span id="m-hud-shards">0</span></div>
         </div>
       </header>
 
@@ -47,6 +48,16 @@
                 <button class="mini-btn" id="m-stage-next">▶</button>
                 <button class="mini-btn accent" id="m-btn-major">★大关</button>
               </div>
+            </div>
+
+            <!-- v7 试炼塔进行中浮条（仅塔内显示） -->
+            <div class="tower-live-banner hidden" id="m-battle-tower-banner"></div>
+
+            <!-- v7 推关 / 一键扫荡快捷条 -->
+            <div class="arena-quick-bar">
+              <button class="mini-btn gold-btn" id="m-btn-frontier">⚔️ 挑战前沿</button>
+              <button class="mini-btn accent" id="m-btn-sweep">⚡ 扫荡</button>
+              <span class="farm-rate-pill mono" id="m-farm-rate-badge">开荒 1.0×</span>
             </div>
 
             <!-- 回合进度与自动托管 -->
@@ -75,6 +86,9 @@
               <span class="hint-txt">点击角色培养</span>
             </div>
             <div class="arena-party-grid" id="m-party-grid"></div>
+
+            <!-- v7 局外消耗品快捷栏 -->
+            <div class="consumable-bar" id="m-consumables-bar"></div>
 
             <!-- 回合指令坞（手动出招 / 托管状态） -->
             <div class="command-dock" id="m-command-dock"></div>
@@ -110,7 +124,19 @@
             </div>
           </div>
 
-          <!-- 折叠卡 3：战斗日志 -->
+          <!-- 折叠卡 3：玩法解锁进度 (v7) -->
+          <div class="m-acc" data-acc-box="battle_unlocks">
+            <button class="m-acc-head" data-acc-toggle="battle_unlocks">
+              <span class="m-acc-title">🔓 玩法解锁路线 (随推关开放)</span>
+              <span class="m-acc-meta mono" id="m-acc-unlocks-meta">1/8</span>
+              <span class="m-acc-chevron">▾</span>
+            </button>
+            <div class="m-acc-body">
+              <div class="unlock-chip-grid" id="m-unlocks-list"></div>
+            </div>
+          </div>
+
+          <!-- 折叠卡 4：战斗日志 -->
           <div class="m-acc" data-acc-box="battle_log">
             <button class="m-acc-head" data-acc-toggle="battle_log">
               <span class="m-acc-title">📜 战斗与掉落日志</span>
@@ -245,11 +271,19 @@
           <!-- 折叠卡 8：招募中心 & 替补席 -->
           <div class="m-acc" data-acc-box="hero_recruit">
             <button class="m-acc-head" data-acc-toggle="hero_recruit">
-              <span class="m-acc-title">🤝 招募勇者 & 替补席</span>
+              <span class="m-acc-title">🎴 碎片抽卡 & 招募替补</span>
               <span class="m-acc-meta mono" id="m-acc-recruit-meta">4/16</span>
               <span class="m-acc-chevron">▾</span>
             </button>
             <div class="m-acc-body">
+              <div class="gacha-banner-box" id="m-gacha-box">
+                <div class="gacha-info">
+                  <div class="gacha-title"><img class="pixel-res-ico" src="../assets/pixel/ui/shard.png" alt="碎片" /> 英雄碎片抽卡 <span class="mono" id="m-gacha-shards-txt">0/10</span></div>
+                  <div class="hint-txt">大关 60% / 牧场 / 试炼塔每层必掉碎片，10 碎片招募 1 位 Lv.1 勇者</div>
+                </div>
+                <button class="mini-btn gold-btn" id="m-btn-gacha">🎴 抽卡</button>
+              </div>
+              <div class="sub-divider" style="margin-top:8px;"><span>金币紧急招募</span></div>
               <div class="recruit-row">
                 <input id="m-recruit-name" type="text" placeholder="勇者名字（可选）" maxlength="12" />
                 <button class="mini-btn accent" id="m-btn-recruit">招募勇者</button>
@@ -260,14 +294,64 @@
           </div>
         </section>
 
-        <!-- ========== 页签 3：庄园（养成产出） ========== -->
+        <!-- ========== 页签 3：庄园（八房间 + 九宫格农田 + 河流 + 基础产出） ========== -->
         <section class="m-tab" id="mtab-life">
+          <div class="unlock-gate-banner hidden" id="m-life-lock-banner"></div>
           <div class="kpi-strip-3" id="m-life-summary"></div>
+
+          <!-- v7.3 折叠卡：八房间建造与升级 -->
+          <div class="m-acc" data-acc-box="life_rooms">
+            <button class="m-acc-head" data-acc-toggle="life_rooms">
+              <span class="m-acc-title">🏠 八房间建造与升级</span>
+              <span class="m-acc-meta mono" id="m-acc-rooms-meta">0/8</span>
+              <span class="m-acc-chevron">▾</span>
+            </button>
+            <div class="m-acc-body">
+              <div class="hint-txt" style="margin-bottom:6px;">先选择要建造的房间类型，再点击下方空地建造（同类型收益递减）</div>
+              <div class="room-type-pills" id="m-room-type-picker"></div>
+              <div class="room-grid" id="m-rooms-grid"></div>
+            </div>
+          </div>
+
+          <!-- v7.3 折叠卡：农田九宫格种植 -->
+          <div class="m-acc" data-acc-box="life_farmgrid">
+            <button class="m-acc-head" data-acc-toggle="life_farmgrid">
+              <span class="m-acc-title">🌱 农田九宫格种植</span>
+              <span class="m-acc-meta mono" id="m-acc-farm-meta">0/9</span>
+              <span class="m-acc-chevron">▾</span>
+            </button>
+            <div class="m-acc-body">
+              <div class="farm-toolbar">
+                <div class="seg-group wrap-seg" id="m-crop-picker"></div>
+                <div class="inline-gap">
+                  <button class="mini-btn accent" id="m-btn-farm-plant-all">全种</button>
+                  <button class="mini-btn gold-btn" id="m-btn-farm-harvest-all">全收</button>
+                </div>
+              </div>
+              <div class="farm-grid-3x3" id="m-farm-grid"></div>
+            </div>
+          </div>
+
+          <!-- v7.3 折叠卡：渔场河流 & 特殊材料 -->
+          <div class="m-acc" data-acc-box="life_river">
+            <button class="m-acc-head" data-acc-toggle="life_river">
+              <span class="m-acc-title">🏞️ 渔场河流 & 特殊材料</span>
+              <span class="m-acc-meta" id="m-acc-river-meta">静水河</span>
+              <span class="m-acc-chevron">▾</span>
+            </button>
+            <div class="m-acc-body">
+              <div class="river-grid" id="m-river-list"></div>
+              <div class="sub-divider" style="margin-top:8px;"><span>特殊材料库存</span></div>
+              <div class="mat-chip-grid mono" id="m-special-mats"></div>
+            </div>
+          </div>
+
           <div id="m-life-list" class="stack-sm"></div>
         </section>
 
-        <!-- ========== 页签 4：工坊（锻造） ========== -->
+        <!-- ========== 页签 4：工坊（锻造 + 宝石钻孔 + 装备融合） ========== -->
         <section class="m-tab" id="mtab-forge">
+          <div class="unlock-gate-banner hidden" id="m-forge-lock-banner"></div>
           <div class="m-acc" data-acc-box="forge_mats">
             <button class="m-acc-head" data-acc-toggle="forge_mats">
               <span class="m-acc-title">🎒 锻造原料库存</span>
@@ -313,10 +397,34 @@
               <div id="m-forge-merge-list" class="stack-xs"></div>
             </div>
           </div>
+
+          <!-- v7.1 折叠卡：宝石钻孔与镶嵌 -->
+          <div class="m-acc" data-acc-box="forge_gems">
+            <button class="m-acc-head" data-acc-toggle="forge_gems">
+              <span class="m-acc-title">💎 宝石钻孔与镶嵌</span>
+              <span class="m-acc-meta mono" id="m-forge-gems-meta">第5章解锁</span>
+              <span class="m-acc-chevron">▾</span>
+            </button>
+            <div class="m-acc-body">
+              <div class="gem-chip-grid" id="m-gem-inventory"></div>
+              <div id="m-forge-gems-list" class="stack-xs" style="margin-top:8px;"></div>
+            </div>
+          </div>
+
+          <!-- v7.1 折叠卡：同部位装备融合 -->
+          <div class="m-acc" data-acc-box="forge_fusion">
+            <button class="m-acc-head" data-acc-toggle="forge_fusion">
+              <span class="m-acc-title">🔗 装备融合 (自选保留词条)</span>
+              <span class="m-acc-meta mono" id="m-forge-fusion-meta">第7章解锁</span>
+              <span class="m-acc-chevron">▾</span>
+            </button>
+            <div class="m-acc-body" id="m-fusion-panel"></div>
+          </div>
         </section>
 
         <!-- ========== 页签 5：集市（商店） ========== -->
         <section class="m-tab" id="mtab-shop">
+          <div class="unlock-gate-banner hidden" id="m-shop-lock-banner"></div>
           <div class="m-acc" data-acc-box="shop_buy">
             <button class="m-acc-head" data-acc-toggle="shop_buy">
               <span class="m-acc-title">🛍️ 金币百货采购</span>
@@ -350,9 +458,40 @@
             </div>
           </div>
         </section>
+
+        <!-- ========== 页签 6：试炼塔（v7.2 爬塔 / 圣遗物三选一 / 永久神器） ========== -->
+        <section class="m-tab" id="mtab-tower">
+          <div class="unlock-gate-banner hidden" id="m-tower-lock-banner"></div>
+          <div class="tower-hero-card" id="m-tower-hero-card"></div>
+
+          <!-- 圣遗物三选一面板 -->
+          <div class="tower-pending-card hidden" id="m-tower-pending"></div>
+
+          <div class="m-acc" data-acc-box="tower_relics">
+            <button class="m-acc-head" data-acc-toggle="tower_relics">
+              <span class="m-acc-title">✨ 本局已选圣遗物</span>
+              <span class="m-acc-meta mono" id="m-acc-relics-meta">0 件</span>
+              <span class="m-acc-chevron">▾</span>
+            </button>
+            <div class="m-acc-body">
+              <div id="m-tower-relics-list" class="stack-xs"></div>
+            </div>
+          </div>
+
+          <div class="m-acc" data-acc-box="tower_artifacts">
+            <button class="m-acc-head" data-acc-toggle="tower_artifacts">
+              <span class="m-acc-title">👑 永久神器库 (每10层获取)</span>
+              <span class="m-acc-meta mono" id="m-acc-artifacts-meta">0/4</span>
+              <span class="m-acc-chevron">▾</span>
+            </button>
+            <div class="m-acc-body">
+              <div id="m-tower-artifacts-list" class="stack-xs"></div>
+            </div>
+          </div>
+        </section>
       </main>
 
-      <!-- ==================== 底部 5 大手游导航栏 ==================== -->
+      <!-- ==================== 底部 6 大手游导航栏 ==================== -->
       <nav class="bottom-nav" id="m-bottom-nav">
         <button class="bnav-btn active" data-mtab="battle">
           <span class="bnav-ico">⚔️</span>
@@ -362,17 +501,21 @@
           <span class="bnav-ico">🦸<i class="red-dot hidden" id="m-dot-heroes"></i></span>
           <span class="bnav-txt">英雄</span>
         </button>
-        <button class="bnav-btn" data-mtab="life">
+        <button class="bnav-btn" data-mtab="life" data-unlock-key="life">
           <span class="bnav-ico">🌾</span>
           <span class="bnav-txt">庄园</span>
         </button>
-        <button class="bnav-btn" data-mtab="forge">
+        <button class="bnav-btn" data-mtab="forge" data-unlock-key="forge">
           <span class="bnav-ico">🔨</span>
           <span class="bnav-txt">工坊</span>
         </button>
-        <button class="bnav-btn" data-mtab="shop">
+        <button class="bnav-btn" data-mtab="shop" data-unlock-key="shop">
           <span class="bnav-ico">🏪</span>
           <span class="bnav-txt">集市</span>
+        </button>
+        <button class="bnav-btn" data-mtab="tower" data-unlock-key="tower">
+          <span class="bnav-ico">🗼<i class="red-dot hidden" id="m-dot-tower"></i></span>
+          <span class="bnav-txt">试炼塔</span>
         </button>
       </nav>
 
