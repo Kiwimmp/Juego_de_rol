@@ -34,7 +34,6 @@ import { CRAFT_TIERS, ENHANCE_CONFIG, MERGE_CONFIG, SLOT_CRAFT_MATERIALS } from 
 import { CONSUMABLE_LIST } from '../src/data/consumables.js';
 import { GEM_LIST } from '../src/data/items.js';
 import { ARTIFACT_LIST, RELIC_LIST, TOWER_CURSE_PER_STACK } from '../src/data/relics.js';
-import { FARM_CROPS, RIVERS, ROOM_TYPE_LIST } from '../src/data/rooms.js';
 import { UNLOCK_LIST } from '../src/data/unlocks.js';
 import {
   BALANCE_CONSTANTS,
@@ -639,38 +638,7 @@ const tables = [
 
   {
     file: '30_tower_config',
-    rows: [{ cursePerStack: TOWER_CURSE_PER_STACK, floorsPerRelic: 3, floorsPerCurse: 5, floorsPerArtifact: 10 }],
-  },
-
-  {
-    file: '31_rooms',
-    rows: ROOM_TYPE_LIST.map((r) => ({
-      id: r.id,
-      name: r.name,
-      cycle: r.cycle,
-      gold: r.gold,
-      exp: r.exp,
-      stones: r.stones || 0,
-      material: r.material || '',
-      special: r.special,
-      desc: r.desc,
-    })),
-  },
-
-  {
-    file: '32_crops',
-    rows: FARM_CROPS.map((c) => ({
-      id: c.id,
-      name: c.name,
-      seconds: c.seconds,
-      gold: c.gold,
-      exp: c.exp,
-    })),
-  },
-
-  {
-    file: '33_rivers',
-    rows: RIVERS.map((r) => ({ id: r.id, name: r.name, mul: r.mul, desc: r.desc })),
+    rows: [{ cursePerStack: TOWER_CURSE_PER_STACK, floorsPerRelic: 1, floorsPerCurse: 1, floorsPerArtifact: 3, boardRows: 6, boardNodes: 13 }],
   },
 ];
 

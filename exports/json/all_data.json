@@ -1,6 +1,6 @@
 {
-  "exportedAt": "2026-12-06T19:36:31.293Z",
-  "tableCount": 32,
+  "exportedAt": "2026-12-07T13:29:28.604Z",
+  "tableCount": 29,
   "tables": {
     "01_balance_constants": [
       {
@@ -8816,9 +8816,9 @@
       },
       {
         "id": "life",
-        "name": "养成建筑",
+        "name": "养成产出",
         "unlockStage": 9,
-        "desc": "建造农田 / 渔场 / 牧场 / 矿场"
+        "desc": "农田 / 渔场 / 牧场 / 矿场自动化产出与光环"
       },
       {
         "id": "forge",
@@ -8840,9 +8840,9 @@
       },
       {
         "id": "tower",
-        "name": "试炼塔",
+        "name": "异界迷宫",
         "unlockStage": 21,
-        "desc": "主动爬塔，途中三选一圣遗物"
+        "desc": "棋盘走格推进、三选一圣遗物、温泉/复活/马车补人"
       },
       {
         "id": "fusion",
@@ -9001,6 +9001,27 @@
         "rarity": "epic",
         "desc": "全队生命 +25%、减伤 +5%",
         "modifiers": "maxHp:pct:0.25 | dmgReduction:flat:0.05"
+      },
+      {
+        "id": "sunstone",
+        "name": "烈阳圣石",
+        "rarity": "epic",
+        "desc": "全队攻击 +16%、生命 +16%、暴击 +8%",
+        "modifiers": "atk:pct:0.16 | maxHp:pct:0.16 | critRate:flat:0.08"
+      },
+      {
+        "id": "moonstone",
+        "name": "月华圣石",
+        "rarity": "epic",
+        "desc": "全队防御 +22%、吸血 +6%、冷却缩减 +10%",
+        "modifiers": "def:pct:0.22 | lifesteal:flat:0.06 | cdr:flat:0.1"
+      },
+      {
+        "id": "icebringer",
+        "name": "霜火双刃",
+        "rarity": "rare",
+        "desc": "全队攻击 +14%、穿甲 +10%",
+        "modifiers": "atk:pct:0.14 | armorPen:flat:0.1"
       }
     ],
     "29_artifacts": [
@@ -9032,149 +9053,11 @@
     "30_tower_config": [
       {
         "cursePerStack": 0.08,
-        "floorsPerRelic": 3,
-        "floorsPerCurse": 5,
-        "floorsPerArtifact": 10
-      }
-    ],
-    "31_rooms": [
-      {
-        "id": "farm",
-        "name": "农田",
-        "cycle": 60,
-        "gold": 60,
-        "exp": 20,
-        "stones": 0,
-        "material": "",
-        "special": "seed",
-        "desc": "种植作物，九宫格独立成熟"
-      },
-      {
-        "id": "fishing",
-        "name": "渔场",
-        "cycle": 60,
-        "gold": 50,
-        "exp": 18,
-        "stones": 0,
-        "material": "",
-        "special": "fish",
-        "desc": "选择河流，鱼获随河流品质提升"
-      },
-      {
-        "id": "ranch",
-        "name": "牧场",
-        "cycle": 75,
-        "gold": 80,
-        "exp": 12,
-        "stones": 0,
-        "material": "",
-        "special": "hide",
-        "desc": "产出金币，小概率获得英雄碎片"
-      },
-      {
-        "id": "mine",
-        "name": "矿场",
-        "cycle": 75,
-        "gold": 30,
-        "exp": 10,
-        "stones": 2,
-        "material": "",
-        "special": "ore",
-        "desc": "产出强化石"
-      },
-      {
-        "id": "orchard",
-        "name": "果园",
-        "cycle": 90,
-        "gold": 40,
-        "exp": 16,
-        "stones": 0,
-        "material": "leather",
-        "special": "seed",
-        "desc": "产出锻造材料"
-      },
-      {
-        "id": "garden",
-        "name": "花园",
-        "cycle": 90,
-        "gold": 20,
-        "exp": 45,
-        "stones": 0,
-        "material": "",
-        "special": "herb",
-        "desc": "产出大量经验"
-      },
-      {
-        "id": "workshop",
-        "name": "工坊",
-        "cycle": 90,
-        "gold": 100,
-        "exp": 20,
-        "stones": 0,
-        "material": "iron_ore",
-        "special": "ore",
-        "desc": "产出金币与材料"
-      },
-      {
-        "id": "shrine",
-        "name": "神龛",
-        "cycle": 120,
-        "gold": 20,
-        "exp": 30,
-        "stones": 0,
-        "material": "",
-        "special": "relic_dust",
-        "desc": "为全队提供攻击光环（可叠加，收益递减）"
-      }
-    ],
-    "32_crops": [
-      {
-        "id": "wheat",
-        "name": "小麦",
-        "seconds": 120,
-        "gold": 150,
-        "exp": 30
-      },
-      {
-        "id": "corn",
-        "name": "玉米",
-        "seconds": 180,
-        "gold": 240,
-        "exp": 45
-      },
-      {
-        "id": "pumpkin",
-        "name": "南瓜",
-        "seconds": 300,
-        "gold": 420,
-        "exp": 80
-      },
-      {
-        "id": "moonflower",
-        "name": "月光花",
-        "seconds": 600,
-        "gold": 900,
-        "exp": 160
-      }
-    ],
-    "33_rivers": [
-      {
-        "id": "calm",
-        "name": "静水河",
-        "mul": 1,
-        "desc": "产出稳定"
-      },
-      {
-        "id": "rapid",
-        "name": "激流河",
-        "mul": 1.35,
-        "desc": "产出 +35%"
-      },
-      {
-        "id": "deep",
-        "name": "深潭",
-        "mul": 1.7,
-        "desc": "产出 +70%（需要 5 章）"
+        "floorsPerRelic": 1,
+        "floorsPerCurse": 1,
+        "floorsPerArtifact": 3,
+        "boardRows": 6,
+        "boardNodes": 13
       }
     ]
   }

@@ -1,8 +1,10 @@
 [
   {
     "cursePerStack": 0.08,
-    "floorsPerRelic": 3,
-    "floorsPerCurse": 5,
-    "floorsPerArtifact": 10
+    "floorsPerRelic": 1,
+    "floorsPerCurse": 1,
+    "floorsPerArtifact": 3,
+    "boardRows": 6,
+    "boardNodes": 13
   }
 ]

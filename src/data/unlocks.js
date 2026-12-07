@@ -10,7 +10,7 @@
 export const UNLOCKS = {
   gacha: { id: 'gacha', name: '英雄招募', stage: 1, icon: '🎴', desc: '用英雄碎片招募新队员' },
   sweep: { id: 'sweep', name: '一键扫荡', stage: 5, icon: '⚡', desc: '快速扫荡已通关节点（有冷却）' },
-  life: { id: 'life', name: '养成建筑', stage: 9, icon: '🏡', desc: '建造农田 / 渔场 / 牧场 / 矿场' },
+  life: { id: 'life', name: '养成产出', stage: 9, icon: '🌾', desc: '农田 / 渔场 / 牧场 / 矿场自动化产出与光环' },
   forge: { id: 'forge', name: '锻造工坊', stage: 13, icon: '⚒️', desc: '强化、打造、融合装备' },
   shop: { id: 'shop', name: '行商', stage: 13, icon: '🏪', desc: '出售原料、购买消耗品' },
   sockets: { id: 'sockets', name: '宝石镶嵌', stage: 17, icon: '💎', desc: '为装备钻孔并镶嵌宝石' },

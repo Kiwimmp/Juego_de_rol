@@ -8,7 +8,6 @@ import { GEMS } from './data/items.js';
 import { LIFE_ACTIVITIES, MATERIALS } from './data/lifeSkills.js';
 import { getStageConfig, getZoneForStage } from './data/monsters.js';
 import { getUnlockInfo, UNLOCK_LIST } from './data/unlocks.js';
-import { createEmptyFarmGrid, createEmptyRooms } from './data/rooms.js';
 import { CombatSystem } from './systems/CombatSystem.js';
 import { ConsumableSystem } from './systems/ConsumableSystem.js';
 import { ForgeSystem } from './systems/ForgeSystem.js';
@@ -18,7 +17,6 @@ import { LootSystem } from './systems/LootSystem.js';
 import { OfflineSystem } from './systems/OfflineSystem.js';
 import { PartySystem } from './systems/PartySystem.js';
 import { ProgressionSystem } from './systems/ProgressionSystem.js';
-import { RoomSystem } from './systems/RoomSystem.js';
 import { ShopSystem } from './systems/ShopSystem.js';
 import { StatSystem } from './systems/StatSystem.js';
 import { SweepSystem } from './systems/SweepSystem.js';
@@ -79,10 +77,6 @@ export function createInitialState() {
       mercenaryIds: [],
     },
     life: createInitialLifeState(),
-    rooms: createEmptyRooms(),
-    farmGrid: createEmptyFarmGrid(),
-    riverId: 'calm',
-    specialMaterials: {},
     lifeTracker: {
       totalExp: 0,
       totalGold: 0,
@@ -181,8 +175,6 @@ export class GameEngine {
     this.combat.setConsumables(this.consumables);
     this.tower = new TowerSystem(this.bus, this.rng, this.party, this.stats, this.gacha);
     this.tower.setCombat(this.combat);
-    this.rooms = new RoomSystem(this.bus, this.rng, this.party, this.stats, this.progression, this.life, this.gacha);
-    this.offline.roomSystem = this.rooms;
 
     this.state = createInitialState();
 
@@ -264,7 +256,6 @@ export class GameEngine {
     this.state.meta.playTimeSeconds += dt;
     this.combat.update(this.state, dt);
     this.life.update(this.state, dt);
-    this.rooms.update(this.state, dt);
 
     if (this.enablePersistence) {
       this._saveAccumulator += dt;
@@ -287,7 +278,6 @@ export class GameEngine {
       this.state.meta.playTimeSeconds += dt;
       this.combat.update(this.state, dt);
       this.life.update(this.state, dt);
-    this.rooms.update(this.state, dt);
       remaining -= dt;
     }
     return this.getSnapshot();
@@ -729,55 +719,6 @@ export class GameEngine {
     return this.tower.describe(this.state);
   }
 
-  // ==================== 养成八房间 ====================
-
-  buildRoom(slotIndex, typeId) {
-    const res = this.rooms.build(this.state, slotIndex, typeId);
-    if (res.ok) {
-      this.stats.recalculateAll(this.state);
-      this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
-    }
-    return res;
-  }
-
-  upgradeRoom(slotIndex) {
-    const res = this.rooms.upgrade(this.state, slotIndex);
-    if (res.ok) {
-      this.stats.recalculateAll(this.state);
-      this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
-    }
-    return res;
-  }
-
-  plantCrop(plotIndex, cropId) {
-    return this.rooms.plant(this.state, plotIndex, cropId);
-  }
-
-  harvestCrop(plotIndex) {
-    const res = this.rooms.harvest(this.state, plotIndex);
-    if (res.ok) {
-      this.stats.recalculateAll(this.state);
-      this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
-    }
-    return res;
-  }
-
-  setFishingRiver(riverId) {
-    const res = this.rooms.setRiver(this.state, riverId);
-    if (res.ok) this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
-    return res;
-  }
-
-  getRoomsInfo() {
-    return {
-      rooms: this.rooms.describe(this.state),
-      farmGrid: this.rooms.getFarmGridInfo(this.state),
-      specialMaterials: this.rooms.getSpecialMaterials(this.state),
-      riverId: this.state.riverId,
-      buildCost: this.rooms.getBuildCost(this.state),
-    };
-  }
-
   setOption(key, value) {
     if (key in this.state.options) {
       this.state.options[key] = Boolean(value);
@@ -950,7 +891,6 @@ export class GameEngine {
       sweepCooldown: this.sweep.getCooldownLeft(this.state),
       sweepCount: this.state.sweep?.count || 0,
       towerInfo: this.tower.describe(this.state),
-      roomsInfo: this.getRoomsInfo(),
     };
   }
 
@@ -982,14 +922,6 @@ export class GameEngine {
       currencies: { ...base.currencies, ...(loaded.currencies || {}) },
       materials: { ...base.materials, ...(loaded.materials || {}) },
       gems: { ...base.gems, ...(loaded.gems || {}) },
-      rooms: Array.isArray(loaded.rooms) && loaded.rooms.length === base.rooms.length
-        ? loaded.rooms.map((r, i) => ({ ...base.rooms[i], ...r }))
-        : base.rooms,
-      farmGrid: Array.isArray(loaded.farmGrid) && loaded.farmGrid.length === base.farmGrid.length
-        ? loaded.farmGrid.map((p, i) => ({ ...base.farmGrid[i], ...p }))
-        : base.farmGrid,
-      riverId: loaded.riverId || 'calm',
-      specialMaterials: { ...(loaded.specialMaterials || {}) },
       consumables: { ...base.consumables, ...(loaded.consumables || {}) },
       sweep: { ...base.sweep, ...(loaded.sweep || {}) },
       tower: {
@@ -1014,8 +946,12 @@ export class GameEngine {
       statsTracker: { ...base.statsTracker, ...(loaded.statsTracker || {}) },
       inventory: Array.isArray(loaded.inventory) ? loaded.inventory : [],
     };
-    // 「全队金币训练」已彻底移除：旧档残留的 training 字段直接丢弃
+    // 「全队金币训练」与「八格建筑」已移除：旧档残留字段直接丢弃
     delete merged.training;
+    delete merged.rooms;
+    delete merged.farmGrid;
+    delete merged.riverId;
+    delete merged.specialMaterials;
     return merged;
   }
 }

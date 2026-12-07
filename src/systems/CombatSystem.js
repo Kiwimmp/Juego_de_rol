@@ -138,12 +138,34 @@ export class CombatSystem {
       this._lastPatrolName = templateSquad.name;
     }
 
-    const enemySlotMap = [0, 1, 6, 7];
+    // 双九宫格站位：按敌方职业定位分配互不冲突的 0..8 格位（前排0/1/2 · 中排3/4/5 · 后排6/7/8）
+    const usedEnemyCells = new Set();
+    const pickEnemyGridCell = (m, classCfg) => {
+      if (typeof m.gridIndex === 'number' && m.gridIndex >= 0 && m.gridIndex <= 8 && !usedEnemyCells.has(m.gridIndex)) {
+        usedEnemyCells.add(m.gridIndex);
+        return m.gridIndex;
+      }
+      const rawSlot = m.slotIndex ?? 0;
+      let prefs;
+      if (classCfg.role === 'healer' || classCfg.preferBackRow) {
+        prefs = [7, 6, 8, 4, 3, 5, 1, 0, 2];
+      } else if (classCfg.role === 'support' || m.isCaptain) {
+        prefs = [4, 7, 3, 5, 1, 6, 8, 0, 2];
+      } else if (rawSlot <= 1 || classCfg.role === 'tank') {
+        prefs = [0, 2, 1, 3, 5, 4, 6, 8, 7];
+      } else {
+        prefs = [3, 5, 4, 6, 8, 7, 1, 0, 2];
+      }
+      const cell = prefs.find((idx) => !usedEnemyCells.has(idx)) ?? 0;
+      usedEnemyCells.add(cell);
+      return cell;
+    };
+
     const units = templateSquad.members.map((m) => {
       const rawSlot = m.slotIndex ?? 0;
-      const mappedSlot = enemySlotMap[rawSlot] ?? rawSlot;
-      const formation = FORMATION_SLOTS[mappedSlot] || FORMATION_SLOTS[0];
       const classCfg = ENEMY_CLASSES[m.classId] || ENEMY_CLASSES.bruiser;
+      const mappedSlot = pickEnemyGridCell(m, classCfg);
+      const formation = FORMATION_SLOTS[mappedSlot] || FORMATION_SLOTS[0];
       const base = enemyUnitBaseStats(stage, m.classId, {
         isEliteSquad,
         isCaptain: Boolean(m.isCaptain),
@@ -169,6 +191,7 @@ export class CombatSystem {
         isCaptain: Boolean(m.isCaptain),
         isBoss: Boolean(isEliteSquad && m.isCaptain),
         slotIndex: rawSlot,
+        gridIndex: mappedSlot,
         formation,
         stage,
         alive: true,
@@ -1133,9 +1156,15 @@ export class CombatSystem {
     }
 
     const hasFrontAlive = alive.some((e) => e.formation.row === 'front');
+    const hasMidAlive = alive.some((e) => e.formation.row === 'mid');
     const weighted = alive.map((e) => {
       let weight = e.threat || 1;
-      if (hasFrontAlive && e.formation.row === 'back') weight *= 0.22;
+      if (hasFrontAlive) {
+        if (e.formation.row === 'mid') weight *= 0.48;
+        else if (e.formation.row === 'back') weight *= 0.22;
+      } else if (hasMidAlive && e.formation.row === 'back') {
+        weight *= 0.35;
+      }
       return { item: e, weight };
     });
     const picked = this.rng.weightedPick(weighted);

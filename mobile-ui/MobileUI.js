@@ -37,14 +37,6 @@ import {
 import { parseStageIndex } from '../src/data/monsters.js';
 import { ARTIFACT_LIST, ARTIFACTS, RELIC_RARITIES, RELICS } from '../src/data/relics.js';
 import {
-  FARM_CROPS,
-  RIVERS,
-  ROOM_TYPES,
-  ROOM_TYPE_LIST,
-  SPECIAL_MATERIALS,
-  roomDiminishing,
-} from '../src/data/rooms.js';
-import {
   calcMaterialSellPrice,
   calcShopGoodPrice,
   SHOP_EXCHANGES,
@@ -163,8 +155,6 @@ export class MobileUI {
     this.selectedBranchIdx = 0;
     this.allocStep = 1; // 1 | 5 | 10 | 'max'
     this.meterMode = 'damage'; // damage | healing | taken
-    this.selectedRoomType = 'farm';
-    this.selectedCropId = 'wheat';
     this.selectedGemId = 'ruby';
     this.fusionBaseId = null;
     this.fusionFeedId = null;
@@ -180,7 +170,6 @@ export class MobileUI {
       'hero_alloc',
       'forge_enhance',
       'shop_buy',
-      'life_rooms',
       'life_farming',
       'tower_relics',
       'tower_artifacts',
@@ -676,93 +665,6 @@ export class MobileUI {
     });
 
     // ---- 庄园页事件 ----
-    document.getElementById('m-room-type-picker').addEventListener('click', (e) => {
-      const btn = e.target.closest('button[data-mroom-type]');
-      if (!btn) return;
-      this.selectedRoomType = btn.dataset.mroomType;
-      this.render(this.engine.getSnapshot(), true);
-    });
-    document.getElementById('m-rooms-grid').addEventListener('click', (e) => {
-      const bld = e.target.closest('button[data-mroom-build]');
-      if (bld) {
-        const res = this.engine.buildRoom(Number(bld.dataset.mroomBuild), this.selectedRoomType);
-        if (res.ok) this._showToast(`建造【${ROOM_TYPES[this.selectedRoomType]?.name}】成功！`);
-        else this._showToast(res.reason || '建造失败', true);
-        return;
-      }
-      const up = e.target.closest('button[data-mroom-up]');
-      if (up) {
-        const res = this.engine.upgradeRoom(Number(up.dataset.mroomUp));
-        if (res.ok) this._showToast(`房间升级至 Lv.${res.level}！`);
-        else this._showToast(res.reason || '升级失败', true);
-      }
-    });
-    document.getElementById('m-crop-picker').addEventListener('click', (e) => {
-      const btn = e.target.closest('button[data-mcrop]');
-      if (!btn) return;
-      this.selectedCropId = btn.dataset.mcrop;
-      this.render(this.engine.getSnapshot(), true);
-    });
-    document.getElementById('m-farm-grid').addEventListener('click', (e) => {
-      const btn = e.target.closest('button[data-mfarm-plot]');
-      if (!btn) return;
-      const idx = Number(btn.dataset.mfarmPlot);
-      const action = btn.dataset.mfarmAction;
-      if (action === 'harvest') {
-        const res = this.engine.harvestCrop(idx);
-        if (res.ok) this._showToast(`收获${res.crop}：+${formatNum(res.gold, 0)}金 +${formatNum(res.exp, 0)}经`);
-        else this._showToast(res.reason, true);
-      } else if (action === 'plant') {
-        const res = this.engine.plantCrop(idx, this.selectedCropId);
-        if (res.ok) {
-          this.render(this.engine.getSnapshot(), true);
-          this._showToast(`已种下【${res.crop}】`);
-        } else {
-          this._showToast(res.reason || '种植失败', true);
-        }
-      }
-    });
-    document.getElementById('m-btn-farm-plant-all').addEventListener('click', () => {
-      let count = 0;
-      let errMsg = '';
-      for (let i = 0; i < 9; i++) {
-        const plot = this.engine.state.farmGrid?.[i];
-        if (plot && !plot.cropId) {
-          const res = this.engine.plantCrop(i, this.selectedCropId);
-          if (res.ok) count++;
-          else if (!errMsg) errMsg = res.reason;
-        }
-      }
-      this.render(this.engine.getSnapshot(), true);
-      if (count > 0) this._showToast(`🌱 已一键种植 ${count} 块农田`);
-      else this._showToast(errMsg || '当前没有空闲地块可种植', true);
-    });
-    document.getElementById('m-btn-farm-harvest-all').addEventListener('click', () => {
-      let count = 0;
-      let gold = 0;
-      let exp = 0;
-      for (let i = 0; i < 9; i++) {
-        const plot = this.engine.state.farmGrid?.[i];
-        if (plot?.ready) {
-          const res = this.engine.harvestCrop(i);
-          if (res.ok) {
-            count++;
-            gold += res.gold;
-            exp += res.exp;
-          }
-        }
-      }
-      if (count > 0) this._showToast(`🌾 收获 ${count} 块：+${formatNum(gold, 0)}金 +${formatNum(exp, 0)}经`);
-      else this._showToast('暂无已成熟的作物', true);
-    });
-    document.getElementById('m-river-list').addEventListener('click', (e) => {
-      const btn = e.target.closest('button[data-mriver]');
-      if (!btn || btn.disabled) return;
-      const res = this.engine.setFishingRiver(btn.dataset.mriver);
-      if (res.ok) this._showToast(`🎣 渔场已切换至【${res.name}】`);
-      else this._showToast(res.reason || '切换失败', true);
-    });
-
     document.getElementById('m-life-list').addEventListener('click', (e) => {
       const up = e.target.closest('button[data-mlife-up]');
       if (up) {
@@ -1235,67 +1137,80 @@ export class MobileUI {
             .map((u) => `<span class="t-pill ${u.side} ${u.isCurrent ? 'current' : ''}">${u.isCurrent ? '▶' : ''}${this._escape(u.name)}</span>`)
             .join('<span style="color:var(--muted)">›</span>');
 
-    // 敌方 2×2 卡片
+    // 敌方 3×3 九宫格（自上而下：后排 6/7/8 → 中排 3/4/5 → 前排 0/1/2 紧贴交锋线）
+    const ENEMY_MOBILE_ORDER = [6, 7, 8, 3, 4, 5, 0, 1, 2];
+    const ALLY_MOBILE_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8];
     const enemyGrid = document.getElementById('m-enemy-grid');
     if (enemies.length === 0) {
       enemyGrid.innerHTML = inTower && !towerInfo.inBattle
         ? '<div class="empty-hint" style="grid-column:1/-1">🧭 本格已结束！请点击上方「返回迷宫」选择圣遗物并踏入下一个棋盘格子</div>'
         : '<div class="empty-hint" style="grid-column:1/-1">搜寻下一支敌方小队...</div>';
     } else {
-      enemyGrid.innerHTML = [...enemies]
-        .sort((a, b) => a.slotIndex - b.slotIndex)
-        .map((e) => {
-          const pct = Math.min(100, (e.hp / Math.max(1, e.maxHp)) * 100);
-          const isTurn = turnState.activeTurnActor?.side === 'enemy' && turnState.activeTurnActor.id === e.uid;
-          const isTarget = turnState.selectedTargetEnemyUid === e.uid;
-          const tags = [];
-          if (isTarget) tags.push('<span class="cd-pip debuff">🎯</span>');
-          if ((e.defDownTimer || 0) > 0) tags.push(`<span class="cd-pip debuff">破甲${e.defDownTimer}</span>`);
-          if ((e.atkDownTimer || 0) > 0) tags.push(`<span class="cd-pip debuff">减攻${e.atkDownTimer}</span>`);
-          if ((e.healBlockTimer || 0) > 0) tags.push(`<span class="cd-pip debuff">禁疗${e.healBlockTimer}</span>`);
-          if ((e.dots || []).length > 0) tags.push(`<span class="cd-pip debuff">毒×${e.dots.length}</span>`);
-          return `<div class="battle-enemy-card ${e.alive ? '' : 'dead'} ${isTurn ? 'active-turn' : ''} ${isTarget ? 'targeted' : ''}" data-menemy-uid="${e.uid}">
-            <div class="mini-hero-top">
-              ${renderEnemyEmblem(e.role, e.isBoss, e.classId)}
-              <div class="mini-hero-info">
-                <div class="mini-hero-name">${this._escape(e.name)}</div>
-                <div class="mini-hero-sub mono">${e.formation.row === 'front' ? '前' : '后'}·${e.className} ${formatNum(e.hp, 0)}/${formatNum(e.maxHp, 0)}</div>
-              </div>
+      const enemyByCell = new Map();
+      for (const e of enemies) {
+        const idx = typeof e.gridIndex === 'number' ? e.gridIndex : (e.formation?.index ?? 0);
+        enemyByCell.set(idx, e);
+      }
+      enemyGrid.innerHTML = ENEMY_MOBILE_ORDER.map((cellIdx) => {
+        const e = enemyByCell.get(cellIdx);
+        const fSlot = FORMATION_SLOTS[cellIdx];
+        if (!e) {
+          return `<div class="battle-grid-empty ${cellIdx === 4 ? 'center-cell' : ''} mono"><span>${fSlot.label.slice(0, 2)}</span></div>`;
+        }
+        const pct = Math.min(100, (e.hp / Math.max(1, e.maxHp)) * 100);
+        const isTurn = turnState.activeTurnActor?.side === 'enemy' && turnState.activeTurnActor.id === e.uid;
+        const isTarget = turnState.selectedTargetEnemyUid === e.uid;
+        const tags = [];
+        if (isTarget) tags.push('<span class="cd-pip debuff">🎯</span>');
+        if ((e.defDownTimer || 0) > 0) tags.push(`<span class="cd-pip debuff">破${e.defDownTimer}</span>`);
+        if ((e.atkDownTimer || 0) > 0) tags.push(`<span class="cd-pip debuff">弱${e.atkDownTimer}</span>`);
+        if ((e.healBlockTimer || 0) > 0) tags.push(`<span class="cd-pip debuff">禁${e.healBlockTimer}</span>`);
+        if ((e.dots || []).length > 0) tags.push(`<span class="cd-pip debuff">毒×${e.dots.length}</span>`);
+        return `<div class="battle-enemy-card ${e.alive ? '' : 'dead'} ${isTurn ? 'active-turn' : ''} ${isTarget ? 'targeted' : ''}" data-menemy-uid="${e.uid}">
+          <div class="mini-hero-top">
+            ${renderEnemyEmblem(e.role, e.isBoss, e.classId)}
+            <div class="mini-hero-info">
+              <div class="mini-hero-name">${this._escape(e.name.replace('[队长] ', '★'))}</div>
+              <div class="mini-hero-sub mono">${formatNum(e.hp, 0)}/${formatNum(e.maxHp, 0)}</div>
             </div>
-            <div class="hp-track"><div class="hp-fill enemy" style="width:${pct}%"></div></div>
-            ${tags.length ? `<div class="mini-cd-dots">${tags.join('')}</div>` : ''}
-          </div>`;
-        })
-        .join('');
+          </div>
+          <div class="hp-track"><div class="hp-fill enemy" style="width:${pct}%"></div></div>
+          ${tags.length ? `<div class="mini-cd-dots">${tags.join('')}</div>` : ''}
+        </div>`;
+      }).join('');
     }
 
-    // 我方出战迷你角色立绘卡（结构签名防抖 + 原地更新血条/护盾/行动高亮）
+    // 我方 3×3 九宫格（自上而下：前排 0/1/2 紧贴交锋线 → 中排 3/4/5 → 后排 6/7/8）
     const deployed = activeSlots.filter((s) => s.hero);
-    document.getElementById('m-party-squad-name').textContent = `我方九宫格阵型 (${deployed.length}/${MAX_PARTY_DEPLOY})`;
-    const partySig = deployed
-      .map((s) => `${s.formation.index}:${s.hero.id}:${s.hero.classId}:${s.hero.jobId || ''}:${s.hero.level}`)
+    document.getElementById('m-party-squad-name').textContent = `我方九宫格 (${deployed.length}/${MAX_PARTY_DEPLOY})`;
+    const partySig = activeSlots
+      .map((s) => (s.hero ? `${s.formation.index}:${s.hero.id}:${s.hero.classId}:${s.hero.jobId || ''}:${s.hero.level}` : `${s.formation.index}:e`))
       .join('|');
 
     this._renderIfChanged('mBattleParty', partySig, () => {
-      document.getElementById('m-party-grid').innerHTML = deployed
-        .map(({ formation, hero }) => {
-          const cls = CLASSES[hero.classId] || CLASSES.novice;
-          return `<div class="battle-hero-card" data-mhero-id="${hero.id}" data-mbcard="${hero.id}">
-            <div class="mini-hero-top">
-              ${renderHeroPortraitSvg(hero.classId, hero.jobId, true)}
-              <div class="mini-hero-info">
-                <div class="mini-hero-name">${this._escape(hero.name)}</div>
-                <div class="mini-hero-sub mono">${cls.name} Lv.${hero.level}</div>
-              </div>
+      document.getElementById('m-party-grid').innerHTML = ALLY_MOBILE_ORDER.map((cellIdx) => {
+        const slot = activeSlots[cellIdx];
+        const fSlot = slot.formation;
+        if (!slot.hero) {
+          return `<div class="battle-grid-empty ${cellIdx === 4 ? 'center-cell' : ''} mono"><span>${fSlot.label.slice(0, 2)}</span></div>`;
+        }
+        const { hero } = slot;
+        const cls = CLASSES[hero.classId] || CLASSES.novice;
+        return `<div class="battle-hero-card" data-mhero-id="${hero.id}" data-mbcard="${hero.id}">
+          <div class="mini-hero-top">
+            ${renderHeroPortraitSvg(hero.classId, hero.jobId, true)}
+            <div class="mini-hero-info">
+              <div class="mini-hero-name">${this._escape(hero.name)}</div>
+              <div class="mini-hero-sub mono">${cls.name} ${hero.level}</div>
             </div>
-            <div class="hp-track">
-              <div class="hp-fill ally" data-mhpbar="${hero.id}"></div>
-              <div class="hp-fill shield-bar" data-mshbar="${hero.id}"></div>
-            </div>
-            <div class="mini-cd-dots" data-mcds="${hero.id}"></div>
-          </div>`;
-        })
-        .join('');
+          </div>
+          <div class="hp-track">
+            <div class="hp-fill ally" data-mhpbar="${hero.id}"></div>
+            <div class="hp-fill shield-bar" data-mshbar="${hero.id}"></div>
+          </div>
+          <div class="mini-cd-dots" data-mcds="${hero.id}"></div>
+        </div>`;
+      }).join('');
     });
 
     for (const { hero, stats, activeSkills, cooldowns, shield, tauntTimer, defendTimer, focusStacks } of deployed) {
@@ -1974,9 +1889,9 @@ export class MobileUI {
     });
   }
 
-  // ==================== 3. 庄园页（v7.3 八房间/九宫格农田/河流 + 基础设施） ====================
+  // ==================== 3. 庄园页（4 大核心养成产线） ====================
   _renderLifeTab(snap) {
-    const { state, roomsInfo } = snap;
+    const { state } = snap;
     this._renderUnlockBanner('m-life-lock-banner', state, 'life');
 
     let expM = 0;
@@ -1998,143 +1913,6 @@ export class MobileUI {
       <div class="kpi-card"><small>🌾 经验池/分</small><strong class="mono" style="color:#60a5fa">${formatNum(expM, 0)}</strong></div>
       <div class="kpi-card"><small>🎣 金币/分</small><strong class="mono" style="color:#fbbf24">${formatNum(goldM, 0)}</strong></div>
       <div class="kpi-card"><small>⛏️ 强化石/分</small><strong class="mono" style="color:#67e8f9">${stoneM.toFixed(1)}</strong></div>`;
-
-    // v7.3 八房间建造与升级
-    if (roomsInfo) {
-      const lifeUnlocked = isUnlocked(state, 'life');
-      const builtCount = roomsInfo.rooms.filter((r) => r.typeId).length;
-      document.getElementById('m-acc-rooms-meta').textContent = `${builtCount}/8 间`;
-
-      const typeCounts = {};
-      for (const r of roomsInfo.rooms) {
-        if (r.typeId) typeCounts[r.typeId] = (typeCounts[r.typeId] || 0) + 1;
-      }
-
-      const pickerSig = `${this.selectedRoomType}|${Object.entries(typeCounts).map(([k, v]) => `${k}:${v}`).join(',')}`;
-      this._renderIfChanged('mRoomPicker', pickerSig, () => {
-        document.getElementById('m-room-type-picker').innerHTML = ROOM_TYPE_LIST.map((rt) => {
-          const cnt = typeCounts[rt.id] || 0;
-          return `<button class="room-type-pill ${rt.id === this.selectedRoomType ? 'active' : ''}" data-mroom-type="${rt.id}" title="${this._escape(rt.desc)}">
-            ${rt.icon} ${rt.name}${cnt > 0 ? `×${cnt}` : ''}
-          </button>`;
-        }).join('');
-      });
-
-      const roomsSig =
-        `${lifeUnlocked ? 1 : 0}|${this.selectedRoomType}|${roomsInfo.buildCost}|` +
-        roomsInfo.rooms
-          .map((r) => `${r.slot}:${r.typeId || 'e'}:${r.level}:${state.currencies.gold >= (r.typeId ? r.upgradeCost : r.buildCost) ? 1 : 0}`)
-          .join('|');
-      this._renderIfChanged('mRoomsGrid', roomsSig, () => {
-        const selCfg = ROOM_TYPES[this.selectedRoomType] || ROOM_TYPE_LIST[0];
-        document.getElementById('m-rooms-grid').innerHTML = roomsInfo.rooms
-          .map((r) => {
-            if (!r.typeId) {
-              const canBuild = lifeUnlocked && state.currencies.gold >= r.buildCost;
-              return `<div class="room-slot-card empty">
-                <div class="turn-strip-top">
-                  <span class="hint-txt">空地 #${r.slot + 1}</span>
-                  <span class="m-acc-meta mono">${formatNum(r.buildCost, 0)}金</span>
-                </div>
-                <button class="mini-btn accent" data-mroom-build="${r.slot}" ${canBuild ? '' : 'disabled'}>建 ${selCfg.icon}${selCfg.name}</button>
-              </div>`;
-            }
-            const dim = Math.round(roomDiminishing(typeCounts[r.typeId] || 1) * 100);
-            const maxed = r.level >= 10;
-            const canUp = lifeUnlocked && !maxed && state.currencies.gold >= r.upgradeCost;
-            return `<div class="room-slot-card">
-              <div class="turn-strip-top">
-                <strong>${r.cfg.icon} ${r.cfg.name}</strong>
-                <span class="m-acc-meta mono">Lv.${r.level}</span>
-              </div>
-              <div class="hint-txt mono">效率 ${dim}% · ${r.cfg.desc.slice(0, 12)}</div>
-              <div class="hp-track"><div class="hp-fill life" data-mroom-bar="${r.slot}"></div></div>
-              <button class="mini-btn ${canUp ? 'accent' : ''}" data-mroom-up="${r.slot}" ${canUp ? '' : 'disabled'}>
-                ${maxed ? '已满级' : `升级 (${formatNum(r.upgradeCost, 0)})`}
-              </button>
-            </div>`;
-          })
-          .join('');
-      });
-
-      for (const r of roomsInfo.rooms) {
-        if (!r.typeId || !r.cfg) continue;
-        const bEl = document.querySelector(`[data-mroom-bar="${r.slot}"]`);
-        if (bEl) bEl.style.width = `${Math.min(100, ((r.progress || 0) / Math.max(1, r.cfg.cycle)) * 100)}%`;
-      }
-
-      // v7.3 农田九宫格种植
-      const hasFarm = (typeCounts.farm || 0) > 0;
-      const readyCnt = roomsInfo.farmGrid.filter((p) => p.ready).length;
-      const plantedCnt = roomsInfo.farmGrid.filter((p) => p.crop).length;
-      document.getElementById('m-acc-farm-meta').textContent = readyCnt > 0 ? `可收 ${readyCnt}!` : `${plantedCnt}/9 种植中`;
-
-      this._renderIfChanged('mCropPicker', this.selectedCropId, () => {
-        document.getElementById('m-crop-picker').innerHTML = FARM_CROPS.map(
-          (c) =>
-            `<button class="seg-btn ${c.id === this.selectedCropId ? 'active' : ''}" data-mcrop="${c.id}">${c.name}</button>`
-        ).join('');
-      });
-
-      const farmSig =
-        `${hasFarm ? 1 : 0}|${this.selectedCropId}|` +
-        roomsInfo.farmGrid.map((p) => `${p.idx}:${p.crop?.id || 'e'}:${p.ready ? 1 : 0}:${p.remain}`).join('|');
-      this._renderIfChanged('mFarmGrid', farmSig, () => {
-        document.getElementById('m-btn-farm-plant-all').disabled = !hasFarm;
-        document.getElementById('m-btn-farm-harvest-all').disabled = readyCnt <= 0;
-        document.getElementById('m-farm-grid').innerHTML = roomsInfo.farmGrid
-          .map((p) => {
-            if (!p.crop) {
-              return `<button class="farm-plot-btn" data-mfarm-plot="${p.idx}" data-mfarm-action="plant" ${hasFarm ? '' : 'disabled'}>
-                <span style="font-size:14px">🟫</span>
-                <small class="hint-txt">${hasFarm ? '点此种植' : '需建农田'}</small>
-              </button>`;
-            }
-            if (p.ready) {
-              return `<button class="farm-plot-btn ready" data-mfarm-plot="${p.idx}" data-mfarm-action="harvest">
-                <strong style="color:#fde68a">✨ ${p.crop.name}</strong>
-                <small class="mono" style="color:#fef3c7">点击收获</small>
-              </button>`;
-            }
-            return `<button class="farm-plot-btn growing" data-mfarm-plot="${p.idx}" data-mfarm-action="wait" disabled>
-              <strong>🌱 ${p.crop.name}</strong>
-              <small class="mono hint-txt">${p.remain}s</small>
-            </button>`;
-          })
-          .join('');
-      });
-
-      // v7.3 渔场河流 & 特殊材料
-      const hasFishing = (typeCounts.fishing || 0) > 0;
-      const deepUnlocked = isUnlocked(state, 'sockets');
-      const curRiver = RIVERS.find((rv) => rv.id === roomsInfo.riverId) || RIVERS[0];
-      document.getElementById('m-acc-river-meta').textContent = `${curRiver.name} ${curRiver.mul}×`;
-
-      const riverSig = `${roomsInfo.riverId}|${hasFishing ? 1 : 0}|${deepUnlocked ? 1 : 0}`;
-      this._renderIfChanged('mRivers', riverSig, () => {
-        document.getElementById('m-river-list').innerHTML = RIVERS.map((rv) => {
-          const active = rv.id === roomsInfo.riverId;
-          const locked = rv.id === 'deep' && !deepUnlocked;
-          return `<button class="river-card-btn ${active ? 'active' : ''}" data-mriver="${rv.id}" ${!hasFishing || locked ? 'disabled' : ''}>
-            <strong>${rv.name}</strong>
-            <span class="mono" style="color:#38bdf8">${rv.mul}×</span>
-            <small class="hint-txt">${locked ? '5章解锁' : !hasFishing ? '需建渔场' : active ? '当前' : '切换'}</small>
-          </button>`;
-        }).join('');
-      });
-
-      const spMatSig = Object.keys(SPECIAL_MATERIALS)
-        .map((k) => `${k}:${state.specialMaterials?.[k] || 0}`)
-        .join(',');
-      this._renderIfChanged('mSpecialMats', spMatSig, () => {
-        document.getElementById('m-special-mats').innerHTML = Object.values(SPECIAL_MATERIALS)
-          .map((m) => {
-            const qty = state.specialMaterials?.[m.id] || 0;
-            return `<div class="mat-chip" title="${this._escape(m.desc)}"><span>${m.name}</span><strong style="color:${qty > 0 ? '#a7f3d0' : 'var(--muted)'}">${qty}</strong></div>`;
-          })
-          .join('');
-      });
-    }
 
     const lifeSig =
       `${state.stage.maxUnlocked}|` +

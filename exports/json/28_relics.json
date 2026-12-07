@@ -75,5 +75,26 @@
     "rarity": "epic",
     "desc": "全队生命 +25%、减伤 +5%",
     "modifiers": "maxHp:pct:0.25 | dmgReduction:flat:0.05"
+  },
+  {
+    "id": "sunstone",
+    "name": "烈阳圣石",
+    "rarity": "epic",
+    "desc": "全队攻击 +16%、生命 +16%、暴击 +8%",
+    "modifiers": "atk:pct:0.16 | maxHp:pct:0.16 | critRate:flat:0.08"
+  },
+  {
+    "id": "moonstone",
+    "name": "月华圣石",
+    "rarity": "epic",
+    "desc": "全队防御 +22%、吸血 +6%、冷却缩减 +10%",
+    "modifiers": "def:pct:0.22 | lifesteal:flat:0.06 | cdr:flat:0.1"
+  },
+  {
+    "id": "icebringer",
+    "name": "霜火双刃",
+    "rarity": "rare",
+    "desc": "全队攻击 +14%、穿甲 +10%",
+    "modifiers": "atk:pct:0.14 | armorPen:flat:0.1"
   }
 ]

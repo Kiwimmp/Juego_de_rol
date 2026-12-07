@@ -70,22 +70,22 @@
               <div class="turn-order-scroll mono" id="m-turn-order"></div>
             </div>
 
-            <!-- 上半战场：敌方小队 -->
+            <!-- 上半战场：敌方 3×3 九宫格（后排→中排→前排朝向中央对阵线） -->
             <div class="arena-label-row">
-              <span id="m-enemy-squad-name">敌方小队</span>
+              <span id="m-enemy-squad-name">敌方九宫格</span>
               <span class="hint-txt">点击敌方锁定目标</span>
             </div>
-            <div class="arena-enemy-grid" id="m-enemy-grid"></div>
+            <div class="arena-enemy-grid arena-nine-grid" id="m-enemy-grid"></div>
 
-            <!-- 中间实时战报条 -->
+            <!-- 中间实时战报碰撞线 -->
             <div class="last-action-bar mono" id="m-last-action">准备进入回合战斗...</div>
 
-            <!-- 下半战场：我方九宫格出战迷你卡 -->
+            <!-- 下半战场：我方 3×3 九宫格（前排朝向中央对阵线→中排→后排） -->
             <div class="arena-label-row">
-              <span id="m-party-squad-name">我方阵型 (4/6)</span>
+              <span id="m-party-squad-name">我方九宫格 (4/6)</span>
               <span class="hint-txt">点击角色培养</span>
             </div>
-            <div class="arena-party-grid" id="m-party-grid"></div>
+            <div class="arena-party-grid arena-nine-grid" id="m-party-grid"></div>
 
             <!-- v7 局外消耗品快捷栏 -->
             <div class="consumable-bar" id="m-consumables-bar"></div>
@@ -294,58 +294,10 @@
           </div>
         </section>
 
-        <!-- ========== 页签 3：庄园（八房间 + 九宫格农田 + 河流 + 基础产出） ========== -->
+        <!-- ========== 页签 3：庄园（4 大核心养成产线） ========== -->
         <section class="m-tab" id="mtab-life">
           <div class="unlock-gate-banner hidden" id="m-life-lock-banner"></div>
           <div class="kpi-strip-3" id="m-life-summary"></div>
-
-          <!-- v7.3 折叠卡：八房间建造与升级 -->
-          <div class="m-acc" data-acc-box="life_rooms">
-            <button class="m-acc-head" data-acc-toggle="life_rooms">
-              <span class="m-acc-title">🏠 八房间建造与升级</span>
-              <span class="m-acc-meta mono" id="m-acc-rooms-meta">0/8</span>
-              <span class="m-acc-chevron">▾</span>
-            </button>
-            <div class="m-acc-body">
-              <div class="hint-txt" style="margin-bottom:6px;">先选择要建造的房间类型，再点击下方空地建造（同类型收益递减）</div>
-              <div class="room-type-pills" id="m-room-type-picker"></div>
-              <div class="room-grid" id="m-rooms-grid"></div>
-            </div>
-          </div>
-
-          <!-- v7.3 折叠卡：农田九宫格种植 -->
-          <div class="m-acc" data-acc-box="life_farmgrid">
-            <button class="m-acc-head" data-acc-toggle="life_farmgrid">
-              <span class="m-acc-title">🌱 农田九宫格种植</span>
-              <span class="m-acc-meta mono" id="m-acc-farm-meta">0/9</span>
-              <span class="m-acc-chevron">▾</span>
-            </button>
-            <div class="m-acc-body">
-              <div class="farm-toolbar">
-                <div class="seg-group wrap-seg" id="m-crop-picker"></div>
-                <div class="inline-gap">
-                  <button class="mini-btn accent" id="m-btn-farm-plant-all">全种</button>
-                  <button class="mini-btn gold-btn" id="m-btn-farm-harvest-all">全收</button>
-                </div>
-              </div>
-              <div class="farm-grid-3x3" id="m-farm-grid"></div>
-            </div>
-          </div>
-
-          <!-- v7.3 折叠卡：渔场河流 & 特殊材料 -->
-          <div class="m-acc" data-acc-box="life_river">
-            <button class="m-acc-head" data-acc-toggle="life_river">
-              <span class="m-acc-title">🏞️ 渔场河流 & 特殊材料</span>
-              <span class="m-acc-meta" id="m-acc-river-meta">静水河</span>
-              <span class="m-acc-chevron">▾</span>
-            </button>
-            <div class="m-acc-body">
-              <div class="river-grid" id="m-river-list"></div>
-              <div class="sub-divider" style="margin-top:8px;"><span>特殊材料库存</span></div>
-              <div class="mat-chip-grid mono" id="m-special-mats"></div>
-            </div>
-          </div>
-
           <div id="m-life-list" class="stack-sm"></div>
         </section>
 

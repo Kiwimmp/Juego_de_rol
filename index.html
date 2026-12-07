@@ -26,6 +26,7 @@
       <button id="btn-offline-1h">模拟离线 +1h</button>
       <button id="btn-export">导出存档</button>
       <button id="btn-import">导入存档</button>
+      <a href="./mobile-ui/" class="btn-link">📱 竖屏手游版</a>
       <button id="btn-reset" class="danger">重置</button>
     </div>
   </header>
@@ -37,7 +38,7 @@
     <button class="nav-tab" data-tab="life">🌾 养成</button>
     <button class="nav-tab" data-tab="forge">🔨 锻造</button>
     <button class="nav-tab" data-tab="shop">🏪 商店</button>
-    <button class="nav-tab" data-tab="tower">🗼 塔</button>
+    <button class="nav-tab" data-tab="tower">🧭 异界迷宫</button>
   </nav>
 
   <!-- Toast 系统提示条 -->
@@ -77,17 +78,38 @@
             <div class="consumable-bar" id="consumable-bar"></div>
           </div>
 
-          <div class="section-label-row">
-            <span class="section-label" id="enemy-squad-header">敌方小队</span>
-            <span class="mono" id="enemy-squad-buffs" style="font-size:11px;color:#fca5a5;"></span>
-          </div>
-          <div class="party-battle-grid" id="enemy-list"></div>
+          <!-- 双九宫格对战场地：左侧我方 3×3（后→中→前） vs 右侧敌方 3×3（前→中→后） -->
+          <div class="dual-nine-arena">
+            <div class="arena-side ally-side">
+              <div class="section-label-row">
+                <span class="section-label" id="battle-party-header">我方九宫格 (4/6)</span>
+                <button id="btn-reset-meters" class="btn-xs">重置统计</button>
+              </div>
+              <div class="arena-col-headers mono">
+                <span class="tag back">后排</span>
+                <span class="tag mid">中排</span>
+                <span class="tag front">前排</span>
+              </div>
+              <div class="battle-nine-grid" id="party-battle-grid"></div>
+            </div>
 
-          <div class="section-label-row">
-            <span class="section-label" id="battle-party-header">我方出战阵型（九宫格 · 点击成员跳转查看详情）</span>
-            <button id="btn-reset-meters" class="btn-xs">重置统计</button>
+            <div class="arena-vs-divider">
+              <span class="vs-badge mono">VS</span>
+            </div>
+
+            <div class="arena-side enemy-side">
+              <div class="section-label-row">
+                <span class="section-label" id="enemy-squad-header">敌方九宫格</span>
+                <span class="mono" id="enemy-squad-buffs" style="font-size:11px;color:#fca5a5;"></span>
+              </div>
+              <div class="arena-col-headers mono">
+                <span class="tag front">前排</span>
+                <span class="tag mid">中排</span>
+                <span class="tag back">后排</span>
+              </div>
+              <div class="battle-nine-grid" id="enemy-list"></div>
+            </div>
           </div>
-          <div class="party-battle-grid" id="party-battle-grid"></div>
         </div>
 
         <div class="card">
@@ -247,26 +269,6 @@
       <div class="grid-3col" id="life-core-summary"></div>
     </div>
     <div class="life-grid" id="life-activities-grid"></div>
-
-    <div class="card" style="margin-top: 12px;">
-      <div class="card-header">
-        <h2>八房间建造</h2>
-        <span class="tag">同类型房间收益递减 · 农田解锁九宫格 · 渔场可选河流</span>
-      </div>
-      <div id="room-grid" class="stack-sm"></div>
-    </div>
-
-    <div class="grid-2col" style="margin-top: 12px;">
-      <div class="card">
-        <div class="card-header"><h2>农田九宫格</h2><span class="tag">每格独立作物 / 成熟时间</span></div>
-        <div id="farm-grid-ui" class="stack-sm"></div>
-      </div>
-      <div class="card">
-        <div class="card-header"><h2>渔场河流 & 特殊材料</h2></div>
-        <div id="river-ui" class="stack-sm"></div>
-        <div id="special-mat-ui" class="stack-sm" style="margin-top: 8px;"></div>
-      </div>
-    </div>
   </section>
 
   <!-- ==================== 界面 4：锻造（强化/定向打造/三合一升品/洗练） ==================== -->
@@ -353,14 +355,15 @@
     </div>
   </section>
 
-  <!-- ==================== 界面 6：试炼塔（圣遗物 / 诅咒 / 神器） ==================== -->
+  <!-- ==================== 界面 6：异界迷宫（棋盘走格 / 圣遗物 / 温泉复活马车 / 永久神器） ==================== -->
   <section class="tab-panel" id="panel-tower">
     <div class="card" style="margin-bottom: 12px;">
       <div class="card-header">
-        <h2>试炼塔 · 无限层</h2>
+        <h2>🧭 异界迷宫 · 剑与远征式棋盘探索</h2>
         <div class="inline-actions">
-          <button id="btn-tower-enter" class="accent">进入试炼塔</button>
-          <button id="btn-tower-exit">退出</button>
+          <button id="btn-tower-enter" class="accent">进入异界迷宫</button>
+          <button id="btn-tower-advance" class="accent" style="display:none;">🚪 进入下一层</button>
+          <button id="btn-tower-exit">退出迷宫</button>
         </div>
       </div>
       <div class="meta-row" id="tower-meta"></div>
@@ -370,17 +373,25 @@
     <div class="grid-2col">
       <div class="col">
         <div class="card">
-          <div class="card-header"><h2>圣遗物三选一（每 3 层）</h2></div>
-          <div id="tower-relic-pending" class="stack-sm"></div>
+          <div class="card-header"><h2>🗺️ 六层菱形迷宫棋盘（自下而上推进）</h2></div>
+          <div id="tower-board-panel" class="stack-sm"></div>
         </div>
         <div class="card">
-          <div class="card-header"><h2>本局圣遗物</h2></div>
-          <div id="tower-relic-list" class="stack-sm"></div>
+          <div class="card-header"><h2>🛒 灵魂马车（三选一临时佣兵）</h2></div>
+          <div id="tower-wagon-panel" class="stack-sm"></div>
         </div>
       </div>
       <div class="col">
         <div class="card">
-          <div class="card-header"><h2>永久神器（每 10 层）</h2></div>
+          <div class="card-header"><h2>✨ 圣遗物三选一</h2></div>
+          <div id="tower-relic-pending" class="stack-sm"></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><h2>本局已选圣遗物</h2></div>
+          <div id="tower-relic-list" class="stack-sm"></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><h2>👑 永久神器（每通 3 层解锁）</h2></div>
           <div id="tower-artifact-list" class="stack-sm"></div>
         </div>
         <div class="card">

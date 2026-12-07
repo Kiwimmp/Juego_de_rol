@@ -102,9 +102,13 @@ export class SaveManager {
     if (!payload || !payload.data) return null;
     const version = payload.version ?? 1;
 
-    // 「全队金币训练」已彻底移除：任何版本的旧档都不再保留 training 字段与 autoTrain 选项
+    // 「全队金币训练」与「八格建筑」已移除：旧档残留字段直接清理
     if (payload.data.training) delete payload.data.training;
     if (payload.data.options && 'autoTrain' in payload.data.options) delete payload.data.options.autoTrain;
+    if ('rooms' in payload.data) delete payload.data.rooms;
+    if ('farmGrid' in payload.data) delete payload.data.farmGrid;
+    if ('riverId' in payload.data) delete payload.data.riverId;
+    if ('specialMaterials' in payload.data) delete payload.data.specialMaterials;
 
     if (version < 2 && payload.data.hero && !Array.isArray(payload.data.roster)) {
       const oldHero = payload.data.hero;

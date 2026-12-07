@@ -24,8 +24,6 @@ export class OfflineSystem {
     this.loot = lootSystem;
     this.life = lifeSystem;
     this.forge = forgeSystem;
-    /** 养成八房间（引擎构造后注入，避免循环依赖） */
-    this.roomSystem = null;
   }
 
   applyOfflineProgress(state, rawSeconds) {
@@ -198,11 +196,6 @@ export class OfflineSystem {
       ? this.life.applyOfflineProduction(state, effectiveSeconds)
       : { exp: 0, gold: 0, enhanceStones: 0 };
 
-    // 八房间离线产出（与在线一致的周期结算，含农田成熟与特殊材料）
-    const goldBeforeRooms = state.currencies.gold;
-    if (this.roomSystem) this.roomSystem.update(state, effectiveSeconds);
-    const roomsGold = Math.max(0, state.currencies.gold - goldBeforeRooms);
-
     this.statSystem.recalculateAll(state);
     for (const hero of state.roster) {
       const st = this.statSystem.getHeroStats(hero.id);
@@ -223,8 +216,7 @@ export class OfflineSystem {
       kills: totalKills,
       bossKills,
       exp: totalExp + lifeOffline.exp,
-      gold: totalGold + lifeOffline.gold + roomsGold,
-      roomsGold,
+      gold: totalGold + lifeOffline.gold,
       extraSalvageGold,
       prevStage,
       newStage: state.stage.current,

@@ -39,7 +39,6 @@ import { parseStageIndex } from '../data/monsters.js';
 import { CONSUMABLE_LIST } from '../data/consumables.js';
 import { GEM_LIST } from '../data/items.js';
 import { ARTIFACTS, RELICS } from '../data/relics.js';
-import { FARM_CROPS, RIVERS, ROOM_TYPE_LIST, ROOM_TYPES } from '../data/rooms.js';
 import { enemySpriteImg, heroSpriteImg } from '../data/heroArt.js';
 import {
   calcMaterialSellPrice,
@@ -123,7 +122,6 @@ export class DebugUI {
 
     this._initStaticControls();
     this._bindEvents();
-    this._setupCollapsibleCards();
     this._subscribeEngineEvents();
     this.render(engine.getSnapshot(), true);
   }
@@ -301,13 +299,23 @@ export class DebugUI {
       if (btn && !btn.disabled) this.engine.setStage(Number(btn.dataset.jumpStage));
     });
 
-    // 回合制：自动托管快捷切换
+    // 回合制：三档模式循环切换（全自动 / 半自动 / 全手动）
     document.getElementById('btn-toggle-autobattle').addEventListener('click', () => {
-      const next = !this.engine.state.options.autoBattle;
-      this.engine.setOption('autoBattle', next);
+      const curMode = this.engine.state.options.autoBattle
+        ? 'auto'
+        : this.engine.state.options.semiAuto
+          ? 'semi'
+          : 'manual';
+      const next = curMode === 'auto' ? 'semi' : curMode === 'semi' ? 'manual' : 'auto';
+      this.engine.setBattleMode(next);
       const cb = document.querySelector('#options-panel input[data-opt="autoBattle"]');
-      if (cb) cb.checked = next;
-      this._showToast(next ? '已开启自动托管（程序自动规划技能顺序）' : '已切换为手动回合模式（轮到我方时由你出招）');
+      if (cb) cb.checked = next === 'auto';
+      const tips = {
+        auto: '🤖 全自动：技能就绪自动释放，真空期自动普攻/低血防御',
+        semi: '⚡ 半自动：真空期自动攻击/防御，技能就绪暂停由你释放',
+        manual: '🎮 全手动：每回合可选技能 / 攻击 / 防御 / 蓄力 / 道具',
+      };
+      this._showToast(tips[next]);
     });
 
     // 回合制：手动技能/普攻/本回合托管按钮
@@ -578,46 +586,6 @@ export class DebugUI {
       }
     });
 
-    // ---- 界面 3：养成八房间 / 农田 / 河流 ----
-    document.getElementById('room-grid').addEventListener('click', (e) => {
-      const buildBtn = e.target.closest('button[data-build-room]');
-      if (buildBtn) {
-        const slot = Number(buildBtn.dataset.buildRoom);
-        const sel = document.querySelector(`select[data-room-type="${slot}"]`);
-        const res = this.engine.buildRoom(slot, sel?.value);
-        this._showToast(res.ok ? `建造完成：${res.typeId}` : res.reason, !res.ok);
-        return;
-      }
-      const upBtn = e.target.closest('button[data-upgrade-room]');
-      if (upBtn) {
-        const res = this.engine.upgradeRoom(Number(upBtn.dataset.upgradeRoom));
-        this._showToast(res.ok ? `房间升级至 Lv.${res.level}` : res.reason, !res.ok);
-      }
-    });
-
-    document.getElementById('farm-grid-ui').addEventListener('click', (e) => {
-      const plantBtn = e.target.closest('button[data-plant-plot]');
-      if (plantBtn) {
-        const plot = Number(plantBtn.dataset.plantPlot);
-        const sel = document.querySelector(`select[data-crop-plot="${plot}"]`);
-        const res = this.engine.plantCrop(plot, sel?.value);
-        this._showToast(res.ok ? '播种完成' : res.reason, !res.ok);
-        return;
-      }
-      const harvestBtn = e.target.closest('button[data-harvest-plot]');
-      if (harvestBtn) {
-        const res = this.engine.harvestCrop(Number(harvestBtn.dataset.harvestPlot));
-        this._showToast(res.ok ? `收获 ${res.crop}：+${res.gold} 金币 / +${res.exp} 经验` : res.reason, !res.ok);
-      }
-    });
-
-    document.getElementById('river-ui').addEventListener('click', (e) => {
-      const btn = e.target.closest('button[data-river]');
-      if (!btn) return;
-      const res = this.engine.setFishingRiver(btn.dataset.river);
-      this._showToast(res.ok ? `渔场河流切换为：${res.name}` : res.reason, !res.ok);
-    });
-
     // ---- 界面 4：锻造事件 ----
     document.getElementById('forge-hero-tabs').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-tab-hero]');
@@ -703,20 +671,43 @@ export class DebugUI {
       }
     });
 
-    // ---- 界面 5：商店事件 ----
+    // ---- 界面 5 & 6：异界迷宫与商店事件 ----
     document.getElementById('btn-tower-enter').addEventListener('click', () => {
       const res = this.engine.enterTower();
-      this._showToast(res.ok ? `进入试炼塔：第 ${res.floor} 层` : res.reason, !res.ok);
+      this._showToast(res.ok ? `🧭 已进入异界迷宫第 ${res.floor} 层` : res.reason, !res.ok);
+    });
+    document.getElementById('btn-tower-advance').addEventListener('click', () => {
+      const res = this.engine.advanceTowerFloor();
+      this._showToast(res.ok ? `🚪 进入异界迷宫第 ${res.floor} 层！` : res.reason, !res.ok);
     });
     document.getElementById('btn-tower-exit').addEventListener('click', () => {
       const res = this.engine.exitTower();
-      this._showToast(res.ok ? `已退出试炼塔（最高 ${res.best} 层）` : res.reason, !res.ok);
+      this._showToast(res.ok ? '已退出异界迷宫，临时佣兵已遣返' : res.reason, !res.ok);
+    });
+    document.getElementById('tower-board-panel').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-desk-lab-node]');
+      if (!btn || btn.disabled) return;
+      const res = this.engine.selectTowerNode(btn.dataset.deskLabNode);
+      if (!res.ok) return this._showToast(res.reason || '无法前往该格', true);
+      if (res.kind === 'combat') {
+        this._showToast(res.summary);
+        this._switchTab('battle');
+      } else if (res.summary) {
+        this._showToast(res.summary);
+      }
+    });
+    document.getElementById('tower-wagon-panel').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-desk-wagon]');
+      if (!btn) return;
+      const res = this.engine.chooseTowerWagon(Number(btn.dataset.deskWagon));
+      if (res.ok) this._showToast(res.skipped ? '已跳过灵魂马车' : `招募临时佣兵【${res.hero.name}】成功！`);
+      else this._showToast(res.reason, true);
     });
     document.getElementById('tower-relic-pending').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-tower-relic]');
       if (!btn) return;
       const res = this.engine.chooseTowerRelic(btn.dataset.towerRelic);
-      this._showToast(res.ok ? `获得圣遗物：${res.relicId}` : res.reason, !res.ok);
+      this._showToast(res.ok ? `已选择圣遗物：${RELICS[res.relicId]?.name || res.relicId}` : res.reason, !res.ok);
     });
 
     document.getElementById('shop-sell-list').addEventListener('click', (e) => {
@@ -954,9 +945,11 @@ export class DebugUI {
 
     // ---- 回合制控制栏 & 行动条 ----
     const autoOn = state.options?.autoBattle !== false;
+    const battleMode = turnState.battleMode || (autoOn ? 'auto' : 'manual');
     const autoBtn = document.getElementById('btn-toggle-autobattle');
-    autoBtn.textContent = autoOn ? '🤖 自动托管：开' : '🎮 手动回合：中';
-    autoBtn.classList.toggle('accent', autoOn);
+    autoBtn.textContent =
+      battleMode === 'auto' ? '🤖 全自动托管' : battleMode === 'semi' ? '⚡ 半自动(手操技能)' : '🎮 全手动回合';
+    autoBtn.classList.toggle('accent', battleMode !== 'manual');
     const optAutoCb = document.querySelector('#options-panel input[data-opt="autoBattle"]');
     if (optAutoCb && optAutoCb.checked !== autoOn) optAutoCb.checked = autoOn;
 
@@ -987,9 +980,10 @@ export class DebugUI {
       : null;
 
     const actionSig = [
-      autoOn ? 'auto' : 'manual',
+      battleMode,
       turnState.awaitingPlayerAction ? 'wait' : 'run',
-      activeHeroSlot ? `${activeHeroSlot.hero.id}:${activeHeroSlot.stats?.cdr || 0}` : 'none',
+      CONSUMABLE_LIST.map((c) => `${c.id}:${state.consumables?.[c.id] || 0}`).join(','),
+      activeHeroSlot ? `${activeHeroSlot.hero.id}:${activeHeroSlot.stats?.cdr || 0}:${activeHeroSlot.focusStacks || 0}` : 'none',
       activeHeroSlot
         ? activeHeroSlot.activeSkills.map((sk) => `${sk.id}:${activeHeroSlot.cooldowns[sk.id] || 0}`).join(',')
         : '',
@@ -998,23 +992,26 @@ export class DebugUI {
 
     this._renderIfChanged('turnActionBar', actionSig, () => {
       const bar = document.getElementById('turn-action-bar');
-      bar.classList.toggle('awaiting', !autoOn && turnState.awaitingPlayerAction && Boolean(activeHeroSlot));
+      bar.classList.toggle('awaiting', battleMode !== 'auto' && turnState.awaitingPlayerAction && Boolean(activeHeroSlot));
 
-      if (autoOn) {
-        bar.innerHTML = `<span class="row-desc" style="margin:0">🤖 智能自动托管中：程序按【急救 › 嘲讽/开盾 › 破甲/禁疗/DoT › 斩杀/群攻 › 普攻】自动决策释放顺序（点击上方按钮可切手动出招）</span>`;
+      if (battleMode === 'auto') {
+        bar.innerHTML = `<span class="row-desc" style="margin:0">🤖 全自动托管中：技能就绪自动最优释放，技能真空期自动普攻或低血防御（点上方切换「⚡半自动 / 🎮全手动」）</span>`;
         return;
       }
 
       if (!turnState.awaitingPlayerAction || !activeHeroSlot) {
-        bar.innerHTML = `<span class="row-desc" style="margin:0">⏳ 等待敌方单位完成本回合行动...</span>`;
+        bar.innerHTML =
+          battleMode === 'semi'
+            ? `<span class="row-desc" style="margin:0">⚡ 半自动推进中：敌方行动或技能真空期自动普攻/防御，英雄技能就绪时暂停由你释放</span>`
+            : `<span class="row-desc" style="margin:0">⏳ 等待敌方单位完成本回合行动...</span>`;
         return;
       }
 
-      const { hero, stats, activeSkills, cooldowns } = activeHeroSlot;
+      const { hero, stats, activeSkills, cooldowns, focusStacks } = activeHeroSlot;
       const cdr = stats?.cdr || 0;
       const targetHint = lockedEnemy
         ? `<span class="tag" style="color:#fca5a5">锁定目标: ${this._escape(lockedEnemy.name)}</span>`
-        : `<span class="tag">目标: 智能索敌（点击敌方卡片可锁定）</span>`;
+        : `<span class="tag">目标: 智能索敌（点击敌方格子可锁定）</span>`;
 
       const skillBtns = activeSkills
         .map((sk) => {
@@ -1027,19 +1024,27 @@ export class DebugUI {
         })
         .join('');
 
+      const itemBtns = CONSUMABLE_LIST.map((c) => {
+        const qty = state.consumables?.[c.id] || 0;
+        return `<button class="btn-xs" data-turn-skill="__item__:${c.id}" ${qty > 0 ? '' : 'disabled'}>${c.icon}${c.name}×${qty}</button>`;
+      }).join('');
+
       bar.innerHTML = `
-        <span class="tag" style="border-color:var(--amber);color:#fde68a">轮到【${this._escape(hero.name)}】行动</span>
+        <span class="tag" style="border-color:var(--amber);color:#fde68a">轮到【${this._escape(hero.name)}】${focusStacks > 0 ? '🔥已蓄力' : ''}</span>
         ${targetHint}
-        <button class="btn-xs" data-turn-skill="__basic__">⚔️ 普攻</button>
         ${skillBtns}
-        <button class="btn-xs" data-turn-skill="__auto__" title="仅本回合由 AI 自动选择最优技能">🤖 本回合托管</button>
+        <button class="btn-xs" data-turn-skill="__basic__">⚔️ 攻击</button>
+        <button class="btn-xs" data-turn-skill="__defend__" title="+20%护盾 · -40%承伤 · 技能CD-1">🛡️ 防御</button>
+        <button class="btn-xs" data-turn-skill="__focus__" title="下击+45%伤/+20%暴 · 回血8% · 技能CD-1">⚡ 蓄力</button>
+        ${itemBtns}
+        <button class="btn-xs" data-turn-skill="__auto__">🤖 本回合托管</button>
       `;
     });
 
     const squadHeaderEl = document.getElementById('enemy-squad-header');
     const squadBuffsEl = document.getElementById('enemy-squad-buffs');
     if (enemySquadInfo) {
-      squadHeaderEl.textContent = `敌方 [${enemySquadInfo.isElite ? '★ 4人精英小队' : '巡逻小队'}] ${enemySquadInfo.name}`;
+      squadHeaderEl.textContent = `敌方九宫格 [${enemySquadInfo.isElite ? '★精英' : '巡逻'}] ${enemySquadInfo.name}`;
       squadBuffsEl.textContent = [
         ...(enemySquadInfo.eliteAffix ? [`词缀:${enemySquadInfo.eliteAffix.name}`] : []),
         ...(enemySquadInfo.activeSynergies || []).map((s) => `羁绊:${s.name}`),
@@ -1047,71 +1052,78 @@ export class DebugUI {
       ].join(' · ');
     }
 
-    // 敌方小队卡片（点击可锁定集火目标）
+    // 敌方 3×3 九宫格（左→右：前排 0/1/2 紧贴中央 VS → 中排 3/4/5 → 后排 6/7/8）
+    const DESK_ALLY_ORDER = [6, 3, 0, 7, 4, 1, 8, 5, 2];
+    const DESK_ENEMY_ORDER = [0, 3, 6, 1, 4, 7, 2, 5, 8];
+
     const enemyEl = document.getElementById('enemy-list');
     if (enemies.length === 0) {
-      enemyEl.innerHTML = '<div class="empty-hint">搜寻下一支敌方小队中...</div>';
+      enemyEl.innerHTML = state.tower?.active
+        ? '<div class="empty-hint" style="grid-column:1/-1">🧭 迷宫节点待命中，请前往「🧭 异界迷宫」选择圣遗物或下一格</div>'
+        : '<div class="empty-hint" style="grid-column:1/-1">搜寻下一支敌方小队中...</div>';
     } else {
-      enemyEl.innerHTML = [...enemies]
-        .sort((a, b) => a.slotIndex - b.slotIndex)
-        .map((e) => {
-          const pct = Math.min(100, (e.hp / e.maxHp) * 100);
-          const rowTag = `<span class="tag ${e.formation.row}">${e.formation.row === 'front' ? '前排' : '后排'}</span>`;
-          const sniper = e.preferBackRow ? ' <span class="tag" style="color:#fca5a5">切后排</span>' : '';
-          const isTurn = turnState.activeTurnActor?.side === 'enemy' && turnState.activeTurnActor.id === e.uid;
-          const isTarget = turnState.selectedTargetEnemyUid === e.uid;
-          const statuses = [];
-          if ((e.defDownTimer || 0) > 0) statuses.push(`<span class="status-tag debuff">破甲 ${e.defDownTimer}回</span>`);
-          if ((e.atkDownTimer || 0) > 0) statuses.push(`<span class="status-tag debuff">减攻 ${e.atkDownTimer}回</span>`);
-          if ((e.healBlockTimer || 0) > 0) statuses.push(`<span class="status-tag debuff">禁疗 ${e.healBlockTimer}回</span>`);
-          if ((e.dots || []).length > 0) statuses.push(`<span class="status-tag dot">持续伤×${e.dots.length}</span>`);
-          const skills = (e.activeSkills || [])
-            .map((sk) => {
-              const cd = e.skillCooldowns?.[sk.id] || 0;
-              return `<span class="skill-chip mono ${cd <= 0 ? 'ready' : ''}">${sk.name} ${cd <= 0 ? '就绪' : `${cd}回`}</span>`;
-            })
-            .join('');
-          return `<div class="unit-block clickable ${e.alive ? '' : 'dead'} ${isTurn ? 'active-turn' : ''} ${isTarget ? 'targeted' : ''}" data-enemy-uid="${e.uid}">
-            <div class="unit-art">${enemySpriteImg(e.classId, 44)}</div>
-            <div class="unit-head">
-              <span>${rowTag} <strong>${this._escape(e.name)}</strong> <span class="tag role-${e.role}">${e.className}</span>${sniper}${isTarget ? ' <span class="tag" style="color:#fca5a5">🎯锁定</span>' : ''}</span>
-              <span class="mono">${formatNum(e.hp, 0)}/${formatNum(e.maxHp, 0)}</span>
-            </div>
-            <div class="bar"><div class="bar-fill enemy-hp" style="width:${pct}%"></div></div>
-            <div class="unit-sub mono"><span>ATK ${formatNum(e.atk)} · DEF ${formatNum(e.def)} · 速 ${e.atkSpeed.toFixed(2)}</span><span>仇恨 ${e.threat}</span></div>
-            <div class="skills-row">${skills}${statuses.join('')}</div>
-          </div>`;
-        })
-        .join('');
+      const enemyByCell = new Map();
+      for (const e of enemies) {
+        const idx = typeof e.gridIndex === 'number' ? e.gridIndex : (e.formation?.index ?? 0);
+        enemyByCell.set(idx, e);
+      }
+      enemyEl.innerHTML = DESK_ENEMY_ORDER.map((cellIdx) => {
+        const e = enemyByCell.get(cellIdx);
+        const fSlot = FORMATION_SLOTS[cellIdx];
+        if (!e) {
+          return `<div class="arena-cell-empty ${cellIdx === 4 ? 'center-cell' : ''} mono"><span>${fSlot.label.replace(/\(.*\)/, '')}</span><small>空位</small></div>`;
+        }
+        const pct = Math.min(100, (e.hp / e.maxHp) * 100);
+        const rowTag = `<span class="tag ${e.formation.row}">${fSlot.label.slice(0, 2)}</span>`;
+        const isTurn = turnState.activeTurnActor?.side === 'enemy' && turnState.activeTurnActor.id === e.uid;
+        const isTarget = turnState.selectedTargetEnemyUid === e.uid;
+        const statuses = [];
+        if ((e.defDownTimer || 0) > 0) statuses.push(`<span class="status-tag debuff">破甲${e.defDownTimer}</span>`);
+        if ((e.atkDownTimer || 0) > 0) statuses.push(`<span class="status-tag debuff">减攻${e.atkDownTimer}</span>`);
+        if ((e.healBlockTimer || 0) > 0) statuses.push(`<span class="status-tag debuff">禁疗${e.healBlockTimer}</span>`);
+        if ((e.dots || []).length > 0) statuses.push(`<span class="status-tag dot">毒×${e.dots.length}</span>`);
+        return `<div class="unit-block clickable ${e.alive ? '' : 'dead'} ${isTurn ? 'active-turn' : ''} ${isTarget ? 'targeted' : ''}" data-enemy-uid="${e.uid}">
+          <div class="unit-art">${enemySpriteImg(e.classId, 40)}</div>
+          <div class="unit-head">
+            <span>${rowTag} <strong>${this._escape(e.name.replace('[队长] ', '★'))}</strong>${isTarget ? ' 🎯' : ''}</span>
+          </div>
+          <div class="bar"><div class="bar-fill enemy-hp" style="width:${pct}%"></div></div>
+          <div class="unit-sub mono"><span>${formatNum(e.hp, 0)}/${formatNum(e.maxHp, 0)}</span><span>${e.className}</span></div>
+          ${statuses.length ? `<div class="skills-row">${statuses.join('')}</div>` : ''}
+        </div>`;
+      }).join('');
     }
 
-    // 我方出战卡（九宫格已上阵 1~6 人）：结构签名不变时只原地更新血条/技能/伤害，点击卡片绝不丢失
+    // 我方 3×3 九宫格（左→右：后排 6/7/8 → 中排 3/4/5 → 前排 0/1/2 紧贴中央 VS）
     const deployedSlots = activeSlots.filter((s) => s.hero);
     document.getElementById('battle-party-header').textContent =
-      `我方出战阵型（九宫格 · 已上阵 ${deployedSlots.length}/${MAX_PARTY_DEPLOY} 人，点击成员跳转详情）`;
+      `我方九宫格 (${deployedSlots.length}/${MAX_PARTY_DEPLOY} · 点击角色培养)`;
 
-    const partyStructSig = deployedSlots
-      .map((s) => `${s.formation.index}:${s.hero.id}:${s.hero.classId}:${s.hero.name}:${s.hero.level}:${(s.hero.equippedActiveIds || []).join(',')}`)
+    const partyStructSig = activeSlots
+      .map((s) => (s.hero ? `${s.formation.index}:${s.hero.id}:${s.hero.classId}:${s.hero.name}:${s.hero.level}` : `${s.formation.index}:e`))
       .join('|');
     this._renderIfChanged('battleParty', partyStructSig, () => {
-      document.getElementById('party-battle-grid').innerHTML = deployedSlots
-        .map(({ formation, hero }) => {
-          const rowCls = formation.index === 4 ? 'center' : formation.row;
-          const rowTag = `<span class="tag ${rowCls}">${formation.label}</span>`;
-          const cls = CLASSES[hero.classId] || CLASSES.novice;
-          return `<div class="unit-block clickable" data-select-hero="${hero.id}" data-battle-card="${hero.id}">
-            <div class="unit-art">${heroSpriteImg(hero.classId, 44)}</div>
-            <div class="unit-head">
-              <span>${rowTag} <strong>${this._escape(hero.name)}</strong> <span class="tag role-${cls.role}">${cls.name}</span></span>
-              <span class="mono">Lv.${hero.level}</span>
-            </div>
-            <div class="unit-sub mono"><span data-b-hp="${hero.id}"></span><span data-b-threat="${hero.id}"></span></div>
-            <div class="bar"><div class="bar-fill hp" data-b-hpbar="${hero.id}"></div></div>
-            <div class="skills-row" data-b-skills="${hero.id}"></div>
-            <div class="meter-row mono" data-b-meter="${hero.id}"></div>
-          </div>`;
-        })
-        .join('');
+      document.getElementById('party-battle-grid').innerHTML = DESK_ALLY_ORDER.map((cellIdx) => {
+        const slot = activeSlots[cellIdx];
+        const fSlot = slot.formation;
+        if (!slot.hero) {
+          return `<div class="arena-cell-empty ${cellIdx === 4 ? 'center-cell' : ''} mono"><span>${fSlot.label.replace(/\(.*\)/, '')}</span><small>空位</small></div>`;
+        }
+        const { hero } = slot;
+        const rowCls = fSlot.index === 4 ? 'center' : fSlot.row;
+        const cls = CLASSES[hero.classId] || CLASSES.novice;
+        return `<div class="unit-block clickable" data-select-hero="${hero.id}" data-battle-card="${hero.id}">
+          <div class="unit-art">${heroSpriteImg(hero.classId, 40)}</div>
+          <div class="unit-head">
+            <span><span class="tag ${rowCls}">${fSlot.label.slice(0, 2)}</span> <strong>${this._escape(hero.name)}</strong></span>
+            <span class="mono">Lv.${hero.level}</span>
+          </div>
+          <div class="bar"><div class="bar-fill hp" data-b-hpbar="${hero.id}"></div></div>
+          <div class="unit-sub mono"><span data-b-hp="${hero.id}"></span><span>${cls.name}</span></div>
+          <div class="skills-row" data-b-skills="${hero.id}"></div>
+          <div class="meter-row mono" data-b-meter="${hero.id}"></div>
+        </div>`;
+      }).join('');
     });
 
     // 原地刷新每张出战卡动态数值
@@ -1756,81 +1768,6 @@ export class DebugUI {
       if (progEl) progEl.textContent = `当前：${task.name} (${slot.progress.toFixed(1)}s / ${dur.toFixed(1)}s)`;
       if (barEl) barEl.style.width = `${pct}%`;
     }
-
-    this._renderRoomsPanel(snap);
-  }
-
-  // ==================== 养成八房间 / 农田 / 河流 ====================
-  _renderRoomsPanel(snap) {
-    const { state } = snap;
-    const info = snap.roomsInfo || this.engine.getRoomsInfo();
-    const unlocked = (snap.unlocks || []).find((u) => u.id === 'life')?.unlocked;
-    const rooms = info.rooms || [];
-    const built = rooms.filter((r) => r.typeId).length;
-
-    document.getElementById('room-grid').innerHTML = unlocked
-      ? rooms
-          .map((r) => {
-            if (!r.typeId) {
-              return `<div class="row-card">
-                <div class="row-info">
-                  <div class="row-title">空槽位 #${r.slot + 1}</div>
-                  <div class="row-desc mono">建造费用 ${formatNum(info.buildCost, 0)} 金币</div>
-                  <div class="row-desc">
-                    <select data-room-type="${r.slot}">
-                      ${ROOM_TYPE_LIST.map((t) => `<option value="${t.id}">${t.icon} ${t.name} — ${t.desc}</option>`).join('')}
-                    </select>
-                  </div>
-                </div>
-                <button class="btn-xs accent" data-build-room="${r.slot}" ${state.currencies.gold >= info.buildCost ? '' : 'disabled'}>建造</button>
-              </div>`;
-            }
-            const cfg = r.cfg;
-            return `<div class="row-card">
-              <div class="row-info">
-                <div class="row-title">${cfg.icon} ${cfg.name} <span class="tag mono">Lv.${r.level}</span></div>
-                <div class="row-desc">${cfg.desc}</div>
-                <div class="row-desc mono">同类型 ${rooms.filter((x) => x.typeId === r.typeId).length} 间 · 升级 ${formatNum(r.upgradeCost, 0)} 金币</div>
-              </div>
-              <button class="btn-xs" data-upgrade-room="${r.slot}" ${r.level < 10 && state.currencies.gold >= r.upgradeCost ? '' : 'disabled'}>升级</button>
-            </div>`;
-          })
-          .join('')
-      : '<div class="row-desc">推关至第 3 章解锁养成建筑</div>';
-
-    const hasFarm = rooms.some((r) => r.typeId === 'farm');
-    document.getElementById('farm-grid-ui').innerHTML = hasFarm
-      ? info.farmGrid
-          .map((plot) => {
-            if (!plot.crop) {
-              return `<div class="row-card">
-                <div class="row-info"><div class="row-title">地块 ${plot.idx + 1} · 空</div>
-                  <select data-crop-plot="${plot.idx}">
-                    ${FARM_CROPS.map((c) => `<option value="${c.id}">${c.name}（${c.seconds}s → ${c.gold} 金币）</option>`).join('')}
-                  </select>
-                </div>
-                <button class="btn-xs accent" data-plant-plot="${plot.idx}">播种</button>
-              </div>`;
-            }
-            return `<div class="row-card">
-              <div class="row-info"><div class="row-title">地块 ${plot.idx + 1} · ${plot.crop.name}</div>
-                <div class="row-desc mono">${plot.ready ? '✅ 已成熟' : `生长中 ${plot.remain}s`}</div>
-              </div>
-              <button class="btn-xs ${plot.ready ? 'accent' : ''}" data-harvest-plot="${plot.idx}" ${plot.ready ? '' : 'disabled'}>收获</button>
-            </div>`;
-          })
-          .join('')
-      : '<div class="row-desc">建造农田后解锁九宫格种植</div>';
-
-    const hasFishing = rooms.some((r) => r.typeId === 'fishing');
-    document.getElementById('river-ui').innerHTML = hasFishing
-      ? RIVERS.map((r) => `<button class="btn-xs ${info.riverId === r.id ? 'accent' : ''}" data-river="${r.id}">${r.name} ×${r.mul}</button>`).join(' ')
-      : '<div class="row-desc">建造渔场后可选择河流</div>';
-
-    document.getElementById('special-mat-ui').innerHTML =
-      (info.specialMaterials || [])
-        .map((m) => `<span class="tag mono" style="margin-right:6px">${m.name} ×${m.count}</span>`)
-        .join('') || '<div class="row-desc">房间小概率产出特殊材料</div>';
   }
 
   // ==================== 界面 4：锻造（全量签名防抖，点击百分百生效） ====================
@@ -2181,23 +2118,66 @@ export class DebugUI {
     <div class="radar-caption">已投入 <span class="mono">${total}</span> 点 · 外圈 = 均分到 8 轴的基准线</div>`;
   }
 
-  // ==================== 界面 6：试炼塔 ====================
+  // ==================== 界面 6：异界迷宫 ====================
   _renderTowerTab(snap) {
     const { state } = snap;
     const t = snap.towerInfo || this.engine.getTowerInfo();
     const unlocked = (snap.unlocks || []).find((u) => u.id === 'tower')?.unlocked;
-    const active = Boolean(state.tower.active);
+    const active = Boolean(t.active);
 
     document.getElementById('tower-lock-hint').textContent = unlocked
       ? ''
-      : '推关至第 6 章（节点 21）解锁试炼塔';
+      : '推关至第 6 章（节点 21）解锁异界迷宫';
     document.getElementById('tower-meta').textContent =
-      `第 ${t.floor} 层（历史最高 ${t.best} 层）| 敌人≈${t.stageCode} | 诅咒 ${t.curses} 层（敌方生命/攻击 +${Math.round((t.curseMul - 1) * 100)}%）| ${active ? '⏳ 进行中' : '未进入'}`;
+      `第 ${t.floor} 层（历史最高 ${t.best} 层）| 已清 ${t.nodesCleared} 格 | 临时佣兵 ${t.mercenaryCount} 人 | 诅咒 ${t.curses} 层（敌+${Math.round((t.curseMul - 1) * 100)}%）| ${active ? (t.inBattle ? '⚔️ 战斗中' : '🧭 棋盘待命') : '未进入'}`;
 
     const enterBtn = document.getElementById('btn-tower-enter');
+    const advBtn = document.getElementById('btn-tower-advance');
     const exitBtn = document.getElementById('btn-tower-exit');
     enterBtn.disabled = !unlocked || active;
+    advBtn.style.display = active && t.floorCleared ? '' : 'none';
+    advBtn.disabled = Boolean(t.pendingRelics?.length);
     exitBtn.disabled = !active;
+
+    // 六层菱形棋盘
+    const reachSet = new Set(t.reachableIds || []);
+    const boardPanel = document.getElementById('tower-board-panel');
+    if (!active || !t.board) {
+      boardPanel.innerHTML = '<div class="row-desc">点击上方「进入异界迷宫」开启 6 层菱形棋盘探索。</div>';
+    } else {
+      boardPanel.innerHTML = `<div class="desk-lab-board">${[...t.board]
+        .reverse()
+        .map(
+          (rowNodes) => `<div class="desk-lab-row">${rowNodes
+            .map((n) => {
+              const isReach = reachSet.has(n.id);
+              const isMissed = n.row <= t.currentRow && !n.visited;
+              return `<button class="desk-lab-node ${isReach ? 'reachable' : ''} ${n.cleared ? 'cleared' : ''} ${isMissed ? 'dimmed' : ''}" data-desk-lab-node="${n.id}" ${isReach ? '' : 'disabled'}>
+                <span style="font-size:16px">${n.icon}</span>
+                <strong>${n.name}</strong>
+                <small class="mono">${n.cleared ? '已通关' : isReach ? '点击前往' : `Lv.${n.stage}`}</small>
+              </button>`;
+            })
+            .join('')}</div>`
+        )
+        .join('')}</div>`;
+    }
+
+    // 灵魂马车三选一
+    const wagon = t.pendingWagon || [];
+    document.getElementById('tower-wagon-panel').innerHTML = wagon.length
+      ? wagon
+          .map(
+            (w, idx) => `<div class="row-card">
+              <div class="row-info">
+                <div class="row-title">${this._escape(w.name)} <span class="tag mono">Lv.${w.level} · ${w.className}</span></div>
+                <div class="row-desc">${w.roleLabel} · ${w.specFocus}</div>
+              </div>
+              <button class="btn-xs accent" data-desk-wagon="${idx}">招募</button>
+            </div>`
+          )
+          .join('') + `<button class="btn-xs" data-desk-wagon="-1">跳过马车</button>`
+      : '<div class="row-desc">踏入「🛒 灵魂马车」格后可三选一招募临时佣兵。</div>';
 
     const pending = t.pendingRelics || [];
     document.getElementById('tower-relic-pending').innerHTML = pending.length
@@ -2215,7 +2195,7 @@ export class DebugUI {
             </div>`;
           })
           .join('')
-      : '<div class="row-desc">每通关 3 层会出现一次三选一</div>';
+      : '<div class="row-desc">每次迷宫战斗胜利后触发三选一圣遗物。</div>';
 
     document.getElementById('tower-relic-list').innerHTML =
       (t.relics || [])
@@ -2231,12 +2211,12 @@ export class DebugUI {
           const a = ARTIFACTS[id];
           return a ? `<div class="row-card"><div class="row-info"><div class="row-title">${a.name}</div><div class="row-desc">${a.desc}</div></div></div>` : '';
         })
-        .join('') || '<div class="row-desc">每 10 层获得一件永久神器</div>';
+        .join('') || '<div class="row-desc">每通关 3 层迷宫解锁一件永久神器</div>';
 
     document.getElementById('tower-curse-info').innerHTML = `
       <div class="row-card"><div class="row-info">
         <div class="row-title">诅咒 ×${t.curses}</div>
-        <div class="row-desc">每 5 层 +1 层诅咒：敌方生命与攻击 +8% / 层（当前 +${Math.round((t.curseMul - 1) * 100)}%）</div>
+        <div class="row-desc">每进入下一层 +1 层诅咒：敌方生命与攻击 +8% / 层（当前 +${Math.round((t.curseMul - 1) * 100)}%）</div>
       </div></div>`;
   }
 }

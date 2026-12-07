@@ -72,15 +72,6 @@ export class StatSystem {
       if (a) towerMods.push(...a.mods);
     }
 
-    // 养成神龛房间：全队攻击光环（同类型递减）
-    const shrineRooms = (state.rooms || []).filter((r) => r.typeId === 'shrine');
-    if (shrineRooms.length > 0) {
-      const dim = 1 / (1 + 0.25 * (shrineRooms.length - 1));
-      for (const r of shrineRooms) {
-        towerMods.push({ stat: 'atk', mode: 'pct', value: 0.02 * (r.level || 1) * dim });
-      }
-    }
-
     const stage = state.stage?.current || 1;
     const nextStats = {};
     const nextBreakdowns = {};

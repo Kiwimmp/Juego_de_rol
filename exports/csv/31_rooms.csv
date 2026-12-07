@@ -1,9 +1,0 @@
-﻿id,name,cycle,gold,exp,stones,material,special,desc
-farm,农田,60,60,20,0,,seed,种植作物，九宫格独立成熟
-fishing,渔场,60,50,18,0,,fish,选择河流，鱼获随河流品质提升
-ranch,牧场,75,80,12,0,,hide,产出金币，小概率获得英雄碎片
-mine,矿场,75,30,10,2,,ore,产出强化石
-orchard,果园,90,40,16,0,leather,seed,产出锻造材料
-garden,花园,90,20,45,0,,herb,产出大量经验
-workshop,工坊,90,100,20,0,iron_ore,ore,产出金币与材料
-shrine,神龛,120,20,30,0,,relic_dust,为全队提供攻击光环（可叠加，收益递减）

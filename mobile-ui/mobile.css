@@ -1997,6 +1997,45 @@ button:disabled { opacity: 0.38; cursor: not-allowed; }
   image-rendering: crisp-edges;
   display: block;
 }
+
+/* ==================== 双九宫格对战场地（竖屏上下对阵 3×3 vs 3×3） ==================== */
+.arena-nine-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, 1fr) !important;
+  gap: 5px !important;
+}
+
+.battle-grid-empty {
+  min-height: 60px;
+  border-radius: 9px;
+  border: 1px dashed rgba(148, 163, 184, 0.16);
+  background: rgba(8, 12, 24, 0.35);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: rgba(148, 163, 184, 0.38);
+  font-size: 9.5px;
+  gap: 1px;
+}
+
+.battle-grid-empty.center-cell {
+  border-color: rgba(245, 158, 11, 0.22);
+}
+
+.arena-nine-grid .battle-hero-card,
+.arena-nine-grid .battle-enemy-card {
+  min-height: 60px;
+  padding: 5px;
+}
+
+.arena-nine-grid .mini-hero-name {
+  font-size: 10px;
+}
+
+.arena-nine-grid .mini-hero-sub {
+  font-size: 9px;
+}
 .lab-node-name { font-size: 10.5px; font-weight: 700; }
 .lab-node-sub { font-size: 9px; color: var(--muted); }
 .lab-node-badge {

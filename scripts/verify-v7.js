@@ -40,9 +40,7 @@ console.log('\n== 1. 初始状态 / 存档字段 ==');
   ok('consumables', s.consumables && s.consumables.potion === 0);
   ok('sweep', s.sweep && s.sweep.readyAt === 0);
   ok('tower', s.tower && s.tower.active === false && Array.isArray(s.tower.artifacts));
-  ok('rooms(8)', Array.isArray(s.rooms) && s.rooms.length === 8);
-  ok('farmGrid(9)', Array.isArray(s.farmGrid) && s.farmGrid.length === 9);
-  ok('riverId', s.riverId === 'calm');
+  ok('已移除 rooms / farmGrid', !('rooms' in s) && !('farmGrid' in s) && !('riverId' in s));
   ok('gems', s.gems && typeof s.gems.ruby === 'number');
 }
 
@@ -232,24 +230,30 @@ console.log('\n== 7.5 战斗真空期行动（普攻可见 / 防御 / 蓄力 / �
 }
 
 // ---------------------------------------------------------------------------
-console.log('\n== 8. 养成八房间 ==');
+console.log('\n== 8. 双九宫格对战场地 & 4 产线经典养成 ==');
 {
   const e = makeEngine(17);
-  e.state.stage.maxUnlocked = 30;
-  e.state.currencies.gold = 1e7;
-  ok('建农田', e.buildRoom(0, 'farm').ok);
-  ok('建渔场', e.buildRoom(1, 'fishing').ok);
-  ok('建神龛', e.buildRoom(2, 'shrine').ok);
-  const g0 = e.state.currencies.gold;
-  e.rooms.update(e.state, 600);
-  ok('房间产出', e.state.currencies.gold > g0, `+${Math.round(e.state.currencies.gold - g0)} 金`);
-  ok('播种', e.plantCrop(0, 'wheat').ok);
-  e.state.meta.playTimeSeconds += 200;
-  e.rooms.update(e.state, 0.1);
-  const h = e.harvestCrop(0);
-  ok('收获', h.ok, h.ok ? `${h.crop} +${h.gold}金` : h.reason);
-  ok('河流切换', e.setFishingRiver('rapid').ok);
-  ok('特殊材料字段', e.state.specialMaterials && typeof e.state.specialMaterials === 'object');
+  const snap = e.getSnapshot();
+  ok('我方九宫格 9 槽位', snap.activeSlots.length === 9);
+  const enemyCells = snap.enemies.map((u) => u.gridIndex);
+  const uniqueCells = new Set(enemyCells);
+  ok(
+    '敌方九宫格互不重叠且在 0..8',
+    enemyCells.length > 0 && uniqueCells.size === enemyCells.length && enemyCells.every((i) => i >= 0 && i <= 8),
+    `cells=[${enemyCells.join(',')}]`
+  );
+  // 精英大关 4 人小队同样无重叠
+  e.challengeBossNow();
+  const bossCells = e.combat.enemies.map((u) => u.gridIndex);
+  ok(
+    '精英大关敌方九宫格 4 人无重叠',
+    bossCells.length === 4 && new Set(bossCells).size === 4,
+    `cells=[${bossCells.join(',')}]`
+  );
+  // 经典 4 产线养成依然正常工作
+  e.state.currencies.gold = 1e6;
+  const up = e.upgradeLifeFacility('farming');
+  ok('经典 4 产线设施可正常升级', up.ok && up.level === 2);
 }
 
 // ---------------------------------------------------------------------------
@@ -258,20 +262,21 @@ console.log('\n== 9. 存档迁移 ==');
   const sm = new SaveManager();
   const old = createInitialState();
   delete old.gems;
-  delete old.rooms;
-  delete old.farmGrid;
-  delete old.specialMaterials;
   old.training = { train_atk: 5 };
   old.options.autoTrain = true;
+  old.rooms = [{ typeId: 'farm', level: 2 }];
+  old.farmGrid = [{ cropId: 'wheat' }];
+  old.riverId = 'rapid';
+  old.specialMaterials = { seed: 3 };
   old.stage.maxUnlocked = 12;
   const migrated = sm.migrate({ version: 6, data: old });
   ok('迁移移除 training', !('training' in migrated.data));
   ok('迁移移除 autoTrain', !('autoTrain' in migrated.data.options));
+  ok('迁移移除旧八格建筑字段', !('rooms' in migrated.data) && !('farmGrid' in migrated.data) && !('riverId' in migrated.data));
   const e = new GameEngine({ seed: 1, enablePersistence: false });
   e.state = e._mergeWithDefaults(migrated.data);
   ok('合并补齐 gems', Boolean(e.state.gems));
-  ok('合并补齐 rooms(8)', e.state.rooms.length === 8);
-  ok('合并补齐 farmGrid(9)', e.state.farmGrid.length === 9);
+  ok('合并后不含 rooms/farmGrid', !('rooms' in e.state) && !('farmGrid' in e.state));
 }
 
 // ---------------------------------------------------------------------------
@@ -279,8 +284,9 @@ console.log('\n== 10. 导出表 ==');
 {
   const csvDir = path.join(__dirname, '..', 'exports', 'csv');
   const files = fs.existsSync(csvDir) ? fs.readdirSync(csvDir).filter((f) => f.endsWith('.csv')) : [];
-  ok('CSV 表数量 = 32', files.length === 32, `实际 ${files.length}`);
-  for (const f of ['31_rooms.csv', '32_crops.csv', '33_rivers.csv', '28_relics.csv', '27_gems.csv']) {
+  ok('CSV 表数量 = 29', files.length === 29, `实际 ${files.length}`);
+  ok('已移除旧八房间 CSV', !files.includes('31_rooms.csv') && !files.includes('32_crops.csv') && !files.includes('33_rivers.csv'));
+  for (const f of ['28_relics.csv', '27_gems.csv', '30_tower_config.csv']) {
     ok(`存在 ${f}`, files.includes(f));
   }
 }
@@ -291,8 +297,8 @@ console.log('\n== 11. 边界条件 ==');
   const e = makeEngine(18);
   // 扫荡：初始节点未通关
   ok('扫荡未通关节点拒绝', !e.sweepStage(1).ok);
-  // 塔：未进入时退出
-  ok('未进塔退出拒绝', !e.exitTower().ok);
+  // 迷宫：未进入时退出
+  ok('未进迷宫退出拒绝', !e.exitTower().ok);
   // 抽卡：角色库上限
   while (e.state.roster.length < RECRUIT_CONFIG.MAX_ROSTER_SIZE) {
     e.state.roster.push(e.party.createHero(e.state, null, 1, 'novice'));
@@ -305,25 +311,6 @@ console.log('\n== 11. 边界条件 ==');
   e.state.consumables.bomb = 1;
   const noEnemy = e.useConsumable('bomb');
   ok('无敌人时消耗品拒绝', !noEnemy.ok, noEnemy.reason);
-  // 农田：未建农田播种
-  ok('未建农田播种拒绝', !e.plantCrop(0, 'wheat').ok);
-  // 建造：金币不足
-  const poor = makeEngine(19);
-  poor.state.currencies.gold = 0;
-  ok('金币不足建造拒绝', !poor.buildRoom(0, 'farm').ok);
-  // 河流：深潭未解锁
-  const cap = makeEngine(20);
-  cap.state.stage.maxUnlocked = 16;
-  cap.state.currencies.gold = 1e6;
-  cap.buildRoom(0, 'fishing');
-  ok('深潭需第 5 章', !cap.setFishingRiver('deep').ok);
-  cap.state.stage.maxUnlocked = 17;
-  ok('深潭解锁后可切换', cap.setFishingRiver('deep').ok);
-  // 房间满级
-  poor.state.currencies.gold = 1e7;
-  poor.buildRoom(0, 'farm');
-  poor.state.rooms[0].level = 10;
-  ok('房间满级拒绝升级', !poor.upgradeRoom(0).ok);
 }
 
 // ---------------------------------------------------------------------------
@@ -333,7 +320,6 @@ console.log('\n== 12. 存档导出/导入往返 ==');
   e.state.currencies.shards = 42;
   e.state.stage.maxUnlocked = 20;
   e.state.currencies.gold = 1e6;
-  e.buildRoom(0, 'farm');
   e.state.consumables.potion = 3;
   e.state.gems.ruby = 2;
   const sm = new SaveManager();
@@ -343,7 +329,6 @@ console.log('\n== 12. 存档导出/导入往返 ==');
   ok('往返 shards', merged.currencies.shards === 42);
   ok('往返 consumables', merged.consumables.potion === 3);
   ok('往返 gems', merged.gems.ruby === 2);
-  ok('往返 rooms', merged.rooms[0].typeId === 'farm');
   let threw = false;
   try {
     sm.importString('%%%bad%%%');

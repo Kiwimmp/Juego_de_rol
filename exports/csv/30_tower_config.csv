@@ -1,2 +1,2 @@
-﻿cursePerStack,floorsPerRelic,floorsPerCurse,floorsPerArtifact
-0.08,3,5,10
+﻿cursePerStack,floorsPerRelic,floorsPerCurse,floorsPerArtifact,boardRows,boardNodes
+0.08,1,1,3,6,13
