@@ -49,33 +49,9 @@
       <!-- ==================== 主视口（战斗页锁定单屏无滚动） ==================== -->
       <main class="main-viewport" id="m-viewport">
 
-        <!-- ========== 页签 1：冒险（单屏无滚动 · 双九宫格战场 + 3 悬浮浮层入口） ========== -->
+        <!-- ========== 页签 1：冒险（单屏无滚动 · 双九宫格战场 + 右下角统一悬浮汉堡菜单） ========== -->
         <section class="m-tab active" id="mtab-battle">
           <div class="battle-stage-canvas">
-            <!-- 3 个悬浮角标按钮（左上：日志 / 右上：统计 / 右下：章节进度+玩法解锁） -->
-            <button class="battle-fab fab-tl" id="m-fab-log" data-boverlay="log" title="战斗与掉落日志">
-              <span class="fab-ico">📜</span>
-              <span class="fab-lbl">日志</span>
-              <span class="fab-badge mono" id="m-fab-log-badge">0</span>
-            </button>
-
-            <button class="battle-fab fab-tr" id="m-fab-meters" data-boverlay="meters" title="实时输出 / 治疗 / 承伤统计">
-              <span class="fab-ico">★</span>
-              <span class="fab-lbl">统计</span>
-            </button>
-
-            <button class="battle-fab fab-bl circle" id="m-fab-battlecfg" data-boverlay="battlecfg" title="挂机与战斗设置">
-              <span class="fab-ico">🎛️</span>
-              <span class="fab-lbl">挂机</span>
-              <span class="fab-badge mono" id="m-fab-cfg-badge">全自动</span>
-            </button>
-
-            <button class="battle-fab fab-br circle" id="m-fab-chapter" data-boverlay="chapter" title="章节进度与玩法解锁路线">
-              <span class="fab-ico">🗺️</span>
-              <span class="fab-lbl">章节</span>
-              <span class="fab-badge mono" id="m-fab-chap-badge">1-1</span>
-            </button>
-
             <!-- 回合过渡斩击横幅 + 飘字特效层（pointer-events: none，不遮挡交互） -->
             <div class="round-banner hidden" id="m-round-banner" aria-hidden="true"></div>
             <div class="vfx-layer" id="m-vfx-layer" aria-hidden="true"></div>
@@ -83,7 +59,7 @@
             <!-- 异界迷宫进行中紧凑浮条（仅迷宫内显示） -->
             <div class="tower-live-banner hidden" id="m-battle-tower-banner"></div>
 
-            <!-- 顶部行动顺位精简条（两侧为左上/右上悬浮按钮留白） -->
+            <!-- 顶部行动顺位精简条（无顶部角标遮挡，全宽展示） -->
             <div class="battle-turn-slim">
               <div class="battle-turn-meta">
                 <span class="round-pill mono" id="m-turn-round">第 1 回合</span>
@@ -110,60 +86,93 @@
               <div class="consumable-bar" id="m-consumables-bar"></div>
               <div class="command-dock" id="m-command-dock"></div>
             </div>
-          </div>
-        </section>
 
-        <!-- ========== 页签 2：英雄（单屏无滚动立绘舞台 + 四周悬浮按钮 & 毛玻璃浮层） ========== -->
-        <section class="m-tab" id="mtab-heroes">
-          <!-- 区域 A：横向英雄头像选择器 + 右侧全局功能入口（九宫格阵型 / 招募与碎片） -->
-          <div class="hero-top-strip">
-            <div class="hero-carousel compact" id="m-hero-carousel"></div>
-            <div class="hero-global-actions">
-              <button class="hero-global-btn form" id="m-hfab-formation" data-hoverlay="formation" title="九宫格战术阵型与羁绊">
-                <span class="hg-ico">🧭</span>
-                <span class="hg-lbl">阵型</span>
-                <span class="fab-badge mono" id="m-hfab-form-badge">4/6</span>
-              </button>
-              <button class="hero-global-btn rec" id="m-hfab-recruit" data-hoverlay="recruit" title="碎片抽卡、金币招募与替补席">
-                <span class="hg-ico">🎴</span>
-                <span class="hg-lbl">招募</span>
-                <span class="fab-badge mono" id="m-hfab-rec-badge">4/16</span>
+            <!-- 右下角统一悬浮汉堡按钮 + 向上展开半透明毛玻璃菜单卡片 -->
+            <div class="fab-menu-anchor battle-anchor" id="m-battle-fab-anchor">
+              <div class="fab-popover hidden" id="m-battle-fab-popover">
+                <div class="fab-pop-head">⚔️ 战场快捷菜单</div>
+                <button class="fab-pop-item" id="m-fab-log" data-boverlay="log">
+                  <span class="fpi-ico">📜</span>
+                  <span class="fpi-txt">战斗与掉落日志</span>
+                  <span class="fpi-badge mono" id="m-fab-log-badge">0</span>
+                </button>
+                <button class="fab-pop-item" id="m-fab-meters" data-boverlay="meters">
+                  <span class="fpi-ico">★</span>
+                  <span class="fpi-txt">输出 / 治疗 / 承伤统计</span>
+                  <span class="fpi-badge subtle">占比</span>
+                </button>
+                <button class="fab-pop-item" id="m-fab-chapter" data-boverlay="chapter">
+                  <span class="fpi-ico">🗺️</span>
+                  <span class="fpi-txt">章节进度 & 玩法解锁</span>
+                  <span class="fpi-badge purple mono" id="m-fab-chap-badge">1-1</span>
+                </button>
+                <button class="fab-pop-item" id="m-fab-battlecfg" data-boverlay="battlecfg">
+                  <span class="fpi-ico">🎛️</span>
+                  <span class="fpi-txt">挂机与战斗设置</span>
+                  <span class="fpi-badge green mono" id="m-fab-cfg-badge">全自动</span>
+                </button>
+              </div>
+              <button class="fab-hamburger-btn" id="m-battle-fab-toggle" aria-expanded="false" title="展开战场快捷菜单">
+                <span class="fhb-icon">☰</span>
+                <span class="fab-badge mono hidden" id="m-battle-fab-badge"></span>
               </button>
             </div>
           </div>
+        </section>
 
-          <!-- 区域 B：中央大尺寸角色立绘舞台 + 4 个对称悬浮功能按钮（风格与战斗页统一） -->
+        <!-- ========== 页签 2：英雄（单屏无滚动全宽立绘舞台 + 右下角统一悬浮汉堡菜单） ========== -->
+        <section class="m-tab" id="mtab-heroes">
+          <!-- 区域 A：全宽横向英雄头像选择器 -->
+          <div class="hero-top-strip">
+            <div class="hero-carousel compact" id="m-hero-carousel"></div>
+          </div>
+
+          <!-- 区域 B：中央大尺寸角色立绘舞台 + 右下角单一悬浮汉堡按钮 -->
           <div class="hero-stage-canvas" id="m-hero-stage">
-            <!-- 左上：装备与共享背包 -->
-            <button class="battle-fab hfab-tl" id="m-hfab-equip" data-hoverlay="equip" title="装备配装与共享背包">
-              <span class="fab-ico">🛡️</span>
-              <span class="fab-lbl">装备</span>
-              <span class="fab-badge mono" id="m-hfab-equip-badge">包0</span>
-            </button>
-
-            <!-- 右上：自由属性点分配 -->
-            <button class="battle-fab hfab-tr" id="m-hfab-alloc" data-hoverlay="alloc" title="自由属性点分配">
-              <span class="fab-ico">✨</span>
-              <span class="fab-lbl">加点</span>
-              <span class="fab-badge mono" id="m-hfab-alloc-badge">0</span>
-            </button>
-
-            <!-- 左下：技能装配 (4主/2被) -->
-            <button class="battle-fab hfab-bl circle" id="m-hfab-skills" data-hoverlay="skills" title="主动与被动技能装配">
-              <span class="fab-ico">⚡</span>
-              <span class="fab-lbl">技能</span>
-              <span class="fab-badge mono" id="m-hfab-skill-badge">1/4</span>
-            </button>
-
-            <!-- 右下：分支技能树 -->
-            <button class="battle-fab hfab-br circle" id="m-hfab-tree" data-hoverlay="tree" title="分支技能树与天赋加点">
-              <span class="fab-ico">🌳</span>
-              <span class="fab-lbl">技能树</span>
-              <span class="fab-badge mono" id="m-hfab-tree-badge">0</span>
-            </button>
-
             <!-- 中央主立绘展台 + 职业专精徽章 + 点击弹详细属性 + 6 槽装备速览 -->
             <div class="hero-stage-showcase" id="m-hero-showcase"></div>
+
+            <!-- 右下角统一悬浮汉堡按钮 + 向上展开半透明毛玻璃菜单卡片 -->
+            <div class="fab-menu-anchor hero-anchor" id="m-hero-fab-anchor">
+              <div class="fab-popover hidden" id="m-hero-fab-popover">
+                <div class="fab-pop-head">🧙 英雄养成与队伍</div>
+                <button class="fab-pop-item" id="m-hfab-equip" data-hoverlay="equip">
+                  <span class="fpi-ico">🛡️</span>
+                  <span class="fpi-txt">装备与共享背包</span>
+                  <span class="fpi-badge mono" id="m-hfab-equip-badge">包0</span>
+                </button>
+                <button class="fab-pop-item" id="m-hfab-skills" data-hoverlay="skills">
+                  <span class="fpi-ico">⚡</span>
+                  <span class="fpi-txt">技能装配 (4主/2被)</span>
+                  <span class="fpi-badge cyan mono" id="m-hfab-skill-badge">1/4</span>
+                </button>
+                <button class="fab-pop-item" id="m-hfab-alloc" data-hoverlay="alloc">
+                  <span class="fpi-ico">✨</span>
+                  <span class="fpi-txt">自由属性点分配</span>
+                  <span class="fpi-badge mono" id="m-hfab-alloc-badge">0</span>
+                </button>
+                <button class="fab-pop-item" id="m-hfab-tree" data-hoverlay="tree">
+                  <span class="fpi-ico">🌳</span>
+                  <span class="fpi-txt">分支技能树</span>
+                  <span class="fpi-badge purple mono" id="m-hfab-tree-badge">0</span>
+                </button>
+                <div class="fab-pop-divider"></div>
+                <button class="fab-pop-item" id="m-hfab-formation" data-hoverlay="formation">
+                  <span class="fpi-ico">🧭</span>
+                  <span class="fpi-txt">九宫格战术阵型</span>
+                  <span class="fpi-badge cyan mono" id="m-hfab-form-badge">4/6</span>
+                </button>
+                <button class="fab-pop-item" id="m-hfab-recruit" data-hoverlay="recruit">
+                  <span class="fpi-ico">🎴</span>
+                  <span class="fpi-txt">招募与碎片抽卡</span>
+                  <span class="fpi-badge purple mono" id="m-hfab-rec-badge">4/16</span>
+                </button>
+              </div>
+              <button class="fab-hamburger-btn hero-theme" id="m-hero-fab-toggle" aria-expanded="false" title="展开英雄养成菜单">
+                <span class="fhb-icon">☰</span>
+                <span class="fab-badge hot mono hidden" id="m-hero-fab-alert-badge">!</span>
+              </button>
+            </div>
           </div>
 
           <!-- 底部常驻：共享经验池灌注与 4 快捷升级按钮（零滚动一键直达） -->

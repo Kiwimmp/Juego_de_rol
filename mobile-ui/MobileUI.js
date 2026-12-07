@@ -236,6 +236,7 @@ export class MobileUI {
 
   _switchTab(tabId) {
     this.activeTab = tabId;
+    this._closeAllFabPopovers();
     this._closeBattleOverlay();
     this._closeHeroOverlay();
     const shell = document.getElementById('m-app-shell');
@@ -253,7 +254,25 @@ export class MobileUI {
     this.render(this.engine.getSnapshot(), true);
   }
 
+  _toggleFabPopover(which, forceState = null) {
+    const pop = document.getElementById(`m-${which}-fab-popover`);
+    const btn = document.getElementById(`m-${which}-fab-toggle`);
+    if (!pop || !btn) return;
+    const willOpen = forceState !== null ? Boolean(forceState) : pop.classList.contains('hidden');
+    pop.classList.toggle('hidden', !willOpen);
+    btn.classList.toggle('open', willOpen);
+    btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    const ico = btn.querySelector('.fhb-icon');
+    if (ico) ico.textContent = willOpen ? '✕' : '☰';
+  }
+
+  _closeAllFabPopovers() {
+    this._toggleFabPopover('battle', false);
+    this._toggleFabPopover('hero', false);
+  }
+
   _openBattleOverlay(kind) {
+    this._closeAllFabPopovers();
     const titles = {
       log: '📜 每回合战斗明细与掉落',
       meters: '📊 实时输出 / 治疗 / 承伤统计',
@@ -285,6 +304,7 @@ export class MobileUI {
   }
 
   _openHeroOverlay(kind, opts = {}) {
+    this._closeAllFabPopovers();
     const hero = this.engine.state.roster.find((h) => h.id === this.selectedHeroId);
     const hName = hero ? `${hero.name} · ` : '';
     const titles = {
@@ -455,7 +475,22 @@ export class MobileUI {
       }
     });
 
-    // ---- 冒险页：3 个悬浮按钮 & 半透明毛玻璃浮层开关 ----
+    // ---- 右下角统一悬浮汉堡菜单开关 & 点击外部收起 ----
+    document.getElementById('m-battle-fab-toggle').addEventListener('click', (e) => {
+      e.stopPropagation();
+      this._toggleFabPopover('battle');
+    });
+    document.getElementById('m-hero-fab-toggle').addEventListener('click', (e) => {
+      e.stopPropagation();
+      this._toggleFabPopover('hero');
+    });
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.fab-menu-anchor')) {
+        this._closeAllFabPopovers();
+      }
+    });
+
+    // ---- 冒险页：汉堡菜单内浮层触发 & 半透明毛玻璃浮层开关 ----
     document.querySelectorAll('button[data-boverlay]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const kind = btn.dataset.boverlay;
@@ -1543,6 +1578,12 @@ export class MobileUI {
     if (cfgBadge) {
       cfgBadge.textContent = battleMode === 'auto' ? '全自动' : battleMode === 'semi' ? '半自动' : '全手动';
     }
+    const battleFabBadge = document.getElementById('m-battle-fab-badge');
+    if (battleFabBadge) {
+      const showModeHint = battleMode !== 'auto';
+      battleFabBadge.classList.toggle('hidden', !showModeHint);
+      if (showModeHint) battleFabBadge.textContent = battleMode === 'semi' ? '半' : '手';
+    }
     if (this.activeBattleOverlay === 'battlecfg') {
       this._renderBattleCfgOverlay(snap);
     }
@@ -2361,10 +2402,19 @@ export class MobileUI {
     gachaBtn.textContent = shards >= GACHA_COST_SHARDS ? `🎴 抽卡 (${GACHA_COST_SHARDS})` : `碎片 ${shards}/${GACHA_COST_SHARDS}`;
 
     const recCost = calcRecruitCost(state.roster.length);
+    const gachaReady = shards >= GACHA_COST_SHARDS && state.roster.length < RECRUIT_CONFIG.MAX_ROSTER_SIZE;
     const recBadge = document.getElementById('m-hfab-rec-badge');
     if (recBadge) {
       recBadge.textContent = `${state.roster.length}/${RECRUIT_CONFIG.MAX_ROSTER_SIZE}`;
-      recBadge.classList.toggle('hot', shards >= GACHA_COST_SHARDS && state.roster.length < RECRUIT_CONFIG.MAX_ROSTER_SIZE);
+      recBadge.classList.toggle('hot', gachaReady);
+    }
+
+    // 英雄页汉堡按钮聚合提醒角标（可用属性点 / 可用天赋点 / 碎片满10可抽卡）
+    const alertCount = (sp.available > 0 ? 1 : 0) + (tp.available > 0 ? 1 : 0) + (gachaReady ? 1 : 0);
+    const heroAlertBadge = document.getElementById('m-hero-fab-alert-badge');
+    if (heroAlertBadge) {
+      heroAlertBadge.classList.toggle('hidden', alertCount === 0);
+      if (alertCount > 0) heroAlertBadge.textContent = String(alertCount);
     }
     document.getElementById('m-recruit-hint').textContent = `金币招募：${formatNum(recCost, 0)} 金币 · 新角色均从 Lv.1 勇者起步`;
     const recBtn = document.getElementById('m-btn-recruit');
