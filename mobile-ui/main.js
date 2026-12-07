@@ -13,3 +13,16 @@ engine.start();
 // 暴露全局，方便控制台检查
 window.engine = engine;
 window.mobileUI = ui;
+
+// 本地视觉检查：?dev=tree 直接打开满配技能树（不参与正常游戏流程）
+if (new URLSearchParams(location.search).get('dev') === 'tree') {
+  setTimeout(() => {
+    const hero = engine.state.roster[0];
+    if (!hero) return;
+    hero.classId = 'tank';
+    hero.level = Math.max(30, hero.level);
+    engine.stats.recalculateAll(engine.state);
+    ui.selectedHeroId = hero.id;
+    ui._openHeroOverlay('tree');
+  }, 800);
+}

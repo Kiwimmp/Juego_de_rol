@@ -806,6 +806,29 @@ export class MobileUI {
 
     // 分支技能树
     document.getElementById('m-skill-tree-body').addEventListener('click', (e) => {
+      if (e.target.closest('button[data-tree-upgrade]')) {
+        this._tryUpgradeTreeNode(e.target.closest('button[data-tree-upgrade]').dataset.treeUpgrade);
+        return;
+      }
+      if (e.target.closest('[data-tree-close]')) {
+        this._closeTreeNodeDetail();
+        return;
+      }
+      if (e.target.closest('[data-tree-auto]')) {
+        this._autoAllocateTree();
+        return;
+      }
+      if (e.target.closest('[data-tree-reset]')) {
+        if (this._treeHeroId && this.engine.resetSkillTree(this._treeHeroId)) {
+          this._showToast('已重置技能树并返还全部天赋点');
+          this._closeTreeNodeDetail();
+        }
+        return;
+      }
+      if (e.target.closest('[data-tree-points]')) {
+        this._showToast(`持有天赋点 ${this._treeTp?.available ?? 0}`);
+        return;
+      }
       const tabBtn = e.target.closest('button[data-mbranch-idx]');
       if (tabBtn) {
         this.selectedBranchIdx = Number(tabBtn.dataset.mbranchIdx);
@@ -837,6 +860,51 @@ export class MobileUI {
     });
 
     // 装备 & 背包
+    const treeBodyEl = document.getElementById('m-skill-tree-body');
+    treeBodyEl.addEventListener('pointerdown', (e) => {
+      const el = e.target.closest('[data-tree-node]');
+      if (!el) return;
+      this._treePressNode = el.dataset.treeNode;
+      this._treeLongPress = false;
+      clearTimeout(this._treePressTimer);
+      this._treePressTimer = setTimeout(() => {
+        this._treeLongPress = true;
+        this._selectTreeNode(this._treePressNode);
+      }, 450);
+    });
+    treeBodyEl.addEventListener('pointerup', (e) => {
+      clearTimeout(this._treePressTimer);
+      const el = e.target.closest('[data-tree-node]');
+      if (!el) return;
+      if (this._treeLongPress) {
+        this._treeLongPress = false;
+        return;
+      }
+      const id = el.dataset.treeNode;
+      const now = Date.now();
+      if (this._treeLastTapId === id && now - this._treeLastTapAt < 320) {
+        this._treeLastTapId = null;
+        this._tryUpgradeTreeNode(id);
+      } else {
+        this._treeLastTapId = id;
+        this._treeLastTapAt = now;
+        this._selectTreeNode(id);
+      }
+    });
+    treeBodyEl.addEventListener('pointercancel', () => {
+      clearTimeout(this._treePressTimer);
+      this._treeLongPress = false;
+    });
+
+    document.getElementById('m-tree-detail').addEventListener('click', (e) => {
+      const up = e.target.closest('button[data-tree-upgrade]');
+      if (up) {
+        this._tryUpgradeTreeNode(up.dataset.treeUpgrade);
+        return;
+      }
+      if (e.target.closest('[data-tree-close]')) this._closeTreeNodeDetail();
+    });
+
     document.getElementById('m-equip-list').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-munequip]');
       if (btn && this.selectedHeroId) this.engine.unequipItem(this.selectedHeroId, btn.dataset.munequip);
@@ -2258,74 +2326,14 @@ export class MobileUI {
       treeNodes.map((n) => `${n.id}:${hero.skillRanks?.[n.id] || 0}`).join(','),
     ].join('|');
 
+    this._treeHeroId = hero.id;
+    this._treeTp = tp;
+    this._treeGeneral = treeNodes.filter((n) => !n.branch);
+    this._treeBranches = branchProgress;
     this._renderIfChanged('mSkillTree', treeSig, () => {
-      document.getElementById('m-tree-points-info').textContent = `剩余天赋点 ${tp.available} / 总计 ${tp.total} (已投 ${tp.spent})`;
+      document.getElementById('m-tree-points-info').textContent = `天赋点 ${tp.available} / ${tp.total}`;
       document.getElementById('m-btn-reset-tree').disabled = tp.spent <= 0;
-
-      const renderNode = (node, rank, levelOk, branchOk, canUp) => {
-        const maxed = rank >= node.maxRank;
-        const cost = node.costPerRank || 1;
-        const pips = Array.from({ length: node.maxRank }, (_, i) => `<span class="rank-pip ${i < rank ? 'filled' : ''}"></span>`).join('');
-        const skTags = (node.unlockSkills || [])
-          .map((sid) => {
-            const sk = SKILLS_MAP[sid];
-            return sk ? `<span class="cd-pip ${sk.type === 'active' ? 'ready' : ''}">${sk.type === 'active' ? '主' : '被'}·${sk.name}</span>` : '';
-          })
-          .join('');
-        const stCls = !levelOk || !branchOk ? 'locked' : maxed ? 'maxed' : rank > 0 ? 'active' : '';
-        const hint = !levelOk
-          ? `需 Lv.${node.unlockLevel}`
-          : !branchOk
-            ? `需本流派投入 ${node.branchReq} 点`
-            : maxed
-              ? '已满阶'
-              : `耗 ${cost} 天赋点`;
-
-        return `<div class="m-tree-node ${stCls} ${node.isCapstone ? 'capstone' : ''}">
-          <div class="turn-strip-top">
-            <span><span class="m-acc-meta mono">Lv.${node.unlockLevel}</span> <strong>${node.name}</strong></span>
-            <span class="rank-pips">${pips} <small class="mono">${rank}/${node.maxRank}</small></span>
-          </div>
-          <div class="m-row-desc">${node.desc}</div>
-          ${skTags ? `<div class="mini-cd-dots">${skTags}</div>` : ''}
-          <div class="turn-strip-top">
-            <span class="hint-txt">${hint}</span>
-            <button class="mini-btn ${canUp ? 'accent' : ''}" data-mnode="${node.id}" ${canUp ? '' : 'disabled'}>${maxed ? '满阶' : '+1 阶'}</button>
-          </div>
-        </div>`;
-      };
-
-      const generalNodes = treeNodes.filter((n) => !n.branch);
-      const trunkHtml = `<div class="hint-txt" style="margin-bottom:5px">🧬 通用天赋主干 (Lv.5 / 10 / 15)</div>
-        <div class="stack-xs" style="margin-bottom:10px">${generalNodes
-          .map((n) => {
-            const rk = hero.skillRanks?.[n.id] || 0;
-            const lvOk = hero.level >= n.unlockLevel;
-            return renderNode(n, rk, lvOk, true, lvOk && rk < n.maxRank && tp.available >= (n.costPerRank || 1));
-          })
-          .join('')}</div>`;
-
-      if (!branches.length) {
-        document.getElementById('m-skill-tree-body').innerHTML =
-          trunkHtml + `<div class="empty-hint">达到 Lv.${SPECIALIZATION_UNLOCK_LEVEL} 选择职业专精后，展开 3 条流派分支技能树。</div>`;
-        return;
-      }
-
-      const activeIdx = Math.min(this.selectedBranchIdx, branchProgress.length - 1);
-      const bp = branchProgress[activeIdx];
-      const tabsHtml = `<div class="branch-tabs">${branchProgress
-        .map(
-          (b, i) => `<button class="branch-tab-btn ${i === activeIdx ? 'active' : ''}" data-mbranch-idx="${i}">
-            <span>${b.icon || ''} ${b.name}</span>
-            <small class="mono">${b.points}/${b.max}</small>
-          </button>`
-        )
-        .join('')}</div>`;
-
-      const branchNodesHtml = `<div class="hint-txt" style="margin-bottom:6px">${bp.desc || ''}</div>
-        <div class="stack-xs">${bp.nodes.map((n) => renderNode(n, n.rank, n.levelOk, n.branchOk, n.canUp)).join('')}</div>`;
-
-      document.getElementById('m-skill-tree-body').innerHTML = trunkHtml + tabsHtml + branchNodesHtml;
+      this._renderSkillTreeGraph();
     });
 
     // 2.9 浮层：装备与共享背包 + 左上角角标（支持点击舞台装备格按部位筛选）
@@ -2532,6 +2540,190 @@ export class MobileUI {
       if (pEl) pEl.textContent = `${task.name} (${slot.progress.toFixed(1)}/${dur.toFixed(1)}s)`;
       if (bEl) bEl.style.width = `${pct}%`;
     }
+  }
+
+
+  // ---- 分支技能树：圆形节点图（长按详情 / 双击升级） ----
+  _renderSkillTreeGraph() {
+    const hero = this.engine.state.roster.find((h) => h.id === this._treeHeroId);
+    if (!hero) return;
+    const tp = this._treeTp || this.engine.party.getTalentPointsInfo(hero);
+    const general = this._treeGeneral || [];
+    const branches = this._treeBranches || [];
+    const gx = [70, 180, 290];
+    const bx = [60, 180, 300];
+    const views = [];
+
+    general.forEach((n, i) => {
+      const rank = hero.skillRanks?.[n.id] || 0;
+      const levelOk = hero.level >= n.unlockLevel;
+      views.push({
+        node: n, rank, levelOk, branchOk: true,
+        canUp: levelOk && rank < n.maxRank && tp.available >= (n.costPerRank || 1),
+        x: gx[i], y: 50, kind: 'general', tier: i + 1, branchName: '通用',
+      });
+    });
+    branches.forEach((b, bi) => {
+      b.nodes.forEach((n, ti) => {
+        views.push({
+          node: n, rank: n.rank, levelOk: n.levelOk, branchOk: n.branchOk, canUp: n.canUp,
+          x: bx[bi], y: 140 + ti * 76, kind: 'branch', tier: ti + 1,
+          branchName: b.name, branchIcon: b.icon,
+        });
+      });
+    });
+    this._treeViewMap = new Map(views.map((v) => [v.node.id, v]));
+
+    const lines = [];
+    lines.push([70, 50, 180, 50], [180, 50, 290, 50], [180, 70, 180, 104]);
+    branches.forEach((_, bi) => lines.push([180, 104, bx[bi], 140]));
+    branches.forEach((_, bi) => {
+      for (let ti = 0; ti < 4; ti++) {
+        lines.push([bx[bi], 140 + ti * 76 + 25, bx[bi], 140 + (ti + 1) * 76 - 25]);
+      }
+    });
+
+    const svg = `<svg class="tree-links" viewBox="0 0 360 520" preserveAspectRatio="none">
+      <defs><marker id="tree-arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+        <path d="M0,0 L6,3 L0,6 z" fill="rgba(255,255,255,.45)"></path>
+      </marker></defs>
+      ${lines.map(([x1, y1, x2, y2]) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="rgba(255,255,255,.26)" stroke-width="1.5" marker-end="url(#tree-arrow)"></line>`).join('')}
+    </svg>`;
+
+    const branchTabs = branches.map((b) => `
+      <div class="tree-branch-tab">
+        <span>${b.icon || ''} ${b.name}</span>
+        <small class="mono">${b.points}/${b.max}</small>
+      </div>`).join('');
+
+    const nodesHtml = views.map((v) => {
+      const node = v.node;
+      const maxed = v.rank >= node.maxRank;
+      const stateCls = maxed ? 'maxed' : v.rank > 0 ? 'active' : '';
+      const lockCls = !v.levelOk || !v.branchOk ? 'locked' : '';
+      const readyCls = v.canUp && !maxed ? 'ready' : '';
+      const selected = this._treeSelectedNodeId === node.id ? 'selected' : '';
+      const pips = Array.from({ length: node.maxRank }, (_, i) => `<i class="${i < v.rank ? 'on' : ''}"></i>`).join('');
+      const glyph = node.isCapstone ? '★' : (node.name || '?').slice(0, 1);
+      return `<div class="tree-node-wrap ${selected}" style="left:${((v.x / 360) * 100).toFixed(2)}%;top:${v.y - (v.kind === 'general' ? 20 : 25)}px" data-tree-node="${node.id}">
+        <div class="tree-node ${stateCls} ${lockCls} ${readyCls} ${node.isCapstone ? 'capstone' : ''}">
+          <span class="tree-node-glyph">${glyph}</span>
+          <span class="tree-node-pips">${pips}</span>
+        </div>
+        <div class="tree-node-name">${this._escape(node.name)}</div>
+      </div>`;
+    }).join('');
+
+    const bottom = `<div class="tree-bottom-bar">
+      <button class="tree-btn" data-tree-points>持有 ${tp.available}</button>
+      <button class="tree-btn" data-tree-reset ${tp.spent <= 0 ? 'disabled' : ''}>重置点数</button>
+      <button class="tree-btn accent" data-tree-auto ${tp.available <= 0 ? 'disabled' : ''}>自动加点</button>
+    </div>`;
+
+    document.getElementById('m-skill-tree-body').innerHTML = `
+      <div class="tree-branch-tabs">${branchTabs}</div>
+      <div class="tree-graph-wrap">
+        <div class="tree-junction-note">🧬 通用主干 Lv.5 / 10 / 15</div>
+        ${svg}
+        <div class="tree-graph">${nodesHtml}</div>
+      </div>
+      ${branches.length > 0 ? bottom : '<div class="hint-txt" style="text-align:center;padding:10px">达到 Lv.20 选择专精后展开 3 条分支</div>'}`;
+  }
+
+  _selectTreeNode(nodeId) {
+    const v = this._treeViewMap?.get(nodeId);
+    if (!v) return;
+    this._treeSelectedNodeId = nodeId;
+    this._renderSkillTreeGraph();
+    this._renderTreeNodeDetail(v);
+  }
+
+  _renderTreeNodeDetail(v) {
+    const el = document.getElementById('m-tree-detail');
+    if (!el) return;
+    const node = v.node;
+    const maxed = v.rank >= node.maxRank;
+    const cost = node.costPerRank || 1;
+    const pips = Array.from({ length: node.maxRank }, (_, i) => `<i class="${i < v.rank ? 'on' : ''}"></i>`).join('');
+    const req = !v.levelOk
+      ? `需要角色等级 Lv.${node.unlockLevel}`
+      : !v.branchOk
+        ? `本流派需先投入 ${node.branchReq} 点`
+        : maxed
+          ? '已满阶'
+          : `升级消耗 ${cost} 天赋点`;
+    const skills = (node.unlockSkills || [])
+      .map((sid) => {
+        const sk = SKILLS_MAP[sid];
+        return sk ? `<span class="cd-pip ${sk.type === 'active' ? 'ready' : ''}">${sk.type === 'active' ? '主' : '被'}·${sk.name}</span>` : '';
+      })
+      .join('');
+    el.innerHTML = `
+      <div class="tree-detail-backdrop" data-tree-close></div>
+      <div class="tree-detail-card">
+        <div class="tree-detail-head">
+          <strong>${this._escape(node.name)}</strong>
+          <span class="tag">${v.branchName} · ${v.tier}阶${node.isCapstone ? ' · 招牌' : ''}</span>
+          <button class="tree-detail-close" data-tree-close>✕</button>
+        </div>
+        <div class="tree-detail-pips">${pips}<span class="mono">${v.rank}/${node.maxRank}</span></div>
+        <div class="tree-detail-desc">${node.desc || ''}</div>
+        ${skills ? `<div class="mini-cd-dots" style="margin-top:6px">${skills}</div>` : ''}
+        <div class="tree-detail-req">${req}</div>
+        <div class="tree-detail-foot">
+          <span class="hint-txt">长按查看 · 双击节点升级</span>
+          <button class="mini-btn ${v.canUp && !maxed ? 'accent' : ''}" data-tree-upgrade="${node.id}" ${v.canUp && !maxed ? '' : 'disabled'}>
+            ${maxed ? '已满阶' : v.canUp ? `升 1 阶 · ${cost} 点` : '条件不足'}
+          </button>
+        </div>
+      </div>`;
+    el.classList.remove('hidden');
+  }
+
+  _closeTreeNodeDetail() {
+    const el = document.getElementById('m-tree-detail');
+    if (el) {
+      el.classList.add('hidden');
+      el.innerHTML = '';
+    }
+    this._treeSelectedNodeId = null;
+  }
+
+  _tryUpgradeTreeNode(nodeId) {
+    if (!this._treeHeroId) return;
+    const res = this.engine.upgradeSkillNode(this._treeHeroId, nodeId);
+    if (!res.ok) {
+      this._showToast(res.reason, true);
+      return;
+    }
+    const unlocks = (res.unlockedSkills || []).map((id) => SKILLS_MAP[id]?.name).filter(Boolean).join('/');
+    this._showToast(`【${res.node.name}】升至 ${res.newRank}/${res.node.maxRank}${unlocks ? ` · 解锁 ${unlocks}` : ''}`);
+    const hero = this.engine.state.roster.find((h) => h.id === this._treeHeroId);
+    this._treeTp = this.engine.party.getTalentPointsInfo(hero);
+    this._renderSkillTreeGraph();
+    const v = this._treeViewMap.get(nodeId);
+    if (v) this._renderTreeNodeDetail(v);
+  }
+
+  _autoAllocateTree() {
+    const hero = this.engine.state.roster.find((h) => h.id === this._treeHeroId);
+    if (!hero) return;
+    let guard = 0;
+    while (guard++ < 60) {
+      const tp = this.engine.party.getTalentPointsInfo(hero);
+      if (tp.available <= 0) break;
+      this._treeTp = tp;
+      this._renderSkillTreeGraph();
+      const candidates = [...this._treeViewMap.values()]
+        .filter((v) => v.canUp && v.rank < v.node.maxRank)
+        .sort((a, b) => a.tier - b.tier || a.x - b.x);
+      if (!candidates.length) break;
+      const res = this.engine.upgradeSkillNode(hero.id, candidates[0].node.id);
+      if (!res.ok) break;
+    }
+    this._treeTp = this.engine.party.getTalentPointsInfo(hero);
+    this._renderSkillTreeGraph();
+    this._showToast('已自动加点（可随时重置）');
   }
 
   // ==================== 4. 工坊页（锻造 + 宝石钻孔 + 装备融合） ====================

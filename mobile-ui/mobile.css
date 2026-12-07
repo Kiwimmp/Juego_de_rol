@@ -3532,3 +3532,335 @@ button:disabled { opacity: 0.38; cursor: not-allowed; }
   border-color: #fef08a !important;
   color: #fff !important;
 }
+
+/* =========================================================================
+   分支技能树：圆形节点图（长按详情 / 双击升级）
+   ========================================================================= */
+.tree-graph-wrap {
+  position: relative;
+  width: 360px;
+  max-width: 100%;
+  height: 520px;
+  margin: 2px auto 0;
+}
+
+.tree-links {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.tree-graph {
+  position: absolute;
+  inset: 0;
+}
+
+.tree-junction-note {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 10px;
+  color: var(--muted);
+  letter-spacing: 0.5px;
+}
+
+.tree-node-wrap {
+  position: absolute;
+  width: 86px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tree-node {
+  position: relative;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 35% 30%, #273449, #141b28);
+  border: 2px solid rgba(148, 163, 184, 0.45);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.tree-node-wrap:active .tree-node {
+  transform: scale(0.94);
+}
+
+.tree-node-glyph {
+  font-size: 19px;
+  font-weight: 700;
+  color: #cbd5e1;
+  line-height: 1;
+}
+
+.tree-node-pips {
+  position: absolute;
+  bottom: 4px;
+  display: flex;
+  gap: 2px;
+}
+
+.tree-node-pips i {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.tree-node-pips i.on {
+  background: #fbbf24;
+}
+
+.tree-node.active {
+  border-color: #60a5fa;
+  background: radial-gradient(circle at 35% 30%, #1e3a8a, #0f172a);
+}
+
+.tree-node.maxed {
+  border-color: #22c55e;
+  background: radial-gradient(circle at 35% 30%, #14532d, #0b1a12);
+}
+
+.tree-node.capstone {
+  border-color: #f59e0b;
+}
+
+.tree-node.locked {
+  opacity: 0.42;
+  filter: grayscale(0.85);
+}
+
+.tree-node.ready {
+  box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.22), 0 0 14px rgba(96, 165, 250, 0.45);
+  animation: treePulse 1.8s infinite;
+}
+
+.tree-node-wrap.selected .tree-node {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.tree-node-name {
+  margin-top: 3px;
+  font-size: 9px;
+  line-height: 1.15;
+  color: #cbd5e1;
+  text-align: center;
+  word-break: break-all;
+  max-width: 84px;
+}
+
+.tree-branch-label {
+  position: absolute;
+  transform: translateX(-50%);
+  width: 104px;
+  text-align: center;
+  font-size: 10px;
+  color: #93c5fd;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  pointer-events: none;
+}
+
+.tree-branch-label small {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.tree-bottom-bar {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 8px 0 4px;
+  background: linear-gradient(180deg, transparent, rgba(9, 12, 18, 0.95) 35%);
+}
+
+.tree-btn {
+  padding: 10px 4px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.tree-btn.accent {
+  background: rgba(59, 130, 246, 0.22);
+  border-color: rgba(59, 130, 246, 0.5);
+}
+
+.tree-btn:disabled {
+  opacity: 0.4;
+}
+
+@keyframes treePulse {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.2), 0 0 10px rgba(96, 165, 250, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.35), 0 0 18px rgba(96, 165, 250, 0.6);
+  }
+}
+
+/* 节点详情底部弹卡 */
+.tree-detail.hidden {
+  display: none;
+}
+
+.tree-detail-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  z-index: 80;
+}
+
+.tree-detail-card {
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: min(460px, 100%);
+  background: #111827;
+  border-top-left-radius: 18px;
+  border-top-right-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+  z-index: 81;
+  max-height: 70vh;
+  overflow-y: auto;
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.5);
+}
+
+.tree-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tree-detail-head strong {
+  font-size: 15px;
+}
+
+.tree-detail-head .tag {
+  font-size: 10px;
+}
+
+.tree-detail-close {
+  margin-left: auto;
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 16px;
+  padding: 2px 4px;
+}
+
+.tree-detail-pips {
+  display: flex;
+  gap: 4px;
+  margin: 8px 0 6px;
+  align-items: center;
+}
+
+.tree-detail-pips i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #1e293b;
+  border: 1px solid #334155;
+}
+
+.tree-detail-pips i.on {
+  background: #fbbf24;
+  border-color: #fbbf24;
+}
+
+.tree-detail-desc {
+  font-size: 12px;
+  color: #cbd5e1;
+  line-height: 1.5;
+}
+
+.tree-detail-req {
+  font-size: 11px;
+  color: #fbbf24;
+  margin-top: 8px;
+}
+
+.tree-detail-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 12px;
+  gap: 8px;
+}
+
+/* 技能树响应式修正 */
+.tree-graph-wrap {
+  width: 100%;
+  max-width: 360px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.tree-top-bar {
+  flex-wrap: wrap;
+}
+
+.tree-branch-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 6px 0 2px;
+}
+
+.tree-branch-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 4px 2px;
+  border-radius: 9px;
+  background: rgba(59, 130, 246, 0.09);
+  border: 1px solid rgba(59, 130, 246, 0.22);
+  font-size: 10px;
+  color: #93c5fd;
+  min-width: 0;
+}
+
+.tree-branch-tab small {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.tree-bottom-bar {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.tree-btn {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 分支标签旧样式保留但不再使用 */
+.tree-branch-label {
+  display: none;
+}
