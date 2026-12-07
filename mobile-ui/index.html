@@ -86,8 +86,6 @@
               <div class="consumable-bar" id="m-consumables-bar"></div>
               <div class="command-dock" id="m-command-dock"></div>
             </div>
-
-            <!-- 右下角统一悬浮汉堡按钮 + 向上展开半透明毛玻璃菜单卡片 -->
             <div class="fab-menu-anchor battle-anchor" id="m-battle-fab-anchor">
               <div class="fab-popover hidden" id="m-battle-fab-popover">
                 <div class="fab-pop-head">⚔️ 战场快捷菜单</div>
@@ -120,59 +118,23 @@
           </div>
         </section>
 
-        <!-- ========== 页签 2：英雄（单屏无滚动全宽立绘舞台 + 右下角统一悬浮汉堡菜单） ========== -->
+        <!-- ========== 页签 2：英雄（单屏无滚动：顶部全局入口 + 装备环绕立绘 + 前置技能栏） ========== -->
         <section class="m-tab" id="mtab-heroes">
           <!-- 区域 A：全宽横向英雄头像选择器 -->
           <div class="hero-top-strip">
             <div class="hero-carousel compact" id="m-hero-carousel"></div>
+            <div class="hero-global-actions">
+              <button class="hero-global-btn form" data-hoverlay="formation" title="九宫格战术阵型"><span class="hg-ico">🧭</span><span class="hg-lbl">阵型</span></button>
+              <button class="hero-global-btn rec" data-hoverlay="recruit" title="招募与碎片抽卡"><span class="hg-ico">🎴</span><span class="hg-lbl">招募</span></button>
+            </div>
           </div>
 
-          <!-- 区域 B：中央大尺寸角色立绘舞台 + 右下角单一悬浮汉堡按钮 -->
+          <!-- 区域 B：中央立绘舞台（左右装备环绕 + 核心战力 + 技能装配） -->
           <div class="hero-stage-canvas" id="m-hero-stage">
-            <!-- 中央主立绘展台 + 职业专精徽章 + 点击弹详细属性 + 6 槽装备速览 -->
+            <!-- 中央立绘 + 职业徽章 + 左右 5 槽装备 + 技能装配 -->
             <div class="hero-stage-showcase" id="m-hero-showcase"></div>
 
             <!-- 右下角统一悬浮汉堡按钮 + 向上展开半透明毛玻璃菜单卡片 -->
-            <div class="fab-menu-anchor hero-anchor" id="m-hero-fab-anchor">
-              <div class="fab-popover hidden" id="m-hero-fab-popover">
-                <div class="fab-pop-head">🧙 英雄养成与队伍</div>
-                <button class="fab-pop-item" id="m-hfab-equip" data-hoverlay="equip">
-                  <span class="fpi-ico">🛡️</span>
-                  <span class="fpi-txt">装备与共享背包</span>
-                  <span class="fpi-badge mono" id="m-hfab-equip-badge">包0</span>
-                </button>
-                <button class="fab-pop-item" id="m-hfab-skills" data-hoverlay="skills">
-                  <span class="fpi-ico">⚡</span>
-                  <span class="fpi-txt">技能装配 (4主/2被)</span>
-                  <span class="fpi-badge cyan mono" id="m-hfab-skill-badge">1/4</span>
-                </button>
-                <button class="fab-pop-item" id="m-hfab-alloc" data-hoverlay="alloc">
-                  <span class="fpi-ico">✨</span>
-                  <span class="fpi-txt">自由属性点分配</span>
-                  <span class="fpi-badge mono" id="m-hfab-alloc-badge">0</span>
-                </button>
-                <button class="fab-pop-item" id="m-hfab-tree" data-hoverlay="tree">
-                  <span class="fpi-ico">🌳</span>
-                  <span class="fpi-txt">分支技能树</span>
-                  <span class="fpi-badge purple mono" id="m-hfab-tree-badge">0</span>
-                </button>
-                <div class="fab-pop-divider"></div>
-                <button class="fab-pop-item" id="m-hfab-formation" data-hoverlay="formation">
-                  <span class="fpi-ico">🧭</span>
-                  <span class="fpi-txt">九宫格战术阵型</span>
-                  <span class="fpi-badge cyan mono" id="m-hfab-form-badge">4/6</span>
-                </button>
-                <button class="fab-pop-item" id="m-hfab-recruit" data-hoverlay="recruit">
-                  <span class="fpi-ico">🎴</span>
-                  <span class="fpi-txt">招募与碎片抽卡</span>
-                  <span class="fpi-badge purple mono" id="m-hfab-rec-badge">4/16</span>
-                </button>
-              </div>
-              <button class="fab-hamburger-btn hero-theme" id="m-hero-fab-toggle" aria-expanded="false" title="展开英雄养成菜单">
-                <span class="fhb-icon">☰</span>
-                <span class="fab-badge hot mono hidden" id="m-hero-fab-alert-badge">!</span>
-              </button>
-            </div>
           </div>
 
           <!-- 底部常驻：共享经验池灌注与 4 快捷升级按钮（零滚动一键直达） -->

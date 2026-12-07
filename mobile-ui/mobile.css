@@ -3864,3 +3864,246 @@ button:disabled { opacity: 0.38; cursor: not-allowed; }
 .tree-branch-label {
   display: none;
 }
+
+/* =========================================================================
+   英雄页紧凑化 v2：装备环绕立绘 + 前置技能栏 + 顶部全局入口
+   ========================================================================= */
+.hero-top-strip {
+  padding-top: 8px;
+}
+
+.hero-carousel.compact {
+  padding-top: 2px;
+  overflow-y: visible;
+}
+
+.hero-carousel.compact .hero-tcg-card {
+  padding-top: 16px;
+}
+
+.hero-carousel.compact .hero-portrait-svg {
+  margin-top: 0;
+}
+
+.hero-carousel.compact .tcg-lv-badge,
+.hero-carousel.compact .tcg-pos-badge {
+  top: 4px;
+  z-index: 2;
+}
+
+.hero-stage-showcase {
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+}
+
+.stage-main-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.stage-gear-col {
+  flex: 0 0 58px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.stage-gear-slot.side {
+  position: relative;
+  width: 58px;
+  height: 62px;
+  padding: 2px;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  background: rgba(8, 13, 28, 0.82);
+  border: 1px solid rgba(96, 165, 250, 0.22);
+}
+
+.stage-gear-slot.side .pixel-item-ico,
+.stage-gear-slot.side img {
+  width: 26px;
+  height: 26px;
+  image-rendering: pixelated;
+}
+
+.stage-gear-slot.side .sg-lbl {
+  font-size: 9px;
+  color: #cbd5e1;
+  line-height: 1.1;
+}
+
+.stage-gear-slot.side .sg-enh {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  font-size: 8px;
+  color: #fbbf24;
+}
+
+.stage-center {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.stage-center .stage-pedestal {
+  width: 112px;
+  height: 112px;
+}
+
+.stage-center .stage-pedestal .hero-portrait-svg {
+  width: 80px;
+  height: 80px;
+}
+
+.stage-corner-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.stage-mini-btn {
+  position: relative;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(96, 165, 250, 0.4);
+  background: rgba(15, 23, 42, 0.9);
+  color: #e2e8f0;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.dot-hot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ef4444;
+  box-shadow: 0 0 6px #ef4444;
+}
+
+.stage-kpi-card {
+  max-width: 100%;
+}
+
+.stage-skill-strip {
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: rgba(8, 13, 28, 0.78);
+  border: 1px solid rgba(96, 165, 250, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.stage-skill-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10.5px;
+  color: #cbd5e1;
+}
+
+.stage-skill-head small {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.stage-skill-head .sk-more {
+  font-size: 10px;
+  color: #93c5fd;
+  background: none;
+  border: none;
+  padding: 0;
+}
+
+.stage-skill-slots {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+
+.stage-skill-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 4px 1px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(15, 23, 42, 0.7);
+  min-width: 0;
+}
+
+.stage-skill-slot.filled {
+  border-color: rgba(96, 165, 250, 0.5);
+  background: rgba(59, 130, 246, 0.12);
+}
+
+.sss-type {
+  font-size: 8px;
+  color: #93c5fd;
+}
+
+.sss-name {
+  font-size: 9px;
+  font-weight: 700;
+  color: #e2e8f0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 英雄页留白收紧：放大立绘与装备槽，纵向均分剩余空间 */
+.hero-stage-showcase {
+  justify-content: space-evenly;
+  gap: 10px;
+  padding: 10px 12px;
+}
+
+.stage-center .stage-pedestal {
+  width: 146px;
+  height: 146px;
+  border-radius: 28px;
+}
+
+.stage-center .stage-pedestal .hero-portrait-svg {
+  width: 104px;
+  height: 104px;
+}
+
+.stage-gear-slot.side {
+  height: 76px;
+}
+
+.stage-gear-slot.side .pixel-item-ico,
+.stage-gear-slot.side img {
+  width: 30px;
+  height: 30px;
+}
+
+.stage-kpi-card {
+  padding: 9px 11px;
+}
+
+.stage-skill-slot {
+  padding: 6px 1px;
+}
+
+.sss-name {
+  font-size: 10px;
+}

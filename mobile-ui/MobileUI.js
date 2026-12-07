@@ -480,10 +480,13 @@ export class MobileUI {
       e.stopPropagation();
       this._toggleFabPopover('battle');
     });
-    document.getElementById('m-hero-fab-toggle').addEventListener('click', (e) => {
-      e.stopPropagation();
-      this._toggleFabPopover('hero');
-    });
+    const heroFabToggle = document.getElementById('m-hero-fab-toggle');
+    if (heroFabToggle) {
+      heroFabToggle.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this._toggleFabPopover('hero');
+      });
+    }
     document.addEventListener('click', (e) => {
       if (!e.target.closest('.fab-menu-anchor')) {
         this._closeAllFabPopovers();
@@ -2033,35 +2036,61 @@ export class MobileUI {
       specBtnLabel,
       specReady ? 1 : 0,
       gearSig,
+      'A:' + (hero.equippedActiveIds || []).join(','),
+      'P:' + (hero.equippedPassiveIds || []).join(','),
+      'alloc:' + this.engine.party.getStatPointsInfo(hero).available,
     ].join('|');
 
     this._renderIfChanged('mHeroShowcase', showcaseSig, () => {
       const tierLabel = hero.jobId ? 'SSR' : palette.tier;
-      const gearSlotsHtml = EQUIPMENT_SLOTS.map((slot) => {
-        const it = hero.equipment[slot.id];
+      const actIds = hero.equippedActiveIds || [];
+      const pasIds = hero.equippedPassiveIds || [];
+      const allocInfo = this.engine.party.getStatPointsInfo(hero);
+
+      const gearSlot = (slotId) => {
+        const slot = EQUIPMENT_SLOTS.find((x) => x.id === slotId);
+        const it = hero.equipment[slotId];
         if (!it) {
-          return `<button class="stage-gear-slot" data-hgear-slot="${slot.id}" title="点击挑选【${slot.name}】装备">
+          return `<button class="stage-gear-slot side" data-hgear-slot="${slot.id}" title="点击挑选【${slot.name}】装备">
             ${renderItemIcon(slot.id)}
             <span class="sg-lbl">${slot.name}</span>
           </button>`;
         }
-        return `<button class="stage-gear-slot equipped" style="border-color:${it.color};box-shadow:inset 0 0 8px ${it.color}33" data-hgear-slot="${slot.id}" title="${this._escape(it.name)} · 点击更换">
+        return `<button class="stage-gear-slot side equipped" style="border-color:${it.color}" data-hgear-slot="${slot.id}" title="${this._escape(it.name)} · 点击更换">
           ${it.enhanceLevel ? `<span class="sg-enh mono">+${it.enhanceLevel}</span>` : ''}
           ${renderItemIcon(slot.id)}
           <span class="sg-lbl" style="color:${it.color}">${slot.name}</span>
         </button>`;
-      }).join('');
+      };
+
+      const skillSlot = (id, typeLabel) => {
+        const sk = id ? SKILLS_MAP[id] : null;
+        return `<button class="stage-skill-slot ${sk ? 'filled' : ''}" data-hoverlay="skills" title="${sk ? this._escape(sk.name + ' · ' + sk.desc) : '点击装配' + typeLabel + '技能'}">
+          <span class="sss-type">${typeLabel}</span>
+          <span class="sss-name">${sk ? this._escape(sk.name) : '空'}</span>
+        </button>`;
+      };
 
       document.getElementById('m-hero-showcase').innerHTML = `
-        <div class="stage-pedestal ${hero.jobId ? 'ssr' : ''}">
-          <span class="stage-tier-badge mono">${tierLabel}</span>
-          ${renderHeroPortraitSvg(hero.classId, hero.jobId, false)}
-          <button class="stage-spec-btn ${specReady ? 'hot' : ''}" data-hoverlay="spec" title="查看职业专精与进阶转职">${specBtnLabel}</button>
-        </div>
-        <div class="stage-identity">
-          <span class="stage-hero-name">${this._escape(hero.name)}</span>
-          <span class="m-acc-meta mono">Lv.${hero.level}</span>
-          ${jobInfo.current ? `<span class="showcase-job-tag">👑 ${jobInfo.current.name}</span>` : `<span class="m-acc-meta">${cls.name}</span>`}
+        <div class="stage-main-row">
+          <div class="stage-gear-col">${['weapon', 'armor', 'helm'].map(gearSlot).join('')}</div>
+          <div class="stage-center">
+            <div class="stage-pedestal ${hero.jobId ? 'ssr' : ''}">
+              <span class="stage-tier-badge mono">${tierLabel}</span>
+              ${renderHeroPortraitSvg(hero.classId, hero.jobId, false)}
+              <button class="stage-spec-btn ${specReady ? 'hot' : ''}" data-hoverlay="spec" title="查看职业专精与进阶转职">${specBtnLabel}</button>
+            </div>
+            <div class="stage-identity">
+              <span class="stage-hero-name">${this._escape(hero.name)}</span>
+              <span class="m-acc-meta mono">Lv.${hero.level}</span>
+              ${jobInfo.current ? `<span class="showcase-job-tag">👑 ${jobInfo.current.name}</span>` : `<span class="m-acc-meta">${cls.name}</span>`}
+            </div>
+            <div class="stage-corner-actions">
+              <button class="stage-mini-btn" data-hoverlay="alloc">✨ 属性${allocInfo.available > 0 ? '<i class="dot-hot"></i>' : ''}</button>
+              <button class="stage-mini-btn" data-hoverlay="tree">🌳 技能树</button>
+            </div>
+          </div>
+          <div class="stage-gear-col">${['ring', 'amulet'].map(gearSlot).join('')}</div>
         </div>
         <button class="stage-kpi-card" data-hoverlay="stats" title="点击展开可视化属性与八维雷达图">
           <div class="stage-kpi-head">
@@ -2075,7 +2104,16 @@ export class MobileUI {
             <div class="stage-kpi-cell"><span>冷却</span><strong style="color:#67e8f9">${formatPercent(stats.cdr || 0, 0)}</strong></div>
           </div>
         </button>
-        <div class="stage-gear-strip">${gearSlotsHtml}</div>`;
+        <div class="stage-skill-strip">
+          <div class="stage-skill-head">
+            <span>⚡ 技能装配 <small class="mono">${actIds.length}/4 主动 · ${pasIds.length}/2 被动</small></span>
+            <button class="sk-more" data-hoverlay="skills">编辑 ›</button>
+          </div>
+          <div class="stage-skill-slots">
+            ${[0, 1, 2, 3].map((i) => skillSlot(actIds[i], '主')).join('')}
+            ${[0, 1].map((i) => skillSlot(pasIds[i], '被')).join('')}
+          </div>
+        </div>`;
     });
 
     const expDockSig = `${hero.id}:${hero.level}:${Math.round(p1.nextCost)}:${p1.canLevels}:${p5.canLevels}:${pMax.canLevels}:${canEven ? 1 : 0}`;
