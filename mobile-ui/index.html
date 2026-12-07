@@ -64,11 +64,21 @@
               <span class="fab-lbl">统计</span>
             </button>
 
+            <button class="battle-fab fab-bl circle" id="m-fab-battlecfg" data-boverlay="battlecfg" title="挂机与战斗设置">
+              <span class="fab-ico">🎛️</span>
+              <span class="fab-lbl">挂机</span>
+              <span class="fab-badge mono" id="m-fab-cfg-badge">全自动</span>
+            </button>
+
             <button class="battle-fab fab-br circle" id="m-fab-chapter" data-boverlay="chapter" title="章节进度与玩法解锁路线">
               <span class="fab-ico">🗺️</span>
               <span class="fab-lbl">章节</span>
               <span class="fab-badge mono" id="m-fab-chap-badge">1-1</span>
             </button>
+
+            <!-- 回合过渡斩击横幅 + 飘字特效层（pointer-events: none，不遮挡交互） -->
+            <div class="round-banner hidden" id="m-round-banner" aria-hidden="true"></div>
+            <div class="vfx-layer" id="m-vfx-layer" aria-hidden="true"></div>
 
             <!-- 异界迷宫进行中紧凑浮条（仅迷宫内显示） -->
             <div class="tower-live-banner hidden" id="m-battle-tower-banner"></div>
@@ -87,7 +97,7 @@
             <div class="arena-enemy-grid arena-nine-grid battle-grid-flex" id="m-enemy-grid"></div>
 
             <!-- 中央实时战报交锋线 -->
-            <div class="clash-divider-bar">
+            <div class="clash-divider-bar" id="m-clash-divider">
               <span class="last-action-bar mono" id="m-last-action">准备进入回合战斗...</span>
               <span class="party-count-tag mono" id="m-party-squad-name">4/6</span>
             </div>
@@ -438,13 +448,13 @@
             <button class="mini-btn overlay-close-btn" id="m-btn-close-overlay" title="关闭浮层">✕</button>
           </div>
 
-          <!-- 浮层内容 1：战斗与掉落日志 -->
+          <!-- 浮层内容 1：按回合分组的每人行动与掉落日志 -->
           <div class="overlay-pane hidden" id="m-ov-pane-log">
             <div class="log-head-row">
-              <span class="hint-txt">按时间倒序 · <span class="mono" id="m-acc-log-meta">0 条</span></span>
+              <span class="hint-txt">按回合分组 · 每人行动明细 · <span class="mono" id="m-acc-log-meta">0 回合</span></span>
               <button class="mini-btn" id="m-btn-clear-log">清空</button>
             </div>
-            <div class="m-log-box overlay-log-box mono" id="m-combat-log"></div>
+            <div class="m-log-box overlay-log-box" id="m-combat-log"></div>
           </div>
 
           <!-- 浮层内容 2：实时输出 / 治疗 / 承伤统计 -->
@@ -476,6 +486,46 @@
               <span class="m-acc-meta mono" id="m-acc-unlocks-meta">1/8</span>
             </div>
             <div class="unlock-chip-grid" id="m-unlocks-list"></div>
+          </div>
+
+          <!-- 浮层内容 4：挂机与战斗设置 -->
+          <div class="overlay-pane hidden" id="m-ov-pane-battlecfg">
+            <div class="cfg-block">
+              <div class="cfg-title">⚔️ 战斗托管模式</div>
+              <div class="seg-group cfg-seg" id="m-cfg-mode-group">
+                <button class="seg-btn active" data-cfg-mode="auto">🤖 全自动</button>
+                <button class="seg-btn" data-cfg-mode="semi">⚡ 半自动</button>
+                <button class="seg-btn" data-cfg-mode="manual">🎮 全手动</button>
+              </div>
+              <div class="cfg-desc" id="m-cfg-mode-desc">技能就绪自动最优释放，真空期智能普攻/低血防御</div>
+            </div>
+
+            <div class="cfg-block">
+              <div class="cfg-title">⚡ 战斗节奏倍速</div>
+              <div class="seg-group cfg-seg" id="m-cfg-speed-group">
+                <button class="seg-btn active" data-cfg-speed="1">1x</button>
+                <button class="seg-btn" data-cfg-speed="2">2x</button>
+                <button class="seg-btn" data-cfg-speed="5">5x</button>
+                <button class="seg-btn" data-cfg-speed="10">10x</button>
+              </div>
+            </div>
+
+            <div class="cfg-block">
+              <div class="cfg-title">🤖 挂机与养成自动化</div>
+              <div class="sheet-options" id="m-cfg-options"></div>
+            </div>
+
+            <div class="cfg-block">
+              <div class="cfg-title">✨ 战斗视觉演出</div>
+              <label class="opt-item">
+                <span>回合过渡斩击动画与伤害/治疗飘字</span>
+                <input type="checkbox" id="m-cfg-vfx" checked />
+              </label>
+            </div>
+
+            <div class="cfg-actions-row">
+              <button class="mini-btn accent" id="m-cfg-offline-1h" style="flex:1;">⏱ 模拟离线挂机 +1h</button>
+            </div>
           </div>
         </div>
       </div>

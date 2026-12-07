@@ -58,6 +58,7 @@ export class CombatSystem {
     this._activeActorTurnStarted = false;
     this.selectedTargetEnemyUid = null;
     this.lastActionSummary = '';
+    this._turnActions = [];
 
     /** 试炼塔 / 异界迷宫：非空时所有刷怪/结算走迷宫逻辑 */
     this.towerStage = null;
@@ -112,6 +113,7 @@ export class CombatSystem {
     this._activeActorTurnStarted = false;
     this.selectedTargetEnemyUid = null;
     this.lastActionSummary = '';
+    this._turnActions = [];
 
     // 仅开局/读档/进塔时回满；手动切关不再白嫖治疗
     if (healParty) this._reviveAndHealParty(state, 1.0);
@@ -975,13 +977,16 @@ export class CombatSystem {
     }
 
     // 敌方 AI：优先释放就绪技能，否则普攻
+    this._turnActions = [];
     let casted = false;
+    let usedSkillName = null;
     for (const sk of enemy.activeSkills) {
       if ((enemy.skillCooldowns[sk.id] || 0) > 0) continue;
       if (this._tryCastEnemySkill(state, enemy, sk, activeMembers)) {
         enemy.skillCooldowns[sk.id] = calcBaseSkillCooldownTurns(sk);
         this.lastActionSummary = `[第${this.round}回合] 敌方 ${enemy.name} 施放【${sk.name}】`;
         casted = true;
+        usedSkillName = sk.name;
         break;
       }
     }
@@ -998,7 +1003,11 @@ export class CombatSystem {
       round: this.round,
       turnCount: this.turnCount,
       side: 'enemy',
+      actorId: enemy.uid,
       actorName: enemy.name,
+      actionType: casted ? 'skill' : 'basic',
+      skillName: usedSkillName,
+      actions: [...this._turnActions],
       summary: this.lastActionSummary,
     });
     return this._checkPartyWipe(state, activeMembers, enemy.name);
@@ -1012,7 +1021,10 @@ export class CombatSystem {
         ? actionOrSkill
         : { type: actionOrSkill ? 'skill' : 'basic', skill: actionOrSkill || null };
 
+    this._turnActions = [];
     let summary = '';
+    let resolvedActionType = action.type;
+    let resolvedSkillName = action.skill?.name || null;
     const reduceAllCooldowns = (turns = 1) => {
       for (const sid of Object.keys(rt.skillCooldowns)) {
         if (rt.skillCooldowns[sid] > 0) {
@@ -1027,6 +1039,13 @@ export class CombatSystem {
       rt.shieldTimer = Math.max(rt.shieldTimer || 0, 2);
       rt.defendTimer = 2;
       reduceAllCooldowns(1);
+      this._turnActions.push({
+        kind: 'defend',
+        targetSide: 'hero',
+        targetId: member.hero.id,
+        targetName: member.hero.name,
+        amount: shieldAmt,
+      });
       this.bus.emit(Events.COMBAT_HEAL, {
         side: 'hero',
         casterName: member.hero.name,
@@ -1045,6 +1064,13 @@ export class CombatSystem {
       const before = member.hero.hp;
       member.hero.hp = Math.min(heroStats.maxHp, member.hero.hp + healAmt);
       const actualHeal = Math.max(0, Math.round(member.hero.hp - before));
+      this._turnActions.push({
+        kind: 'focus',
+        targetSide: 'hero',
+        targetId: member.hero.id,
+        targetName: member.hero.name,
+        amount: actualHeal,
+      });
       if (actualHeal > 0) {
         this.heroMeters[member.hero.id].healing += actualHeal;
         this.bus.emit(Events.COMBAT_HEAL, {
@@ -1061,6 +1087,14 @@ export class CombatSystem {
     } else if (action.type === 'item' && action.itemType && this.consumables) {
       const res = this.consumables.use(state, action.itemType);
       const itemName = res.cfg?.name || action.itemType;
+      resolvedSkillName = itemName;
+      this._turnActions.push({
+        kind: 'item',
+        targetSide: 'hero',
+        targetId: member.hero.id,
+        targetName: itemName,
+        amount: 0,
+      });
       summary = `[第${this.round}回合] ${prefix}${member.hero.name} 🧪使用【${itemName}】`;
     } else if (action.type === 'skill' && action.skill) {
       const skill = action.skill;
@@ -1072,6 +1106,8 @@ export class CombatSystem {
         rt.skillCooldowns[skill.id] = cdTurns;
         summary = `[第${this.round}回合] ${prefix}${member.hero.name} 施放【${skill.name}】(${reason} · CD ${cdTurns}回合)`;
       } else {
+        resolvedActionType = 'basic';
+        resolvedSkillName = null;
         const target = this._resolveHeroTarget(preferredTargetUid, false);
         const hit = target ? this._heroDealDamage(state, member, heroStats, target, { skillMultiplier: 1.0 }, null) : null;
         if (hadFocus && hit) rt.focusStacks = 0;
@@ -1080,6 +1116,8 @@ export class CombatSystem {
           : `[第${this.round}回合] ${prefix}${member.hero.name} ⚔️普攻`;
       }
     } else {
+      resolvedActionType = 'basic';
+      resolvedSkillName = null;
       const hadFocus = (rt.focusStacks || 0) > 0;
       const target = this._resolveHeroTarget(preferredTargetUid, false);
       const hit = target ? this._heroDealDamage(state, member, heroStats, target, { skillMultiplier: 1.0 }, null) : null;
@@ -1094,10 +1132,13 @@ export class CombatSystem {
       round: this.round,
       turnCount: this.turnCount,
       side: 'hero',
+      actorId: member.hero.id,
       heroId: member.hero.id,
       actorName: member.hero.name,
-      actionType: action.type,
-      skillId: action.skill?.id || null,
+      actionType: resolvedActionType,
+      skillId: resolvedActionType === 'skill' ? action.skill?.id || null : null,
+      skillName: resolvedSkillName,
+      actions: [...this._turnActions],
       isAuto,
       summary,
     });
@@ -1285,6 +1326,17 @@ export class CombatSystem {
     this._ensureRuntime(casterMember.hero.id);
     this.heroMeters[casterMember.hero.id].healing += actualHeal;
 
+    if (this._turnActions) {
+      this._turnActions.push({
+        kind: 'heal',
+        targetSide: 'hero',
+        targetId: targetMember.hero.id,
+        targetName: targetMember.hero.name,
+        amount: actualHeal,
+        isCrit: res.isCrit,
+      });
+    }
+
     this.bus.emit(Events.COMBAT_HEAL, {
       side: 'hero',
       casterName: casterMember.hero.name,
@@ -1305,6 +1357,16 @@ export class CombatSystem {
     const rt = this._ensureRuntime(targetMember.hero.id);
     rt.shield = Math.min(targetStats.maxHp || amount, (rt.shield || 0) + amount);
     rt.shieldTimer = Math.max(rt.shieldTimer || 0, secToTurns(skill.shieldSeconds || 8));
+
+    if (this._turnActions) {
+      this._turnActions.push({
+        kind: 'shield',
+        targetSide: 'hero',
+        targetId: targetMember.hero.id,
+        targetName: targetMember.hero.name,
+        amount,
+      });
+    }
 
     this.bus.emit(Events.COMBAT_HEAL, {
       side: 'hero',
@@ -1386,6 +1448,17 @@ export class CombatSystem {
     if (res.lifestealHeal > 0) {
       member.hero.hp = Math.min(heroStats.maxHp, member.hero.hp + res.lifestealHeal);
       this.heroMeters[member.hero.id].healing += res.lifestealHeal;
+    }
+
+    if (this._turnActions) {
+      this._turnActions.push({
+        kind: 'damage',
+        targetSide: 'enemy',
+        targetId: enemy.uid,
+        targetName: enemy.name,
+        amount: res.damage,
+        isCrit: res.isCrit,
+      });
     }
 
     this.bus.emit(skill ? Events.COMBAT_SKILL : Events.COMBAT_HIT, {
@@ -1495,6 +1568,17 @@ export class CombatSystem {
     target.hp = Math.min(target.maxHp, target.hp + res.amount);
     const actualHeal = Math.max(0, Math.round(target.hp - before));
 
+    if (this._turnActions) {
+      this._turnActions.push({
+        kind: 'heal',
+        targetSide: 'enemy',
+        targetId: target.uid,
+        targetName: target.name,
+        amount: actualHeal,
+        isCrit: res.isCrit,
+      });
+    }
+
     this.bus.emit(Events.COMBAT_HEAL, {
       side: 'enemy',
       casterName: caster.name,
@@ -1545,6 +1629,18 @@ export class CombatSystem {
 
     if (res.lifestealHeal > 0 && (enemy.healBlockTimer || 0) <= 0) {
       enemy.hp = Math.min(enemy.maxHp, enemy.hp + res.lifestealHeal);
+    }
+
+    if (this._turnActions) {
+      this._turnActions.push({
+        kind: 'damage',
+        targetSide: 'hero',
+        targetId: targetMember.hero.id,
+        targetName: targetMember.hero.name,
+        amount: incoming,
+        absorbed,
+        isCrit: res.isCrit,
+      });
     }
 
     this.bus.emit(skill ? Events.COMBAT_SKILL : Events.COMBAT_HIT, {

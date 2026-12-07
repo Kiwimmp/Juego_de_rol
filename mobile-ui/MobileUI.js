@@ -159,9 +159,13 @@ export class MobileUI {
     this.fusionBaseId = null;
     this.fusionFeedId = null;
     this.fusionPicks = new Set();
-    this.logs = [];
-    this.maxLogs = 80;
-    this.activeBattleOverlay = null; // null | 'log' | 'meters' | 'chapter'
+    this.roundLogs = [];
+    this.maxRounds = 20;
+    this.vfxEnabled = true;
+    this._lastBannerKey = '';
+    this._lastVfxTime = 0;
+    this._bannerHideTimer = null;
+    this.activeBattleOverlay = null; // null | 'log' | 'meters' | 'chapter' | 'battlecfg'
     this._sigs = {};
     this._renderPending = false;
     this._toastTimer = null;
@@ -191,13 +195,16 @@ export class MobileUI {
   }
 
   _initStatic() {
-    document.getElementById('m-options-panel').innerHTML = OPTION_META.map(
+    const optsHtml = OPTION_META.map(
       (opt) => `
       <label class="sheet-opt">
         <input type="checkbox" data-mopt="${opt.key}" ${this.engine.state.options[opt.key] ? 'checked' : ''} />
         <span>${opt.label}</span>
       </label>`
     ).join('');
+    document.getElementById('m-options-panel').innerHTML = optsHtml;
+    const cfgOpts = document.getElementById('m-cfg-options');
+    if (cfgOpts) cfgOpts.innerHTML = optsHtml;
 
     document.getElementById('m-craft-slot-tabs').innerHTML = EQUIPMENT_SLOTS.map(
       (s) =>
@@ -242,20 +249,22 @@ export class MobileUI {
 
   _openBattleOverlay(kind) {
     const titles = {
-      log: '📜 战斗与掉落日志',
+      log: '📜 每回合战斗明细与掉落',
       meters: '📊 实时输出 / 治疗 / 承伤统计',
       chapter: '🗺️ 章节进度 & 玩法解锁',
+      battlecfg: '🎛️ 挂机与战斗设置',
     };
     this.activeBattleOverlay = kind;
     const backdrop = document.getElementById('m-battle-overlay');
     document.getElementById('m-overlay-title').textContent = titles[kind] || '详情';
-    ['log', 'meters', 'chapter'].forEach((k) => {
+    ['log', 'meters', 'chapter', 'battlecfg'].forEach((k) => {
       document.getElementById(`m-ov-pane-${k}`).classList.toggle('hidden', k !== kind);
     });
     backdrop.classList.remove('hidden');
     const snap = this.engine.getSnapshot();
     if (kind === 'log') this._renderLogs();
     else if (kind === 'meters') this._renderMetersChart(snap);
+    else if (kind === 'battlecfg') this._renderBattleCfgOverlay(snap);
     else if (kind === 'chapter') {
       delete this._sigs.mChapter;
       delete this._sigs.mUnlocks;
@@ -308,7 +317,59 @@ export class MobileUI {
 
     document.getElementById('m-options-panel').addEventListener('change', (e) => {
       const inp = e.target.closest('input[data-mopt]');
-      if (inp) this.engine.setOption(inp.dataset.mopt, inp.checked);
+      if (inp) {
+        this.engine.setOption(inp.dataset.mopt, inp.checked);
+        const mirror = document.querySelector(`#m-cfg-options input[data-mopt="${inp.dataset.mopt}"]`);
+        if (mirror) mirror.checked = inp.checked;
+      }
+    });
+
+    // ---- 挂机与战斗设置浮层交互 ----
+    document.getElementById('m-cfg-mode-group').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-cfg-mode]');
+      if (!btn) return;
+      const mode = btn.dataset.cfgMode;
+      this.engine.setBattleMode(mode);
+      const tips = {
+        auto: '🤖 已切至全自动托管',
+        semi: '⚡ 已切至半自动（技能就绪暂停手操）',
+        manual: '🎮 已切至全手动战术指挥',
+      };
+      this._showToast(tips[mode] || '托管模式已更新');
+      this._renderBattleCfgOverlay(this.engine.getSnapshot());
+    });
+
+    document.getElementById('m-cfg-speed-group').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-cfg-speed]');
+      if (!btn) return;
+      const spd = Number(btn.dataset.cfgSpeed);
+      this.engine.setTimeScale(spd);
+      document.getElementById('m-btn-speed').textContent = `${spd}x`;
+      this._showToast(`战斗速度已切至 ${spd}x`);
+      this._renderBattleCfgOverlay(this.engine.getSnapshot());
+    });
+
+    document.getElementById('m-cfg-options').addEventListener('change', (e) => {
+      const inp = e.target.closest('input[data-mopt]');
+      if (inp) {
+        this.engine.setOption(inp.dataset.mopt, inp.checked);
+        const mirror = document.querySelector(`#m-options-panel input[data-mopt="${inp.dataset.mopt}"]`);
+        if (mirror) mirror.checked = inp.checked;
+      }
+    });
+
+    document.getElementById('m-cfg-vfx').addEventListener('change', (e) => {
+      this.vfxEnabled = Boolean(e.target.checked);
+      this._showToast(this.vfxEnabled ? '✨ 已开启回合斩击与伤害飘字特效' : '已关闭回合特效（性能/极简模式）');
+    });
+
+    document.getElementById('m-cfg-offline-1h').addEventListener('click', () => {
+      const r = this.engine.simulateOffline(3600);
+      if (r) {
+        this._showToast(
+          `离线 +1h：推至 ${parseStageIndex(r.newStage).code}，+经验池 ${formatNum(r.exp)}，+金币 ${formatNum(r.gold + r.extraSalvageGold)}`
+        );
+      }
     });
 
     document.getElementById('m-btn-offline-1h').addEventListener('click', () => {
@@ -337,7 +398,8 @@ export class MobileUI {
     document.getElementById('m-btn-reset').addEventListener('click', () => {
       if (window.confirm('确认清空全部存档并重新开始？')) {
         this.engine.resetSave();
-        this.logs = [];
+        this.roundLogs = [];
+        this._lastBannerKey = '';
         this.selectedHeroId = null;
         this.selectedGridSlot = null;
         this._sigs = {};
@@ -458,7 +520,7 @@ export class MobileUI {
 
     document.getElementById('m-btn-reset-meters').addEventListener('click', () => this.engine.resetCombatMeters());
     document.getElementById('m-btn-clear-log').addEventListener('click', () => {
-      this.logs = [];
+      this.roundLogs = [];
       this._renderLogs();
     });
 
@@ -945,48 +1007,43 @@ export class MobileUI {
       });
     });
 
-    bus.on(Events.COMBAT_HIT, (e) => {
-      if (e.source === 'enemy') {
-        this._pushLog(`[敌] ${e.attacker} 普攻 → ${e.target} ${formatNum(e.damage)}`, 'danger');
-      } else {
-        this._pushLog(`${e.heroName} ⚔️普攻 → ${e.target} ${formatNum(e.damage)}${e.isCrit ? ' 暴击!' : ''}`, e.isCrit ? 'crit' : '');
-      }
+    bus.on(Events.COMBAT_SPAWN, (e) => {
+      const label = e.isBoss ? `★ 精英首领战 · ${e.squadName || ''}` : `⚔️ 新波次：${e.squadName || '敌方小队'}`;
+      this._pushRoundEvent(label, e.isBoss ? 'warn' : '');
+      this._triggerRoundBanner(1, e.isBoss ? '★ 精英首领来袭' : e.squadName || '新波次来袭', Boolean(e.isBoss));
     });
-    bus.on(Events.COMBAT_SKILL, (e) => {
-      if (e.source === 'enemy') {
-        this._pushLog(`[敌] ${e.attacker}【${e.skillName}】→ ${e.target} ${formatNum(e.damage)}`, 'danger');
-      } else {
-        this._pushLog(`${e.heroName}【${e.skillName}】→ ${e.target} ${formatNum(e.damage)}${e.isCrit ? ' 暴击!' : ''}`, e.isCrit ? 'crit' : '');
-      }
-    });
-    bus.on(Events.COMBAT_HEAL, (e) => {
-      if (e.actualHeal > 0) {
-        const tag = e.isShield ? '护盾' : '治疗';
-        this._pushLog(`${e.side === 'enemy' ? '[敌]' : ''}${e.casterName}【${e.skillName}】${tag} ${e.targetName} +${formatNum(e.actualHeal)}`, e.side === 'enemy' ? 'danger' : 'heal');
-      }
+    bus.on(Events.COMBAT_TURN, (e) => {
+      this._recordRoundActor(e);
+      this._playTurnVfx(e);
     });
     bus.on(Events.COMBAT_KILL, (e) => {
-      this._pushLog(`击败 ${e.enemyName}：经验池+${formatNum(e.expGain)} 金币+${formatNum(e.goldGain)}`, 'kill');
+      this._pushRoundEvent(`💀 击败 ${e.enemyName}：经验池+${formatNum(e.expGain)} 金币+${formatNum(e.goldGain)}`, 'good');
     });
     bus.on(Events.LOOT_DROPPED, ({ item, action, equippedTo }) => {
       const dst = action === 'equipped' ? `装→${equippedTo}` : action === 'salvaged' ? '分解' : '入包';
-      this._pushLog(`掉落 [${item.name}] (${dst})`, 'loot');
+      this._pushRoundEvent(`🎁 掉落 [${item.name}] (${dst})`, 'warn');
     });
     bus.on(Events.HERO_LEVEL_UP, ({ heroName, level, levelsGained }) => {
-      this._pushLog(`${heroName} 升至 Lv.${level} (+${levelsGained})`, 'system');
+      this._pushRoundEvent(`⬆️ ${heroName} 升至 Lv.${level} (+${levelsGained})`, 'good');
     });
     bus.on(Events.COMBAT_PARTY_WIPE, ({ reason, killer }) => {
-      this._pushLog(reason === 'timeout' ? `超过最大回合数，退回小关发育` : `全队不敌【${killer}】，重整旗鼓`, 'danger');
+      this._pushRoundEvent(
+        reason === 'timeout' ? `⏳ 超过最大回合数，退回小关发育` : `☠️ 全队不敌【${killer}】，重整旗鼓`,
+        'danger'
+      );
     });
     if (Events.STAGE_SWEPT) {
       bus.on(Events.STAGE_SWEPT, (e) => {
-        this._pushLog(`⚡ 扫荡 ${parseStageIndex(e.stage).code}：+${formatNum(e.goldGain, 0)}金 +${formatNum(e.expGain, 0)}经`, 'system');
+        this._pushRoundEvent(
+          `⚡ 扫荡 ${parseStageIndex(e.stage).code}：+${formatNum(e.goldGain, 0)}金 +${formatNum(e.expGain, 0)}经`,
+          'good'
+        );
       });
     }
     if (Events.TOWER_FLOOR_CLEARED) {
       bus.on(Events.TOWER_FLOOR_CLEARED, (e) => {
         const msg = `🧭 迷宫第${e.floor}层【${e.nodeName || '守卫'}】胜利！获碎片+${e.shards || 0}${e.artifact ? ` · 永久神器【${e.artifact.name}】` : ''}`;
-        this._pushLog(msg, 'loot');
+        this._pushRoundEvent(msg, 'warn');
         if (this.activeTab === 'battle') {
           this._showToast('✨ 节点胜利！点顶部「返回迷宫」选圣遗物并推进下一格');
         }
@@ -994,42 +1051,278 @@ export class MobileUI {
     }
     if (Events.TOWER_NODE_ENTERED) {
       bus.on(Events.TOWER_NODE_ENTERED, (e) => {
-        if (e.summary) this._pushLog(e.summary, 'system');
+        if (e.summary) this._pushRoundEvent(e.summary, '');
       });
     }
     if (Events.TOWER_WAGON_CHOSEN) {
       bus.on(Events.TOWER_WAGON_CHOSEN, (e) => {
-        if (e.hero) this._pushLog(`🛒 灵魂马车招募临时佣兵【${e.hero.name}】Lv.${e.hero.level}`, 'system');
-      });
-    }
-    if (Events.CONSUMABLE_USED) {
-      bus.on(Events.CONSUMABLE_USED, (e) => {
-        this._pushLog(`🧪 使用【${e.cfg?.name || e.type}】`, 'heal');
+        if (e.hero) this._pushRoundEvent(`🛒 灵魂马车招募临时佣兵【${e.hero.name}】Lv.${e.hero.level}`, 'good');
       });
     }
     if (Events.GACHA_PULLED) {
       bus.on(Events.GACHA_PULLED, (e) => {
-        this._pushLog(`🎴 碎片招募新勇者【${e.hero?.name || '勇者'}】`, 'system');
+        this._pushRoundEvent(`🎴 碎片招募新勇者【${e.hero?.name || '勇者'}】`, 'warn');
       });
     }
   }
 
-  _pushLog(text, cls = '') {
-    const t = formatDuration(this.engine.state.meta.playTimeSeconds);
-    this.logs.unshift({ text: `[${t}] ${text}`, cls });
-    if (this.logs.length > this.maxLogs) this.logs.pop();
+  _getCurrentRoundBucket(roundOverride = null) {
+    const state = this.engine.state;
+    const combat = this.engine.combat;
+    const inTower = Boolean(state.tower?.active);
+    const stageLabel = inTower
+      ? `🧭 迷宫 ${state.tower.floor || 1}层`
+      : parseStageIndex(state.stage.current).code;
+    const wave = inTower ? state.tower.nodesCleared || 0 : state.stage.stageWaves || 0;
+    const round = roundOverride ?? combat.round ?? 1;
+    const key = `${stageLabel}:W${wave}:R${round}`;
+    if (this.roundLogs[0] && this.roundLogs[0].key === key) {
+      return this.roundLogs[0];
+    }
+    const bucket = {
+      key,
+      round,
+      stageLabel,
+      isBoss: Boolean(combat.isBossEncounter),
+      time: formatDuration(state.meta.playTimeSeconds),
+      actors: [],
+      events: [],
+    };
+    this.roundLogs.unshift(bucket);
+    if (this.roundLogs.length > this.maxRounds) this.roundLogs.pop();
+    return bucket;
+  }
+
+  _recordRoundActor(e) {
+    const bucket = this._getCurrentRoundBucket(e.round);
+    bucket.actors.push({
+      side: e.side || 'hero',
+      actorName: e.actorName || '未知',
+      actionType: e.actionType || 'basic',
+      skillName: e.skillName || null,
+      isAuto: e.isAuto,
+      actions: Array.isArray(e.actions) ? e.actions : [],
+      summary: e.summary || '',
+    });
     if (this.activeTab === 'battle') this._renderLogs();
   }
 
+  _pushRoundEvent(text, cls = '') {
+    const bucket = this._getCurrentRoundBucket();
+    bucket.events.push({ text, cls });
+    if (bucket.events.length > 10) bucket.events.shift();
+    if (this.activeTab === 'battle') this._renderLogs();
+  }
+
+  _formatActorDetailHtml(a) {
+    const tagMap = {
+      skill: `<span class="log-act-tag skill">技能·${this._escape(a.skillName || '绝技')}</span>`,
+      basic: `<span class="log-act-tag">普攻</span>`,
+      defend: `<span class="log-act-tag defend">🛡️防御</span>`,
+      focus: `<span class="log-act-tag focus">⚡蓄力</span>`,
+      item: `<span class="log-act-tag item">🧪道具</span>`,
+    };
+    const tagHtml = tagMap[a.actionType] || tagMap.basic;
+    if (!a.actions || a.actions.length === 0) {
+      return `${tagHtml}<span>${this._escape(a.summary.replace(/^\[第\d+回合\]\s*/, ''))}</span>`;
+    }
+    const parts = a.actions.map((act) => {
+      const target = this._escape(act.targetName || '');
+      if (act.kind === 'damage') {
+        const crit = act.isCrit ? ' <span class="log-num-crit">💥暴击</span>' : '';
+        const abs = act.absorbed > 0 ? ` <span class="log-num-shield">(盾吸${formatNum(act.absorbed)})</span>` : '';
+        return `→ ${target} <span class="log-num-dmg">-${formatNum(act.amount)}</span>${crit}${abs}`;
+      }
+      if (act.kind === 'heal') {
+        return `→ ${target} <span class="log-num-heal">+${formatNum(act.amount)} 治疗</span>`;
+      }
+      if (act.kind === 'shield') {
+        return `→ ${target} <span class="log-num-shield">+${formatNum(act.amount)} 护盾</span>`;
+      }
+      if (act.kind === 'defend') {
+        return `<span class="log-num-shield">护盾+${formatNum(act.amount)} · 减伤40% · CD-1</span>`;
+      }
+      if (act.kind === 'focus') {
+        return `<span class="log-num-crit">下击+45%伤/+20%暴${act.amount > 0 ? ` · 回血+${formatNum(act.amount)}` : ''} · CD-1</span>`;
+      }
+      if (act.kind === 'item') {
+        return `<span class="log-num-heal">使用【${target}】</span>`;
+      }
+      return '';
+    });
+    return `${tagHtml}<span>${parts.filter(Boolean).join('；')}</span>`;
+  }
+
   _renderLogs() {
+    const totalRounds = this.roundLogs.length;
+    const totalTurns = this.roundLogs.reduce((s, r) => s + r.actors.length, 0);
     const badge = document.getElementById('m-fab-log-badge');
-    if (badge) badge.textContent = String(this.logs.length);
-    document.getElementById('m-acc-log-meta').textContent = `${this.logs.length} 条`;
+    if (badge) badge.textContent = totalRounds > 0 ? `${totalRounds}回` : '0';
+    document.getElementById('m-acc-log-meta').textContent = `${totalRounds} 回合 · ${totalTurns} 行动`;
     if (this.activeBattleOverlay !== 'log') return;
-    document.getElementById('m-combat-log').innerHTML =
-      this.logs.length === 0
-        ? '<div class="empty-hint">暂无战斗日志</div>'
-        : this.logs.map((l) => `<div class="m-log-line ${l.cls}">${this._escape(l.text)}</div>`).join('');
+
+    const box = document.getElementById('m-combat-log');
+    if (totalRounds === 0) {
+      box.innerHTML = '<div class="empty-hint">暂无战斗记录，进入回合后将按回合分组展示每个人做了什么</div>';
+      return;
+    }
+    box.innerHTML = this.roundLogs
+      .map((r, idx) => {
+        const actorsHtml =
+          r.actors.length === 0
+            ? '<div class="log-event-row">等待角色出手...</div>'
+            : r.actors
+                .map(
+                  (a) => `<div class="log-actor-row ${a.side}">
+                    <span class="log-actor-name">${a.side === 'enemy' ? '👹' : '⚔️'} ${this._escape(a.actorName)}</span>
+                    <div class="log-actor-detail">${this._formatActorDetailHtml(a)}</div>
+                  </div>`
+                )
+                .join('');
+        const eventsHtml = r.events
+          .map((ev) => `<div class="log-event-row ${ev.cls}">${this._escape(ev.text)}</div>`)
+          .join('');
+        return `<div class="log-round-card ${idx === 0 ? 'latest' : ''}">
+          <div class="log-round-head">
+            <span>${r.isBoss ? '★ ' : '⚔️ '}第 ${r.round} 回合 · ${this._escape(r.stageLabel)}</span>
+            <span class="lr-meta mono">${r.actors.length}行动 · ${r.time}</span>
+          </div>
+          <div class="log-round-body">${actorsHtml}${eventsHtml}</div>
+        </div>`;
+      })
+      .join('');
+  }
+
+  _pulseCardClass(el, cls, durationMs = 340) {
+    if (!el) return;
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    el.classList.add(cls);
+    setTimeout(() => el.classList.remove(cls), durationMs);
+  }
+
+  _triggerRoundBanner(roundNum, subtitle = '', isBoss = false) {
+    if (!this.vfxEnabled || this.activeTab !== 'battle') return;
+    const roundPill = document.getElementById('m-turn-round');
+    const clashBar = document.getElementById('m-clash-divider');
+    this._pulseCardClass(roundPill, 'bump', 500);
+    this._pulseCardClass(clashBar, 'pulse', 580);
+
+    if (this.activeBattleOverlay) return;
+    const banner = document.getElementById('m-round-banner');
+    if (!banner) return;
+    const spd = this.engine.loop.timeScale || 1;
+    const durMs = spd >= 10 ? 340 : spd >= 5 ? 480 : 760;
+    banner.style.setProperty('--rb-dur', `${durMs}ms`);
+    banner.innerHTML = `
+      <div class="rb-beam"></div>
+      <div class="rb-core">
+        <span class="rb-eyebrow mono">— ROUND ${roundNum} —</span>
+        <span class="rb-title">第 ${roundNum} 回合</span>
+        ${subtitle ? `<span class="rb-sub">${this._escape(subtitle)}</span>` : ''}
+      </div>`;
+    banner.classList.remove('hidden', 'play', 'boss');
+    if (isBoss) banner.classList.add('boss');
+    void banner.offsetWidth;
+    banner.classList.add('play');
+    if (this._bannerHideTimer) clearTimeout(this._bannerHideTimer);
+    this._bannerHideTimer = setTimeout(() => {
+      banner.classList.remove('play');
+      banner.classList.add('hidden');
+    }, durMs + 30);
+  }
+
+  _spawnFloatingText(targetEl, text, cls = 'dmg', offsetIdx = 0) {
+    const layer = document.getElementById('m-vfx-layer');
+    if (!layer || !targetEl) return;
+    const layerRect = layer.getBoundingClientRect();
+    const rect = targetEl.getBoundingClientRect();
+    if (layerRect.width <= 0 || rect.width <= 0) return;
+    const jitterX = (Math.random() - 0.5) * 24;
+    const x = rect.left - layerRect.left + rect.width * 0.5 + jitterX;
+    const y = rect.top - layerRect.top + rect.height * 0.38 - offsetIdx * 12;
+    const span = document.createElement('span');
+    span.className = `vfx-float ${cls}`;
+    span.textContent = text;
+    span.style.left = `${x}px`;
+    span.style.top = `${y}px`;
+    layer.appendChild(span);
+    const remove = () => span.remove();
+    span.addEventListener('animationend', remove, { once: true });
+    setTimeout(remove, 760);
+  }
+
+  _playTurnVfx(e) {
+    if (!this.vfxEnabled || this.activeTab !== 'battle') return;
+    const now = performance.now();
+    const minGap = (this.engine.loop.timeScale || 1) >= 10 ? 90 : 35;
+    if (now - this._lastVfxTime < minGap) return;
+    this._lastVfxTime = now;
+
+    const findCard = (side, id) =>
+      side === 'hero'
+        ? document.querySelector(`[data-mbcard="${id}"]`)
+        : document.querySelector(`[data-menemy-uid="${id}"]`);
+
+    const actorCard = findCard(e.side, e.actorId);
+    if (actorCard) {
+      this._pulseCardClass(actorCard, e.side === 'hero' ? 'vfx-lunge-up' : 'vfx-lunge-down', 300);
+    }
+
+    const actions = Array.isArray(e.actions) ? e.actions : [];
+    actions.slice(0, 6).forEach((act, idx) => {
+      const targetCard = findCard(act.targetSide, act.targetId) || actorCard;
+      if (!targetCard) return;
+      if (act.kind === 'damage') {
+        this._pulseCardClass(targetCard, 'vfx-hit-shake', 320);
+        if (act.amount > 0) {
+          const txt = act.isCrit ? `💥-${formatNum(act.amount)}!` : `-${formatNum(act.amount)}`;
+          const cls = act.isCrit ? 'crit' : e.side === 'enemy' ? 'enemy-dmg' : 'dmg';
+          this._spawnFloatingText(targetCard, txt, cls, idx % 3);
+        } else if (act.absorbed > 0) {
+          this._spawnFloatingText(targetCard, `🛡️盾吸${formatNum(act.absorbed)}`, 'shield', idx % 3);
+        }
+      } else if (act.kind === 'heal' && act.amount > 0) {
+        this._pulseCardClass(targetCard, 'vfx-heal-glow', 400);
+        this._spawnFloatingText(targetCard, `+${formatNum(act.amount)}`, 'heal', idx % 3);
+      } else if (act.kind === 'shield' && act.amount > 0) {
+        this._pulseCardClass(targetCard, 'vfx-shield-glow', 400);
+        this._spawnFloatingText(targetCard, `🛡️+${formatNum(act.amount)}`, 'shield', idx % 3);
+      } else if (act.kind === 'defend') {
+        this._pulseCardClass(targetCard, 'vfx-shield-glow', 400);
+        this._spawnFloatingText(targetCard, `🛡️防御`, 'shield', 0);
+      } else if (act.kind === 'focus') {
+        this._pulseCardClass(targetCard, 'vfx-buff-glow', 400);
+        this._spawnFloatingText(targetCard, `⚡蓄力`, 'buff', 0);
+      } else if (act.kind === 'item') {
+        this._pulseCardClass(targetCard, 'vfx-heal-glow', 400);
+        this._spawnFloatingText(targetCard, `🧪${act.targetName || '道具'}`, 'heal', 0);
+      }
+    });
+  }
+
+  _renderBattleCfgOverlay(snap) {
+    const mode = snap.turnState?.battleMode || (snap.state.options?.autoBattle !== false ? 'auto' : 'manual');
+    const spd = snap.timeScale || 1;
+    document.querySelectorAll('#m-cfg-mode-group .seg-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.cfgMode === mode);
+    });
+    const modeDescs = {
+      auto: '技能就绪自动最优释放，技能真空期智能普攻或低血防御',
+      semi: '技能真空期自动普攻/防御，英雄技能就绪时暂停由你手操',
+      manual: '每回合暂停由你自由决策：技能 / 普攻 / 防御 / 蓄力 / 道具',
+    };
+    const descEl = document.getElementById('m-cfg-mode-desc');
+    if (descEl) descEl.textContent = modeDescs[mode] || '';
+    document.querySelectorAll('#m-cfg-speed-group .seg-btn').forEach((b) => {
+      b.classList.toggle('active', Number(b.dataset.cfgSpeed) === spd);
+    });
+    for (const opt of OPTION_META) {
+      const cb = document.querySelector(`#m-cfg-options input[data-mopt="${opt.key}"]`);
+      if (cb) cb.checked = Boolean(snap.state.options[opt.key]);
+    }
+    const vfxCb = document.getElementById('m-cfg-vfx');
+    if (vfxCb) vfxCb.checked = Boolean(this.vfxEnabled);
   }
 
   _heroHasAlert(hero) {
@@ -1166,6 +1459,24 @@ export class MobileUI {
     autoBtn.textContent = battleMode === 'auto' ? '🤖全自动' : battleMode === 'semi' ? '⚡半自动' : '🎮全手动';
     autoBtn.classList.toggle('on', battleMode === 'auto');
     autoBtn.classList.toggle('semi', battleMode === 'semi');
+
+    const cfgBadge = document.getElementById('m-fab-cfg-badge');
+    if (cfgBadge) {
+      cfgBadge.textContent = battleMode === 'auto' ? '全自动' : battleMode === 'semi' ? '半自动' : '全手动';
+    }
+    if (this.activeBattleOverlay === 'battlecfg') {
+      this._renderBattleCfgOverlay(snap);
+    }
+
+    // 检测回合推进并触发回合切换斩击横幅特效
+    const roundKey = `${inTower ? `T${towerInfo.floor}:${towerInfo.nodesCleared}` : `${state.stage.current}:${state.stage.stageWaves || 0}`}:R${turnState.round}`;
+    if (this._lastBannerKey && this._lastBannerKey !== roundKey && turnState.round > 1) {
+      const sub = isBossEncounter
+        ? `★ 剩余 ${Math.max(0, (turnState.bossMaxRounds || 0) - turnState.round + 1)} 回合`
+        : `${inTower ? `迷宫 ${towerInfo.floor}层` : stageConfig.code} · 回合推进`;
+      this._triggerRoundBanner(turnState.round, sub, isBossEncounter);
+    }
+    this._lastBannerKey = roundKey;
 
     document.getElementById('m-turn-round').textContent = isBossEncounter
       ? `第 ${turnState.round}/${turnState.bossMaxRounds} 回合`
