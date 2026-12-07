@@ -8,7 +8,7 @@
 </head>
 <body>
   <div class="phone-stage">
-    <div class="app-shell">
+    <div class="app-shell battle-mode" id="m-app-shell">
       <!-- ==================== 顶部手游常驻 HUD ==================== -->
       <header class="top-hud">
         <div class="hud-row-top">
@@ -17,10 +17,24 @@
             <span class="dps-chip mono" id="m-hud-dps">DPS 0</span>
           </div>
           <div class="hud-actions">
+            <button class="pill-btn auto-pill on" id="m-btn-autobattle" title="切换全自动/半自动/全手动">🤖全自动</button>
             <button class="pill-btn mono" id="m-btn-speed" title="切换战斗倍速">1x</button>
+            <button class="pill-btn sweep-pill" id="m-btn-sweep" title="一键扫荡已通关卡">⚡扫荡</button>
             <button class="pill-btn icon-btn" id="m-btn-settings" title="设置与存档">⚙️</button>
           </div>
         </div>
+        <!-- 战斗主界面关卡信息条（战斗页显示，其余页签隐藏） -->
+        <div class="hud-battle-stagebar">
+          <div class="stagebar-info">
+            <span class="stagebar-title" id="m-stage-title">1-1 · 翠风平原</span>
+            <span class="stagebar-sub mono" id="m-stage-sub">波次 0/3</span>
+          </div>
+          <div class="stagebar-right">
+            <span class="farm-rate-pill mono" id="m-farm-rate-badge">开荒 1.0×</span>
+            <button class="mini-btn gold-btn slim-btn" id="m-btn-frontier">⚔️前沿</button>
+          </div>
+        </div>
+        <!-- 4 项资源货币条（战斗页隐藏以释放战场空间，切到英雄/庄园/工坊/集市/迷宫页自动显示） -->
         <div class="hud-currencies mono">
           <div class="res-pill gold" title="金币"><img class="pixel-res-ico" src="../assets/pixel/ui/gold.png" alt="金币" /><span id="m-hud-gold">0</span></div>
           <div class="res-pill exp" title="共享经验池"><img class="pixel-res-ico" src="../assets/pixel/ui/exp.png" alt="经验池" /><span id="m-hud-exp">0</span></div>
@@ -32,123 +46,59 @@
       <!-- Toast 悬浮提示 -->
       <div id="m-toast" class="m-toast hidden"></div>
 
-      <!-- ==================== 主滚动视口 ==================== -->
+      <!-- ==================== 主视口（战斗页锁定单屏无滚动） ==================== -->
       <main class="main-viewport" id="m-viewport">
 
-        <!-- ========== 页签 1：冒险（竖屏回合战场） ========== -->
+        <!-- ========== 页签 1：冒险（单屏无滚动 · 双九宫格战场 + 3 悬浮浮层入口） ========== -->
         <section class="m-tab active" id="mtab-battle">
-          <div class="arena-card">
-            <div class="arena-header">
-              <div>
-                <div class="arena-title" id="m-stage-title">第 1-1 关 · 翠风平原</div>
-                <div class="arena-sub mono" id="m-stage-sub">势力 · 波次 0/3</div>
-              </div>
-              <div class="arena-nav-btns">
-                <button class="mini-btn" id="m-stage-prev">◀</button>
-                <button class="mini-btn" id="m-stage-next">▶</button>
-                <button class="mini-btn accent" id="m-btn-major">★大关</button>
-              </div>
-            </div>
+          <div class="battle-stage-canvas">
+            <!-- 3 个悬浮角标按钮（左上：日志 / 右上：统计 / 右下：章节进度+玩法解锁） -->
+            <button class="battle-fab fab-tl" id="m-fab-log" data-boverlay="log" title="战斗与掉落日志">
+              <span class="fab-ico">📜</span>
+              <span class="fab-lbl">日志</span>
+              <span class="fab-badge mono" id="m-fab-log-badge">0</span>
+            </button>
 
-            <!-- v7 试炼塔进行中浮条（仅塔内显示） -->
+            <button class="battle-fab fab-tr" id="m-fab-meters" data-boverlay="meters" title="实时输出 / 治疗 / 承伤统计">
+              <span class="fab-ico">★</span>
+              <span class="fab-lbl">统计</span>
+            </button>
+
+            <button class="battle-fab fab-br circle" id="m-fab-chapter" data-boverlay="chapter" title="章节进度与玩法解锁路线">
+              <span class="fab-ico">🗺️</span>
+              <span class="fab-lbl">章节</span>
+              <span class="fab-badge mono" id="m-fab-chap-badge">1-1</span>
+            </button>
+
+            <!-- 异界迷宫进行中紧凑浮条（仅迷宫内显示） -->
             <div class="tower-live-banner hidden" id="m-battle-tower-banner"></div>
 
-            <!-- v7 推关 / 一键扫荡快捷条 -->
-            <div class="arena-quick-bar">
-              <button class="mini-btn gold-btn" id="m-btn-frontier">⚔️ 挑战前沿</button>
-              <button class="mini-btn accent" id="m-btn-sweep">⚡ 扫荡</button>
-              <span class="farm-rate-pill mono" id="m-farm-rate-badge">开荒 1.0×</span>
-            </div>
-
-            <!-- 回合进度与自动托管 -->
-            <div class="turn-strip">
-              <div class="turn-strip-top">
+            <!-- 顶部行动顺位精简条（两侧为左上/右上悬浮按钮留白） -->
+            <div class="battle-turn-slim">
+              <div class="battle-turn-meta">
                 <span class="round-pill mono" id="m-turn-round">第 1 回合</span>
+                <span class="squad-mini-name" id="m-enemy-squad-name">敌方九宫格</span>
                 <span class="enemy-buff-pill" id="m-enemy-buffs"></span>
-                <button class="auto-pill on" id="m-btn-autobattle">🤖 托管:开</button>
               </div>
               <div class="turn-order-scroll mono" id="m-turn-order"></div>
             </div>
 
             <!-- 上半战场：敌方 3×3 九宫格（后排→中排→前排朝向中央对阵线） -->
-            <div class="arena-label-row">
-              <span id="m-enemy-squad-name">敌方九宫格</span>
-              <span class="hint-txt">点击敌方锁定目标</span>
-            </div>
-            <div class="arena-enemy-grid arena-nine-grid" id="m-enemy-grid"></div>
+            <div class="arena-enemy-grid arena-nine-grid battle-grid-flex" id="m-enemy-grid"></div>
 
-            <!-- 中间实时战报碰撞线 -->
-            <div class="last-action-bar mono" id="m-last-action">准备进入回合战斗...</div>
+            <!-- 中央实时战报交锋线 -->
+            <div class="clash-divider-bar">
+              <span class="last-action-bar mono" id="m-last-action">准备进入回合战斗...</span>
+              <span class="party-count-tag mono" id="m-party-squad-name">4/6</span>
+            </div>
 
             <!-- 下半战场：我方 3×3 九宫格（前排朝向中央对阵线→中排→后排） -->
-            <div class="arena-label-row">
-              <span id="m-party-squad-name">我方九宫格 (4/6)</span>
-              <span class="hint-txt">点击角色培养</span>
-            </div>
-            <div class="arena-party-grid arena-nine-grid" id="m-party-grid"></div>
+            <div class="arena-party-grid arena-nine-grid battle-grid-flex" id="m-party-grid"></div>
 
-            <!-- v7 局外消耗品快捷栏 -->
-            <div class="consumable-bar" id="m-consumables-bar"></div>
-
-            <!-- 回合指令坞（手动出招 / 托管状态） -->
-            <div class="command-dock" id="m-command-dock"></div>
-          </div>
-
-          <!-- 折叠卡 1：章节进度 (3+1) -->
-          <div class="m-acc" data-acc-box="battle_chapter">
-            <button class="m-acc-head" data-acc-toggle="battle_chapter">
-              <span class="m-acc-title">🗺️ 章节进度 (3+1 关卡)</span>
-              <span class="m-acc-meta mono" id="m-acc-chapter-meta">1-1</span>
-              <span class="m-acc-chevron">▾</span>
-            </button>
-            <div class="m-acc-body" id="m-chapter-stepper"></div>
-          </div>
-
-          <!-- 折叠卡 2：可视化战损占比图 -->
-          <div class="m-acc" data-acc-box="battle_meters">
-            <button class="m-acc-head" data-acc-toggle="battle_meters">
-              <span class="m-acc-title">📊 实时输出 / 治疗 / 承伤占比</span>
-              <span class="m-acc-meta mono" id="m-acc-meters-meta">可视化</span>
-              <span class="m-acc-chevron">▾</span>
-            </button>
-            <div class="m-acc-body">
-              <div class="meter-toolbar">
-                <div class="seg-group" id="m-meter-tabs">
-                  <button class="seg-btn active" data-meter-mode="damage">伤害</button>
-                  <button class="seg-btn" data-meter-mode="healing">治疗</button>
-                  <button class="seg-btn" data-meter-mode="taken">承伤</button>
-                </div>
-                <button class="mini-btn" id="m-btn-reset-meters">清空</button>
-              </div>
-              <div id="m-meters-chart" class="meter-chart"></div>
-            </div>
-          </div>
-
-          <!-- 折叠卡 3：玩法解锁进度 (v7) -->
-          <div class="m-acc" data-acc-box="battle_unlocks">
-            <button class="m-acc-head" data-acc-toggle="battle_unlocks">
-              <span class="m-acc-title">🔓 玩法解锁路线 (随推关开放)</span>
-              <span class="m-acc-meta mono" id="m-acc-unlocks-meta">1/8</span>
-              <span class="m-acc-chevron">▾</span>
-            </button>
-            <div class="m-acc-body">
-              <div class="unlock-chip-grid" id="m-unlocks-list"></div>
-            </div>
-          </div>
-
-          <!-- 折叠卡 4：战斗日志 -->
-          <div class="m-acc" data-acc-box="battle_log">
-            <button class="m-acc-head" data-acc-toggle="battle_log">
-              <span class="m-acc-title">📜 战斗与掉落日志</span>
-              <span class="m-acc-meta mono" id="m-acc-log-meta">0 条</span>
-              <span class="m-acc-chevron">▾</span>
-            </button>
-            <div class="m-acc-body">
-              <div class="log-head-row">
-                <span class="hint-txt">按时间倒序展示</span>
-                <button class="mini-btn" id="m-btn-clear-log">清空</button>
-              </div>
-              <div class="m-log-box mono" id="m-combat-log"></div>
+            <!-- 底部战术区：3 个主动消耗品槽 + 超精简托管状态条（手动时弹起指令坞） -->
+            <div class="battle-bottom-tray">
+              <div class="consumable-bar" id="m-consumables-bar"></div>
+              <div class="command-dock" id="m-command-dock"></div>
             </div>
           </div>
         </section>
@@ -479,6 +429,56 @@
           <span class="bnav-txt">迷宫</span>
         </button>
       </nav>
+
+      <!-- ==================== 战场半透明毛玻璃浮层（日志 / 统计 / 章节+解锁） ==================== -->
+      <div class="battle-overlay-backdrop hidden" id="m-battle-overlay">
+        <div class="battle-overlay-card" id="m-battle-overlay-card">
+          <div class="overlay-head">
+            <strong id="m-overlay-title">详情</strong>
+            <button class="mini-btn overlay-close-btn" id="m-btn-close-overlay" title="关闭浮层">✕</button>
+          </div>
+
+          <!-- 浮层内容 1：战斗与掉落日志 -->
+          <div class="overlay-pane hidden" id="m-ov-pane-log">
+            <div class="log-head-row">
+              <span class="hint-txt">按时间倒序 · <span class="mono" id="m-acc-log-meta">0 条</span></span>
+              <button class="mini-btn" id="m-btn-clear-log">清空</button>
+            </div>
+            <div class="m-log-box overlay-log-box mono" id="m-combat-log"></div>
+          </div>
+
+          <!-- 浮层内容 2：实时输出 / 治疗 / 承伤统计 -->
+          <div class="overlay-pane hidden" id="m-ov-pane-meters">
+            <div class="meter-toolbar">
+              <div class="seg-group" id="m-meter-tabs">
+                <button class="seg-btn active" data-meter-mode="damage">伤害</button>
+                <button class="seg-btn" data-meter-mode="healing">治疗</button>
+                <button class="seg-btn" data-meter-mode="taken">承伤</button>
+              </div>
+              <button class="mini-btn" id="m-btn-reset-meters">清空</button>
+            </div>
+            <div id="m-meters-chart" class="meter-chart"></div>
+          </div>
+
+          <!-- 浮层内容 3：章节进度 (3+1) + 玩法解锁路线 -->
+          <div class="overlay-pane hidden" id="m-ov-pane-chapter">
+            <div class="overlay-section-head">
+              <span>🗺️ 章节进度 (3+1 关卡) · <span class="mono" id="m-acc-chapter-meta">最高 1-1</span></span>
+              <div class="inline-gap">
+                <button class="mini-btn" id="m-stage-prev">◀</button>
+                <button class="mini-btn" id="m-stage-next">▶</button>
+                <button class="mini-btn accent" id="m-btn-major">★大关</button>
+              </div>
+            </div>
+            <div id="m-chapter-stepper" style="margin-bottom:12px;"></div>
+            <div class="overlay-section-head">
+              <span>🔓 玩法解锁路线</span>
+              <span class="m-acc-meta mono" id="m-acc-unlocks-meta">1/8</span>
+            </div>
+            <div class="unlock-chip-grid" id="m-unlocks-list"></div>
+          </div>
+        </div>
+      </div>
 
       <!-- ==================== 设置与存档底部抽屉 (Bottom Sheet) ==================== -->
       <div class="sheet-backdrop hidden" id="m-settings-backdrop">

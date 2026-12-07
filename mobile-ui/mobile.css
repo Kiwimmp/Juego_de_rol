@@ -2036,6 +2036,402 @@ button:disabled { opacity: 0.38; cursor: not-allowed; }
 .arena-nine-grid .mini-hero-sub {
   font-size: 9px;
 }
+
+/* ==================== v7.11 单屏无滚动战斗布局 + 3 悬浮按钮 + 半透明毛玻璃浮层 ==================== */
+.app-shell.battle-mode .hud-currencies {
+  display: none;
+}
+
+.hud-battle-stagebar {
+  display: none;
+}
+
+.app-shell.battle-mode .hud-battle-stagebar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 2px 0;
+}
+
+.stagebar-info {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.stagebar-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #e2e8f0;
+  white-space: nowrap;
+}
+
+.stagebar-sub {
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stagebar-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.slim-btn {
+  padding: 2px 7px !important;
+  font-size: 10px !important;
+  border-radius: 999px !important;
+}
+
+.hud-actions {
+  gap: 4px;
+}
+
+.hud-actions .pill-btn {
+  padding: 3px 7px;
+  font-size: 10.5px;
+}
+
+.hud-actions .pill-btn.sweep-pill {
+  background: rgba(37, 99, 235, 0.28);
+  border-color: rgba(96, 165, 250, 0.45);
+  color: #dbeafe;
+}
+
+/* 战斗页严格锁定单屏高度，取消内部滚动条 */
+.app-shell.battle-mode .main-viewport {
+  overflow: hidden;
+  padding: 6px 8px 6px;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-shell.battle-mode #mtab-battle.active {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+}
+
+.battle-stage-canvas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(20, 29, 52, 0.92), rgba(10, 15, 29, 0.96));
+  border: 1px solid rgba(96, 165, 250, 0.22);
+  overflow: hidden;
+}
+
+/* 顶部精简回合与行动条（左右各留 52px 给左上日志 & 右上统计悬浮按钮） */
+.battle-turn-slim {
+  flex-shrink: 0;
+  padding: 0 50px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-height: 44px;
+  justify-content: center;
+}
+
+.battle-turn-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex-wrap: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.squad-mini-name {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #fca5a5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.battle-turn-slim .turn-order-scroll {
+  width: 100%;
+  justify-content: center;
+}
+
+/* 双九宫格自适配单屏剩余高度：3 行均分，绝不裁切顶部 */
+.battle-grid-flex {
+  flex: 1;
+  min-height: 0;
+  grid-template-rows: repeat(3, minmax(0, 1fr)) !important;
+  gap: 4px !important;
+}
+
+.battle-grid-flex .battle-grid-empty,
+.battle-grid-flex .battle-hero-card,
+.battle-grid-flex .battle-enemy-card {
+  min-height: 0;
+  height: 100%;
+  padding: 4px 5px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  overflow: hidden;
+}
+
+.battle-grid-flex .mini-hero-top {
+  gap: 4px;
+}
+
+.battle-grid-flex .hero-portrait-svg.compact,
+.battle-grid-flex .enemy-emblem {
+  width: 24px;
+  height: 24px;
+}
+
+.battle-grid-flex .mini-cd-dots {
+  gap: 2px;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.battle-grid-flex .cd-pip {
+  font-size: 8.5px;
+  padding: 0 3px;
+}
+
+/* 中央实时战报交锋线 */
+.clash-divider-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.clash-divider-bar .last-action-bar {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 8px;
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.party-count-tag {
+  flex-shrink: 0;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(59, 130, 246, 0.2);
+  border: 1px solid rgba(96, 165, 250, 0.4);
+  color: #bfdbfe;
+}
+
+/* 底部消耗品 + 超精简托管条（手动出招时悬浮弹出不挤压网格） */
+.battle-bottom-tray {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  position: relative;
+  z-index: 10;
+}
+
+.battle-bottom-tray .consumable-btn {
+  padding: 5px 6px;
+  font-size: 10.5px;
+}
+
+.battle-bottom-tray .command-dock {
+  padding: 4px 8px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.battle-bottom-tray .command-dock.slim-auto .hint-txt {
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+
+.battle-bottom-tray .command-dock.awaiting {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 34px;
+  z-index: 25;
+  padding: 8px;
+  background: rgba(15, 23, 42, 0.94);
+  backdrop-filter: blur(10px);
+  border: 1.5px solid #fbbf24;
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.6);
+}
+
+/* ==================== 3 个战场四角悬浮按钮（对照图 1 线框图） ==================== */
+.battle-fab {
+  position: absolute;
+  z-index: 16;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.82);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(96, 165, 250, 0.42);
+  color: #f1f5f9;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+
+.battle-fab:hover {
+  border-color: #93c5fd;
+  background: rgba(30, 41, 59, 0.92);
+}
+
+.battle-fab.fab-tl {
+  top: 6px;
+  left: 6px;
+}
+
+.battle-fab.fab-tr {
+  top: 6px;
+  right: 6px;
+  border-color: rgba(250, 204, 21, 0.55);
+  color: #fde68a;
+}
+
+.battle-fab.fab-br.circle {
+  bottom: 66px;
+  right: 6px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border-color: rgba(168, 85, 247, 0.6);
+  background: linear-gradient(135deg, rgba(30, 27, 75, 0.88), rgba(15, 23, 42, 0.88));
+}
+
+.fab-ico {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.fab-lbl {
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.fab-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  padding: 1px 4px;
+  border-radius: 999px;
+  background: #2563eb;
+  border: 1px solid #93c5fd;
+  color: #fff;
+  font-size: 8.5px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.battle-fab.fab-br .fab-badge {
+  background: #7e22ce;
+  border-color: #d8b4fe;
+}
+
+/* ==================== 半透明毛玻璃浮层（点击不挤压战场、可透视后方战斗） ==================== */
+.battle-overlay-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 35;
+  background: rgba(5, 8, 17, 0.42);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 58px 14px 68px;
+}
+
+.battle-overlay-card {
+  width: 100%;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.86);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(96, 165, 250, 0.38);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+  overflow: hidden;
+}
+
+.overlay-head {
+  flex-shrink: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+  font-size: 13px;
+  color: #f8fafc;
+}
+
+.overlay-close-btn {
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.overlay-pane {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.overlay-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #cbd5e1;
+  margin-bottom: 4px;
+}
+
+.overlay-log-box {
+  max-height: 360px;
+  background: rgba(8, 12, 24, 0.72);
+}
 .lab-node-name { font-size: 10.5px; font-weight: 700; }
 .lab-node-sub { font-size: 9px; color: var(--muted); }
 .lab-node-badge {

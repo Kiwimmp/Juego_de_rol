@@ -161,6 +161,7 @@ export class MobileUI {
     this.fusionPicks = new Set();
     this.logs = [];
     this.maxLogs = 80;
+    this.activeBattleOverlay = null; // null | 'log' | 'meters' | 'chapter'
     this._sigs = {};
     this._renderPending = false;
     this._toastTimer = null;
@@ -226,6 +227,9 @@ export class MobileUI {
 
   _switchTab(tabId) {
     this.activeTab = tabId;
+    this._closeBattleOverlay();
+    const shell = document.getElementById('m-app-shell');
+    if (shell) shell.classList.toggle('battle-mode', tabId === 'battle');
     document.querySelectorAll('#m-bottom-nav .bnav-btn').forEach((b) => {
       b.classList.toggle('active', b.dataset.mtab === tabId);
     });
@@ -234,6 +238,35 @@ export class MobileUI {
     });
     document.getElementById('m-viewport').scrollTop = 0;
     this.render(this.engine.getSnapshot(), true);
+  }
+
+  _openBattleOverlay(kind) {
+    const titles = {
+      log: '📜 战斗与掉落日志',
+      meters: '📊 实时输出 / 治疗 / 承伤统计',
+      chapter: '🗺️ 章节进度 & 玩法解锁',
+    };
+    this.activeBattleOverlay = kind;
+    const backdrop = document.getElementById('m-battle-overlay');
+    document.getElementById('m-overlay-title').textContent = titles[kind] || '详情';
+    ['log', 'meters', 'chapter'].forEach((k) => {
+      document.getElementById(`m-ov-pane-${k}`).classList.toggle('hidden', k !== kind);
+    });
+    backdrop.classList.remove('hidden');
+    const snap = this.engine.getSnapshot();
+    if (kind === 'log') this._renderLogs();
+    else if (kind === 'meters') this._renderMetersChart(snap);
+    else if (kind === 'chapter') {
+      delete this._sigs.mChapter;
+      delete this._sigs.mUnlocks;
+      this._renderBattleTab(snap);
+    }
+  }
+
+  _closeBattleOverlay() {
+    this.activeBattleOverlay = null;
+    const backdrop = document.getElementById('m-battle-overlay');
+    if (backdrop) backdrop.classList.add('hidden');
   }
 
   _bindEvents() {
@@ -311,6 +344,20 @@ export class MobileUI {
         backdrop.classList.add('hidden');
         this._showToast('已重置存档');
       }
+    });
+
+    // ---- 冒险页：3 个悬浮按钮 & 半透明毛玻璃浮层开关 ----
+    document.querySelectorAll('button[data-boverlay]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const kind = btn.dataset.boverlay;
+        if (this.activeBattleOverlay === kind) this._closeBattleOverlay();
+        else this._openBattleOverlay(kind);
+      });
+    });
+    const ovBackdrop = document.getElementById('m-battle-overlay');
+    document.getElementById('m-btn-close-overlay').addEventListener('click', () => this._closeBattleOverlay());
+    ovBackdrop.addEventListener('click', (e) => {
+      if (e.target === ovBackdrop) this._closeBattleOverlay();
     });
 
     // ---- 冒险页事件 ----
@@ -975,7 +1022,10 @@ export class MobileUI {
   }
 
   _renderLogs() {
+    const badge = document.getElementById('m-fab-log-badge');
+    if (badge) badge.textContent = String(this.logs.length);
     document.getElementById('m-acc-log-meta').textContent = `${this.logs.length} 条`;
+    if (this.activeBattleOverlay !== 'log') return;
     document.getElementById('m-combat-log').innerHTML =
       this.logs.length === 0
         ? '<div class="empty-hint">暂无战斗日志</div>'
@@ -1083,35 +1133,37 @@ export class MobileUI {
       }
     });
 
-    // 前沿挑战 & 一键扫荡快捷条
+    // 前沿挑战 & 顶栏扫荡按钮
     const frontierCode = parseStageIndex(state.stage.maxUnlocked).code;
     const frontierBtn = document.getElementById('m-btn-frontier');
-    frontierBtn.textContent = `⚔️ 挑战 ${frontierCode}`;
-    frontierBtn.disabled = inTower || state.stage.current >= state.stage.maxUnlocked;
+    const onFrontier = state.stage.current >= state.stage.maxUnlocked;
+    frontierBtn.textContent = `⚔️${frontierCode}`;
+    frontierBtn.disabled = inTower || onFrontier;
+    frontierBtn.classList.toggle('hidden', inTower || onFrontier);
 
     const sweepUnlocked = isUnlocked(state, 'sweep');
     const cdSec = Math.ceil(sweepCooldown || 0);
     const sweepBtn = document.getElementById('m-btn-sweep');
     if (!sweepUnlocked) {
-      sweepBtn.textContent = '🔒 扫荡(2章)';
+      sweepBtn.textContent = '🔒扫荡';
       sweepBtn.disabled = true;
     } else if (cdSec > 0) {
-      sweepBtn.textContent = `⚡ ${cdSec}s`;
+      sweepBtn.textContent = `⚡${cdSec}s`;
       sweepBtn.disabled = true;
     } else {
-      sweepBtn.textContent = '⚡ 扫荡';
-      sweepBtn.disabled = inTower || state.stage.current >= state.stage.maxUnlocked;
+      sweepBtn.textContent = '⚡扫荡';
+      sweepBtn.disabled = inTower || onFrontier;
     }
 
     const rateBadge = document.getElementById('m-farm-rate-badge');
     rateBadge.classList.toggle('tower', inTower);
-    if (inTower) rateBadge.textContent = `🗼 塔内 · 每层+1碎片`;
-    else if (state.stage.current < state.stage.maxUnlocked) rateBadge.textContent = '已通刷图 0.8×';
-    else rateBadge.textContent = '前沿开荒 1.0×';
+    if (inTower) rateBadge.textContent = `🧭 迷宫`;
+    else if (state.stage.current < state.stage.maxUnlocked) rateBadge.textContent = '刷图 0.8×';
+    else rateBadge.textContent = '开荒 1.0×';
 
     const battleMode = turnState.battleMode || (state.options?.autoBattle !== false ? 'auto' : 'manual');
     const autoBtn = document.getElementById('m-btn-autobattle');
-    autoBtn.textContent = battleMode === 'auto' ? '🤖 全自动' : battleMode === 'semi' ? '⚡ 半自动' : '🎮 全手动';
+    autoBtn.textContent = battleMode === 'auto' ? '🤖全自动' : battleMode === 'semi' ? '⚡半自动' : '🎮全手动';
     autoBtn.classList.toggle('on', battleMode === 'auto');
     autoBtn.classList.toggle('semi', battleMode === 'semi');
 
@@ -1182,7 +1234,7 @@ export class MobileUI {
 
     // 我方 3×3 九宫格（自上而下：前排 0/1/2 紧贴交锋线 → 中排 3/4/5 → 后排 6/7/8）
     const deployed = activeSlots.filter((s) => s.hero);
-    document.getElementById('m-party-squad-name').textContent = `我方九宫格 (${deployed.length}/${MAX_PARTY_DEPLOY})`;
+    document.getElementById('m-party-squad-name').textContent = `${deployed.length}/${MAX_PARTY_DEPLOY}`;
     const partySig = activeSlots
       .map((s) => (s.hero ? `${s.formation.index}:${s.hero.id}:${s.hero.classId}:${s.hero.jobId || ''}:${s.hero.level}` : `${s.formation.index}:e`))
       .join('|');
@@ -1273,16 +1325,18 @@ export class MobileUI {
 
     this._renderIfChanged('mCommandDock', dockSig, () => {
       const dock = document.getElementById('m-command-dock');
-      dock.classList.toggle('awaiting', battleMode !== 'auto' && turnState.awaitingPlayerAction && Boolean(activeHeroSlot));
+      const isAwaiting = battleMode !== 'auto' && turnState.awaitingPlayerAction && Boolean(activeHeroSlot);
+      dock.classList.toggle('awaiting', isAwaiting);
+      dock.classList.toggle('slim-auto', !isAwaiting);
 
       if (battleMode === 'auto') {
-        dock.innerHTML = `<div class="hint-txt">🤖 全自动托管中：技能就绪自动最优释放，技能真空期自动普攻或低血防御（点上方切换「⚡半自动 / 🎮全手动」）</div>`;
+        dock.innerHTML = `<div class="hint-txt">🤖 全自动托管 · 技能自动释放 / 真空期普攻防御</div>`;
         return;
       }
       if (!turnState.awaitingPlayerAction || !activeHeroSlot) {
         dock.innerHTML =
           battleMode === 'semi'
-            ? `<div class="hint-txt">⚡ 半自动推进中：敌方行动或技能真空期自动普攻/防御，英雄技能就绪时将自动暂停由你释放</div>`
+            ? `<div class="hint-txt">⚡ 半自动 · 真空期自动攻防 / 技能就绪暂停手操</div>`
             : `<div class="hint-txt">⏳ 敌方回合行动中...</div>`;
         return;
       }
@@ -1332,8 +1386,11 @@ export class MobileUI {
         <div class="dock-items-row">${itemBtns}</div>`;
     });
 
-    // 折叠卡 1：章节进度 (3+1)
-    document.getElementById('m-acc-chapter-meta').textContent = `最高 ${parseStageIndex(state.stage.maxUnlocked).code}`;
+    // 浮层 3：章节进度 (3+1) + 右下角悬浮角标
+    const maxCode = parseStageIndex(state.stage.maxUnlocked).code;
+    document.getElementById('m-acc-chapter-meta').textContent = `最高 ${maxCode}`;
+    const chapBadge = document.getElementById('m-fab-chap-badge');
+    if (chapBadge) chapBadge.textContent = maxCode;
     const chapSig = `${state.stage.current}|${state.stage.maxUnlocked}`;
     this._renderIfChanged('mChapter', chapSig, () => {
       const baseStage = (stageConfig.chapter - 1) * 4 + 1;
@@ -1351,12 +1408,12 @@ export class MobileUI {
         .join('')}</div>`;
     });
 
-    // 折叠卡 2：可视化战损占比图
-    if (this.openAcc.has('battle_meters')) {
+    // 浮层 2：可视化战损占比图（打开时实时刷新）
+    if (this.activeBattleOverlay === 'meters') {
       this._renderMetersChart(snap);
     }
 
-    // 折叠卡 3：玩法解锁路线 (v7)
+    // 浮层 3 下半区：玩法解锁路线 (v7)
     const unlockSig = String(state.stage.maxUnlocked);
     this._renderIfChanged('mUnlocks', unlockSig, () => {
       const infos = UNLOCK_LIST.map((u) => getUnlockInfo(state, u.id));
