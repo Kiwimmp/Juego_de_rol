@@ -166,6 +166,8 @@ export class MobileUI {
     this._lastVfxTime = 0;
     this._bannerHideTimer = null;
     this.activeBattleOverlay = null; // null | 'log' | 'meters' | 'chapter' | 'battlecfg'
+    this.activeHeroOverlay = null; // null | 'formation' | 'recruit' | 'spec' | 'stats' | 'equip' | 'skills' | 'alloc' | 'tree'
+    this.equipSlotFilter = 'all';
     this._sigs = {};
     this._renderPending = false;
     this._toastTimer = null;
@@ -235,8 +237,12 @@ export class MobileUI {
   _switchTab(tabId) {
     this.activeTab = tabId;
     this._closeBattleOverlay();
+    this._closeHeroOverlay();
     const shell = document.getElementById('m-app-shell');
-    if (shell) shell.classList.toggle('battle-mode', tabId === 'battle');
+    if (shell) {
+      shell.classList.toggle('battle-mode', tabId === 'battle');
+      shell.classList.toggle('heroes-mode', tabId === 'heroes');
+    }
     document.querySelectorAll('#m-bottom-nav .bnav-btn').forEach((b) => {
       b.classList.toggle('active', b.dataset.mtab === tabId);
     });
@@ -275,6 +281,47 @@ export class MobileUI {
   _closeBattleOverlay() {
     this.activeBattleOverlay = null;
     const backdrop = document.getElementById('m-battle-overlay');
+    if (backdrop) backdrop.classList.add('hidden');
+  }
+
+  _openHeroOverlay(kind, opts = {}) {
+    const hero = this.engine.state.roster.find((h) => h.id === this.selectedHeroId);
+    const hName = hero ? `${hero.name} · ` : '';
+    const titles = {
+      formation: '🧭 九宫格战术阵型与羁绊',
+      recruit: '🎴 碎片抽卡、招募与替补席',
+      spec: `🌟 ${hName}职业专精 & 进阶转职`,
+      stats: `📊 ${hName}可视化属性 & 八维雷达`,
+      equip: `🛡️ ${hName}装备与共享背包`,
+      skills: `⚡ ${hName}技能装配 (4主 / 2被)`,
+      alloc: `✨ ${hName}自由属性点分配`,
+      tree: `🌳 ${hName}分支技能树`,
+    };
+    if (kind === 'equip') {
+      this.equipSlotFilter = opts.slotFilter || 'all';
+    }
+    this.activeHeroOverlay = kind;
+    const backdrop = document.getElementById('m-hero-overlay');
+    document.getElementById('m-hero-overlay-title').textContent = titles[kind] || '英雄详情';
+    ['formation', 'recruit', 'spec', 'stats', 'equip', 'skills', 'alloc', 'tree'].forEach((k) => {
+      document.getElementById(`m-hov-pane-${k}`).classList.toggle('hidden', k !== kind);
+    });
+    backdrop.classList.remove('hidden');
+    // 强制刷新对应浮层内容
+    delete this._sigs.mEquipBag;
+    delete this._sigs.mAlloc;
+    delete this._sigs.mVisualStats;
+    delete this._sigs.mFormation;
+    delete this._sigs.mSpec;
+    delete this._sigs.mLoadout;
+    delete this._sigs.mSkillTree;
+    delete this._sigs.mBench;
+    this._renderHeroesTab(this.engine.getSnapshot());
+  }
+
+  _closeHeroOverlay() {
+    this.activeHeroOverlay = null;
+    const backdrop = document.getElementById('m-hero-overlay');
     if (backdrop) backdrop.classList.add('hidden');
   }
 
@@ -524,7 +571,39 @@ export class MobileUI {
       this._renderLogs();
     });
 
-    // ---- 英雄页事件 ----
+    // ---- 英雄页事件（悬浮按钮 & 半透明毛玻璃浮层） ----
+    document.getElementById('mtab-heroes').addEventListener('click', (e) => {
+      const gearSlotBtn = e.target.closest('[data-hgear-slot]');
+      if (gearSlotBtn) {
+        this._openHeroOverlay('equip', { slotFilter: gearSlotBtn.dataset.hgearSlot });
+        return;
+      }
+      const ovTrigger = e.target.closest('[data-hoverlay]');
+      if (ovTrigger) {
+        const kind = ovTrigger.dataset.hoverlay;
+        if (this.activeHeroOverlay === kind) this._closeHeroOverlay();
+        else this._openHeroOverlay(kind);
+      }
+    });
+
+    const heroOvBackdrop = document.getElementById('m-hero-overlay');
+    document.getElementById('m-btn-close-hero-overlay').addEventListener('click', () => this._closeHeroOverlay());
+    heroOvBackdrop.addEventListener('click', (e) => {
+      if (e.target === heroOvBackdrop) this._closeHeroOverlay();
+    });
+
+    document.getElementById('m-btn-jump-tree').addEventListener('click', () => {
+      this._openHeroOverlay('tree');
+    });
+
+    document.getElementById('m-equip-slot-filter').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-eq-filter]');
+      if (!btn) return;
+      this.equipSlotFilter = btn.dataset.eqFilter;
+      delete this._sigs.mEquipBag;
+      this._renderHeroesTab(this.engine.getSnapshot());
+    });
+
     document.getElementById('m-hero-carousel').addEventListener('click', (e) => {
       const card = e.target.closest('[data-select-tcg]');
       if (!card) return;
@@ -533,8 +612,8 @@ export class MobileUI {
       this.render(this.engine.getSnapshot(), true);
     });
 
-    // 主卡经验灌注按钮
-    document.getElementById('m-hero-showcase').addEventListener('click', (e) => {
+    // 底部常驻经验灌注按钮
+    document.getElementById('m-hero-exp-dock').addEventListener('click', (e) => {
       const lvBtn = e.target.closest('button[data-mlv]');
       if (lvBtn && this.selectedHeroId) {
         const raw = lvBtn.dataset.mlv;
@@ -1817,6 +1896,23 @@ export class MobileUI {
     );
     const canEven = expPool >= minNeed;
 
+    const canSpec = hero.level >= SPECIALIZATION_UNLOCK_LEVEL;
+    const specReady = (!cls.isSpecialization && canSpec) || jobInfo.available.length > 0;
+    const specBtnLabel = jobInfo.current
+      ? `👑 ${jobInfo.current.name}`
+      : jobInfo.available.length > 0
+        ? '👑 可转职!'
+        : cls.isSpecialization
+          ? `🌟 ${cls.name}`
+          : canSpec
+            ? '🌟 可专精!'
+            : `🌟 Lv.${SPECIALIZATION_UNLOCK_LEVEL}解锁`;
+
+    const gearSig = EQUIPMENT_SLOTS.map((s) => {
+      const it = hero.equipment[s.id];
+      return it ? `${s.id}:${it.id}:${it.enhanceLevel || 0}` : `${s.id}:e`;
+    }).join(',');
+
     const showcaseSig = [
       hero.id,
       hero.classId,
@@ -1825,51 +1921,74 @@ export class MobileUI {
       Math.round(stats.powerScore || 0),
       Math.round(stats.effectiveDps || 0),
       Math.round((stats.cdr || 0) * 100),
-      p1.canLevels,
-      p5.canLevels,
-      pMax.canLevels,
-      canEven ? 1 : 0,
+      specBtnLabel,
+      specReady ? 1 : 0,
+      gearSig,
     ].join('|');
 
     this._renderIfChanged('mHeroShowcase', showcaseSig, () => {
       const tierLabel = hero.jobId ? 'SSR' : palette.tier;
+      const gearSlotsHtml = EQUIPMENT_SLOTS.map((slot) => {
+        const it = hero.equipment[slot.id];
+        if (!it) {
+          return `<button class="stage-gear-slot" data-hgear-slot="${slot.id}" title="点击挑选【${slot.name}】装备">
+            ${renderItemIcon(slot.id)}
+            <span class="sg-lbl">${slot.name}</span>
+          </button>`;
+        }
+        return `<button class="stage-gear-slot equipped" style="border-color:${it.color};box-shadow:inset 0 0 8px ${it.color}33" data-hgear-slot="${slot.id}" title="${this._escape(it.name)} · 点击更换">
+          ${it.enhanceLevel ? `<span class="sg-enh mono">+${it.enhanceLevel}</span>` : ''}
+          ${renderItemIcon(slot.id)}
+          <span class="sg-lbl" style="color:${it.color}">${slot.name}</span>
+        </button>`;
+      }).join('');
+
       document.getElementById('m-hero-showcase').innerHTML = `
-        <div class="showcase-top">
-          <div class="showcase-portrait-wrap">
-            ${renderHeroPortraitSvg(hero.classId, hero.jobId, false)}
-            <span class="tier-ribbon mono">${tierLabel}</span>
-          </div>
-          <div class="showcase-meta">
-            <div class="showcase-name-row">
-              <span class="showcase-name">${this._escape(hero.name)}</span>
-              <span class="m-acc-meta mono">Lv.${hero.level}</span>
-              ${jobInfo.current ? `<span class="showcase-job-tag">👑 ${jobInfo.current.name}</span>` : `<span class="m-acc-meta">${cls.name}</span>`}
-            </div>
-            <div class="showcase-kpis mono">
-              <div class="kpi-mini"><span>战力</span><strong>${formatNum(stats.powerScore || 0, 0)}</strong></div>
-              <div class="kpi-mini"><span>有效DPS</span><strong style="color:#fde68a">${formatNum(stats.effectiveDps || 0, 1)}</strong></div>
-              <div class="kpi-mini"><span>速度</span><strong>${(stats.atkSpeed || 1).toFixed(2)}</strong></div>
-              <div class="kpi-mini"><span>冷却缩减</span><strong style="color:#67e8f9">${formatPercent(stats.cdr || 0, 0)}</strong></div>
-            </div>
-          </div>
+        <div class="stage-pedestal ${hero.jobId ? 'ssr' : ''}">
+          <span class="stage-tier-badge mono">${tierLabel}</span>
+          ${renderHeroPortraitSvg(hero.classId, hero.jobId, false)}
+          <button class="stage-spec-btn ${specReady ? 'hot' : ''}" data-hoverlay="spec" title="查看职业专精与进阶转职">${specBtnLabel}</button>
         </div>
-        <div class="exp-bar-panel">
-          <div class="turn-strip-top">
-            <span class="hint-txt">📘 共享经验池灌注</span>
-            <span class="mono hint-txt">下一级需 ${formatNum(p1.nextCost, 0)} EXP</span>
+        <div class="stage-identity">
+          <span class="stage-hero-name">${this._escape(hero.name)}</span>
+          <span class="m-acc-meta mono">Lv.${hero.level}</span>
+          ${jobInfo.current ? `<span class="showcase-job-tag">👑 ${jobInfo.current.name}</span>` : `<span class="m-acc-meta">${cls.name}</span>`}
+        </div>
+        <button class="stage-kpi-card" data-hoverlay="stats" title="点击展开可视化属性与八维雷达图">
+          <div class="stage-kpi-head">
+            <span>⚔️ 核心战力速览</span>
+            <span class="sk-more">📊 属性详情 ›</span>
           </div>
-          <div class="exp-btn-row">
-            <button class="mini-btn accent" data-mlv="1" ${p1.canLevels >= 1 ? '' : 'disabled'}>升+1</button>
-            <button class="mini-btn accent" data-mlv="5" ${p5.canLevels >= 1 ? '' : 'disabled'}>升+${Math.max(1, p5.canLevels)}</button>
-            <button class="mini-btn gold-btn" data-mlv="max" ${pMax.canLevels >= 1 ? '' : 'disabled'}>拉满+${pMax.canLevels}</button>
-            <button class="mini-btn" data-mlv-even="1" ${canEven ? '' : 'disabled'}>⚡均分</button>
+          <div class="stage-kpi-grid mono">
+            <div class="stage-kpi-cell"><span>战力</span><strong>${formatNum(stats.powerScore || 0, 0)}</strong></div>
+            <div class="stage-kpi-cell"><span>DPS</span><strong style="color:#fde68a">${formatNum(stats.effectiveDps || 0, 1)}</strong></div>
+            <div class="stage-kpi-cell"><span>速度</span><strong>${(stats.atkSpeed || 1).toFixed(2)}</strong></div>
+            <div class="stage-kpi-cell"><span>冷却</span><strong style="color:#67e8f9">${formatPercent(stats.cdr || 0, 0)}</strong></div>
           </div>
+        </button>
+        <div class="stage-gear-strip">${gearSlotsHtml}</div>`;
+    });
+
+    const expDockSig = `${hero.id}:${hero.level}:${Math.round(p1.nextCost)}:${p1.canLevels}:${p5.canLevels}:${pMax.canLevels}:${canEven ? 1 : 0}`;
+    this._renderIfChanged('mHeroExpDock', expDockSig, () => {
+      document.getElementById('m-hero-exp-dock').innerHTML = `
+        <div class="turn-strip-top">
+          <span class="hint-txt">📘 共享经验池灌注</span>
+          <span class="mono hint-txt">下一级需 ${formatNum(p1.nextCost, 0)} EXP</span>
+        </div>
+        <div class="exp-btn-row">
+          <button class="mini-btn accent" data-mlv="1" ${p1.canLevels >= 1 ? '' : 'disabled'}>升+1</button>
+          <button class="mini-btn accent" data-mlv="5" ${p5.canLevels >= 1 ? '' : 'disabled'}>升+${Math.max(1, p5.canLevels)}</button>
+          <button class="mini-btn gold-btn" data-mlv="max" ${pMax.canLevels >= 1 ? '' : 'disabled'}>拉满+${pMax.canLevels}</button>
+          <button class="mini-btn" data-mlv-even="1" ${canEven ? '' : 'disabled'}>⚡均分</button>
         </div>`;
     });
 
-    // 2.3 折叠卡：九宫格战术阵型
+    // 2.3 浮层：九宫格战术阵型 + 顶部全局角标
     const activeCount = state.party.slots.filter(Boolean).length;
-    document.getElementById('m-acc-form-meta').textContent = `${activeCount}/${MAX_PARTY_DEPLOY} · ${partySummary.activeSynergies.length}羁绊`;
+    const synCnt = partySummary.activeSynergies.length;
+    const formBadge = document.getElementById('m-hfab-form-badge');
+    if (formBadge) formBadge.textContent = synCnt > 0 ? `${activeCount}/${MAX_PARTY_DEPLOY}·${synCnt}羁` : `${activeCount}/${MAX_PARTY_DEPLOY}`;
     const formSig = [
       state.party.slots.join(','),
       String(this.selectedGridSlot),
@@ -1921,11 +2040,17 @@ export class MobileUI {
         syns.length > 0 ? syns.join('') : '<div class="empty-hint">暂无已激活羁绊或光环</div>';
     });
 
-    // 2.4 折叠卡：自由属性点快捷分配 + 发光八维雷达图
+    // 2.4 浮层：自由属性点快捷分配 + 右上角悬浮按钮角标
     const sp = this.engine.party.getStatPointsInfo(hero);
-    const allocMetaEl = document.getElementById('m-acc-alloc-meta');
-    allocMetaEl.textContent = sp.available > 0 ? `可配 ${sp.available} 点` : `已满 ${sp.total}`;
-    allocMetaEl.classList.toggle('hot', sp.available > 0);
+    const allocBadge = document.getElementById('m-hfab-alloc-badge');
+    if (allocBadge) {
+      allocBadge.textContent = sp.available > 0 ? `余${sp.available}` : `${sp.spent}`;
+      allocBadge.classList.toggle('hot', sp.available > 0);
+    }
+    const allocBanner = document.getElementById('m-alloc-avail-banner');
+    if (allocBanner) {
+      allocBanner.textContent = `剩余可用属性点：${sp.available} / 总计 ${sp.total}（已投 ${sp.spent}）`;
+    }
 
     const allocSig = `${hero.id}:${sp.available}:${this.allocStep}|${ATTRIBUTE_ALLOCATIONS.map((a) => hero.statAlloc?.[a.id] || 0).join(',')}`;
     this._renderIfChanged('mAlloc', allocSig, () => {
@@ -1951,8 +2076,7 @@ export class MobileUI {
       }).join('');
     });
 
-    // 2.5 折叠卡：美化可视化属性面板（核心指标卡片 + 上限进度条）
-    document.getElementById('m-acc-stats-meta').textContent = `战力 ${formatNum(stats.powerScore || 0, 0)}`;
+    // 2.5 浮层：美化可视化属性面板（核心指标卡片 + 上限进度条）
     const visSig = `${hero.id}:${Math.round(stats.powerScore || 0)}:${Math.round((stats.cdr || 0) * 1000)}:${Math.round((stats.critRate || 0) * 1000)}`;
     this._renderIfChanged('mVisualStats', visSig, () => {
       const capBars = [
@@ -1989,18 +2113,7 @@ export class MobileUI {
         <div class="hint-txt mono" style="text-align:center">金币加成 +${formatPercent(stats.goldBonus || 0, 0)} · 经验加成 +${formatPercent(stats.expBonus || 0, 0)} · 仇恨 ${stats.threat || 0}</div>`;
     });
 
-    // 2.6 折叠卡：Lv.20 职业专精 & Lv.70 进阶转职
-    const canSpec = hero.level >= SPECIALIZATION_UNLOCK_LEVEL;
-    const specMetaEl = document.getElementById('m-acc-spec-meta');
-    specMetaEl.textContent = jobInfo.current
-      ? `👑 ${jobInfo.current.name}`
-      : cls.isSpecialization
-        ? cls.name
-        : canSpec
-          ? '可选择专精!'
-          : `Lv.${SPECIALIZATION_UNLOCK_LEVEL}解锁`;
-    specMetaEl.classList.toggle('hot', (!cls.isSpecialization && canSpec) || jobInfo.available.length > 0);
-
+    // 2.6 浮层：Lv.20 职业专精 & Lv.70 进阶转职
     const specSig = `${hero.id}:${hero.classId}:${hero.jobId || ''}:${canSpec ? 1 : 0}:${jobInfo.available.map((j) => j.id).join(',')}`;
     this._renderIfChanged('mSpec', specSig, () => {
       const jobBanner = jobInfo.current
@@ -2033,12 +2146,13 @@ export class MobileUI {
       document.getElementById('m-spec-body').innerHTML = `${jobBanner}<div class="m-spec-grid">${cards}</div>`;
     });
 
-    // 2.7 折叠卡：技能装配 (4主/2被)
+    // 2.7 浮层：技能装配 (4主/2被) + 左下角角标
     const unlockedIds = this.engine.party.getUnlockedSkillIds(hero);
     const eqAct = hero.equippedActiveIds || [];
     const eqPas = hero.equippedPassiveIds || [];
     const heroCdr = stats.cdr || 0;
-    document.getElementById('m-acc-loadout-meta').textContent = `${eqAct.length}/${MAX_EQUIPPED_ACTIVES}主 · ${eqPas.length}/${MAX_EQUIPPED_PASSIVES}被`;
+    const skillBadge = document.getElementById('m-hfab-skill-badge');
+    if (skillBadge) skillBadge.textContent = `${eqAct.length}/${MAX_EQUIPPED_ACTIVES}`;
 
     const loadoutSig = `${hero.id}:${hero.classId}:${Math.round(heroCdr * 1000)}|${unlockedIds.join(',')}|A:${eqAct.join(',')}|P:${eqPas.join(',')}`;
     this._renderIfChanged('mLoadout', loadoutSig, () => {
@@ -2081,15 +2195,17 @@ export class MobileUI {
         <div class="skill-card-list">${pasHtml || '<div class="empty-hint">暂无已解锁被动</div>'}</div>`;
     });
 
-    // 2.8 折叠卡：分支技能树（主干 + 3流派分段 Tab，专为竖屏优化）
+    // 2.8 浮层：分支技能树 + 右下角角标
     const tp = this.engine.party.getTalentPointsInfo(hero);
     const treeNodes = getHeroSkillTreeNodes(hero.classId);
     const branches = getSpecBranches(hero.classId);
     const branchProgress = branches.length ? this.engine.getBranchProgress(hero.id) : [];
 
-    const treeMetaEl = document.getElementById('m-acc-tree-meta');
-    treeMetaEl.textContent = tp.available > 0 ? `余 ${tp.available} 天赋` : `已投 ${tp.spent}`;
-    treeMetaEl.classList.toggle('hot', tp.available > 0);
+    const treeBadge = document.getElementById('m-hfab-tree-badge');
+    if (treeBadge) {
+      treeBadge.textContent = tp.available > 0 ? `余${tp.available}` : `${tp.spent}`;
+      treeBadge.classList.toggle('hot', tp.available > 0);
+    }
 
     const treeSig = [
       hero.id,
@@ -2171,16 +2287,30 @@ export class MobileUI {
       document.getElementById('m-skill-tree-body').innerHTML = trunkHtml + tabsHtml + branchNodesHtml;
     });
 
-    // 2.9 折叠卡：装备与共享背包
-    document.getElementById('m-acc-equip-meta').textContent = `背包 ${state.inventory.length}`;
+    // 2.9 浮层：装备与共享背包 + 左上角角标（支持点击舞台装备格按部位筛选）
+    const equipBadge = document.getElementById('m-hfab-equip-badge');
+    if (equipBadge) equipBadge.textContent = `包${state.inventory.length}`;
     document.getElementById('m-inv-count').textContent = String(state.inventory.length);
-    const eqSig = `${hero.id}:${hero.level}|${EQUIPMENT_SLOTS.map((s) => {
+    const slotFilter = this.equipSlotFilter || 'all';
+    const eqSig = `${hero.id}:${hero.level}:${slotFilter}|${EQUIPMENT_SLOTS.map((s) => {
       const it = hero.equipment[s.id];
       return it ? `${it.id}:${it.enhanceLevel || 0}:${it.sockets || 0}:${(it.gems || []).length}:${it.score}` : 'e';
     }).join(',')}|${state.inventory.map((i) => `${i.id}:${i.sockets || 0}:${(i.gems || []).length}`).join(',')}`;
 
     this._renderIfChanged('mEquipBag', eqSig, () => {
-      document.getElementById('m-equip-list').innerHTML = EQUIPMENT_SLOTS.map((slot) => {
+      const filterEl = document.getElementById('m-equip-slot-filter');
+      if (filterEl) {
+        filterEl.innerHTML = [
+          `<button class="eq-filter-btn ${slotFilter === 'all' ? 'active' : ''}" data-eq-filter="all">全部部位</button>`,
+          ...EQUIPMENT_SLOTS.map(
+            (s) =>
+              `<button class="eq-filter-btn ${slotFilter === s.id ? 'active' : ''}" data-eq-filter="${s.id}">${s.name}</button>`
+          ),
+        ].join('');
+      }
+
+      const shownSlots = slotFilter === 'all' ? EQUIPMENT_SLOTS : EQUIPMENT_SLOTS.filter((s) => s.id === slotFilter);
+      document.getElementById('m-equip-list').innerHTML = shownSlots.map((slot) => {
         const it = hero.equipment[slot.id];
         if (!it) return `<div class="m-row-card"><span class="hint-txt">${slot.name}：未穿戴</span></div>`;
         const sc = calcItemScore(it, hero.classId, stats, hero.level);
@@ -2197,10 +2327,12 @@ export class MobileUI {
         </div>`;
       }).join('');
 
+      const filteredInv =
+        slotFilter === 'all' ? state.inventory : state.inventory.filter((it) => it.slot === slotFilter);
       document.getElementById('m-inv-list').innerHTML =
-        state.inventory.length === 0
-          ? '<div class="empty-hint">共享背包为空</div>'
-          : state.inventory
+        filteredInv.length === 0
+          ? `<div class="empty-hint">${slotFilter === 'all' ? '共享背包为空' : '该部位暂无可更换背包装备'}</div>`
+          : filteredInv
               .map((it) => {
                 const sc = calcItemScore(it, hero.classId, stats, hero.level);
                 const cur = hero.equipment[it.slot];
@@ -2221,7 +2353,7 @@ export class MobileUI {
               .join('');
     });
 
-    // 2.10 折叠卡：碎片抽卡、招募与替补席
+    // 2.10 浮层：碎片抽卡、招募与替补席 + 顶部全局角标
     const shards = state.currencies.shards || 0;
     document.getElementById('m-gacha-shards-txt').textContent = `${shards}/${GACHA_COST_SHARDS}`;
     const gachaBtn = document.getElementById('m-btn-gacha');
@@ -2229,7 +2361,11 @@ export class MobileUI {
     gachaBtn.textContent = shards >= GACHA_COST_SHARDS ? `🎴 抽卡 (${GACHA_COST_SHARDS})` : `碎片 ${shards}/${GACHA_COST_SHARDS}`;
 
     const recCost = calcRecruitCost(state.roster.length);
-    document.getElementById('m-acc-recruit-meta').textContent = `${state.roster.length}/${RECRUIT_CONFIG.MAX_ROSTER_SIZE}`;
+    const recBadge = document.getElementById('m-hfab-rec-badge');
+    if (recBadge) {
+      recBadge.textContent = `${state.roster.length}/${RECRUIT_CONFIG.MAX_ROSTER_SIZE}`;
+      recBadge.classList.toggle('hot', shards >= GACHA_COST_SHARDS && state.roster.length < RECRUIT_CONFIG.MAX_ROSTER_SIZE);
+    }
     document.getElementById('m-recruit-hint').textContent = `金币招募：${formatNum(recCost, 0)} 金币 · 新角色均从 Lv.1 勇者起步`;
     const recBtn = document.getElementById('m-btn-recruit');
     recBtn.textContent = `招募 (${formatNum(recCost, 0)})`;

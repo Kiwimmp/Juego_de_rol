@@ -2871,3 +2871,487 @@ button:disabled { opacity: 0.38; cursor: not-allowed; }
   gap: 6px;
   margin-top: 2px;
 }
+
+/* ==================== v7.13.0：英雄页单屏无滚动重构（大立绘舞台 + 四周悬浮按钮 + 毛玻璃浮层） ==================== */
+/* 英雄页精简顶栏：保留关卡/DPS、4 项资源与设置，隐藏战斗专属按钮 */
+.app-shell.heroes-mode #m-btn-autobattle,
+.app-shell.heroes-mode #m-btn-speed,
+.app-shell.heroes-mode #m-btn-sweep {
+  display: none !important;
+}
+
+.app-shell.heroes-mode .main-viewport {
+  overflow: hidden;
+  padding: 6px 8px 6px;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-shell.heroes-mode #mtab-heroes.active {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: hidden;
+}
+
+/* 区域 A：顶部横向英雄选择器 + 右侧双全局功能入口 */
+.hero-top-strip {
+  flex-shrink: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.hero-carousel.compact {
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
+  padding-bottom: 1px;
+}
+
+.hero-carousel.compact .hero-tcg-card {
+  flex: 0 0 64px;
+  padding: 5px 4px 4px;
+  border-radius: 10px;
+}
+
+.hero-carousel.compact .hero-portrait-svg {
+  width: 34px;
+  height: 34px;
+  margin: 7px auto 2px;
+}
+
+.hero-carousel.compact .tcg-name {
+  font-size: 10px;
+}
+
+.hero-carousel.compact .tcg-cls {
+  font-size: 8.5px;
+}
+
+.hero-carousel.compact .tcg-lv-badge,
+.hero-carousel.compact .tcg-pos-badge {
+  font-size: 8px;
+  padding: 0 3px;
+}
+
+.hero-global-actions {
+  flex-shrink: 0;
+  display: flex;
+  gap: 5px;
+}
+
+.hero-global-btn {
+  position: relative;
+  width: 48px;
+  padding: 4px 2px;
+  border-radius: 11px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(96, 165, 250, 0.42);
+  color: #f1f5f9;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.hero-global-btn.form {
+  border-color: rgba(56, 189, 248, 0.55);
+  background: linear-gradient(155deg, rgba(14, 116, 144, 0.3), rgba(15, 23, 42, 0.92));
+}
+
+.hero-global-btn.rec {
+  border-color: rgba(217, 70, 239, 0.55);
+  background: linear-gradient(155deg, rgba(126, 34, 206, 0.32), rgba(15, 23, 42, 0.92));
+}
+
+.hero-global-btn:hover {
+  border-color: #93c5fd;
+  transform: translateY(-1px);
+}
+
+.hg-ico {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.hg-lbl {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #e2e8f0;
+}
+
+/* 区域 B：中央大尺寸英雄立绘舞台 + 四周悬浮按钮 */
+.hero-stage-canvas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse 75% 55% at 50% 34%, rgba(56, 189, 248, 0.16), transparent 72%),
+    radial-gradient(ellipse 65% 35% at 50% 62%, rgba(168, 85, 247, 0.12), transparent 70%),
+    linear-gradient(180deg, rgba(18, 28, 52, 0.94), rgba(9, 14, 28, 0.98));
+  border: 1px solid rgba(96, 165, 250, 0.24);
+  overflow: hidden;
+}
+
+/* 英雄舞台四角悬浮按钮（与战斗页 FAB 统一语言） */
+.battle-fab.hfab-tl {
+  top: 8px;
+  left: 8px;
+  border-color: rgba(96, 165, 250, 0.52);
+}
+
+.battle-fab.hfab-tr {
+  top: 8px;
+  right: 8px;
+  border-color: rgba(250, 204, 21, 0.55);
+  color: #fde68a;
+}
+
+.battle-fab.hfab-bl.circle {
+  bottom: 8px;
+  left: 8px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border-color: rgba(56, 189, 248, 0.58);
+  background: linear-gradient(135deg, rgba(14, 116, 144, 0.85), rgba(15, 23, 42, 0.9));
+}
+
+.battle-fab.hfab-br.circle {
+  bottom: 8px;
+  right: 8px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border-color: rgba(168, 85, 247, 0.62);
+  background: linear-gradient(135deg, rgba(88, 28, 135, 0.85), rgba(15, 23, 42, 0.9));
+}
+
+.battle-fab.hfab-bl .fab-badge {
+  background: #0284c7;
+  border-color: #7dd3fc;
+}
+
+.battle-fab.hfab-br .fab-badge {
+  background: #7e22ce;
+  border-color: #d8b4fe;
+}
+
+.fab-badge.hot {
+  background: linear-gradient(135deg, #f59e0b, #ef4444) !important;
+  border-color: #fef08a !important;
+  color: #fff !important;
+  animation: fabBadgePulse 1.6s ease-in-out infinite;
+}
+
+@keyframes fabBadgePulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.55); }
+  50% { box-shadow: 0 0 0 4px rgba(251, 191, 36, 0); }
+}
+
+/* 中央大立绘展台内容区（左右避让四角 48px 悬浮按钮） */
+.hero-stage-showcase {
+  width: 100%;
+  height: 100%;
+  padding: 10px 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 6px;
+  min-height: 0;
+}
+
+.stage-pedestal {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  border-radius: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 42%, rgba(56, 189, 248, 0.24), rgba(15, 23, 42, 0.86) 72%);
+  border: 1.5px solid rgba(96, 165, 250, 0.45);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), inset 0 0 20px rgba(56, 189, 248, 0.14);
+  flex-shrink: 0;
+}
+
+.stage-pedestal.ssr {
+  border-color: rgba(250, 204, 21, 0.78);
+  background: radial-gradient(circle at 50% 42%, rgba(250, 204, 21, 0.24), rgba(30, 20, 52, 0.88) 72%);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6), 0 0 22px rgba(250, 204, 21, 0.24);
+}
+
+.stage-pedestal .hero-portrait-svg {
+  width: 84px;
+  height: 84px;
+  animation: heroPedestalFloat 3.2s ease-in-out infinite;
+}
+
+@keyframes heroPedestalFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+.stage-tier-badge {
+  position: absolute;
+  top: -7px;
+  left: -7px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 900;
+  background: linear-gradient(135deg, #1d4ed8, #3b82f6);
+  border: 1px solid #93c5fd;
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+.stage-pedestal.ssr .stage-tier-badge {
+  background: linear-gradient(135deg, #d97706, #fbbf24);
+  border-color: #fef08a;
+  color: #1e1b4b;
+}
+
+/* 立绘角落：职业专精 & 转职入口按钮 */
+.stage-spec-btn {
+  position: absolute;
+  right: -12px;
+  bottom: -8px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  background: rgba(15, 23, 42, 0.94);
+  border: 1px solid rgba(250, 204, 21, 0.58);
+  color: #fde68a;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+}
+
+.stage-spec-btn:hover {
+  background: rgba(30, 41, 59, 0.98);
+  border-color: #fef08a;
+}
+
+.stage-spec-btn.hot {
+  background: linear-gradient(135deg, #d97706, #f59e0b);
+  border-color: #fef08a;
+  color: #fff;
+  animation: fabBadgePulse 1.6s ease-in-out infinite;
+}
+
+.stage-identity {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.stage-hero-name {
+  font-size: 16px;
+  font-weight: 900;
+  color: #f8fafc;
+  letter-spacing: 0.5px;
+}
+
+/* 可点击精简核心面板（点击弹出可视化属性 & 八维雷达图浮层） */
+.stage-kpi-card {
+  width: 100%;
+  max-width: 266px;
+  padding: 7px 9px;
+  border-radius: 12px;
+  background: rgba(8, 13, 28, 0.78);
+  border: 1px solid rgba(96, 165, 250, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.stage-kpi-card:hover {
+  border-color: rgba(147, 197, 253, 0.7);
+  background: rgba(15, 23, 42, 0.9);
+}
+
+.stage-kpi-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10px;
+  color: #94a3b8;
+}
+
+.stage-kpi-head .sk-more {
+  color: #7dd3fc;
+  font-weight: 700;
+}
+
+.stage-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.stage-kpi-cell {
+  padding: 4px 3px;
+  border-radius: 7px;
+  background: rgba(30, 41, 59, 0.55);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+
+.stage-kpi-cell span {
+  font-size: 8.5px;
+  color: #94a3b8;
+}
+
+.stage-kpi-cell strong {
+  font-size: 11px;
+  color: #f1f5f9;
+}
+
+/* 6 格已穿戴装备速览条（点击对应槽位直接弹出该部位背包浮层） */
+.stage-gear-strip {
+  width: 100%;
+  max-width: 266px;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+
+.stage-gear-slot {
+  position: relative;
+  height: 40px;
+  padding: 2px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px dashed rgba(148, 163, 184, 0.28);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  color: #94a3b8;
+}
+
+.stage-gear-slot.equipped {
+  border-style: solid;
+  background: rgba(15, 23, 42, 0.92);
+}
+
+.stage-gear-slot:hover {
+  border-color: #93c5fd;
+  transform: translateY(-1px);
+}
+
+.stage-gear-slot .sg-lbl {
+  font-size: 8px;
+  line-height: 1;
+}
+
+.stage-gear-slot .sg-enh {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  font-size: 8px;
+  font-weight: 800;
+  color: #fde68a;
+}
+
+/* 底部常驻：共享经验池灌注 & 4 快捷升级按钮 */
+.hero-exp-dock {
+  flex-shrink: 0;
+  padding: 7px 9px;
+  border-radius: 13px;
+  background: linear-gradient(180deg, rgba(18, 28, 52, 0.94), rgba(11, 17, 32, 0.96));
+  border: 1px solid rgba(96, 165, 250, 0.24);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.hero-exp-dock .exp-btn-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+
+.hero-exp-dock .exp-btn-row .mini-btn {
+  padding: 6px 4px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* 英雄毛玻璃浮层内精简组件 */
+.hero-overlay-card {
+  background: rgba(15, 23, 42, 0.9);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.equip-slot-filter {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+.eq-filter-btn {
+  padding: 3px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  background: rgba(30, 41, 59, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  color: #cbd5e1;
+}
+
+.eq-filter-btn.active {
+  background: rgba(37, 99, 235, 0.35);
+  border-color: #60a5fa;
+  color: #fff;
+}
+
+/* 自由属性点一屏紧凑 8 维网格（2 列 × 4 行，无需滚动即可全览） */
+.alloc-rows.compact-8 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+
+.alloc-rows.compact-8 .alloc-tile {
+  padding: 5px 6px;
+  gap: 3px;
+}
+
+.alloc-rows.compact-8 .alloc-name {
+  font-size: 11px;
+}
+
+.alloc-rows.compact-8 .alloc-desc {
+  font-size: 9px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.alloc-rows.compact-8 .alloc-sub-btn,
+.alloc-rows.compact-8 .alloc-plus-btn {
+  padding: 3px 4px;
+  font-size: 10px;
+}

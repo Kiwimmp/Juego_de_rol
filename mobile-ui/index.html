@@ -113,145 +113,61 @@
           </div>
         </section>
 
-        <!-- ========== 页签 2：英雄（角色卡 + 折叠培养体系） ========== -->
+        <!-- ========== 页签 2：英雄（单屏无滚动立绘舞台 + 四周悬浮按钮 & 毛玻璃浮层） ========== -->
         <section class="m-tab" id="mtab-heroes">
-          <!-- 横向滑动角色卡片栏 -->
-          <div class="hero-carousel" id="m-hero-carousel"></div>
-
-          <!-- 选中角色主立绘大卡 + 经验灌注 -->
-          <div class="hero-showcase-card" id="m-hero-showcase"></div>
-
-          <!-- 折叠卡 1：九宫格战术阵型（点选式交互） -->
-          <div class="m-acc" data-acc-box="hero_formation">
-            <button class="m-acc-head" data-acc-toggle="hero_formation">
-              <span class="m-acc-title">🧭 九宫格战术阵型</span>
-              <span class="m-acc-meta mono" id="m-acc-form-meta">4/6 上阵</span>
-              <span class="m-acc-chevron">▾</span>
-            </button>
-            <div class="m-acc-body">
-              <div class="nine-hint-bar mono">
-                <span class="f-tag front">前排·抗伤</span>
-                <span class="f-tag mid">中排·中心0增减</span>
-                <span class="f-tag back">后排·高伤</span>
-              </div>
-              <div class="m-nine-grid" id="m-nine-grid"></div>
-              <div class="form-action-tip" id="m-form-tip">点击任意格子选中，再点另一格即可换位；或点下方按钮上阵/下阵。</div>
-              <div class="m-synergy-box" id="m-synergy-list"></div>
+          <!-- 区域 A：横向英雄头像选择器 + 右侧全局功能入口（九宫格阵型 / 招募与碎片） -->
+          <div class="hero-top-strip">
+            <div class="hero-carousel compact" id="m-hero-carousel"></div>
+            <div class="hero-global-actions">
+              <button class="hero-global-btn form" id="m-hfab-formation" data-hoverlay="formation" title="九宫格战术阵型与羁绊">
+                <span class="hg-ico">🧭</span>
+                <span class="hg-lbl">阵型</span>
+                <span class="fab-badge mono" id="m-hfab-form-badge">4/6</span>
+              </button>
+              <button class="hero-global-btn rec" id="m-hfab-recruit" data-hoverlay="recruit" title="碎片抽卡、金币招募与替补席">
+                <span class="hg-ico">🎴</span>
+                <span class="hg-lbl">招募</span>
+                <span class="fab-badge mono" id="m-hfab-rec-badge">4/16</span>
+              </button>
             </div>
           </div>
 
-          <!-- 折叠卡 2：自由属性点 · 便捷加点与八维雷达图 -->
-          <div class="m-acc" data-acc-box="hero_alloc">
-            <button class="m-acc-head" data-acc-toggle="hero_alloc">
-              <span class="m-acc-title">✨ 自由属性点分配</span>
-              <span class="m-acc-meta mono" id="m-acc-alloc-meta">余 0 点</span>
-              <span class="m-acc-chevron">▾</span>
+          <!-- 区域 B：中央大尺寸角色立绘舞台 + 4 个对称悬浮功能按钮（风格与战斗页统一） -->
+          <div class="hero-stage-canvas" id="m-hero-stage">
+            <!-- 左上：装备与共享背包 -->
+            <button class="battle-fab hfab-tl" id="m-hfab-equip" data-hoverlay="equip" title="装备配装与共享背包">
+              <span class="fab-ico">🛡️</span>
+              <span class="fab-lbl">装备</span>
+              <span class="fab-badge mono" id="m-hfab-equip-badge">包0</span>
             </button>
-            <div class="m-acc-body">
-              <div class="radar-wrap" id="m-stat-radar"></div>
-              <div class="alloc-toolbar">
-                <div class="seg-group" id="m-alloc-step-group">
-                  <button class="seg-btn active" data-alloc-step="1">+1</button>
-                  <button class="seg-btn" data-alloc-step="5">+5</button>
-                  <button class="seg-btn" data-alloc-step="10">+10</button>
-                  <button class="seg-btn" data-alloc-step="max">全投</button>
-                </div>
-                <div class="inline-gap">
-                  <button class="mini-btn gold-btn" id="m-btn-smart-alloc">✨ 智能配点</button>
-                  <button class="mini-btn" id="m-btn-reset-alloc">↺ 洗点</button>
-                </div>
-              </div>
-              <div class="alloc-rows" id="m-alloc-rows"></div>
-            </div>
+
+            <!-- 右上：自由属性点分配 -->
+            <button class="battle-fab hfab-tr" id="m-hfab-alloc" data-hoverlay="alloc" title="自由属性点分配">
+              <span class="fab-ico">✨</span>
+              <span class="fab-lbl">加点</span>
+              <span class="fab-badge mono" id="m-hfab-alloc-badge">0</span>
+            </button>
+
+            <!-- 左下：技能装配 (4主/2被) -->
+            <button class="battle-fab hfab-bl circle" id="m-hfab-skills" data-hoverlay="skills" title="主动与被动技能装配">
+              <span class="fab-ico">⚡</span>
+              <span class="fab-lbl">技能</span>
+              <span class="fab-badge mono" id="m-hfab-skill-badge">1/4</span>
+            </button>
+
+            <!-- 右下：分支技能树 -->
+            <button class="battle-fab hfab-br circle" id="m-hfab-tree" data-hoverlay="tree" title="分支技能树与天赋加点">
+              <span class="fab-ico">🌳</span>
+              <span class="fab-lbl">技能树</span>
+              <span class="fab-badge mono" id="m-hfab-tree-badge">0</span>
+            </button>
+
+            <!-- 中央主立绘展台 + 职业专精徽章 + 点击弹详细属性 + 6 槽装备速览 -->
+            <div class="hero-stage-showcase" id="m-hero-showcase"></div>
           </div>
 
-          <!-- 折叠卡 3：角色可视化数据面板（上限进度条 + 核心指标） -->
-          <div class="m-acc" data-acc-box="hero_stats">
-            <button class="m-acc-head" data-acc-toggle="hero_stats">
-              <span class="m-acc-title">📊 可视化属性面板</span>
-              <span class="m-acc-meta mono" id="m-acc-stats-meta">战力 0</span>
-              <span class="m-acc-chevron">▾</span>
-            </button>
-            <div class="m-acc-body" id="m-visual-stats"></div>
-          </div>
-
-          <!-- 折叠卡 4：Lv.20 职业专精 & Lv.70 进阶转职 -->
-          <div class="m-acc" data-acc-box="hero_spec">
-            <button class="m-acc-head" data-acc-toggle="hero_spec">
-              <span class="m-acc-title">🌟 职业专精 & 进阶转职</span>
-              <span class="m-acc-meta" id="m-acc-spec-meta">勇者</span>
-              <span class="m-acc-chevron">▾</span>
-            </button>
-            <div class="m-acc-body" id="m-spec-body"></div>
-          </div>
-
-          <!-- 折叠卡 5：技能装配 (4主/2被) -->
-          <div class="m-acc" data-acc-box="hero_loadout">
-            <button class="m-acc-head" data-acc-toggle="hero_loadout">
-              <span class="m-acc-title">⚡ 技能装配 (4主 / 2被)</span>
-              <span class="m-acc-meta mono" id="m-acc-loadout-meta">1/4 · 1/2</span>
-              <span class="m-acc-chevron">▾</span>
-            </button>
-            <div class="m-acc-body" id="m-skill-loadout"></div>
-          </div>
-
-          <!-- 折叠卡 6：分支技能树（主干 + 流派分段切换） -->
-          <div class="m-acc" data-acc-box="hero_tree">
-            <button class="m-acc-head" data-acc-toggle="hero_tree">
-              <span class="m-acc-title">🌳 分支技能树</span>
-              <span class="m-acc-meta mono" id="m-acc-tree-meta">天赋 0</span>
-              <span class="m-acc-chevron">▾</span>
-            </button>
-            <div class="m-acc-body">
-              <div class="tree-top-bar">
-                <span class="mono hint-txt" id="m-tree-points-info">剩余天赋点 0/0</span>
-                <button class="mini-btn" id="m-btn-reset-tree">↺ 重置技能树</button>
-              </div>
-              <div id="m-skill-tree-body"></div>
-            </div>
-          </div>
-
-          <!-- 折叠卡 7：装备配装 & 共享背包 -->
-          <div class="m-acc" data-acc-box="hero_equip">
-            <button class="m-acc-head" data-acc-toggle="hero_equip">
-              <span class="m-acc-title">🛡️ 装备与共享背包</span>
-              <span class="m-acc-meta mono" id="m-acc-equip-meta">背包 0</span>
-              <span class="m-acc-chevron">▾</span>
-            </button>
-            <div class="m-acc-body">
-              <div id="m-equip-list" class="stack-xs"></div>
-              <div class="sub-divider">
-                <span>全队共享背包 (<span id="m-inv-count">0</span>)</span>
-                <button class="mini-btn" id="m-btn-salvage-all">一键分解无提升</button>
-              </div>
-              <div id="m-inv-list" class="stack-xs"></div>
-            </div>
-          </div>
-
-          <!-- 折叠卡 8：招募中心 & 替补席 -->
-          <div class="m-acc" data-acc-box="hero_recruit">
-            <button class="m-acc-head" data-acc-toggle="hero_recruit">
-              <span class="m-acc-title">🎴 碎片抽卡 & 招募替补</span>
-              <span class="m-acc-meta mono" id="m-acc-recruit-meta">4/16</span>
-              <span class="m-acc-chevron">▾</span>
-            </button>
-            <div class="m-acc-body">
-              <div class="gacha-banner-box" id="m-gacha-box">
-                <div class="gacha-info">
-                  <div class="gacha-title"><img class="pixel-res-ico" src="../assets/pixel/ui/shard.png" alt="碎片" /> 英雄碎片抽卡 <span class="mono" id="m-gacha-shards-txt">0/10</span></div>
-                  <div class="hint-txt">大关 60% / 牧场 / 试炼塔每层必掉碎片，10 碎片招募 1 位 Lv.1 勇者</div>
-                </div>
-                <button class="mini-btn gold-btn" id="m-btn-gacha">🎴 抽卡</button>
-              </div>
-              <div class="sub-divider" style="margin-top:8px;"><span>金币紧急招募</span></div>
-              <div class="recruit-row">
-                <input id="m-recruit-name" type="text" placeholder="勇者名字（可选）" maxlength="12" />
-                <button class="mini-btn accent" id="m-btn-recruit">招募勇者</button>
-              </div>
-              <div class="hint-txt" id="m-recruit-hint" style="margin-bottom:8px;"></div>
-              <div id="m-bench-list" class="stack-xs"></div>
-            </div>
-          </div>
+          <!-- 底部常驻：共享经验池灌注与 4 快捷升级按钮（零滚动一键直达） -->
+          <div class="hero-exp-dock" id="m-hero-exp-dock"></div>
         </section>
 
         <!-- ========== 页签 3：庄园（4 大核心养成产线） ========== -->
@@ -526,6 +442,101 @@
             <div class="cfg-actions-row">
               <button class="mini-btn accent" id="m-cfg-offline-1h" style="flex:1;">⏱ 模拟离线挂机 +1h</button>
             </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== 英雄页半透明毛玻璃浮层（阵型/招募/专精/属性/装备/技能/加点/技能树） ==================== -->
+      <div class="battle-overlay-backdrop hidden" id="m-hero-overlay">
+        <div class="battle-overlay-card hero-overlay-card" id="m-hero-overlay-card">
+          <div class="overlay-head">
+            <strong id="m-hero-overlay-title">英雄详情</strong>
+            <button class="mini-btn overlay-close-btn" id="m-btn-close-hero-overlay" title="关闭浮层">✕</button>
+          </div>
+
+          <!-- 英雄浮层 1：九宫格战术阵型 -->
+          <div class="overlay-pane hidden" id="m-hov-pane-formation">
+            <div class="nine-hint-bar mono">
+              <span class="f-tag front">前排·抗伤</span>
+              <span class="f-tag mid">中排·中心0增减</span>
+              <span class="f-tag back">后排·高伤</span>
+            </div>
+            <div class="m-nine-grid" id="m-nine-grid"></div>
+            <div class="form-action-tip" id="m-form-tip">点击任意格子选中，再点另一格即可换位；或点下方按钮上阵/下阵。</div>
+            <div class="m-synergy-box" id="m-synergy-list"></div>
+          </div>
+
+          <!-- 英雄浮层 2：招募与碎片抽卡 & 替补席 -->
+          <div class="overlay-pane hidden" id="m-hov-pane-recruit">
+            <div class="gacha-banner-box" id="m-gacha-box">
+              <div class="gacha-info">
+                <div class="gacha-title"><img class="pixel-res-ico" src="../assets/pixel/ui/shard.png" alt="碎片" /> 英雄碎片抽卡 <span class="mono" id="m-gacha-shards-txt">0/10</span></div>
+                <div class="hint-txt">大关 60% / 牧场 / 试炼塔每层必掉碎片，10 碎片招募 1 位 Lv.1 勇者</div>
+              </div>
+              <button class="mini-btn gold-btn" id="m-btn-gacha">🎴 抽卡</button>
+            </div>
+            <div class="sub-divider" style="margin-top:6px;"><span>金币紧急招募</span></div>
+            <div class="recruit-row">
+              <input id="m-recruit-name" type="text" placeholder="勇者名字（可选）" maxlength="12" />
+              <button class="mini-btn accent" id="m-btn-recruit">招募勇者</button>
+            </div>
+            <div class="hint-txt" id="m-recruit-hint" style="margin-bottom:4px;"></div>
+            <div id="m-bench-list" class="stack-xs"></div>
+          </div>
+
+          <!-- 英雄浮层 3：职业专精 & 进阶转职 -->
+          <div class="overlay-pane hidden" id="m-hov-pane-spec">
+            <div id="m-spec-body"></div>
+          </div>
+
+          <!-- 英雄浮层 4：可视化属性面板 & 八维雷达图 -->
+          <div class="overlay-pane hidden" id="m-hov-pane-stats">
+            <div class="radar-wrap" id="m-stat-radar"></div>
+            <div id="m-visual-stats"></div>
+          </div>
+
+          <!-- 英雄浮层 5：装备与共享背包（支持按槽位筛选换装） -->
+          <div class="overlay-pane hidden" id="m-hov-pane-equip">
+            <div class="equip-slot-filter" id="m-equip-slot-filter"></div>
+            <div id="m-equip-list" class="stack-xs"></div>
+            <div class="sub-divider">
+              <span>全队共享背包 (<span id="m-inv-count">0</span>)</span>
+              <button class="mini-btn" id="m-btn-salvage-all">一键分解无提升</button>
+            </div>
+            <div id="m-inv-list" class="stack-xs"></div>
+          </div>
+
+          <!-- 英雄浮层 6：技能装配 (4主/2被) -->
+          <div class="overlay-pane hidden" id="m-hov-pane-skills">
+            <div id="m-skill-loadout"></div>
+            <button class="mini-btn gold-btn" id="m-btn-jump-tree" style="margin-top:4px;width:100%;">🌳 打开分支技能树解锁更多技能</button>
+          </div>
+
+          <!-- 英雄浮层 7：自由属性点分配（一屏紧凑 8 维网格） -->
+          <div class="overlay-pane hidden" id="m-hov-pane-alloc">
+            <div class="alloc-toolbar">
+              <div class="seg-group" id="m-alloc-step-group">
+                <button class="seg-btn active" data-alloc-step="1">+1</button>
+                <button class="seg-btn" data-alloc-step="5">+5</button>
+                <button class="seg-btn" data-alloc-step="10">+10</button>
+                <button class="seg-btn" data-alloc-step="max">全投</button>
+              </div>
+              <div class="inline-gap">
+                <button class="mini-btn gold-btn" id="m-btn-smart-alloc">✨ 智能</button>
+                <button class="mini-btn" id="m-btn-reset-alloc">↺ 洗点</button>
+              </div>
+            </div>
+            <div class="hint-txt mono" id="m-alloc-avail-banner" style="text-align:center;">剩余可用属性点：0</div>
+            <div class="alloc-rows compact-8" id="m-alloc-rows"></div>
+          </div>
+
+          <!-- 英雄浮层 8：分支技能树 -->
+          <div class="overlay-pane hidden" id="m-hov-pane-tree">
+            <div class="tree-top-bar">
+              <span class="mono hint-txt" id="m-tree-points-info">剩余天赋点 0/0</span>
+              <button class="mini-btn" id="m-btn-reset-tree">↺ 重置技能树</button>
+            </div>
+            <div id="m-skill-tree-body"></div>
           </div>
         </div>
       </div>
