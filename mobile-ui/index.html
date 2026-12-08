@@ -468,13 +468,20 @@
 
           <!-- 英雄浮层 5：装备与共享背包（支持按槽位筛选换装） -->
           <div class="overlay-pane hidden" id="m-hov-pane-equip">
-            <div class="equip-slot-filter" id="m-equip-slot-filter"></div>
-            <div id="m-equip-list" class="stack-xs"></div>
-            <div class="sub-divider">
-              <span>全队共享背包 (<span id="m-inv-count">0</span>)</span>
-              <button class="mini-btn" id="m-btn-salvage-all">一键分解无提升</button>
+            <div class="eq-gear-zone" id="m-eq-gear"></div>
+            <div class="eq-cap-row">
+              <div class="eq-cap-info"><span>装备仓库</span><strong id="m-eq-cap-text" class="mono">0/30</strong></div>
+              <div class="eq-cap-track"><div class="eq-cap-fill" id="m-eq-cap-fill"></div></div>
+              <span class="eq-cap-warn hidden" id="m-eq-cap-warn">已满</span>
             </div>
-            <div id="m-inv-list" class="stack-xs"></div>
+            <div class="eq-cat-tabs" id="m-eq-tabs"></div>
+            <div class="eq-grid-wrap"><div class="eq-grid" id="m-eq-grid"></div></div>
+            <div class="eq-bottom-bar">
+              <button class="eq-action-btn" id="m-eq-sort">↕ 一键整理</button>
+              <button class="eq-action-btn" id="m-eq-batch">♻ 批量分解</button>
+              <button class="eq-action-btn gold" id="m-eq-expand">＋ 扩容</button>
+            </div>
+            <div id="m-item-detail" class="item-detail hidden"></div>
           </div>
 
           <!-- 英雄浮层 6：技能装配 (4主/2被) -->

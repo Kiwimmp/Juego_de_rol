@@ -28,7 +28,7 @@ function ok(name, cond, detail = '') {
 function makeEngine(seed = 2026) {
   const e = new GameEngine({ seed, enablePersistence: false });
   e.init();
-  for (const k of ['autoBattle', 'autoEquip', 'autoSalvage', 'autoLevelUp']) e.setOption(k, true);
+  for (const k of ['autoBattle', 'autoEquip', 'autoLevelUp']) e.setOption(k, true);
   return e;
 }
 

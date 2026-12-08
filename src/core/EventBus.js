@@ -64,6 +64,7 @@ export const Events = Object.freeze({
   LOOT_DROPPED: 'loot:dropped',
   ITEM_EQUIPPED: 'item:equipped',
   ITEM_SALVAGED: 'item:salvaged',
+  INVENTORY_FULL: 'inventory:full',
   HERO_LEVEL_UP: 'hero:level_up',
   HERO_RECRUITED: 'hero:recruited',
   HERO_CLASS_CHANGED: 'hero:class_changed',

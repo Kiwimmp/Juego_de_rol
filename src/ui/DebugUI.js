@@ -67,7 +67,6 @@ const STAT_META = [
 const OPTION_META = [
   { key: 'autoBattle', label: '自动托管（智能选技能顺序）' },
   { key: 'autoEquip', label: '按边际收益自动换装' },
-  { key: 'autoSalvage', label: '自动分解无提升装备' },
   { key: 'autoChallengeBoss', label: '自动挑战大关精英' },
   { key: 'autoAdvance', label: '通关后自动推进关卡' },
   { key: 'autoLevelUp', label: '自动从经验池均分升级' },

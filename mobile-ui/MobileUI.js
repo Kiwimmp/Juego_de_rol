@@ -62,7 +62,6 @@ const OPTION_META = [
   { key: 'autoBattle', label: '全自动托管出招' },
   { key: 'semiAuto', label: '半自动(仅手操技能)' },
   { key: 'autoEquip', label: '边际自动换装' },
-  { key: 'autoSalvage', label: '自动分解低分' },
   { key: 'autoChallengeBoss', label: '自动挑战大关' },
   { key: 'autoAdvance', label: '自动推关' },
   { key: 'autoLevelUp', label: '经验池自动均分' },
@@ -634,14 +633,6 @@ export class MobileUI {
       this._openHeroOverlay('tree');
     });
 
-    document.getElementById('m-equip-slot-filter').addEventListener('click', (e) => {
-      const btn = e.target.closest('button[data-eq-filter]');
-      if (!btn) return;
-      this.equipSlotFilter = btn.dataset.eqFilter;
-      delete this._sigs.mEquipBag;
-      this._renderHeroesTab(this.engine.getSnapshot());
-    });
-
     document.getElementById('m-hero-carousel').addEventListener('click', (e) => {
       const card = e.target.closest('[data-select-tcg]');
       if (!card) return;
@@ -908,20 +899,81 @@ export class MobileUI {
       if (e.target.closest('[data-tree-close]')) this._closeTreeNodeDetail();
     });
 
-    document.getElementById('m-equip-list').addEventListener('click', (e) => {
-      const btn = e.target.closest('button[data-munequip]');
-      if (btn && this.selectedHeroId) this.engine.unequipItem(this.selectedHeroId, btn.dataset.munequip);
+    document.getElementById('m-eq-tabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-eq-cat]');
+      if (!btn) return;
+      this.invCategory = btn.dataset.eqCat;
+      delete this._sigs.mEquipBag;
+      this._renderHeroesTab(this.engine.getSnapshot());
     });
-    document.getElementById('m-btn-salvage-all').addEventListener('click', () => {
+    document.getElementById('m-eq-grid').addEventListener('click', (e) => {
+      const cell = e.target.closest('[data-eq-key]');
+      if (!cell) return;
+      const entry = (this._eqEntries || []).find((x) => x.key === cell.dataset.eqKey);
+      if (entry) this._openItemDetail(entry);
+    });
+    document.getElementById('m-eq-gear').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-gear-slot]');
+      if (!btn || !this.selectedHeroId) return;
+      const hero = this.engine.state.roster.find((h) => h.id === this.selectedHeroId);
+      const it = hero?.equipment?.[btn.dataset.gearSlot];
+      if (!it) {
+        this._showToast('该部位尚未装备', true);
+        return;
+      }
+      this._openItemDetail({ kind: 'equipped', key: `eq:${it.id}`, item: it, name: it.name, sub: `${it.slotName} · 已装备`, icon: renderItemIcon(it.slot), color: it.color, qty: 1 });
+    });
+    document.getElementById('m-eq-sort').addEventListener('click', () => {
+      const res = this.engine.sortInventory();
+      this._showToast(`已整理仓库（${res.count} 件，按品质/评分排序）`);
+    });
+    document.getElementById('m-eq-batch').addEventListener('click', () => {
       const res = this.engine.salvageAllInferior();
-      if (res.count > 0) this._showToast(`已分解 ${res.count} 件装备，+${formatNum(res.gold)} 金币`);
-      else this._showToast('背包中没有可分解的无提升装备');
+      this._showToast(res.count > 0 ? `批量分解 ${res.count} 件，+${formatNum(res.gold)} 金币` : '没有可分解的无提升装备', res.count === 0);
     });
-    document.getElementById('m-inv-list').addEventListener('click', (e) => {
-      const eq = e.target.closest('button[data-mequip]');
-      if (eq && this.selectedHeroId) return this.engine.equipItem(this.selectedHeroId, eq.dataset.mequip);
-      const sv = e.target.closest('button[data-msalvage]');
-      if (sv) this.engine.salvageItem(sv.dataset.msalvage);
+    document.getElementById('m-eq-expand').addEventListener('click', () => {
+      const res = this.engine.expandWarehouse();
+      this._showToast(res.ok ? `仓库扩容至 ${res.cap} 格（-${formatNum(res.cost)} 金币）` : res.reason, !res.ok);
+    });
+    document.getElementById('m-item-detail').addEventListener('click', (e) => {
+      if (e.target.closest('[data-item-close]')) {
+        this._closeItemDetail();
+        return;
+      }
+      const btn = e.target.closest('button[data-item-action]');
+      if (!btn) return;
+      const action = btn.dataset.itemAction;
+      const id = btn.dataset.itemId;
+      const heroId = this.selectedHeroId;
+      if (action === 'unequip') {
+        this.engine.unequipItem(heroId, btn.dataset.slot);
+        this._showToast('已卸下装备');
+      } else if (action === 'equip') {
+        const res = this.engine.equipItem(heroId, id);
+        this._showToast(res && res.ok === false ? res.reason || '装备失败' : '已装备', res && res.ok === false);
+      } else if (action === 'salvage') {
+        const g = this.engine.salvageItem(id);
+        this._showToast(`分解 +${formatNum(g)} 金币`);
+      } else if (action === 'claim') {
+        const res = this.engine.claimOverflowItem(id);
+        this._showToast(res.ok ? '已领取到仓库' : res.reason, !res.ok);
+      } else if (action === 'salvage-overflow') {
+        const res = this.engine.salvageOverflowItem(id);
+        this._showToast(res.ok ? `分解 +${formatNum(res.gold)} 金币` : res.reason, !res.ok);
+      } else if (action === 'open-forge') {
+        this._closeItemDetail();
+        this._switchTab('forge');
+        return;
+      } else if (action === 'open-recruit') {
+        this._closeItemDetail();
+        this._openHeroOverlay('recruit');
+        return;
+      } else if (action === 'use-consumable') {
+        const res = this.engine.useConsumable(id);
+        this._showToast(res.ok ? '已使用' : res.reason, !res.ok);
+      }
+      this._closeItemDetail();
+      this._renderHeroesTab(this.engine.getSnapshot());
     });
 
     // 招募 & 替补
@@ -1205,9 +1257,14 @@ export class MobileUI {
       this._pushRoundEvent(`💀 击败 ${e.enemyName}：经验池+${formatNum(e.expGain)} 金币+${formatNum(e.goldGain)}`, 'good');
     });
     bus.on(Events.LOOT_DROPPED, ({ item, action, equippedTo }) => {
-      const dst = action === 'equipped' ? `装→${equippedTo}` : action === 'salvaged' ? '分解' : '入包';
+      const dst = action === 'equipped' ? `装→${equippedTo}` : action === 'salvaged' ? '分解' : action === 'overflow' ? '待处理' : '入包';
       this._pushRoundEvent(`🎁 掉落 [${item.name}] (${dst})`, 'warn');
     });
+    bus.on(Events.INVENTORY_FULL, ({ item, capacity, overflow }) => {
+      this._showToast(`装备仓库已满（${capacity}）：[${item.name}] 进入待处理区（${overflow} 件）`, true);
+      this._pushRoundEvent(`📦 仓库已满：${item.name} 待处理 ×${overflow}`, 'warn');
+    });
+
     bus.on(Events.HERO_LEVEL_UP, ({ heroName, level, levelsGained }) => {
       this._pushRoundEvent(`⬆️ ${heroName} 升至 Lv.${level} (+${levelsGained})`, 'good');
     });
@@ -2374,70 +2431,23 @@ export class MobileUI {
       this._renderSkillTreeGraph();
     });
 
-    // 2.9 浮层：装备与共享背包 + 左上角角标（支持点击舞台装备格按部位筛选）
+    // 2.9 浮层：装备与仓库（4 列图标网格 + 详情弹卡 + 容量上限）
+    const warehouse = this.engine.getWarehouseInfo();
     const equipBadge = document.getElementById('m-hfab-equip-badge');
-    if (equipBadge) equipBadge.textContent = `包${state.inventory.length}`;
-    document.getElementById('m-inv-count').textContent = String(state.inventory.length);
-    const slotFilter = this.equipSlotFilter || 'all';
-    const eqSig = `${hero.id}:${hero.level}:${slotFilter}|${EQUIPMENT_SLOTS.map((s) => {
-      const it = hero.equipment[s.id];
-      return it ? `${it.id}:${it.enhanceLevel || 0}:${it.sockets || 0}:${(it.gems || []).length}:${it.score}` : 'e';
-    }).join(',')}|${state.inventory.map((i) => `${i.id}:${i.sockets || 0}:${(i.gems || []).length}`).join(',')}`;
+    if (equipBadge) equipBadge.textContent = `包${warehouse.used}/${warehouse.cap}`;
+
+    const eqSig = [
+      hero.id,
+      hero.level,
+      state.inventory.map((i) => `${i.id}:${i.enhanceLevel || 0}:${(i.gems || []).length}`).join(','),
+      (state.overflow || []).map((i) => i.id).join(','),
+      warehouse.cap,
+      this.invCategory || 'all',
+      Math.round(state.currencies.gold),
+    ].join('|');
 
     this._renderIfChanged('mEquipBag', eqSig, () => {
-      const filterEl = document.getElementById('m-equip-slot-filter');
-      if (filterEl) {
-        filterEl.innerHTML = [
-          `<button class="eq-filter-btn ${slotFilter === 'all' ? 'active' : ''}" data-eq-filter="all">全部部位</button>`,
-          ...EQUIPMENT_SLOTS.map(
-            (s) =>
-              `<button class="eq-filter-btn ${slotFilter === s.id ? 'active' : ''}" data-eq-filter="${s.id}">${s.name}</button>`
-          ),
-        ].join('');
-      }
-
-      const shownSlots = slotFilter === 'all' ? EQUIPMENT_SLOTS : EQUIPMENT_SLOTS.filter((s) => s.id === slotFilter);
-      document.getElementById('m-equip-list').innerHTML = shownSlots.map((slot) => {
-        const it = hero.equipment[slot.id];
-        if (!it) return `<div class="m-row-card"><span class="hint-txt">${slot.name}：未穿戴</span></div>`;
-        const sc = calcItemScore(it, hero.classId, stats, hero.level);
-        const band = getItemLevelBand(it.itemLevel);
-        return `<div class="m-row-card">
-          <div class="m-row-info">
-            <div class="m-row-title" style="color:${it.color}">${renderItemIcon(slot.id)}[${slot.name}]${it.enhanceLevel ? ` +${it.enhanceLevel}` : ''} ${this._escape(it.name)}${this._renderSocketPips(it)}</div>
-            <div class="m-row-desc mono">${band.label} · ${this._formatMods(it)}</div>
-          </div>
-          <div class="inline-gap">
-            <span class="m-acc-meta mono">${formatNum(sc, 0)}</span>
-            <button class="mini-btn" data-munequip="${slot.id}">卸下</button>
-          </div>
-        </div>`;
-      }).join('');
-
-      const filteredInv =
-        slotFilter === 'all' ? state.inventory : state.inventory.filter((it) => it.slot === slotFilter);
-      document.getElementById('m-inv-list').innerHTML =
-        filteredInv.length === 0
-          ? `<div class="empty-hint">${slotFilter === 'all' ? '共享背包为空' : '该部位暂无可更换背包装备'}</div>`
-          : filteredInv
-              .map((it) => {
-                const sc = calcItemScore(it, hero.classId, stats, hero.level);
-                const cur = hero.equipment[it.slot];
-                const diff = sc - (cur ? calcItemScore(cur, hero.classId, stats, hero.level) : 0);
-                const dHtml = diff > 0 ? `<span class="delta-pos">+${formatNum(diff, 0)}</span>` : `<span class="delta-neg">${formatNum(diff, 0)}</span>`;
-                const band = getItemLevelBand(it.itemLevel);
-                return `<div class="m-row-card">
-                  <div class="m-row-info">
-                    <div class="m-row-title" style="color:${it.color}">${renderItemIcon(it.slot)}[${it.slotName}] ${this._escape(it.name)}${this._renderSocketPips(it)}</div>
-                    <div class="m-row-desc mono">${band.label} · 评${formatNum(sc, 0)}(${dHtml}) · ${this._formatMods(it)}</div>
-                  </div>
-                  <div class="inline-gap">
-                    <button class="mini-btn accent" data-mequip="${it.id}">穿</button>
-                    <button class="mini-btn" data-msalvage="${it.id}">+${formatNum(it.salvageGold, 0)}</button>
-                  </div>
-                </div>`;
-              })
-              .join('');
+      this._renderEquipPane(state, hero, stats);
     });
 
     // 2.10 浮层：碎片抽卡、招募与替补席 + 顶部全局角标
@@ -2762,6 +2772,151 @@ export class MobileUI {
     this._treeTp = this.engine.party.getTalentPointsInfo(hero);
     this._renderSkillTreeGraph();
     this._showToast('已自动加点（可随时重置）');
+  }
+
+  // ---- 装备与仓库：4 列图标网格 + 详情弹卡 + 容量 ----
+  _renderEquipPane(state, hero, stats) {
+    const info = this.engine.getWarehouseInfo();
+    const cat = this.invCategory || 'all';
+    const tabs = [
+      { id: 'all', name: '全部', color: '#94a3b8' },
+      { id: 'equip', name: '装备', color: '#f59e0b' },
+      { id: 'material', name: '材料', color: '#22c55e' },
+      { id: 'consumable', name: '消耗品', color: '#06b6d4' },
+      { id: 'shard', name: '碎片', color: '#a855f7' },
+    ];
+    document.getElementById('m-eq-tabs').innerHTML = tabs
+      .map(
+        (t) => `<button class="eq-tab ${cat === t.id ? 'active' : ''}" style="--eq-color:${t.color}" data-eq-cat="${t.id}">${t.name}</button>`
+      )
+      .join('');
+
+    document.getElementById('m-eq-gear').innerHTML = EQUIPMENT_SLOTS.map((slot) => {
+      const it = hero.equipment[slot.id];
+      return `<button class="eq-gear-slot ${it ? 'filled' : ''}" data-gear-slot="${slot.id}" style="border-color:${it ? it.color : 'rgba(148,163,184,.25)'}">
+        <span class="eq-gear-ico">${it ? renderItemIcon(slot.id) : '＋'}</span>
+        <span class="eq-gear-name">${slot.name}</span>
+        ${it && it.enhanceLevel ? `<span class="eq-gear-plus">+${it.enhanceLevel}</span>` : ''}
+      </button>`;
+    }).join('');
+
+    const pct = Math.min(100, (info.used / Math.max(1, info.cap)) * 100);
+    document.getElementById('m-eq-cap-text').textContent = `${info.used}/${info.cap}${info.overflow ? ` · 待处理 ${info.overflow}` : ''}`;
+    const fill = document.getElementById('m-eq-cap-fill');
+    fill.style.width = `${pct}%`;
+    fill.classList.toggle('full', info.full);
+    const warn = document.getElementById('m-eq-cap-warn');
+    warn.classList.toggle('hidden', !info.full && info.overflow === 0);
+    warn.textContent = info.full ? '已满' : info.overflow ? `待处理 ${info.overflow}` : '';
+
+    const MAT_ICON = {
+      enhance_stone: '💠', iron_ore: '⛏️', mithril_ore: '🔩', leather: '🟫', thick_hide: '🟤',
+      wheat: '🌾', herb: '🌿', spirit_fruit: '🍎', fish: '🐟', deep_fish: '🐠',
+      pearl: '⚪', wool: '🧶', refine_crystal: '💎', abyss_core: '🌌',
+    };
+    const entries = [];
+    for (const it of state.inventory) {
+      entries.push({ kind: 'equip', key: `eq:${it.id}`, item: it, name: it.name.replace(/ Lv\..*$/, ''), sub: it.slotName, icon: renderItemIcon(it.slot), color: it.color, qty: 1 });
+    }
+    for (const it of state.overflow || []) {
+      entries.push({ kind: 'overflow', key: `ov:${it.id}`, item: it, name: it.name.replace(/ Lv\..*$/, ''), sub: it.slotName, icon: renderItemIcon(it.slot), color: '#ef4444', qty: 1 });
+    }
+    for (const [id, qty] of Object.entries(state.materials || {})) {
+      if (qty <= 0) continue;
+      entries.push({ kind: 'material', key: `mat:${id}`, id, qty, name: MATERIALS[id]?.name || id, sub: '材料', icon: `<span class="eq-emoji">${MAT_ICON[id] || '📦'}</span>`, color: '#22c55e' });
+    }
+    for (const [id, qty] of Object.entries(state.consumables || {})) {
+      if (qty <= 0) continue;
+      entries.push({ kind: 'consumable', key: `con:${id}`, id, qty, name: CONSUMABLE_LIST.find((c) => c.id === id)?.name || id, sub: '消耗品', icon: renderConsumableIcon(id), color: '#06b6d4' });
+    }
+    const shards = state.currencies.shards || 0;
+    if (shards > 0) {
+      entries.push({ kind: 'shard', key: 'shard', qty: shards, name: '英雄碎片', sub: '抽卡资源', icon: '<img class="eq-icon-img" src="../assets/pixel/ui/shard.png" alt="shard">', color: '#a855f7' });
+    }
+    this._eqEntries = entries;
+
+    const shown = cat === 'all' ? entries : entries.filter((e) => e.kind === cat || (cat === 'equip' && e.kind === 'overflow'));
+    document.getElementById('m-eq-grid').innerHTML = shown.length
+      ? shown
+          .map(
+            (e) => `<button class="eq-cell" style="border-color:${e.color}" data-eq-key="${e.key}">
+              <span class="eq-cell-ico">${e.icon}</span>
+              <span class="eq-cell-name">${this._escape(e.name)}</span>
+              ${e.qty > 1 ? `<span class="eq-cell-qty">${formatNum(e.qty, 0)}</span>` : ''}
+              ${e.kind === 'overflow' ? '<span class="eq-cell-tag">待</span>' : ''}
+            </button>`
+          )
+          .join('')
+      : '<div class="eq-empty">该分类暂无物品</div>';
+  }
+
+  _openItemDetail(entry) {
+    if (!entry) return;
+    const el = document.getElementById('m-item-detail');
+    if (!el) return;
+    const hero = this.engine.state.roster.find((h) => h.id === this.selectedHeroId);
+    let icon = entry.icon;
+    let title = entry.name;
+    let sub = entry.sub || '';
+    let body = '';
+    let actions = '';
+
+    if (entry.kind === 'equip' || entry.kind === 'overflow' || entry.kind === 'equipped') {
+      const it = entry.item;
+      const cur = hero?.equipment?.[it.slot];
+      const sc = hero ? calcItemScore(it, hero.classId, this.engine.stats.heroStatsMap?.[hero.id], hero.level) : 0;
+      const curSc = cur ? calcItemScore(cur, hero.classId, this.engine.stats.heroStatsMap?.[hero.id], hero.level) : 0;
+      const diff = sc - curSc;
+      title = it.name;
+      sub = `${it.slotName} · ${it.rarityName || it.rarity} ${getItemLevelBand(it.itemLevel).label}`;
+      body = `
+        <div class="item-detail-mods mono">${this._formatMods(it)}</div>
+        <div class="item-detail-kv"><span>评分</span><strong>${formatNum(sc, 0)}</strong><span>对比当前</span><strong class="${diff >= 0 ? 'delta-pos' : 'delta-neg'}">${diff >= 0 ? '+' : ''}${formatNum(diff, 0)}</strong></div>
+        <div class="item-detail-kv"><span>分解价值</span><strong>+${formatNum(it.salvageGold || 0, 0)} 金币</strong></div>`;
+      if (entry.kind === 'equipped') {
+        actions = `<button class="item-act accent" data-item-action="unequip" data-slot="${it.slot}">卸下</button>`;
+      } else if (entry.kind === 'equip') {
+        actions = `<button class="item-act accent" data-item-action="equip" data-item-id="${it.id}">装备</button>
+          <button class="item-act" data-item-action="salvage" data-item-id="${it.id}">分解 +${formatNum(it.salvageGold || 0, 0)}</button>`;
+      } else {
+        actions = `<button class="item-act accent" data-item-action="claim" data-item-id="${it.id}">领取到仓库</button>
+          <button class="item-act" data-item-action="salvage-overflow" data-item-id="${it.id}">分解 +${formatNum(it.salvageGold || 0, 0)}</button>`;
+      }
+    } else if (entry.kind === 'material') {
+      body = `<div class="item-detail-desc">${MATERIALS[entry.id]?.desc || ''}</div>
+        <div class="item-detail-kv"><span>持有</span><strong>${formatNum(entry.qty, 0)}</strong></div>`;
+      actions = `<button class="item-act accent" data-item-action="open-forge">去工坊</button>`;
+    } else if (entry.kind === 'consumable') {
+      const cfg = CONSUMABLE_LIST.find((c) => c.id === entry.id);
+      body = `<div class="item-detail-desc">${cfg?.desc || ''}</div>
+        <div class="item-detail-kv"><span>持有</span><strong>${formatNum(entry.qty, 0)}</strong></div>`;
+      actions = `<button class="item-act accent" data-item-action="use-consumable" data-item-id="${entry.id}">使用</button>`;
+    } else if (entry.kind === 'shard') {
+      body = `<div class="item-detail-desc">用于英雄碎片抽卡（10 碎片 / 抽）。</div>
+        <div class="item-detail-kv"><span>持有</span><strong>${formatNum(entry.qty, 0)}</strong></div>`;
+      actions = `<button class="item-act accent" data-item-action="open-recruit">去招募</button>`;
+    }
+
+    el.innerHTML = `
+      <div class="item-detail-backdrop" data-item-close></div>
+      <div class="item-detail-card">
+        <div class="item-detail-head">
+          <span class="item-detail-ico">${icon}</span>
+          <div class="item-detail-title"><strong>${this._escape(title)}</strong><small>${this._escape(sub)}</small></div>
+          <button class="item-detail-close" data-item-close>✕</button>
+        </div>
+        <div class="item-detail-body">${body}</div>
+        <div class="item-detail-actions">${actions}<button class="item-act" data-item-close>关闭</button></div>
+      </div>`;
+    el.classList.remove('hidden');
+  }
+
+  _closeItemDetail() {
+    const el = document.getElementById('m-item-detail');
+    if (el) {
+      el.classList.add('hidden');
+      el.innerHTML = '';
+    }
   }
 
   // ==================== 4. 工坊页（锻造 + 宝石钻孔 + 装备融合） ====================

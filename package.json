@@ -1,6 +1,6 @@
 {
   "name": "idle-rpg-framework",
-  "version": "7.16.0",
+  "version": "7.17.0",
   "type": "module",
   "description": "Headless, data-driven JavaScript Idle RPG framework focused on architecture and numerical design.",
   "scripts": {

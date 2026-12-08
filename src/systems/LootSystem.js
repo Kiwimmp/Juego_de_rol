@@ -166,26 +166,15 @@ export class LootSystem {
       if (result.equippedHero) {
         action = 'equipped';
         equippedTo = result.equippedHero.name;
-        if (result.leftoverItem) {
-          if (state.options.autoSalvage) {
-            this._grantSalvageGold(state, result.leftoverItem);
-          } else {
-            this._pushToInventory(state, result.leftoverItem);
-          }
-        }
-      } else if (state.options.autoSalvage) {
-        this._grantSalvageGold(state, item);
-        action = 'salvaged';
+        if (result.leftoverItem) this._pushToInventory(state, result.leftoverItem);
       } else {
         this._pushToInventory(state, item);
       }
-    } else if (state.options.autoSalvage) {
-      this._grantSalvageGold(state, item);
-      action = 'salvaged';
     } else {
       this._pushToInventory(state, item);
     }
 
+    if (state.overflow && state.overflow.includes(item)) action = 'overflow';
     this.bus.emit(Events.LOOT_DROPPED, { item, action, equippedTo });
     return { action, equippedTo };
   }
@@ -309,17 +298,19 @@ export class LootSystem {
   }
 
   _pushToInventory(state, item) {
-    state.inventory.unshift(item);
-    if (state.inventory.length > LOOT_CONFIG.INVENTORY_CAPACITY) {
-      let lowestIdx = 0;
-      for (let i = 1; i < state.inventory.length; i++) {
-        if (state.inventory[i].score < state.inventory[lowestIdx].score) {
-          lowestIdx = i;
-        }
-      }
-      const [removed] = state.inventory.splice(lowestIdx, 1);
-      this._grantSalvageGold(state, removed);
+    const cap = Math.max(LOOT_CONFIG.INVENTORY_CAPACITY, Number(state.warehouseCap) || LOOT_CONFIG.INVENTORY_CAPACITY);
+    if (state.inventory.length >= cap) {
+      state.overflow = state.overflow || [];
+      state.overflow.push(item);
+      this.bus.emit(Events.INVENTORY_FULL, {
+        capacity: cap,
+        overflow: state.overflow.length,
+        item,
+      });
+      return false;
     }
+    state.inventory.unshift(item);
+    return true;
   }
 
   _grantSalvageGold(state, item, silent = false) {

@@ -348,13 +348,7 @@ export class ForgeSystem {
     if (state.options.autoEquip) {
       const res = this.loot._tryAutoEquipForParty(state, item);
       if (res.equippedHero) {
-        if (res.leftoverItem) {
-          if (state.options.autoSalvage) {
-            this.loot._grantSalvageGold(state, res.leftoverItem);
-          } else {
-            this.loot._pushToInventory(state, res.leftoverItem);
-          }
-        }
+        if (res.leftoverItem) this.loot._pushToInventory(state, res.leftoverItem);
         return { action: 'equipped', heroName: res.equippedHero.name };
       }
     }

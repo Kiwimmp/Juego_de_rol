@@ -91,11 +91,12 @@ export function createInitialState() {
       bossConsecutiveFails: 0,
     },
     inventory: [],
+    overflow: [],
+    warehouseCap: 30,
     options: {
       autoBattle: true,
       semiAuto: false,
       autoEquip: true,
-      autoSalvage: true,
       autoChallengeBoss: true,
       autoAdvance: true,
       autoLevelUp: false,
@@ -584,6 +585,79 @@ export class GameEngine {
     return res;
   }
 
+  // ==================== 装备仓库（容量 / 整理 / 扩容 / 溢出待处理） ====================
+
+  getWarehouseInfo() {
+    const cap = Math.max(30, Number(this.state.warehouseCap) || 30);
+    const used = this.state.inventory.length;
+    const overflow = (this.state.overflow || []).length;
+    return {
+      used,
+      cap,
+      overflow,
+      full: used >= cap,
+      nextCost: Math.round(1500 * Math.pow(2, Math.max(0, cap - 30) / 10)),
+      maxCap: 60,
+    };
+  }
+
+  expandWarehouse() {
+    const info = this.getWarehouseInfo();
+    if (info.cap >= info.maxCap) return { ok: false, reason: '仓库已达上限（60 格）' };
+    if (this.state.currencies.gold < info.nextCost) {
+      return { ok: false, reason: '金币不足', cost: info.nextCost };
+    }
+    this.state.currencies.gold -= info.nextCost;
+    this.state.warehouseCap = info.cap + 10;
+    this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
+    return { ok: true, cap: this.state.warehouseCap, cost: info.nextCost };
+  }
+
+  sortInventory() {
+    const order = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4 };
+    this.state.inventory.sort((a, b) => {
+      const ra = order[a.rarity] ?? 0;
+      const rb = order[b.rarity] ?? 0;
+      if (rb !== ra) return rb - ra;
+      return (b.score || 0) - (a.score || 0);
+    });
+    this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
+    return { ok: true, count: this.state.inventory.length };
+  }
+
+  salvageOverflowItem(itemId) {
+    const list = this.state.overflow || [];
+    const idx = list.findIndex((it) => it.id === itemId);
+    if (idx < 0) return { ok: false, reason: '待处理仓库中没有该装备' };
+    const [item] = list.splice(idx, 1);
+    const gold = this.loot._grantSalvageGold(this.state, item);
+    this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
+    return { ok: true, gold, item };
+  }
+
+  claimOverflowItem(itemId) {
+    const info = this.getWarehouseInfo();
+    if (info.used >= info.cap) return { ok: false, reason: '仓库已满，请先分解或扩容' };
+    const list = this.state.overflow || [];
+    const idx = list.findIndex((it) => it.id === itemId);
+    if (idx < 0) return { ok: false, reason: '待处理仓库中没有该装备' };
+    const [item] = list.splice(idx, 1);
+    this.state.inventory.push(item);
+    this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
+    return { ok: true, item };
+  }
+
+  salvageAllOverflow() {
+    const list = this.state.overflow || [];
+    if (list.length === 0) return { ok: false, reason: '没有待处理装备' };
+    let gold = 0;
+    for (const item of list) gold += this.loot._grantSalvageGold(this.state, item, true);
+    const count = list.length;
+    this.state.overflow = [];
+    this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
+    return { ok: true, count, gold };
+  }
+
   challengeBossNow() {
     const curCfg = getStageConfig(this.state.stage.current);
     const chapterMajorStage = curCfg.chapter * 4;
@@ -945,6 +1019,8 @@ export class GameEngine {
       counters: { ...base.counters, ...(loaded.counters || {}) },
       statsTracker: { ...base.statsTracker, ...(loaded.statsTracker || {}) },
       inventory: Array.isArray(loaded.inventory) ? loaded.inventory : [],
+      overflow: Array.isArray(loaded.overflow) ? loaded.overflow : [],
+      warehouseCap: Math.max(30, Number(loaded.warehouseCap) || 30),
     };
     // 「全队金币训练」与「八格建筑」已移除：旧档残留字段直接丢弃
     delete merged.training;
