@@ -265,6 +265,7 @@ export class LootSystem {
   salvageFromInventory(state, itemId) {
     const idx = state.inventory.findIndex((i) => i.id === itemId);
     if (idx < 0) return 0;
+    if (state.inventory[idx].locked) return 0;
     const [item] = state.inventory.splice(idx, 1);
     return this._grantSalvageGold(state, item);
   }
@@ -276,6 +277,10 @@ export class LootSystem {
     const keep = [];
 
     for (const item of state.inventory) {
+      if (item.locked) {
+        keep.push(item);
+        continue;
+      }
       const usefulToAny = activeMembers.some((m) => {
         const equipped = m.hero.equipment[item.slot];
         if (!equipped) return true;

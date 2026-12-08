@@ -136,7 +136,7 @@ export class ForgeSystem {
     }
 
     const candidates = state.inventory
-      .filter((it) => it.rarity === rarityId)
+      .filter((it) => it.rarity === rarityId && !it.locked)
       .sort((a, b) => a.score - b.score);
 
     if (candidates.length < MERGE_CONFIG.REQUIRED_COUNT) {
@@ -237,6 +237,7 @@ export class ForgeSystem {
     const feed = this._findItem(state, feedItemId);
     if (!base || !feed) return { ok: false, reason: '找不到融合材料' };
     if (base.item.slot !== feed.item.slot) return { ok: false, reason: '只能融合同部位装备' };
+    if (base.item.locked || feed.item.locked) return { ok: false, reason: '已锁定的装备不能参与融合' };
 
     const rIdx = (it) => ITEM_RARITIES.findIndex((r) => r.id === it.rarity);
     const rA = Math.max(0, rIdx(base.item));

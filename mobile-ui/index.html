@@ -472,14 +472,23 @@
             <div class="eq-cap-row">
               <div class="eq-cap-info"><span>装备仓库</span><strong id="m-eq-cap-text" class="mono">0/30</strong></div>
               <div class="eq-cap-track"><div class="eq-cap-fill" id="m-eq-cap-fill"></div></div>
+              <button class="mini-btn accent hidden" id="m-eq-claim-all">领取全部</button>
               <span class="eq-cap-warn hidden" id="m-eq-cap-warn">已满</span>
             </div>
             <div class="eq-cat-tabs" id="m-eq-tabs"></div>
             <div class="eq-grid-wrap"><div class="eq-grid" id="m-eq-grid"></div></div>
-            <div class="eq-bottom-bar">
+            <div class="eq-bottom-bar" id="m-eq-bottom-bar">
               <button class="eq-action-btn" id="m-eq-sort">↕ 一键整理</button>
               <button class="eq-action-btn" id="m-eq-batch">♻ 批量分解</button>
               <button class="eq-action-btn gold" id="m-eq-expand">＋ 扩容</button>
+            </div>
+            <div class="eq-batch-panel hidden" id="m-eq-batch-panel">
+              <div class="eq-rarity-chips" id="m-eq-rarity-chips"></div>
+              <div class="eq-batch-actions">
+                <button class="eq-action-btn" id="m-eq-batch-all">全选未锁定</button>
+                <button class="eq-action-btn danger" id="m-eq-batch-confirm">分解选中 (0)</button>
+                <button class="eq-action-btn" id="m-eq-batch-cancel">取消</button>
+              </div>
             </div>
             <div id="m-item-detail" class="item-detail hidden"></div>
           </div>

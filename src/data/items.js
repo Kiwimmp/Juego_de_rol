@@ -78,5 +78,5 @@ export const LOOT_CONFIG = Object.freeze({
   /** 大关精英小队保底至少掉落「优秀 (uncommon)」品质 */
   BOSS_MIN_RARITY_INDEX: 1,
   /** 背包上限，超过自动分解低分装备 */
-  INVENTORY_CAPACITY: 30,
+  INVENTORY_CAPACITY: 120,
 });

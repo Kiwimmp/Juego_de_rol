@@ -27,7 +27,7 @@ import {
   calcRecruitCost,
   calcReforgeCost,
 } from '../src/data/formulas.js';
-import { EQUIPMENT_SLOTS, GEMS, GEM_LIST, getItemLevelBand, ITEM_RARITIES } from '../src/data/items.js';
+import { AFFIX_POOL, EQUIPMENT_SLOTS, GEMS, GEM_LIST, getItemLevelBand, ITEM_RARITIES } from '../src/data/items.js';
 import {
   calcLifeUpgradeCost,
   FORGE_TRADE_MATERIALS,
@@ -910,7 +910,20 @@ export class MobileUI {
       const cell = e.target.closest('[data-eq-key]');
       if (!cell) return;
       const entry = (this._eqEntries || []).find((x) => x.key === cell.dataset.eqKey);
-      if (entry) this._openItemDetail(entry);
+      if (!entry) return;
+      if (this.batchMode) {
+        if (entry.kind !== 'equip') return;
+        if (entry.locked) {
+          this._showToast('已锁定的装备不能批量分解', true);
+          return;
+        }
+        this.batchSelected = this.batchSelected || new Set();
+        if (this.batchSelected.has(entry.key)) this.batchSelected.delete(entry.key);
+        else this.batchSelected.add(entry.key);
+        this._renderHeroesTab(this.engine.getSnapshot());
+        return;
+      }
+      this._openItemDetail(entry);
     });
     document.getElementById('m-eq-gear').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-gear-slot]');
@@ -927,13 +940,55 @@ export class MobileUI {
       const res = this.engine.sortInventory();
       this._showToast(`已整理仓库（${res.count} 件，按品质/评分排序）`);
     });
-    document.getElementById('m-eq-batch').addEventListener('click', () => {
-      const res = this.engine.salvageAllInferior();
-      this._showToast(res.count > 0 ? `批量分解 ${res.count} 件，+${formatNum(res.gold)} 金币` : '没有可分解的无提升装备', res.count === 0);
-    });
     document.getElementById('m-eq-expand').addEventListener('click', () => {
       const res = this.engine.expandWarehouse();
       this._showToast(res.ok ? `仓库扩容至 ${res.cap} 格（-${formatNum(res.cost)} 金币）` : res.reason, !res.ok);
+    });
+    document.getElementById('m-eq-claim-all').addEventListener('click', () => {
+      const res = this.engine.claimAllOverflow();
+      this._showToast(res.ok ? `已领取 ${res.claimed} 件待处理装备` : res.reason, !res.ok);
+      delete this._sigs.mEquipBag;
+      this._renderHeroesTab(this.engine.getSnapshot());
+    });
+    document.getElementById('m-eq-batch').addEventListener('click', () => {
+      this.batchMode = true;
+      this.batchSelected = new Set();
+      this._renderHeroesTab(this.engine.getSnapshot());
+    });
+    document.getElementById('m-eq-batch-cancel').addEventListener('click', () => {
+      this.batchMode = false;
+      this.batchSelected = new Set();
+      this._renderHeroesTab(this.engine.getSnapshot());
+    });
+    document.getElementById('m-eq-batch-all').addEventListener('click', () => {
+      this.batchSelected = new Set((this._eqEntries || []).filter((x) => x.kind === 'equip' && !x.locked).map((x) => x.key));
+      this._renderHeroesTab(this.engine.getSnapshot());
+    });
+    document.getElementById('m-eq-rarity-chips').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-rarity]');
+      if (!btn) return;
+      this.batchSelected = this.batchSelected || new Set();
+      const targets = (this._eqEntries || []).filter((x) => x.kind === 'equip' && !x.locked && x.item.rarity === btn.dataset.rarity);
+      const allSel = targets.length > 0 && targets.every((x) => this.batchSelected.has(x.key));
+      for (const x of targets) {
+        if (allSel) this.batchSelected.delete(x.key);
+        else this.batchSelected.add(x.key);
+      }
+      this._renderHeroesTab(this.engine.getSnapshot());
+    });
+    document.getElementById('m-eq-batch-confirm').addEventListener('click', () => {
+      const keys = [...(this.batchSelected || [])];
+      const ids = keys.map((k) => k.replace(/^eq:/, ''));
+      if (ids.length === 0) {
+        this._showToast('请先选择要分解的装备', true);
+        return;
+      }
+      const res = this.engine.salvageItems(ids);
+      this._showToast(res.ok ? `分解 ${res.count} 件，+${formatNum(res.gold)} 金币` : res.reason, !res.ok);
+      this.batchMode = false;
+      this.batchSelected = new Set();
+      delete this._sigs.mEquipBag;
+      this._renderHeroesTab(this.engine.getSnapshot());
     });
     document.getElementById('m-item-detail').addEventListener('click', (e) => {
       if (e.target.closest('[data-item-close]')) {
@@ -945,7 +1000,14 @@ export class MobileUI {
       const action = btn.dataset.itemAction;
       const id = btn.dataset.itemId;
       const heroId = this.selectedHeroId;
-      if (action === 'unequip') {
+      if (action === 'lock') {
+        const res = this.engine.toggleItemLock(id);
+        this._showToast(res.ok ? (res.locked ? '已锁定装备' : '已解锁装备') : res.reason, !res.ok);
+        this._closeItemDetail();
+        delete this._sigs.mEquipBag;
+        this._renderHeroesTab(this.engine.getSnapshot());
+        return;
+      } else if (action === 'unequip') {
         this.engine.unequipItem(heroId, btn.dataset.slot);
         this._showToast('已卸下装备');
       } else if (action === 'equip') {
@@ -2443,6 +2505,8 @@ export class MobileUI {
       (state.overflow || []).map((i) => i.id).join(','),
       warehouse.cap,
       this.invCategory || 'all',
+      this.batchMode ? 1 : 0,
+      this.batchSelected ? this.batchSelected.size : 0,
       Math.round(state.currencies.gold),
     ].join('|');
 
@@ -2808,6 +2872,9 @@ export class MobileUI {
     const warn = document.getElementById('m-eq-cap-warn');
     warn.classList.toggle('hidden', !info.full && info.overflow === 0);
     warn.textContent = info.full ? '已满' : info.overflow ? `待处理 ${info.overflow}` : '';
+    const claimAll = document.getElementById('m-eq-claim-all');
+    claimAll.classList.toggle('hidden', info.overflow === 0);
+    claimAll.textContent = `领取全部 (${info.overflow})`;
 
     const MAT_ICON = {
       enhance_stone: '💠', iron_ore: '⛏️', mithril_ore: '🔩', leather: '🟫', thick_hide: '🟤',
@@ -2816,10 +2883,10 @@ export class MobileUI {
     };
     const entries = [];
     for (const it of state.inventory) {
-      entries.push({ kind: 'equip', key: `eq:${it.id}`, item: it, name: it.name.replace(/ Lv\..*$/, ''), sub: it.slotName, icon: renderItemIcon(it.slot), color: it.color, qty: 1 });
+      entries.push({ kind: 'equip', key: `eq:${it.id}`, item: it, name: it.name.replace(/ Lv\..*$/, ''), sub: it.slotName, icon: renderItemIcon(it.slot), color: it.color, qty: 1, locked: Boolean(it.locked) });
     }
     for (const it of state.overflow || []) {
-      entries.push({ kind: 'overflow', key: `ov:${it.id}`, item: it, name: it.name.replace(/ Lv\..*$/, ''), sub: it.slotName, icon: renderItemIcon(it.slot), color: '#ef4444', qty: 1 });
+      entries.push({ kind: 'overflow', key: `ov:${it.id}`, item: it, name: it.name.replace(/ Lv\..*$/, ''), sub: it.slotName, icon: renderItemIcon(it.slot), color: '#ef4444', qty: 1, locked: Boolean(it.locked) });
     }
     for (const [id, qty] of Object.entries(state.materials || {})) {
       if (qty <= 0) continue;
@@ -2839,15 +2906,43 @@ export class MobileUI {
     document.getElementById('m-eq-grid').innerHTML = shown.length
       ? shown
           .map(
-            (e) => `<button class="eq-cell" style="border-color:${e.color}" data-eq-key="${e.key}">
-              <span class="eq-cell-ico">${e.icon}</span>
-              <span class="eq-cell-name">${this._escape(e.name)}</span>
-              ${e.qty > 1 ? `<span class="eq-cell-qty">${formatNum(e.qty, 0)}</span>` : ''}
-              ${e.kind === 'overflow' ? '<span class="eq-cell-tag">待</span>' : ''}
-            </button>`
+            (e) => {
+              const sel = this.batchSelected?.has(e.key) ? 'selected' : '';
+              const locked = e.locked ? 'locked' : '';
+              return `<button class="eq-cell ${sel} ${locked}" style="border-color:${e.color}" data-eq-key="${e.key}" data-locked="${e.locked ? 1 : 0}">
+                <span class="eq-cell-ico">${e.icon}</span>
+                <span class="eq-cell-name">${this._escape(e.name)}</span>
+                ${e.qty > 1 ? `<span class="eq-cell-qty">${formatNum(e.qty, 0)}</span>` : ''}
+                ${e.kind === 'overflow' ? '<span class="eq-cell-tag">待</span>' : ''}
+                ${e.locked ? '<span class="eq-cell-lock">🔒</span>' : ''}
+              </button>`;
+            }
           )
           .join('')
       : '<div class="eq-empty">该分类暂无物品</div>';
+
+    this.batchSelected = this.batchSelected || new Set();
+    const batchPanel = document.getElementById('m-eq-batch-panel');
+    const normalBar = document.getElementById('m-eq-bottom-bar');
+    batchPanel.classList.toggle('hidden', !this.batchMode);
+    normalBar.classList.toggle('hidden', Boolean(this.batchMode));
+    if (this.batchMode) {
+      const counts = {};
+      for (const it of state.inventory) if (!it.locked) counts[it.rarity] = (counts[it.rarity] || 0) + 1;
+      document.getElementById('m-eq-rarity-chips').innerHTML = ITEM_RARITIES.map(
+        (r) => `<button class="eq-rarity-chip" style="--rc:${r.color}" data-rarity="${r.id}">${r.name} ${counts[r.id] || 0}</button>`
+      ).join('');
+      document.getElementById('m-eq-batch-confirm').textContent = `分解选中 (${this.batchSelected.size})`;
+    }
+  }
+
+  _affixQuality(mod) {
+    const cfg = AFFIX_POOL.find((a) => a.stat === mod.stat && a.mode === mod.mode);
+    if (!cfg) return { color: '#93c5fd', label: '词条' };
+    const ratio = (mod.value - cfg.min) / Math.max(1e-9, cfg.max - cfg.min);
+    if (ratio >= 0.7) return { color: '#f59e0b', label: '橙' };
+    if (ratio >= 0.4) return { color: '#a855f7', label: '紫' };
+    return { color: '#3b82f6', label: '蓝' };
   }
 
   _openItemDetail(entry) {
@@ -2855,32 +2950,67 @@ export class MobileUI {
     const el = document.getElementById('m-item-detail');
     if (!el) return;
     const hero = this.engine.state.roster.find((h) => h.id === this.selectedHeroId);
+    const heroStats = hero ? this.engine.stats.heroStatsMap?.[hero.id] : null;
     let icon = entry.icon;
-    let title = entry.name;
     let sub = entry.sub || '';
     let body = '';
     let actions = '';
+    let lockBadge = '';
 
     if (entry.kind === 'equip' || entry.kind === 'overflow' || entry.kind === 'equipped') {
       const it = entry.item;
       const cur = hero?.equipment?.[it.slot];
-      const sc = hero ? calcItemScore(it, hero.classId, this.engine.stats.heroStatsMap?.[hero.id], hero.level) : 0;
-      const curSc = cur ? calcItemScore(cur, hero.classId, this.engine.stats.heroStatsMap?.[hero.id], hero.level) : 0;
+      const sc = hero ? calcItemScore(it, hero.classId, heroStats, hero.level) : 0;
+      const curSc = cur ? calcItemScore(cur, hero.classId, heroStats, hero.level) : 0;
       const diff = sc - curSc;
-      title = it.name;
-      sub = `${it.slotName} · ${it.rarityName || it.rarity} ${getItemLevelBand(it.itemLevel).label}`;
+      const tLevel = Math.max(1, Math.floor((it.itemLevel || 1) / 10) + 1);
+      sub = `${it.slotName} · T${tLevel} · ${it.rarityName || it.rarity}`;
+      const primary = (it.modifiers || []).find((m) => m.isPrimary);
+      const affixes = (it.modifiers || []).filter((m) => !m.isPrimary);
+      const rarityCfg = ITEM_RARITIES.find((r) => r.id === it.rarity);
+      const maxAffix = rarityCfg ? rarityCfg.affixCount : affixes.length;
+      const primaryHtml = primary
+        ? `<div class="item-main-stat"><span>主属性</span><strong>${STAT_LABELS[primary.stat] || primary.stat} +${formatNum(primary.value, 0)}</strong></div>`
+        : '';
+      const affixHtml = affixes
+        .map((m) => {
+          const q = this._affixQuality(m);
+          const label = `${STAT_LABELS[m.stat] || m.stat} +${m.mode === 'pct' ? formatPercent(m.value, 1) : formatNum(m.value, 0)}`;
+          return `<div class="item-affix"><span class="affix-dot" style="background:${q.color}"></span><span>${label}</span><span class="affix-tag" style="color:${q.color}">[${q.label}]</span></div>`;
+        })
+        .join('');
+      const gems = (it.gems || []).length
+        ? (it.gems || []).map((g) => GEMS[g]?.name || g).join(' / ')
+        : '<span class="hint-txt">空槽</span>';
+      const socketHtml = `<div class="item-sockets"><span>宝石槽</span><div>${gems}</div><span class="mono">${(it.gems || []).length}/${it.sockets || 0}</span></div>`;
+      const compareHtml =
+        cur && cur.id !== it.id
+          ? `<div class="item-compare">
+              <div class="item-sec-title">对比 · 已装备</div>
+              <div class="item-compare-row"><span style="color:${cur.color}">${this._escape(cur.name)}</span><span class="mono">评分 ${formatNum(curSc, 0)}</span></div>
+              <div class="item-compare-mods mono">${this._formatMods(cur)}</div>
+              <div class="item-compare-diff ${diff >= 0 ? 'delta-pos' : 'delta-neg'}">${diff >= 0 ? '+' : ''}${formatNum(diff, 0)} 评分</div>
+            </div>`
+          : '';
+      lockBadge = it.locked ? ' 🔒' : '';
       body = `
-        <div class="item-detail-mods mono">${this._formatMods(it)}</div>
-        <div class="item-detail-kv"><span>评分</span><strong>${formatNum(sc, 0)}</strong><span>对比当前</span><strong class="${diff >= 0 ? 'delta-pos' : 'delta-neg'}">${diff >= 0 ? '+' : ''}${formatNum(diff, 0)}</strong></div>
+        <div class="item-score-row"><span>评分</span><strong>${formatNum(sc, 0)}</strong><span class="${diff >= 0 ? 'delta-pos' : 'delta-neg'}">${cur ? (diff >= 0 ? '+' : '') + formatNum(diff, 0) : '未装备'}</span><span class="mono">装等 ${it.itemLevel || 1}</span></div>
+        ${primaryHtml}
+        <div class="item-sec-title">随机词条 (${affixes.length}/${maxAffix})</div>
+        <div class="item-affix-list">${affixHtml || '<span class="hint-txt">无附加词条</span>'}</div>
+        ${socketHtml}
+        ${compareHtml}
         <div class="item-detail-kv"><span>分解价值</span><strong>+${formatNum(it.salvageGold || 0, 0)} 金币</strong></div>`;
+
+      const lockBtn = `<button class="item-act" data-item-action="lock" data-item-id="${it.id}">${it.locked ? '🔓 解锁' : '🔒 锁定'}</button>`;
       if (entry.kind === 'equipped') {
-        actions = `<button class="item-act accent" data-item-action="unequip" data-slot="${it.slot}">卸下</button>`;
-      } else if (entry.kind === 'equip') {
-        actions = `<button class="item-act accent" data-item-action="equip" data-item-id="${it.id}">装备</button>
-          <button class="item-act" data-item-action="salvage" data-item-id="${it.id}">分解 +${formatNum(it.salvageGold || 0, 0)}</button>`;
-      } else {
+        actions = `<button class="item-act accent" data-item-action="unequip" data-slot="${it.slot}">卸下</button>${lockBtn}`;
+      } else if (entry.kind === 'overflow') {
         actions = `<button class="item-act accent" data-item-action="claim" data-item-id="${it.id}">领取到仓库</button>
-          <button class="item-act" data-item-action="salvage-overflow" data-item-id="${it.id}">分解 +${formatNum(it.salvageGold || 0, 0)}</button>`;
+          <button class="item-act" data-item-action="salvage-overflow" data-item-id="${it.id}">分解 +${formatNum(it.salvageGold || 0, 0)}</button>${lockBtn}`;
+      } else {
+        actions = `<button class="item-act accent" data-item-action="equip" data-item-id="${it.id}">装备</button>
+          <button class="item-act" data-item-action="salvage" data-item-id="${it.id}" ${it.locked ? 'disabled' : ''}>分解 +${formatNum(it.salvageGold || 0, 0)}</button>${lockBtn}`;
       }
     } else if (entry.kind === 'material') {
       body = `<div class="item-detail-desc">${MATERIALS[entry.id]?.desc || ''}</div>
@@ -2902,7 +3032,7 @@ export class MobileUI {
       <div class="item-detail-card">
         <div class="item-detail-head">
           <span class="item-detail-ico">${icon}</span>
-          <div class="item-detail-title"><strong>${this._escape(title)}</strong><small>${this._escape(sub)}</small></div>
+          <div class="item-detail-title"><strong>${this._escape(entry.kind === 'equip' || entry.kind === 'overflow' || entry.kind === 'equipped' ? entry.item.name : entry.name)}${lockBadge}</strong><small>${this._escape(sub)}</small></div>
           <button class="item-detail-close" data-item-close>✕</button>
         </div>
         <div class="item-detail-body">${body}</div>

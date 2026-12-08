@@ -51,13 +51,14 @@ if (__dev === 'equip') {
     for (let i = 0; i < 8; i++) {
       engine.state.inventory.push(engine.loot.generateItem(engine.state, 20, true, true));
     }
+    engine.equipItem(hero.id, engine.state.inventory[0].id);
+    if (engine.state.inventory[1]) engine.state.inventory[1].locked = true;
     engine.state.materials.iron_ore = 12;
     engine.state.materials.herb = 5;
     engine.state.consumables.potion = 2;
     engine.state.consumables.bomb = 1;
     engine.state.currencies.shards = 25;
     engine.state.currencies.gold = 50000;
-    engine.state.warehouseCap = 30;
     engine.stats.recalculateAll(engine.state);
     ui.selectedHeroId = hero.id;
     ui._switchTab('heroes');

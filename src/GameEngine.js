@@ -92,7 +92,7 @@ export function createInitialState() {
     },
     inventory: [],
     overflow: [],
-    warehouseCap: 30,
+    warehouseCap: 120,
     options: {
       autoBattle: true,
       semiAuto: false,
@@ -588,7 +588,7 @@ export class GameEngine {
   // ==================== 装备仓库（容量 / 整理 / 扩容 / 溢出待处理） ====================
 
   getWarehouseInfo() {
-    const cap = Math.max(30, Number(this.state.warehouseCap) || 30);
+    const cap = Math.max(120, Number(this.state.warehouseCap) || 120);
     const used = this.state.inventory.length;
     const overflow = (this.state.overflow || []).length;
     return {
@@ -596,19 +596,19 @@ export class GameEngine {
       cap,
       overflow,
       full: used >= cap,
-      nextCost: Math.round(1500 * Math.pow(2, Math.max(0, cap - 30) / 10)),
-      maxCap: 60,
+      nextCost: Math.round(3000 * Math.pow(2, Math.max(0, cap - 120) / 30)),
+      maxCap: 240,
     };
   }
 
   expandWarehouse() {
     const info = this.getWarehouseInfo();
-    if (info.cap >= info.maxCap) return { ok: false, reason: '仓库已达上限（60 格）' };
+    if (info.cap >= info.maxCap) return { ok: false, reason: '仓库已达上限（240 格）' };
     if (this.state.currencies.gold < info.nextCost) {
       return { ok: false, reason: '金币不足', cost: info.nextCost };
     }
     this.state.currencies.gold -= info.nextCost;
-    this.state.warehouseCap = info.cap + 10;
+    this.state.warehouseCap = info.cap + 30;
     this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
     return { ok: true, cap: this.state.warehouseCap, cost: info.nextCost };
   }
@@ -629,6 +629,7 @@ export class GameEngine {
     const list = this.state.overflow || [];
     const idx = list.findIndex((it) => it.id === itemId);
     if (idx < 0) return { ok: false, reason: '待处理仓库中没有该装备' };
+    if (list[idx].locked) return { ok: false, reason: '该装备已锁定，请先解锁' };
     const [item] = list.splice(idx, 1);
     const gold = this.loot._grantSalvageGold(this.state, item);
     this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
@@ -649,13 +650,61 @@ export class GameEngine {
 
   salvageAllOverflow() {
     const list = this.state.overflow || [];
-    if (list.length === 0) return { ok: false, reason: '没有待处理装备' };
+    const targets = list.filter((it) => !it.locked);
+    if (targets.length === 0) return { ok: false, reason: '没有可分解的待处理装备' };
     let gold = 0;
-    for (const item of list) gold += this.loot._grantSalvageGold(this.state, item, true);
-    const count = list.length;
-    this.state.overflow = [];
+    for (const item of targets) gold += this.loot._grantSalvageGold(this.state, item, true);
+    this.state.overflow = list.filter((it) => it.locked);
     this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
-    return { ok: true, count, gold };
+    return { ok: true, count: targets.length, gold };
+  }
+
+  toggleItemLock(itemId) {
+    const all = [
+      ...this.state.inventory,
+      ...(this.state.overflow || []),
+      ...this.state.roster.flatMap((h) => Object.values(h.equipment || {}).filter(Boolean)),
+    ];
+    const item = all.find((it) => it.id === itemId);
+    if (!item) return { ok: false, reason: '找不到该装备' };
+    item.locked = !item.locked;
+    this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
+    return { ok: true, locked: Boolean(item.locked), item };
+  }
+
+  salvageItems(itemIds) {
+    let count = 0;
+    let gold = 0;
+    const ids = new Set(itemIds);
+    const keep = [];
+    for (const it of this.state.inventory) {
+      if (ids.has(it.id) && !it.locked) {
+        gold += this.loot._grantSalvageGold(this.state, it, true);
+        count++;
+      } else {
+        keep.push(it);
+      }
+    }
+    this.state.inventory = keep;
+    if (count > 0) this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
+    return { ok: count > 0, count, gold, reason: count === 0 ? '没有可分解的未锁定装备' : undefined };
+  }
+
+  salvageByRarity(rarityId) {
+    const targets = this.state.inventory.filter((it) => it.rarity === rarityId && !it.locked);
+    if (targets.length === 0) return { ok: false, count: 0, gold: 0, reason: '该品质没有可分解的未锁定装备' };
+    return this.salvageItems(targets.map((it) => it.id));
+  }
+
+  claimAllOverflow() {
+    const info = this.getWarehouseInfo();
+    const space = info.cap - info.used;
+    if (space <= 0) return { ok: false, reason: '仓库已满，请先分解或扩容', claimed: 0 };
+    const list = this.state.overflow || [];
+    const take = list.splice(0, Math.min(space, list.length));
+    this.state.inventory.push(...take);
+    if (take.length > 0) this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
+    return { ok: take.length > 0, claimed: take.length, remaining: list.length };
   }
 
   challengeBossNow() {
@@ -1020,7 +1069,7 @@ export class GameEngine {
       statsTracker: { ...base.statsTracker, ...(loaded.statsTracker || {}) },
       inventory: Array.isArray(loaded.inventory) ? loaded.inventory : [],
       overflow: Array.isArray(loaded.overflow) ? loaded.overflow : [],
-      warehouseCap: Math.max(30, Number(loaded.warehouseCap) || 30),
+      warehouseCap: Math.max(120, Number(loaded.warehouseCap) || 120),
     };
     // 「全队金币训练」与「八格建筑」已移除：旧档残留字段直接丢弃
     delete merged.training;
