@@ -52,8 +52,9 @@
         <!-- ========== 页签 1：冒险（单屏无滚动 · 双九宫格战场 + 右下角统一悬浮汉堡菜单） ========== -->
         <section class="m-tab active" id="mtab-battle">
           <div class="battle-stage-canvas">
-            <!-- 回合过渡斩击横幅 + PixelFX 像素画布层 + 飘字特效层（pointer-events: none，不遮挡交互） -->
+            <!-- 回合过渡斩击横幅 + 边缘闪光保护层 + PixelFX 像素画布层 + 飘字特效层（pointer-events: none） -->
             <div class="round-banner hidden" id="m-round-banner" aria-hidden="true"></div>
+            <div class="impact-flash-layer" id="m-impact-flash" aria-hidden="true"></div>
             <canvas class="pixel-vfx-canvas" id="m-pixel-vfx-canvas" aria-hidden="true"></canvas>
             <div class="vfx-layer" id="m-vfx-layer" aria-hidden="true"></div>
 
@@ -64,6 +65,7 @@
             <div class="battle-turn-slim">
               <div class="battle-turn-meta">
                 <span class="round-pill mono" id="m-turn-round">第 1 回合</span>
+                <span class="combo-pill hidden mono" id="m-combo-pill">🔥 2连破</span>
                 <span class="squad-mini-name" id="m-enemy-squad-name">敌方九宫格</span>
                 <span class="enemy-buff-pill" id="m-enemy-buffs"></span>
               </div>
@@ -404,9 +406,9 @@
             </div>
 
             <div class="cfg-block">
-              <div class="cfg-title">✨ 战斗视觉演出 & 弹道方向</div>
+              <div class="cfg-title">✨ 视听打击感 & 无障碍保护</div>
               <label class="opt-item">
-                <span>回合斩击动画、PixelFX 技能特效与飘字</span>
+                <span>PixelFX 技能特效、斩击横幅与飘字</span>
                 <input type="checkbox" id="m-cfg-vfx" checked />
               </label>
               <div class="seg-group cfg-seg" id="m-cfg-vfx-orient">
@@ -417,6 +419,32 @@
               <label class="opt-item">
                 <span>⇄ 特效水平镜像翻转（左右反转）</span>
                 <input type="checkbox" id="m-cfg-vfx-mirror" />
+              </label>
+              <label class="opt-item">
+                <span>🔊 复古奇幻合成音效（含连杀升调）</span>
+                <input type="checkbox" id="m-cfg-sfx" checked />
+              </label>
+              <div class="cfg-slider-row">
+                <span>音量</span>
+                <input type="range" id="m-cfg-sfx-vol" min="0" max="100" step="5" value="55" />
+                <span class="mono cfg-slider-val" id="m-cfg-sfx-vol-val">55%</span>
+              </div>
+              <div class="cfg-slider-row">
+                <span>📳 震屏强度</span>
+                <input type="range" id="m-cfg-shake-scale" min="0" max="100" step="10" value="100" />
+                <span class="mono cfg-slider-val" id="m-cfg-shake-scale-val">100%</span>
+              </div>
+              <label class="opt-item">
+                <span>⚡ 暴击 / 击杀顿帧（Hit-Stop）</span>
+                <input type="checkbox" id="m-cfg-hitstop" checked />
+              </label>
+              <label class="opt-item">
+                <span>💡 命中边缘闪光（光敏限频 ≤3次/秒）</span>
+                <input type="checkbox" id="m-cfg-flashes" checked />
+              </label>
+              <label class="opt-item">
+                <span>♿ 减弱动态效果（关闭震屏/顿帧/循环脉动）</span>
+                <input type="checkbox" id="m-cfg-reduce-motion" />
               </label>
             </div>
 

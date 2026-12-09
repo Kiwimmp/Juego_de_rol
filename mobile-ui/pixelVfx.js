@@ -299,6 +299,12 @@ export class BattlePixelVfxStage {
     this.orientation = 'vertical_aim';
     /** 是否启用水平镜像翻转 */
     this.mirror = false;
+    /** 顿帧冻结标志（仅冻结像素特效推进，不阻断逻辑或输入） */
+    this.frozen = false;
+  }
+
+  setFrozen(flag) {
+    this.frozen = Boolean(flag);
   }
 
   setConfig({ orientation, mirror } = {}) {
@@ -570,6 +576,12 @@ export class BattlePixelVfxStage {
     const tick = (ts) => {
       const rawDt = Math.min(0.05, Math.max(0.004, (ts - this._lastTs) / 1000));
       this._lastTs = ts;
+
+      // 顿帧期间保持当前冲击画面定格，松开后继续顺滑播放
+      if (this.frozen) {
+        if (this.active.length > 0) this._raf = requestAnimationFrame(tick);
+        return;
+      }
 
       clearFrame(this.frame);
       const next = [];

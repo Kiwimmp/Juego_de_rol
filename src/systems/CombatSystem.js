@@ -1716,6 +1716,7 @@ export class CombatSystem {
     }
 
     this.bus.emit(Events.COMBAT_KILL, {
+      enemyUid: enemy.uid,
       enemyName: enemy.name,
       isBoss: enemy.isBoss,
       stage: enemy.stage,

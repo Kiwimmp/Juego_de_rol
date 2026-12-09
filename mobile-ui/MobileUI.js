@@ -55,6 +55,16 @@ import {
   renderLabNodeIcon,
 } from './portraits.js';
 import { BattlePixelVfxStage, getSkillVfxSpec, isDirectionalFx, SkillPreviewPlayer } from './pixelVfx.js';
+import {
+  ArenaShaker,
+  FEEL_CONSTANTS,
+  FlashLimiter,
+  HitStopController,
+  HudCounterAnimator,
+  JuiceSettings,
+  SoundEngine,
+  triggerHaptic,
+} from './juice.js';
 
 const NINE_GRID_ORDER = [0, 3, 6, 1, 4, 7, 2, 5, 8];
 const SPEEDS = [1, 2, 5, 10];
@@ -161,12 +171,19 @@ export class MobileUI {
     this.fusionPicks = new Set();
     this.roundLogs = [];
     this.maxRounds = 20;
-    this.vfxEnabled = true;
+    this.juice = new JuiceSettings();
+    this.vfxEnabled = this.juice.state.vfxEnabled;
     this.vfxOrientation = 'vertical_aim'; // 'vertical_aim' | 'vertical_90' | 'horizontal'
     this.vfxMirror = false;
     this.previewVertical = true;
     this.previewMirror = false;
     this._previewSkillId = null;
+    this._killStreak = 0;
+    this._killStreakTimer = null;
+    this.flashLimiter = new FlashLimiter(this.juice);
+    this.sound = new SoundEngine(this.juice);
+    this.hitStop = new HitStopController(this.juice);
+    this.hudAnim = new HudCounterAnimator(this.juice);
     this._lastBannerKey = '';
     this._lastVfxTime = 0;
     this._bannerHideTimer = null;
@@ -191,6 +208,7 @@ export class MobileUI {
     this._initStatic();
     this.pixelVfx = new BattlePixelVfxStage(document.getElementById('m-pixel-vfx-canvas'));
     this.skillPreview = new SkillPreviewPlayer();
+    this.shaker = new ArenaShaker(document.querySelector('.battle-stage-canvas'), this.juice);
     this._bindEvents();
     this._subscribeEvents();
     this._syncAccordionClasses();
@@ -234,17 +252,45 @@ export class MobileUI {
     this._syncAccordionClasses();
   }
 
-  _showToast(msg, isError = false) {
+  _showToast(msg, variant = false) {
     const el = document.getElementById('m-toast');
     el.textContent = msg;
-    el.className = `m-toast ${isError ? 'error' : ''}`;
+    const cls = variant === true ? 'error' : typeof variant === 'string' ? variant : '';
+    el.className = `m-toast ${cls}`.trim();
+    if (variant === true) this.sound?.error();
     if (this._toastTimer) clearTimeout(this._toastTimer);
-    this._toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+    this._toastTimer = setTimeout(() => el.classList.add('hidden'), cls === 'legendary' || cls === 'epic' ? 3200 : 2400);
+  }
+
+  /** 按栈顺序（game-ui-ux 规范）弹出并关闭最顶层弹窗/浮层 */
+  _popTopModal() {
+    const isOpen = (id) => {
+      const el = document.getElementById(id);
+      return Boolean(el && !el.classList.contains('hidden'));
+    };
+    if (isOpen('m-skill-detail')) { this._closeSkillDetail(); return true; }
+    if (isOpen('m-item-detail')) { this._closeItemDetail(); return true; }
+    if (isOpen('m-tree-detail')) { this._closeTreeNodeDetail(); return true; }
+    if (this.activeHeroOverlay) { this._closeHeroOverlay(); return true; }
+    if (this.activeBattleOverlay) { this._closeBattleOverlay(); return true; }
+    if (isOpen('m-settings-backdrop')) {
+      document.getElementById('m-settings-backdrop').classList.add('hidden');
+      return true;
+    }
+    if (isOpen('m-battle-fab-popover') || isOpen('m-hero-fab-popover')) {
+      this._closeAllFabPopovers();
+      return true;
+    }
+    return false;
   }
 
   _switchTab(tabId) {
     this.activeTab = tabId;
-    if (tabId !== 'battle') this.pixelVfx?.clear();
+    if (tabId !== 'battle') {
+      this.pixelVfx?.clear();
+      this.shaker?.reset();
+      this.hitStop?.cancel((f) => this.pixelVfx?.setFrozen(f));
+    }
     this._closeAllFabPopovers();
     this._closeBattleOverlay();
     this._closeHeroOverlay();
@@ -365,6 +411,19 @@ export class MobileUI {
   }
 
   _bindEvents() {
+    // 全局触感点击音效 + Esc 键按浮层栈逐层返回 (game-ui-ux)
+    document.getElementById('m-app-shell')?.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button:not(:disabled), .hero-tcg-card, .eq-cell, .stage-gear-slot, .stage-skill-slot')) {
+        this.sound?.uiTap();
+        triggerHaptic(this.juice, FEEL_CONSTANTS.HAPTIC_UI_MS);
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (this._popTopModal()) e.preventDefault();
+      }
+    });
+
     // 底部 5 页签切换
     document.getElementById('m-bottom-nav').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-mtab]');
@@ -446,8 +505,52 @@ export class MobileUI {
 
     document.getElementById('m-cfg-vfx').addEventListener('change', (e) => {
       this.vfxEnabled = Boolean(e.target.checked);
-      if (!this.vfxEnabled) this.pixelVfx?.clear();
+      this.juice.set({ vfxEnabled: this.vfxEnabled });
+      if (!this.vfxEnabled) {
+        this.pixelVfx?.clear();
+        this.shaker?.reset();
+      }
       this._showToast(this.vfxEnabled ? '✨ 已开启 PixelFX 技能像素特效与飘字' : '已关闭视觉特效（性能/极简模式）');
+    });
+
+    document.getElementById('m-cfg-sfx').addEventListener('change', (e) => {
+      this.juice.set({ sfxEnabled: Boolean(e.target.checked) });
+      if (e.target.checked) this.sound.uiTap();
+      this._showToast(e.target.checked ? '🔊 已开启合成音效' : '🔇 已静音');
+    });
+
+    document.getElementById('m-cfg-sfx-vol').addEventListener('input', (e) => {
+      const pct = Number(e.target.value) || 0;
+      this.juice.set({ sfxVolume: pct / 100 });
+      const lbl = document.getElementById('m-cfg-sfx-vol-val');
+      if (lbl) lbl.textContent = `${pct}%`;
+    });
+
+    document.getElementById('m-cfg-shake-scale').addEventListener('input', (e) => {
+      const pct = Number(e.target.value) || 0;
+      this.juice.set({ shakeScale: pct / 100 });
+      const lbl = document.getElementById('m-cfg-shake-scale-val');
+      if (lbl) lbl.textContent = `${pct}%`;
+      if (pct === 0) this.shaker?.reset();
+    });
+
+    document.getElementById('m-cfg-hitstop').addEventListener('change', (e) => {
+      this.juice.set({ hitStop: Boolean(e.target.checked) });
+      if (!e.target.checked) this.hitStop?.cancel((f) => this.pixelVfx?.setFrozen(f));
+    });
+
+    document.getElementById('m-cfg-flashes').addEventListener('change', (e) => {
+      this.juice.set({ flashes: Boolean(e.target.checked) });
+    });
+
+    document.getElementById('m-cfg-reduce-motion').addEventListener('change', (e) => {
+      const rm = Boolean(e.target.checked);
+      this.juice.set({ reduceMotion: rm });
+      if (rm) {
+        this.shaker?.reset();
+        this.hitStop?.cancel((f) => this.pixelVfx?.setFrozen(f));
+      }
+      this._showToast(rm ? '♿ 已开启减弱动态效果（关闭震屏/顿帧/循环动画）' : '✨ 已恢复完整动态演出');
     });
 
     document.getElementById('m-cfg-vfx-orient').addEventListener('click', (e) => {
@@ -1431,6 +1534,10 @@ export class MobileUI {
       const label = e.isBoss ? `★ 精英首领战 · ${e.squadName || ''}` : `⚔️ 新波次：${e.squadName || '敌方小队'}`;
       this._pushRoundEvent(label, e.isBoss ? 'warn' : '');
       this._triggerRoundBanner(1, e.isBoss ? '★ 精英首领来袭' : e.squadName || '新波次来袭', Boolean(e.isBoss));
+      if (this.activeTab === 'battle') {
+        this.sound?.roundTick(Boolean(e.isBoss));
+        if (e.isBoss) this.shaker?.addTrauma(FEEL_CONSTANTS.TRAUMA_MEDIUM);
+      }
     });
     bus.on(Events.COMBAT_TURN, (e) => {
       this._recordRoundActor(e);
@@ -1438,18 +1545,69 @@ export class MobileUI {
     });
     bus.on(Events.COMBAT_KILL, (e) => {
       this._pushRoundEvent(`💀 击败 ${e.enemyName}：经验池+${formatNum(e.expGain)} 金币+${formatNum(e.goldGain)}`, 'good');
+      if (this.activeTab === 'battle') {
+        this._bumpKillStreak();
+        this.sound?.kill(this._killStreak);
+        if (this.vfxEnabled) {
+          const spd = this.engine.loop.timeScale || 1;
+          this.shaker?.addTrauma(e.isBoss ? FEEL_CONSTANTS.TRAUMA_BOSS : FEEL_CONSTANTS.TRAUMA_MEDIUM);
+          this._triggerImpactFlash('kill');
+          this.hitStop?.trigger(
+            e.isBoss ? FEEL_CONSTANTS.HIT_STOP_BOSS_MS : FEEL_CONSTANTS.HIT_STOP_KILL_MS,
+            spd,
+            (f) => this.pixelVfx?.setFrozen(f)
+          );
+          triggerHaptic(this.juice, FEEL_CONSTANTS.HAPTIC_KILL_MS);
+          // 在阵亡敌人卡片位置播放像素碎裂/掉落特效
+          const deadCard = e.enemyUid ? document.querySelector(`[data-menemy-uid="${e.enemyUid}"]`) : null;
+          if (deadCard && this.pixelVfx && !this.activeBattleOverlay) {
+            const r = deadCard.getBoundingClientRect();
+            const pt = this.pixelVfx.domPointToFrame(r.left + r.width * 0.5, r.top + r.height * 0.5);
+            if (pt) {
+              this.pixelVfx.spawnAt(
+                { fx: e.isBoss ? 'spawn/shatter-death' : 'spawn/coin-drop', pal: e.isBoss ? 'fire' : 'gold' },
+                pt.x,
+                pt.y,
+                { speedMul: spd >= 5 ? 1.8 : 1.1 }
+              );
+            }
+          }
+        }
+      }
     });
     bus.on(Events.LOOT_DROPPED, ({ item, action, equippedTo }) => {
       const dst = action === 'equipped' ? `装→${equippedTo}` : action === 'salvaged' ? '分解' : action === 'overflow' ? '待处理' : '入包';
       this._pushRoundEvent(`🎁 掉落 [${item.name}] (${dst})`, 'warn');
+      this.sound?.loot(item.rarity);
+      if (item.rarity === 'legendary' || item.rarity === 'epic') {
+        const prefix = item.rarity === 'legendary' ? '👑 传说掉落' : '✨ 史诗掉落';
+        this._showToast(`${prefix}：[${item.name}] (${dst})`, item.rarity);
+        if (this.activeTab === 'battle' && this.vfxEnabled && this.pixelVfx && !this.activeBattleOverlay) {
+          this.pixelVfx.spawnAt(
+            { fx: 'pickups/loot-beam', pal: item.rarity === 'legendary' ? 'gold' : 'arcane' },
+            this.pixelVfx.w * 0.5,
+            this.pixelVfx.h * 0.42,
+            { speedMul: 1.0 }
+          );
+        }
+      }
     });
     bus.on(Events.INVENTORY_FULL, ({ item, capacity, overflow }) => {
       this._showToast(`装备仓库已满（${capacity}）：[${item.name}] 进入待处理区（${overflow} 件）`, true);
       this._pushRoundEvent(`📦 仓库已满：${item.name} 待处理 ×${overflow}`, 'warn');
     });
 
-    bus.on(Events.HERO_LEVEL_UP, ({ heroName, level, levelsGained }) => {
+    bus.on(Events.HERO_LEVEL_UP, ({ heroId, heroName, level, levelsGained }) => {
       this._pushRoundEvent(`⬆️ ${heroName} 升至 Lv.${level} (+${levelsGained})`, 'good');
+      this.sound?.levelUp();
+      if (this.activeTab === 'battle' && this.vfxEnabled && this.pixelVfx && !this.activeBattleOverlay && heroId) {
+        const card = document.querySelector(`[data-mbcard="${heroId}"]`);
+        if (card) {
+          const r = card.getBoundingClientRect();
+          const pt = this.pixelVfx.domPointToFrame(r.left + r.width * 0.5, r.top + r.height * 0.5);
+          if (pt) this.pixelVfx.spawnAt({ fx: 'ui/level-up', pal: 'gold' }, pt.x, pt.y, { speedMul: 1.0 });
+        }
+      }
     });
     bus.on(Events.COMBAT_PARTY_WIPE, ({ reason, killer }) => {
       this._pushRoundEvent(
@@ -1626,12 +1784,39 @@ export class MobileUI {
     setTimeout(() => el.classList.remove(cls), durationMs);
   }
 
+  _triggerImpactFlash(kind = 'crit') {
+    if (!this.flashLimiter?.tryAcquire()) return;
+    const el = document.getElementById('m-impact-flash');
+    if (!el) return;
+    el.classList.remove('flash-crit', 'flash-kill');
+    void el.offsetWidth;
+    el.classList.add(kind === 'kill' ? 'flash-kill' : 'flash-crit');
+  }
+
+  _bumpKillStreak() {
+    this._killStreak += 1;
+    if (this._killStreakTimer) clearTimeout(this._killStreakTimer);
+    this._killStreakTimer = setTimeout(() => {
+      this._killStreak = 0;
+      const pill = document.getElementById('m-combo-pill');
+      if (pill) pill.classList.add('hidden');
+    }, FEEL_CONSTANTS.STREAK_RESET_MS);
+    const pill = document.getElementById('m-combo-pill');
+    if (pill && this._killStreak >= 2) {
+      pill.textContent = `🔥 ${this._killStreak}连破`;
+      pill.classList.remove('hidden', 'pop');
+      void pill.offsetWidth;
+      pill.classList.add('pop');
+    }
+  }
+
   _triggerRoundBanner(roundNum, subtitle = '', isBoss = false) {
     if (!this.vfxEnabled || this.activeTab !== 'battle') return;
     const roundPill = document.getElementById('m-turn-round');
     const clashBar = document.getElementById('m-clash-divider');
     this._pulseCardClass(roundPill, 'bump', 500);
     this._pulseCardClass(clashBar, 'pulse', 580);
+    if (roundNum > 1) this.sound?.roundTick(isBoss);
 
     if (this.activeBattleOverlay) return;
     const banner = document.getElementById('m-round-banner');
@@ -1704,35 +1889,70 @@ export class MobileUI {
     }
 
     const actions = Array.isArray(e.actions) ? e.actions : [];
+    const spd = this.engine.loop.timeScale || 1;
+    let hasCrit = false;
+    let hasDamage = false;
+    let hasHeal = false;
+    let hasShield = false;
+
     actions.slice(0, 6).forEach((act, idx) => {
       const targetCard = findCard(act.targetSide, act.targetId) || actorCard;
       if (!targetCard) return;
       if (act.kind === 'damage') {
+        hasDamage = true;
+        if (act.isCrit) hasCrit = true;
         this._pulseCardClass(targetCard, 'vfx-hit-shake', 320);
         if (act.amount > 0) {
           const txt = act.isCrit ? `💥-${formatNum(act.amount)}!` : `-${formatNum(act.amount)}`;
           const cls = act.isCrit ? 'crit' : e.side === 'enemy' ? 'enemy-dmg' : 'dmg';
           this._spawnFloatingText(targetCard, txt, cls, idx % 3);
         } else if (act.absorbed > 0) {
+          hasShield = true;
           this._spawnFloatingText(targetCard, `🛡️盾吸${formatNum(act.absorbed)}`, 'shield', idx % 3);
         }
       } else if (act.kind === 'heal' && act.amount > 0) {
+        hasHeal = true;
         this._pulseCardClass(targetCard, 'vfx-heal-glow', 400);
         this._spawnFloatingText(targetCard, `+${formatNum(act.amount)}`, 'heal', idx % 3);
       } else if (act.kind === 'shield' && act.amount > 0) {
+        hasShield = true;
         this._pulseCardClass(targetCard, 'vfx-shield-glow', 400);
         this._spawnFloatingText(targetCard, `🛡️+${formatNum(act.amount)}`, 'shield', idx % 3);
       } else if (act.kind === 'defend') {
+        hasShield = true;
         this._pulseCardClass(targetCard, 'vfx-shield-glow', 400);
         this._spawnFloatingText(targetCard, `🛡️防御`, 'shield', 0);
       } else if (act.kind === 'focus') {
         this._pulseCardClass(targetCard, 'vfx-buff-glow', 400);
         this._spawnFloatingText(targetCard, `⚡蓄力`, 'buff', 0);
       } else if (act.kind === 'item') {
+        hasHeal = true;
         this._pulseCardClass(targetCard, 'vfx-heal-glow', 400);
         this._spawnFloatingText(targetCard, `🧪${act.targetName || '道具'}`, 'heal', 0);
       }
     });
+
+    // 音频 + Trauma 震屏 + 暴击顿帧 + 光敏限频边缘闪光
+    if (e.actionType === 'skill') {
+      const spec = getSkillVfxSpec(e.skillId, e.skillName, e.side);
+      this.sound?.skillCast(spec.fx);
+    }
+    if (hasDamage) {
+      this.sound?.hit(hasCrit, e.side === 'enemy');
+    } else if (hasHeal) {
+      this.sound?.heal();
+    } else if (hasShield) {
+      this.sound?.shield();
+    }
+
+    if (hasCrit) {
+      this.shaker?.addTrauma(actions.length >= 3 ? FEEL_CONSTANTS.TRAUMA_LARGE : FEEL_CONSTANTS.TRAUMA_MEDIUM);
+      this._triggerImpactFlash('crit');
+      this.hitStop?.trigger(FEEL_CONSTANTS.HIT_STOP_CRIT_MS, spd, (f) => this.pixelVfx?.setFrozen(f));
+      triggerHaptic(this.juice, FEEL_CONSTANTS.HAPTIC_CRIT_MS);
+    } else if (hasDamage && actions.length >= 3) {
+      this.shaker?.addTrauma(FEEL_CONSTANTS.TRAUMA_SMALL);
+    }
   }
 
   _renderBattleCfgOverlay(snap) {
@@ -1762,6 +1982,25 @@ export class MobileUI {
     });
     const mirrorCb = document.getElementById('m-cfg-vfx-mirror');
     if (mirrorCb) mirrorCb.checked = Boolean(this.vfxMirror);
+    const js = this.juice.state;
+    const sfxCb = document.getElementById('m-cfg-sfx');
+    if (sfxCb) sfxCb.checked = Boolean(js.sfxEnabled);
+    const sfxVol = Math.round((Number(js.sfxVolume) || 0) * 100);
+    const sfxSlider = document.getElementById('m-cfg-sfx-vol');
+    if (sfxSlider) sfxSlider.value = String(sfxVol);
+    const sfxVal = document.getElementById('m-cfg-sfx-vol-val');
+    if (sfxVal) sfxVal.textContent = `${sfxVol}%`;
+    const shakePct = Math.round((Number(js.shakeScale) || 0) * 100);
+    const shakeSlider = document.getElementById('m-cfg-shake-scale');
+    if (shakeSlider) shakeSlider.value = String(shakePct);
+    const shakeVal = document.getElementById('m-cfg-shake-scale-val');
+    if (shakeVal) shakeVal.textContent = `${shakePct}%`;
+    const hsCb = document.getElementById('m-cfg-hitstop');
+    if (hsCb) hsCb.checked = Boolean(js.hitStop);
+    const flCb = document.getElementById('m-cfg-flashes');
+    if (flCb) flCb.checked = Boolean(js.flashes);
+    const rmCb = document.getElementById('m-cfg-reduce-motion');
+    if (rmCb) rmCb.checked = Boolean(js.reduceMotion);
   }
 
   _heroHasAlert(hero) {
@@ -1786,9 +2025,9 @@ export class MobileUI {
     document.getElementById('m-hud-stage').textContent = inTower
       ? `🧭 迷宫 ${towerInfo?.floor || 1}层`
       : `${stageConfig.code} · ${stageConfig.isMajor ? '★大关' : '小关'}`;
-    document.getElementById('m-hud-dps').textContent = `DPS ${formatNum(partySummary.totalEffectiveDps, 1)}`;
-    document.getElementById('m-hud-gold').textContent = formatNum(state.currencies.gold, 0);
-    document.getElementById('m-hud-exp').textContent = formatNum(state.currencies.expPool || 0, 0);
+    this.hudAnim.update(document.getElementById('m-hud-dps'), 'dps', partySummary.totalEffectiveDps, (v) => `DPS ${formatNum(v, 1)}`);
+    this.hudAnim.update(document.getElementById('m-hud-gold'), 'gold', state.currencies.gold, (v) => formatNum(v, 0));
+    this.hudAnim.update(document.getElementById('m-hud-exp'), 'exp', state.currencies.expPool || 0, (v) => formatNum(v, 0));
     document.getElementById('m-hud-stone').textContent = formatNum(state.materials.enhance_stone || 0, 0);
     document.getElementById('m-hud-shards').textContent = formatNum(state.currencies.shards || 0, 0);
     document.getElementById('m-btn-speed').textContent = `${snap.timeScale || 1}x`;
@@ -1945,15 +2184,22 @@ export class MobileUI {
             .map((u) => `<span class="t-pill ${u.side} ${u.isCurrent ? 'current' : ''}">${u.isCurrent ? '▶' : ''}${this._escape(u.name)}</span>`)
             .join('<span style="color:var(--muted)">›</span>');
 
-    // 敌方 3×3 九宫格（自上而下：后排 6/7/8 → 中排 3/4/5 → 前排 0/1/2 紧贴交锋线）
+    // 敌方 3×3 九宫格（签名增量渲染 + 原地血条/延迟白条更新，保留受击震动与打击高光不中断）
     const ENEMY_MOBILE_ORDER = [6, 7, 8, 3, 4, 5, 0, 1, 2];
     const ALLY_MOBILE_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8];
     const enemyGrid = document.getElementById('m-enemy-grid');
-    if (enemies.length === 0) {
-      enemyGrid.innerHTML = inTower && !towerInfo.inBattle
-        ? '<div class="empty-hint" style="grid-column:1/-1">🧭 本格已结束！请点击上方「返回迷宫」选择圣遗物并踏入下一个棋盘格子</div>'
-        : '<div class="empty-hint" style="grid-column:1/-1">搜寻下一支敌方小队...</div>';
-    } else {
+    const enemyRosterSig =
+      enemies.length === 0
+        ? `empty:${inTower && !towerInfo.inBattle ? 'lab' : 'wait'}`
+        : enemies.map((e) => `${e.uid}:${typeof e.gridIndex === 'number' ? e.gridIndex : (e.formation?.index ?? 0)}`).join('|');
+
+    this._renderIfChanged('mBattleEnemies', enemyRosterSig, () => {
+      if (enemies.length === 0) {
+        enemyGrid.innerHTML = inTower && !towerInfo.inBattle
+          ? '<div class="empty-hint" style="grid-column:1/-1">🧭 本格已结束！请点击上方「返回迷宫」选择圣遗物并踏入下一个棋盘格子</div>'
+          : '<div class="empty-hint" style="grid-column:1/-1">搜寻下一支敌方小队...</div>';
+        return;
+      }
       const enemyByCell = new Map();
       for (const e of enemies) {
         const idx = typeof e.gridIndex === 'number' ? e.gridIndex : (e.formation?.index ?? 0);
@@ -1966,26 +2212,48 @@ export class MobileUI {
           return `<div class="battle-grid-empty ${cellIdx === 4 ? 'center-cell' : ''} mono"><span>${fSlot.label.slice(0, 2)}</span></div>`;
         }
         const pct = Math.min(100, (e.hp / Math.max(1, e.maxHp)) * 100);
-        const isTurn = turnState.activeTurnActor?.side === 'enemy' && turnState.activeTurnActor.id === e.uid;
-        const isTarget = turnState.selectedTargetEnemyUid === e.uid;
+        return `<div class="battle-enemy-card" data-menemy-uid="${e.uid}">
+          <div class="mini-hero-top">
+            ${renderEnemyEmblem(e.role, e.isBoss, e.classId)}
+            <div class="mini-hero-info">
+              <div class="mini-hero-name">${this._escape(e.name.replace('[队长] ', '★'))}</div>
+              <div class="mini-hero-sub mono" data-mehp-txt="${e.uid}">${formatNum(e.hp, 0)}/${formatNum(e.maxHp, 0)}</div>
+            </div>
+          </div>
+          <div class="hp-track">
+            <div class="hp-fill-ghost" data-mehp-ghost="${e.uid}" style="width:${pct}%"></div>
+            <div class="hp-fill enemy" data-mehp-bar="${e.uid}" style="width:${pct}%"></div>
+          </div>
+          <div class="mini-cd-dots" data-me-tags="${e.uid}"></div>
+        </div>`;
+      }).join('');
+    });
+
+    for (const e of enemies) {
+      const card = enemyGrid.querySelector(`[data-menemy-uid="${e.uid}"]`);
+      if (!card) continue;
+      const pct = Math.min(100, (e.hp / Math.max(1, e.maxHp)) * 100);
+      const isTurn = turnState.activeTurnActor?.side === 'enemy' && turnState.activeTurnActor.id === e.uid;
+      const isTarget = turnState.selectedTargetEnemyUid === e.uid;
+      card.classList.toggle('dead', !e.alive);
+      card.classList.toggle('active-turn', isTurn);
+      card.classList.toggle('targeted', isTarget);
+      const txtEl = card.querySelector(`[data-mehp-txt="${e.uid}"]`);
+      if (txtEl) txtEl.textContent = `${formatNum(e.hp, 0)}/${formatNum(e.maxHp, 0)}`;
+      const barEl = card.querySelector(`[data-mehp-bar="${e.uid}"]`);
+      if (barEl) barEl.style.width = `${pct}%`;
+      const ghostEl = card.querySelector(`[data-mehp-ghost="${e.uid}"]`);
+      if (ghostEl) ghostEl.style.width = `${pct}%`;
+      const tagBox = card.querySelector(`[data-me-tags="${e.uid}"]`);
+      if (tagBox) {
         const tags = [];
         if (isTarget) tags.push('<span class="cd-pip debuff">🎯</span>');
         if ((e.defDownTimer || 0) > 0) tags.push(`<span class="cd-pip debuff">破${e.defDownTimer}</span>`);
         if ((e.atkDownTimer || 0) > 0) tags.push(`<span class="cd-pip debuff">弱${e.atkDownTimer}</span>`);
         if ((e.healBlockTimer || 0) > 0) tags.push(`<span class="cd-pip debuff">禁${e.healBlockTimer}</span>`);
         if ((e.dots || []).length > 0) tags.push(`<span class="cd-pip debuff">毒×${e.dots.length}</span>`);
-        return `<div class="battle-enemy-card ${e.alive ? '' : 'dead'} ${isTurn ? 'active-turn' : ''} ${isTarget ? 'targeted' : ''}" data-menemy-uid="${e.uid}">
-          <div class="mini-hero-top">
-            ${renderEnemyEmblem(e.role, e.isBoss, e.classId)}
-            <div class="mini-hero-info">
-              <div class="mini-hero-name">${this._escape(e.name.replace('[队长] ', '★'))}</div>
-              <div class="mini-hero-sub mono">${formatNum(e.hp, 0)}/${formatNum(e.maxHp, 0)}</div>
-            </div>
-          </div>
-          <div class="hp-track"><div class="hp-fill enemy" style="width:${pct}%"></div></div>
-          ${tags.length ? `<div class="mini-cd-dots">${tags.join('')}</div>` : ''}
-        </div>`;
-      }).join('');
+        tagBox.innerHTML = tags.join('');
+      }
     }
 
     // 我方 3×3 九宫格（自上而下：前排 0/1/2 紧贴交锋线 → 中排 3/4/5 → 后排 6/7/8）
@@ -2013,6 +2281,7 @@ export class MobileUI {
             </div>
           </div>
           <div class="hp-track">
+            <div class="hp-fill-ghost" data-mhpghost="${hero.id}" style="width:100%"></div>
             <div class="hp-fill ally" data-mhpbar="${hero.id}"></div>
             <div class="hp-fill shield-bar" data-mshbar="${hero.id}"></div>
           </div>
@@ -2030,10 +2299,13 @@ export class MobileUI {
         'active-turn',
         turnState.activeTurnActor?.side === 'hero' && turnState.activeTurnActor.id === hero.id
       );
+      const hpPct = Math.min(100, (hero.hp / Math.max(1, stats.maxHp)) * 100);
       const hpBar = card.querySelector(`[data-mhpbar="${hero.id}"]`);
+      const hpGhost = card.querySelector(`[data-mhpghost="${hero.id}"]`);
       const shBar = card.querySelector(`[data-mshbar="${hero.id}"]`);
       const cdBox = card.querySelector(`[data-mcds="${hero.id}"]`);
-      if (hpBar) hpBar.style.width = `${Math.min(100, (hero.hp / Math.max(1, stats.maxHp)) * 100)}%`;
+      if (hpBar) hpBar.style.width = `${hpPct}%`;
+      if (hpGhost) hpGhost.style.width = `${hpPct}%`;
       if (shBar) shBar.style.width = `${Math.min(100, (shield / Math.max(1, stats.maxHp)) * 100)}%`;
       if (cdBox) {
         const pips = activeSkills.map((sk) => {

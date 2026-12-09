@@ -5050,3 +5050,224 @@ button:disabled { opacity: 0.38; cursor: not-allowed; }
   border-color: #60a5fa;
   color: #fff;
 }
+
+/* =========================================================================
+   v7.22.0：视听打击感 + HUD 品质抛光 + 无障碍减弱动效 (game-ui-ux / game-feel)
+   ========================================================================= */
+/* 安全区适配（刘海屏 / 底部手势条） */
+.top-hud {
+  padding-top: max(6px, env(safe-area-inset-top));
+}
+
+.bottom-nav {
+  padding-bottom: max(6px, env(safe-area-inset-bottom));
+}
+
+/* 键盘与手柄高对比度焦点环（game-ui-ux 无障碍） */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid #7dd3fc;
+  outline-offset: 2px;
+}
+
+/* 触感按压微缩放反馈（统一按钮/卡片轻快回弹） */
+button:not(:disabled):active,
+.hero-tcg-card:active,
+.eq-cell:active,
+.stage-gear-slot:active,
+.stage-skill-slot:active {
+  transform: scale(0.95);
+}
+
+/* 血条延迟白/琥珀掉血尾迹（让每一次伤害都极具重量感） */
+.hp-track {
+  position: relative;
+}
+
+.hp-fill-ghost {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  background: linear-gradient(90deg, rgba(254, 240, 138, 0.85), rgba(255, 255, 255, 0.92));
+  border-radius: inherit;
+  transition: width 0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.14s;
+  pointer-events: none;
+}
+
+.hp-fill.ally,
+.hp-fill.enemy {
+  position: relative;
+  z-index: 2;
+  transition: width 0.12s ease-out;
+}
+
+.hp-fill.shield-bar {
+  z-index: 3;
+}
+
+/* 升级挤压拉伸 + 白色受击高光（保持面积守恒，更具打击感） */
+@keyframes vfxLungeUp {
+  0% { transform: translateY(0) scale(1, 1); }
+  25% { transform: translateY(2px) scale(1.07, 0.93); }
+  55% { transform: translateY(-8px) scale(0.94, 1.08); box-shadow: 0 0 16px rgba(56, 189, 248, 0.72); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+
+@keyframes vfxLungeDown {
+  0% { transform: translateY(0) scale(1, 1); }
+  25% { transform: translateY(-2px) scale(1.07, 0.93); }
+  55% { transform: translateY(8px) scale(0.94, 1.08); box-shadow: 0 0 16px rgba(248, 113, 113, 0.75); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+
+@keyframes vfxHitShake {
+  0% { transform: translateX(0) scale(1, 1); filter: brightness(1); }
+  18% {
+    transform: translateX(-4px) scale(1.1, 0.9);
+    filter: brightness(1.55);
+    box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.9), 0 0 14px rgba(239, 68, 68, 0.65);
+  }
+  44% { transform: translateX(4px) scale(0.96, 1.05); filter: brightness(1.18); }
+  72% { transform: translateX(-2px) scale(1.02, 0.98); filter: brightness(1); }
+  100% { transform: translateX(0) scale(1, 1); filter: brightness(1); }
+}
+
+/* 边缘柔光冲击闪（光敏安全：仅边缘微光，不铺满饱和红） */
+.impact-flash-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  opacity: 0;
+  border-radius: inherit;
+}
+
+.impact-flash-layer.flash-crit {
+  background: radial-gradient(ellipse at center, transparent 48%, rgba(250, 204, 21, 0.28) 100%);
+  animation: impactEdgeFlash 0.24s ease-out forwards;
+}
+
+.impact-flash-layer.flash-kill {
+  background: radial-gradient(ellipse at center, transparent 44%, rgba(56, 189, 248, 0.3) 100%);
+  animation: impactEdgeFlash 0.3s ease-out forwards;
+}
+
+@keyframes impactEdgeFlash {
+  0% { opacity: 0.95; }
+  100% { opacity: 0; }
+}
+
+/* 连破（Combo Streak）胶囊 */
+.combo-pill {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 900;
+  color: #fef08a;
+  background: linear-gradient(135deg, rgba(217, 119, 6, 0.72), rgba(220, 38, 38, 0.62));
+  border: 1px solid rgba(253, 224, 71, 0.75);
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.35);
+  white-space: nowrap;
+}
+
+.combo-pill.pop {
+  animation: hudPopBounce 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* HUD 数值增长微弹跳 */
+.hud-pop {
+  display: inline-block;
+  animation: hudPopBounce 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes hudPopBounce {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.18); color: #fef08a; }
+  100% { transform: scale(1); }
+}
+
+/* 稀有掉落高亮 Toast */
+.m-toast.epic {
+  border-color: rgba(192, 132, 252, 0.85);
+  background: linear-gradient(135deg, rgba(88, 28, 135, 0.94), rgba(15, 23, 42, 0.96));
+  color: #f3e8ff;
+  box-shadow: 0 8px 24px rgba(168, 85, 247, 0.45);
+}
+
+.m-toast.legendary {
+  border-color: rgba(250, 204, 21, 0.92);
+  background: linear-gradient(135deg, rgba(146, 64, 14, 0.95), rgba(30, 20, 10, 0.96));
+  color: #fef08a;
+  box-shadow: 0 8px 28px rgba(245, 158, 11, 0.55);
+}
+
+/* 设置滑块行 */
+.cfg-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: #cbd5e1;
+  padding: 2px 2px;
+}
+
+.cfg-slider-row input[type="range"] {
+  flex: 1;
+  accent-color: #60a5fa;
+  height: 5px;
+  cursor: pointer;
+}
+
+.cfg-slider-val {
+  min-width: 34px;
+  text-align: right;
+  font-size: 10.5px;
+  color: #93c5fd;
+  font-weight: 700;
+}
+
+/* =========================================================================
+   无障碍减弱动态效果（WCAG 2.2 SC 2.2.2 & 2.3.3：停止所有循环动画，保持清晰静态终态）
+   ========================================================================= */
+@media (prefers-reduced-motion: reduce) {
+  .stage-pedestal .hero-portrait-svg,
+  .fab-badge.hot,
+  .stage-spec-btn.hot,
+  .battle-hero-card.active-turn,
+  .battle-enemy-card.active-turn,
+  .combo-pill.pop,
+  .hud-pop,
+  .round-pill.bump {
+    animation: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.08s !important;
+  }
+}
+
+body.reduce-motion .stage-pedestal .hero-portrait-svg,
+body.reduce-motion .fab-badge.hot,
+body.reduce-motion .stage-spec-btn.hot,
+body.reduce-motion .battle-hero-card.active-turn,
+body.reduce-motion .battle-enemy-card.active-turn,
+body.reduce-motion .combo-pill.pop,
+body.reduce-motion .hud-pop,
+body.reduce-motion .round-pill.bump,
+body.reduce-motion .vfx-lunge-up,
+body.reduce-motion .vfx-lunge-down,
+body.reduce-motion .vfx-hit-shake,
+body.reduce-motion .clash-divider-bar.pulse::after {
+  animation: none !important;
+}
+
+body.reduce-motion *,
+body.reduce-motion *::before,
+body.reduce-motion *::after {
+  transition-duration: 0.08s !important;
+}
