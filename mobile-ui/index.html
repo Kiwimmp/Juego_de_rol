@@ -493,10 +493,20 @@
             <div id="m-item-detail" class="item-detail hidden"></div>
           </div>
 
-          <!-- 英雄浮层 6：技能装配 (4主/2被) -->
+          <!-- 英雄浮层 6：技能装配（4主2被已装槽 + 分类筛选 + 4 列图标网格 + 技能详情二级弹卡） -->
           <div class="overlay-pane hidden" id="m-hov-pane-skills">
-            <div id="m-skill-loadout"></div>
-            <button class="mini-btn gold-btn" id="m-btn-jump-tree" style="margin-top:4px;width:100%;">🌳 打开分支技能树解锁更多技能</button>
+            <div class="sk-equipped-zone" id="m-sk-equipped"></div>
+            <div class="eq-cap-row sk-cap-row">
+              <div class="eq-cap-info"><span>已装槽位</span><strong id="m-sk-cap-text" class="mono">0/6</strong></div>
+              <div class="eq-cap-track"><div class="eq-cap-fill" id="m-sk-cap-fill"></div></div>
+              <span class="sk-cdr-pill mono" id="m-sk-cdr-text">CDR 0%</span>
+            </div>
+            <div class="sk-cat-tabs" id="m-sk-tabs"></div>
+            <div class="eq-grid-wrap"><div class="eq-grid" id="m-sk-grid"></div></div>
+            <div class="sk-bottom-bar">
+              <button class="eq-action-btn gold" id="m-btn-jump-tree" style="width:100%;">🌳 打开分支技能树解锁更多技能</button>
+            </div>
+            <div id="m-skill-detail" class="item-detail hidden"></div>
           </div>
 
           <!-- 英雄浮层 7：自由属性点分配（一屏紧凑 8 维网格） -->

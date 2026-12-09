@@ -4700,3 +4700,268 @@ button:disabled { opacity: 0.38; cursor: not-allowed; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* =========================================================================
+   v7.19.0：技能图标仓库（4主+2被已装栏 + 4 列技能图标网格 + 技能详情二级弹卡）
+   ========================================================================= */
+#m-hov-pane-skills {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+  overflow: hidden;
+}
+
+.sk-equipped-zone {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.sk-gear-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 5px 2px 4px;
+  border-radius: 10px;
+  border: 1.5px dashed rgba(148, 163, 184, 0.28);
+  background: rgba(8, 13, 28, 0.78);
+  min-width: 0;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.sk-gear-slot.filled {
+  border-style: solid;
+  background: rgba(15, 23, 42, 0.92);
+}
+
+.sk-gear-slot.passive {
+  background: rgba(30, 18, 52, 0.72);
+}
+
+.sk-gear-slot:hover {
+  transform: translateY(-1px);
+  border-color: #93c5fd;
+}
+
+.sk-gear-slot .sk-slot-tag {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  font-size: 7.5px;
+  font-weight: 800;
+  color: #93c5fd;
+  line-height: 1;
+}
+
+.sk-gear-slot.passive .sk-slot-tag {
+  color: #d8b4fe;
+}
+
+.sk-gear-slot .sk-slot-ico {
+  font-size: 18px;
+  line-height: 1.1;
+  margin-top: 4px;
+}
+
+.sk-gear-slot .sk-slot-empty {
+  font-size: 14px;
+  color: #64748b;
+  line-height: 1.3;
+  margin-top: 4px;
+}
+
+.sk-gear-slot .sk-slot-name {
+  font-size: 8.5px;
+  font-weight: 700;
+  color: #e2e8f0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.sk-cdr-pill {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #67e8f9;
+  background: rgba(14, 116, 144, 0.26);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  border-radius: 999px;
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+
+.sk-cat-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+/* 技能 4 列图标单元格（复用 .eq-cell 尺寸与风格） */
+.sk-cell {
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, opacity 0.14s ease;
+}
+
+.sk-cell:hover {
+  transform: translateY(-1px);
+}
+
+.sk-cell.equipped {
+  background: linear-gradient(160deg, rgba(30, 58, 138, 0.34), rgba(8, 13, 28, 0.94));
+  box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.35), inset 0 0 12px rgba(59, 130, 246, 0.18);
+}
+
+.sk-cell.locked {
+  opacity: 0.46;
+  border-style: dashed;
+}
+
+.sk-cell-emblem {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  line-height: 1;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--sk-color, #3b82f6) 36%, transparent), rgba(15, 23, 42, 0.9));
+  border: 1px solid color-mix(in srgb, var(--sk-color, #3b82f6) 55%, transparent);
+  box-shadow: inset 0 0 10px color-mix(in srgb, var(--sk-color, #3b82f6) 22%, transparent);
+}
+
+.sk-cell-badge {
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  font-size: 8px;
+  font-weight: 800;
+  color: #fff;
+  border-radius: 4px;
+  padding: 0 3.5px;
+  line-height: 1.35;
+}
+
+.sk-cell-badge.eq {
+  background: #16a34a;
+}
+
+.sk-cell-badge.cap {
+  background: #d97706;
+}
+
+.sk-cell-badge.lock {
+  background: rgba(51, 65, 85, 0.92);
+  color: #cbd5e1;
+}
+
+.sk-cell-cd {
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  font-size: 8px;
+  font-weight: 800;
+  color: #bae6fd;
+  background: rgba(2, 6, 23, 0.85);
+  border-radius: 4px;
+  padding: 0 3px;
+  line-height: 1.35;
+}
+
+.sk-cell-cd.passive {
+  color: #e9d5ff;
+}
+
+.sk-bottom-bar {
+  flex-shrink: 0;
+  padding-top: 6px;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+/* 技能详情二级弹窗补充样式 */
+.sk-detail-ico {
+  font-size: 26px;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--sk-color, #3b82f6) 38%, transparent), rgba(15, 23, 42, 0.95));
+  border-color: color-mix(in srgb, var(--sk-color, #3b82f6) 65%, transparent);
+}
+
+.sk-status-pill {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.sk-status-pill.equipped {
+  background: rgba(22, 163, 74, 0.25);
+  border: 1px solid rgba(74, 222, 128, 0.55);
+  color: #86efac;
+}
+
+.sk-status-pill.ready {
+  background: rgba(59, 130, 246, 0.22);
+  border: 1px solid rgba(96, 165, 250, 0.48);
+  color: #bfdbfe;
+}
+
+.sk-status-pill.locked {
+  background: rgba(71, 85, 105, 0.35);
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  color: #cbd5e1;
+}
+
+.sk-detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.sk-mech-chip {
+  padding: 3px 7px;
+  border-radius: 7px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: rgba(30, 41, 59, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  color: #e2e8f0;
+}
+
+.sk-mech-chip.dmg { border-color: rgba(248, 113, 113, 0.45); color: #fecaca; }
+.sk-mech-chip.heal { border-color: rgba(52, 211, 153, 0.45); color: #a7f3d0; }
+.sk-mech-chip.shield { border-color: rgba(56, 189, 248, 0.45); color: #bae6fd; }
+.sk-mech-chip.buff { border-color: rgba(250, 204, 21, 0.45); color: #fef08a; }
+.sk-mech-chip.debuff { border-color: rgba(192, 132, 252, 0.45); color: #e9d5ff; }
+
+.sk-lock-hint {
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: rgba(120, 53, 15, 0.26);
+  border: 1px solid rgba(251, 191, 36, 0.38);
+  font-size: 11px;
+  color: #fde68a;
+}
+
+.item-act.danger {
+  border-color: rgba(248, 113, 113, 0.55);
+  background: rgba(220, 38, 38, 0.22);
+  color: #fecaca;
+}
+
+.item-act.gold {
+  border-color: rgba(250, 204, 21, 0.55);
+  background: rgba(217, 119, 6, 0.24);
+  color: #fef08a;
+}
+
+/* 英雄主舞台技能条：补入小图标更直观 */
+.stage-skill-slot .sss-ico {
+  font-size: 14px;
+  line-height: 1.05;
+}

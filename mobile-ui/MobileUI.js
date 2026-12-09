@@ -43,7 +43,7 @@ import {
   SHOP_GOLD_GOODS,
 } from '../src/data/shop.js';
 import { SKILLS_MAP } from '../src/data/skills.js';
-import { getHeroSkillTreeNodes, getSpecBranches } from '../src/data/skillTrees.js';
+import { getCapstoneSkillIds, getHeroSkillTreeNodes, getSpecBranches } from '../src/data/skillTrees.js';
 import { UNLOCK_LIST, getUnlockInfo, isUnlocked } from '../src/data/unlocks.js';
 import { GACHA_COST_SHARDS } from '../src/systems/GachaSystem.js';
 import {
@@ -167,6 +167,7 @@ export class MobileUI {
     this.activeBattleOverlay = null; // null | 'log' | 'meters' | 'chapter' | 'battlecfg'
     this.activeHeroOverlay = null; // null | 'formation' | 'recruit' | 'spec' | 'stats' | 'equip' | 'skills' | 'alloc' | 'tree'
     this.equipSlotFilter = 'all';
+    this.skillCategory = 'all'; // 'all' | 'active' | 'passive' | 'equipped'
     this._sigs = {};
     this._renderPending = false;
     this._toastTimer = null;
@@ -319,6 +320,11 @@ export class MobileUI {
     if (kind === 'equip') {
       this.equipSlotFilter = opts.slotFilter || 'all';
     }
+    if (kind === 'skills' && opts.category) {
+      this.skillCategory = opts.category;
+    }
+    this._closeItemDetail();
+    this._closeSkillDetail();
     this.activeHeroOverlay = kind;
     const backdrop = document.getElementById('m-hero-overlay');
     document.getElementById('m-hero-overlay-title').textContent = titles[kind] || '英雄详情';
@@ -336,10 +342,15 @@ export class MobileUI {
     delete this._sigs.mSkillTree;
     delete this._sigs.mBench;
     this._renderHeroesTab(this.engine.getSnapshot());
+    if (kind === 'skills' && opts.skillId) {
+      this._openSkillDetail(opts.skillId);
+    }
   }
 
   _closeHeroOverlay() {
     this.activeHeroOverlay = null;
+    this._closeItemDetail();
+    this._closeSkillDetail();
     const backdrop = document.getElementById('m-hero-overlay');
     if (backdrop) backdrop.classList.add('hidden');
   }
@@ -615,6 +626,16 @@ export class MobileUI {
         this._openHeroOverlay('equip', { slotFilter: gearSlotBtn.dataset.hgearSlot });
         return;
       }
+      const skillIdBtn = e.target.closest('[data-hskill-id]');
+      if (skillIdBtn) {
+        this._openHeroOverlay('skills', { skillId: skillIdBtn.dataset.hskillId });
+        return;
+      }
+      const skillEmptyBtn = e.target.closest('[data-hskill-empty]');
+      if (skillEmptyBtn) {
+        this._openHeroOverlay('skills', { category: skillEmptyBtn.dataset.hskillEmpty });
+        return;
+      }
       const ovTrigger = e.target.closest('[data-hoverlay]');
       if (ovTrigger) {
         const kind = ovTrigger.dataset.hoverlay;
@@ -789,13 +810,63 @@ export class MobileUI {
       }
     });
 
-    // 技能装配 (4主/2被)
-    document.getElementById('m-skill-loadout').addEventListener('click', (e) => {
-      const btn = e.target.closest('button[data-mskill]');
+    // 技能图标仓库：分类切换、顶部已装槽点击、网格图标点击与二级详情弹窗
+    document.getElementById('m-sk-tabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-sk-cat]');
+      if (!btn) return;
+      this.skillCategory = btn.dataset.skCat;
+      delete this._sigs.mLoadout;
+      this._renderHeroesTab(this.engine.getSnapshot());
+    });
+
+    document.getElementById('m-sk-equipped').addEventListener('click', (e) => {
+      const filled = e.target.closest('[data-sk-equipped-id]');
+      if (filled) {
+        this._openSkillDetail(filled.dataset.skEquippedId);
+        return;
+      }
+      const empty = e.target.closest('[data-sk-empty-type]');
+      if (empty) {
+        const type = empty.dataset.skEmptyType;
+        this.skillCategory = type;
+        delete this._sigs.mLoadout;
+        this._renderHeroesTab(this.engine.getSnapshot());
+        this._showToast(`请点击下方${type === 'active' ? '主动' : '被动'}技能图标进行装配`);
+      }
+    });
+
+    document.getElementById('m-sk-grid').addEventListener('click', (e) => {
+      const cell = e.target.closest('[data-sk-id]');
+      if (!cell) return;
+      this._openSkillDetail(cell.dataset.skId);
+    });
+
+    document.getElementById('m-skill-detail').addEventListener('click', (e) => {
+      if (e.target.closest('[data-skill-close]')) {
+        this._closeSkillDetail();
+        return;
+      }
+      const btn = e.target.closest('button[data-skill-action]');
       if (!btn || !this.selectedHeroId) return;
-      const res = this.engine.toggleEquipSkill(this.selectedHeroId, btn.dataset.mskill);
-      if (res.ok) this._showToast(`${res.equipped ? '已装配' : '已卸下'}【${res.skill.name}】`);
-      else this._showToast(res.reason, true);
+      const action = btn.dataset.skillAction;
+      const skillId = btn.dataset.skillId;
+      if (action === 'open-tree') {
+        this._closeSkillDetail();
+        this._openHeroOverlay('tree');
+        return;
+      }
+      if (action === 'equip' || action === 'unequip') {
+        const res = this.engine.toggleEquipSkill(this.selectedHeroId, skillId);
+        if (res.ok) {
+          this._showToast(`${res.equipped ? '已装配使用' : '已卸下'}【${res.skill.name}】`);
+          this._closeSkillDetail();
+          delete this._sigs.mLoadout;
+          delete this._sigs.mHeroShowcase;
+          this._renderHeroesTab(this.engine.getSnapshot());
+        } else {
+          this._showToast(res.reason || '操作失败', true);
+        }
+      }
     });
 
     // 分支技能树
@@ -2182,11 +2253,18 @@ export class MobileUI {
         </button>`;
       };
 
-      const skillSlot = (id, typeLabel) => {
+      const skillSlot = (id, typeLabel, typeKey) => {
         const sk = id ? SKILLS_MAP[id] : null;
-        return `<button class="stage-skill-slot ${sk ? 'filled' : ''}" data-hoverlay="skills" title="${sk ? this._escape(sk.name + ' · ' + sk.desc) : '点击装配' + typeLabel + '技能'}">
+        if (sk) {
+          const vis = this._getSkillVisual(sk);
+          return `<button class="stage-skill-slot filled" style="border-color:${vis.color}88" data-hskill-id="${sk.id}" title="${this._escape(sk.name + ' · 点击查看详情/卸下')}">
+            <span class="sss-ico">${vis.icon}</span>
+            <span class="sss-name">${this._escape(sk.name)}</span>
+          </button>`;
+        }
+        return `<button class="stage-skill-slot" data-hskill-empty="${typeKey}" title="点击挑选${typeLabel}技能">
           <span class="sss-type">${typeLabel}</span>
-          <span class="sss-name">${sk ? this._escape(sk.name) : '空'}</span>
+          <span class="sss-name">＋空</span>
         </button>`;
       };
 
@@ -2229,8 +2307,8 @@ export class MobileUI {
             <button class="sk-more" data-hoverlay="skills">编辑 ›</button>
           </div>
           <div class="stage-skill-slots">
-            ${[0, 1, 2, 3].map((i) => skillSlot(actIds[i], '主')).join('')}
-            ${[0, 1].map((i) => skillSlot(pasIds[i], '被')).join('')}
+            ${[0, 1, 2, 3].map((i) => skillSlot(actIds[i], '主', 'active')).join('')}
+            ${[0, 1].map((i) => skillSlot(pasIds[i], '被', 'passive')).join('')}
           </div>
         </div>`;
     });
@@ -2412,7 +2490,7 @@ export class MobileUI {
       document.getElementById('m-spec-body').innerHTML = `${jobBanner}<div class="m-spec-grid">${cards}</div>`;
     });
 
-    // 2.7 浮层：技能装配 (4主/2被) + 左下角角标
+    // 2.7 浮层：技能图标仓库 (4主/2被已装槽 + 4列图标网格 + 二级详情弹卡)
     const unlockedIds = this.engine.party.getUnlockedSkillIds(hero);
     const eqAct = hero.equippedActiveIds || [];
     const eqPas = hero.equippedPassiveIds || [];
@@ -2420,45 +2498,9 @@ export class MobileUI {
     const skillBadge = document.getElementById('m-hfab-skill-badge');
     if (skillBadge) skillBadge.textContent = `${eqAct.length}/${MAX_EQUIPPED_ACTIVES}`;
 
-    const loadoutSig = `${hero.id}:${hero.classId}:${Math.round(heroCdr * 1000)}|${unlockedIds.join(',')}|A:${eqAct.join(',')}|P:${eqPas.join(',')}`;
+    const loadoutSig = `${hero.id}:${hero.classId}:${this.skillCategory || 'all'}:${Math.round(heroCdr * 1000)}|${unlockedIds.join(',')}|A:${eqAct.join(',')}|P:${eqPas.join(',')}`;
     this._renderIfChanged('mLoadout', loadoutSig, () => {
-      const actSkills = unlockedIds.map((id) => SKILLS_MAP[id]).filter((s) => s && s.type === 'active');
-      const pasSkills = unlockedIds.map((id) => SKILLS_MAP[id]).filter((s) => s && s.type === 'passive');
-
-      const actHtml = actSkills
-        .map((sk) => {
-          const on = eqAct.includes(sk.id);
-          const baseT = calcBaseSkillCooldownTurns(sk);
-          const effT = calcEffectiveCooldownTurns(sk, heroCdr);
-          const cdTxt = effT < baseT ? `${effT}回(原${baseT})` : `${effT}回合`;
-          return `<button class="skill-card-btn ${on ? 'equipped' : ''}" data-mskill="${sk.id}">
-            <div class="turn-strip-top">
-              <strong>${on ? '✓ ' : ''}${sk.name}</strong>
-              <span class="m-acc-meta mono">${cdTxt}</span>
-            </div>
-            <span class="m-row-desc">${this._escape(sk.desc)}</span>
-          </button>`;
-        })
-        .join('');
-
-      const pasHtml = pasSkills
-        .map((sk) => {
-          const on = eqPas.includes(sk.id);
-          return `<button class="skill-card-btn passive ${on ? 'equipped' : ''}" data-mskill="${sk.id}">
-            <div class="turn-strip-top">
-              <strong>${on ? '✓ ' : ''}${sk.name}</strong>
-              <span class="m-acc-meta">${sk.scope === 'party' ? '全队光环' : '个人被动'}</span>
-            </div>
-            <span class="m-row-desc">${this._escape(sk.desc)}</span>
-          </button>`;
-        })
-        .join('');
-
-      document.getElementById('m-skill-loadout').innerHTML = `
-        <div class="hint-txt" style="margin-bottom:6px">主动技能 (${eqAct.length}/${MAX_EQUIPPED_ACTIVES} · 当前 CDR ${formatPercent(heroCdr, 0)})</div>
-        <div class="skill-card-list" style="margin-bottom:10px">${actHtml || '<div class="empty-hint">暂无已解锁主动</div>'}</div>
-        <div class="hint-txt" style="margin-bottom:6px">被动技能 (${eqPas.length}/${MAX_EQUIPPED_PASSIVES})</div>
-        <div class="skill-card-list">${pasHtml || '<div class="empty-hint">暂无已解锁被动</div>'}</div>`;
+      this._renderSkillsPane(hero, stats, unlockedIds);
     });
 
     // 2.8 浮层：分支技能树 + 右下角角标
@@ -3043,6 +3085,298 @@ export class MobileUI {
 
   _closeItemDetail() {
     const el = document.getElementById('m-item-detail');
+    if (el) {
+      el.classList.add('hidden');
+      el.innerHTML = '';
+    }
+  }
+
+  // ---- 技能图标仓库：视觉图标映射 + 4 列图标网格 + 二级详情弹卡 ----
+  _getSkillVisual(sk) {
+    if (!sk) return { icon: '✨', color: '#94a3b8', roleTag: '技能' };
+    if (sk.type === 'passive') {
+      return sk.scope === 'party'
+        ? { icon: '🌟', color: '#eab308', roleTag: '全队光环' }
+        : { icon: '💎', color: '#a855f7', roleTag: '个人被动' };
+    }
+    if ((sk.shieldMaxHpRatio || 0) > 0 || (sk.shieldAtkMultiplier || 0) > 0) {
+      return { icon: '🛡️', color: '#38bdf8', roleTag: '护盾守护' };
+    }
+    if ((sk.healAtkMultiplier || 0) > 0 || (sk.healMaxHpRatio || 0) > 0) {
+      return { icon: sk.targetType === 'all_allies' ? '✨' : '💚', color: '#22c55e', roleTag: '治疗回复' };
+    }
+    if ((sk.tauntSeconds || 0) > 0) {
+      return { icon: '🔰', color: '#60a5fa', roleTag: '嘲讽控制' };
+    }
+    if ((sk.dotPctAtk || 0) > 0 || (sk.healBlockSeconds || 0) > 0) {
+      return { icon: '☠️', color: '#c084fc', roleTag: '持续/禁疗' };
+    }
+    if ((sk.executeBonus || 0) > 0) {
+      return { icon: '💀', color: '#ef4444', roleTag: '斩杀爆发' };
+    }
+    if ((sk.defDownPct || 0) > 0 || (sk.atkDownPct || 0) > 0) {
+      return { icon: '⚡', color: '#a855f7', roleTag: '削弱破防' };
+    }
+    if ((sk.hits || 1) > 1) {
+      return { icon: '⚔️', color: '#f97316', roleTag: `${sk.hits}连击` };
+    }
+    if ((sk.healRatio || 0) > 0) {
+      return { icon: '🩸', color: '#f43f5e', roleTag: '吸血打击' };
+    }
+    if (sk.targetType === 'all_enemies' || sk.targetType === 'front_row' || sk.targetType === 'back_row') {
+      const aoeIcons = { mage: '🔥', archer: '🏹', warrior: '🌪️', tank: '💥', assassin: '🗡️', novice: '🌪️' };
+      return { icon: aoeIcons[sk.classId] || '💥', color: '#f59e0b', roleTag: '群体攻击' };
+    }
+    const singleIcons = { assassin: '🗡️', archer: '🏹', mage: '🔮', priest: '✨', support: '🎵', tank: '🛡️' };
+    return { icon: singleIcons[sk.classId] || '⚔️', color: '#3b82f6', roleTag: '单体输出' };
+  }
+
+  _formatSkillTargetLabel(sk) {
+    if (!sk) return '';
+    if (sk.type === 'passive') return sk.scope === 'party' ? '全队生效' : '仅自身生效';
+    const map = {
+      single_enemy: '敌方单体',
+      all_enemies: '全体敌人',
+      front_row: '敌方前排',
+      back_row: '敌方后排',
+      back_row_single: '敌方后排单体',
+      lowest_ally: '血量最低队友',
+      all_allies: '我方全体',
+      self_heal: '敌方单体(自回)',
+    };
+    return map[sk.targetType] || '敌方目标';
+  }
+
+  _renderSkillsPane(hero, stats, unlockedIds) {
+    const eqAct = hero.equippedActiveIds || [];
+    const eqPas = hero.equippedPassiveIds || [];
+    const heroCdr = stats?.cdr || 0;
+    const cat = this.skillCategory || 'all';
+    const unlockedSet = new Set(unlockedIds);
+    const capstoneSet = new Set(getCapstoneSkillIds(hero.classId));
+
+    // 1. 顶部 6 格已装技能栏（4 主动 + 2 被动）
+    const renderEquippedSlot = (id, idx, isPassive) => {
+      const sk = id ? SKILLS_MAP[id] : null;
+      const label = isPassive ? `被${idx + 1}` : `主${idx + 1}`;
+      if (!sk) {
+        return `<button class="sk-gear-slot ${isPassive ? 'passive' : ''}" data-sk-empty-type="${isPassive ? 'passive' : 'active'}" title="点击选择${isPassive ? '被动' : '主动'}技能">
+          <span class="sk-slot-tag">${label}</span>
+          <span class="sk-slot-empty">＋</span>
+          <span class="sk-slot-name" style="color:var(--muted)">空槽</span>
+        </button>`;
+      }
+      const vis = this._getSkillVisual(sk);
+      return `<button class="sk-gear-slot filled ${isPassive ? 'passive' : ''}" style="border-color:${vis.color}" data-sk-equipped-id="${sk.id}" title="${this._escape(sk.name)} · 点击查看详情或卸下">
+        <span class="sk-slot-tag">${label}</span>
+        <span class="sk-slot-ico">${vis.icon}</span>
+        <span class="sk-slot-name">${this._escape(sk.name)}</span>
+      </button>`;
+    };
+    document.getElementById('m-sk-equipped').innerHTML = [
+      ...[0, 1, 2, 3].map((i) => renderEquippedSlot(eqAct[i], i, false)),
+      ...[0, 1].map((i) => renderEquippedSlot(eqPas[i], i, true)),
+    ].join('');
+
+    // 2. 槽位进度条 & CDR 徽章
+    const totalUsed = eqAct.length + eqPas.length;
+    const totalCap = MAX_EQUIPPED_ACTIVES + MAX_EQUIPPED_PASSIVES;
+    document.getElementById('m-sk-cap-text').textContent = `主 ${eqAct.length}/${MAX_EQUIPPED_ACTIVES} · 被 ${eqPas.length}/${MAX_EQUIPPED_PASSIVES}`;
+    const capFill = document.getElementById('m-sk-cap-fill');
+    if (capFill) capFill.style.width = `${Math.min(100, (totalUsed / totalCap) * 100)}%`;
+    document.getElementById('m-sk-cdr-text').textContent = `CDR ${formatPercent(heroCdr, 0)}`;
+
+    // 3. 分类筛选标签
+    const tabs = [
+      { id: 'all', name: '全部', color: '#94a3b8' },
+      { id: 'active', name: '主动', color: '#3b82f6' },
+      { id: 'passive', name: '被动', color: '#a855f7' },
+      { id: 'equipped', name: '已装配', color: '#22c55e' },
+    ];
+    document.getElementById('m-sk-tabs').innerHTML = tabs
+      .map(
+        (t) => `<button class="eq-tab ${cat === t.id ? 'active' : ''}" style="--eq-color:${t.color}" data-sk-cat="${t.id}">${t.name}</button>`
+      )
+      .join('');
+
+    // 4. 收集本角色已解锁 + 本职业技能树可解锁技能（已装优先 → 已解锁 → 未解锁）
+    const classSkillIds = new Set(unlockedIds);
+    const treeNodes = getHeroSkillTreeNodes(hero.classId);
+    for (const node of treeNodes) {
+      for (const sid of node.unlockSkills || []) classSkillIds.add(sid);
+    }
+    const allSkills = [...classSkillIds]
+      .map((id) => SKILLS_MAP[id])
+      .filter(Boolean)
+      .map((sk) => {
+        const unlocked = unlockedSet.has(sk.id);
+        const equipped = sk.type === 'active' ? eqAct.includes(sk.id) : eqPas.includes(sk.id);
+        const isCapstone = capstoneSet.has(sk.id);
+        return { sk, unlocked, equipped, isCapstone };
+      })
+      .sort((a, b) => {
+        if (a.equipped !== b.equipped) return a.equipped ? -1 : 1;
+        if (a.unlocked !== b.unlocked) return a.unlocked ? -1 : 1;
+        if (a.sk.type !== b.sk.type) return a.sk.type === 'active' ? -1 : 1;
+        return 0;
+      });
+
+    const filtered = allSkills.filter((entry) => {
+      if (cat === 'active') return entry.sk.type === 'active';
+      if (cat === 'passive') return entry.sk.type === 'passive';
+      if (cat === 'equipped') return entry.equipped;
+      return true;
+    });
+
+    document.getElementById('m-sk-grid').innerHTML = filtered.length
+      ? filtered
+          .map(({ sk, unlocked, equipped, isCapstone }) => {
+            const vis = this._getSkillVisual(sk);
+            const effT = sk.type === 'active' ? calcEffectiveCooldownTurns(sk, heroCdr) : 0;
+            const badgeHtml = equipped
+              ? '<span class="sk-cell-badge eq">装</span>'
+              : !unlocked
+                ? '<span class="sk-cell-badge lock">🔒</span>'
+                : isCapstone
+                  ? '<span class="sk-cell-badge cap">招牌</span>'
+                  : '';
+            const rightTag =
+              sk.type === 'active'
+                ? `<span class="sk-cell-cd mono">${effT}回</span>`
+                : `<span class="sk-cell-cd passive">${sk.scope === 'party' ? '光环' : '被动'}</span>`;
+            return `<button class="eq-cell sk-cell ${equipped ? 'equipped' : ''} ${unlocked ? '' : 'locked'}" style="border-color:${unlocked ? vis.color : 'rgba(148,163,184,0.28)'}" data-sk-id="${sk.id}">
+              ${badgeHtml}
+              ${rightTag}
+              <span class="eq-cell-ico"><span class="sk-cell-emblem" style="--sk-color:${vis.color}">${vis.icon}</span></span>
+              <span class="eq-cell-name">${this._escape(sk.name)}</span>
+            </button>`;
+          })
+          .join('')
+      : '<div class="eq-empty">该分类暂无技能</div>';
+  }
+
+  _openSkillDetail(skillId) {
+    const sk = SKILLS_MAP[skillId];
+    const el = document.getElementById('m-skill-detail');
+    const hero = this.engine.state.roster.find((h) => h.id === this.selectedHeroId);
+    if (!sk || !el || !hero) return;
+
+    const stats = this.engine.stats.heroStatsMap?.[hero.id] || {};
+    const heroCdr = stats.cdr || 0;
+    const unlockedSet = new Set(this.engine.party.getUnlockedSkillIds(hero));
+    const unlocked = unlockedSet.has(sk.id);
+    const eqAct = hero.equippedActiveIds || [];
+    const eqPas = hero.equippedPassiveIds || [];
+    const equipped = sk.type === 'active' ? eqAct.includes(sk.id) : eqPas.includes(sk.id);
+    const capstoneSet = new Set(getCapstoneSkillIds(hero.classId));
+    const isCapstone = capstoneSet.has(sk.id);
+    const vis = this._getSkillVisual(sk);
+
+    const statusHtml = equipped
+      ? '<span class="sk-status-pill equipped">✓ 已装配</span>'
+      : unlocked
+        ? '<span class="sk-status-pill ready">已解锁 · 未装配</span>'
+        : '<span class="sk-status-pill locked">🔒 未解锁</span>';
+
+    const slotUsage =
+      sk.type === 'active'
+        ? `主动 ${eqAct.length}/${MAX_EQUIPPED_ACTIVES}`
+        : `被动 ${eqPas.length}/${MAX_EQUIPPED_PASSIVES}`;
+
+    let scoreRowExtra = '';
+    if (sk.type === 'active') {
+      const baseT = calcBaseSkillCooldownTurns(sk);
+      const effT = calcEffectiveCooldownTurns(sk, heroCdr);
+      const cdTxt = effT < baseT ? `${effT}回合 (原${baseT})` : `${effT}回合`;
+      scoreRowExtra = `<span class="mono">冷却 <strong>${cdTxt}</strong></span>`;
+    } else {
+      scoreRowExtra = `<span>范围 <strong>${sk.scope === 'party' ? '全队光环' : '个人被动'}</strong></span>`;
+    }
+
+    // 机制标签拆解
+    const chips = [];
+    if (sk.type === 'active') {
+      if ((sk.damageMultiplier || 0) > 0) chips.push({ cls: 'dmg', txt: `攻击倍率 ${Math.round(sk.damageMultiplier * 100)}%` });
+      if ((sk.defScaling || 0) > 0) chips.push({ cls: 'shield', txt: `防御加成 +${Math.round(sk.defScaling * 100)}%` });
+      if ((sk.hits || 1) > 1) chips.push({ cls: 'dmg', txt: `多段连击 ×${sk.hits}` });
+      if ((sk.armorPen || 0) > 0) chips.push({ cls: 'debuff', txt: `无视防御 ${Math.round(sk.armorPen * 100)}%` });
+      if ((sk.executeBonus || 0) > 0) chips.push({ cls: 'dmg', txt: `残血斩杀 +${sk.executeBonus}%/失血` });
+      if ((sk.healRatio || 0) > 0) chips.push({ cls: 'heal', txt: `伤害吸血 ${Math.round(sk.healRatio * 100)}%` });
+      if ((sk.healAtkMultiplier || 0) > 0) chips.push({ cls: 'heal', txt: `攻击治疗 ${Math.round(sk.healAtkMultiplier * 100)}%` });
+      if ((sk.healMaxHpRatio || 0) > 0) chips.push({ cls: 'heal', txt: `生命治疗 ${Math.round(sk.healMaxHpRatio * 100)}%` });
+      if ((sk.shieldMaxHpRatio || 0) > 0) chips.push({ cls: 'shield', txt: `生命护盾 ${Math.round(sk.shieldMaxHpRatio * 100)}%` });
+      if ((sk.shieldAtkMultiplier || 0) > 0) chips.push({ cls: 'shield', txt: `攻击护盾 ${Math.round(sk.shieldAtkMultiplier * 100)}%` });
+      if ((sk.tauntSeconds || 0) > 0) chips.push({ cls: 'buff', txt: `强制嘲讽` });
+      if ((sk.defDownPct || 0) > 0) chips.push({ cls: 'debuff', txt: `破甲 -${Math.round(sk.defDownPct * 100)}%` });
+      if ((sk.atkDownPct || 0) > 0) chips.push({ cls: 'debuff', txt: `虚弱 -${Math.round(sk.atkDownPct * 100)}%` });
+      if ((sk.dotPctAtk || 0) > 0) chips.push({ cls: 'debuff', txt: `持续毒伤 ${Math.round(sk.dotPctAtk * 100)}%` });
+      if ((sk.healBlockSeconds || 0) > 0) chips.push({ cls: 'debuff', txt: `禁疗` });
+    } else {
+      for (const m of sk.modifiers || []) {
+        const name = STAT_LABELS[m.stat] || m.stat;
+        const val =
+          m.mode === 'pct' || ['cdr', 'critRate', 'critDmg', 'armorPen', 'lifesteal', 'dmgReduction', 'goldBonus', 'expBonus'].includes(m.stat)
+            ? `+${formatPercent(m.value, 1)}`
+            : `+${formatNum(m.value, 0)}`;
+        chips.push({ cls: sk.scope === 'party' ? 'buff' : 'shield', txt: `${name} ${val}` });
+      }
+    }
+
+    // 解锁条件提示（未解锁时定位对应技能树节点）
+    let lockHintHtml = '';
+    if (!unlocked) {
+      const unlockNode = getHeroSkillTreeNodes(hero.classId).find((n) => (n.unlockSkills || []).includes(sk.id));
+      lockHintHtml = `<div class="sk-lock-hint">🔒 ${
+        unlockNode
+          ? `需在分支技能树点亮【${this._escape(unlockNode.name)}】（需 Lv.${unlockNode.unlockLevel}${unlockNode.branchReq ? ` · 流派投入 ${unlockNode.branchReq} 点` : ''}）解锁`
+          : '需在分支技能树中投入天赋解锁该技能'
+      }</div>`;
+    }
+
+    // 底部操作按钮：装配使用 / 卸下技能 / 前往技能树解锁
+    let primaryActionHtml = '';
+    let slotWarnHtml = '';
+    if (!unlocked) {
+      primaryActionHtml = `<button class="item-act gold" data-skill-action="open-tree" data-skill-id="${sk.id}">🌳 前往技能树解锁</button>`;
+    } else if (equipped) {
+      primaryActionHtml = `<button class="item-act danger" data-skill-action="unequip" data-skill-id="${sk.id}">卸下技能</button>`;
+    } else {
+      const full = sk.type === 'active' ? eqAct.length >= MAX_EQUIPPED_ACTIVES : eqPas.length >= MAX_EQUIPPED_PASSIVES;
+      const capConflict = isCapstone && eqAct.some((id) => capstoneSet.has(id));
+      if (full) {
+        slotWarnHtml = `<div class="sk-lock-hint">当前${sk.type === 'active' ? '主动' : '被动'}槽位已满（${slotUsage}），请先点击上方已装技能卸下一个。</div>`;
+      } else if (capConflict) {
+        slotWarnHtml = `<div class="sk-lock-hint">每名角色同时只能装配 1 个分支招牌技能，请先卸下当前招牌技。</div>`;
+      }
+      primaryActionHtml = `<button class="item-act accent" data-skill-action="equip" data-skill-id="${sk.id}" ${full || capConflict ? 'disabled' : ''}>装配使用</button>`;
+    }
+
+    const sub = `${sk.type === 'active' ? '主动技能' : '被动技能'} · ${vis.roleTag} · ${this._formatSkillTargetLabel(sk)}${isCapstone ? ' · ★招牌技' : ''}`;
+    el.innerHTML = `
+      <div class="item-detail-backdrop" data-skill-close></div>
+      <div class="item-detail-card">
+        <div class="item-detail-head">
+          <span class="item-detail-ico sk-detail-ico" style="--sk-color:${vis.color}">${vis.icon}</span>
+          <div class="item-detail-title">
+            <strong style="color:${vis.color}">${this._escape(sk.name)}</strong>
+            <small>${this._escape(sub)}</small>
+          </div>
+          <button class="item-detail-close" data-skill-close>✕</button>
+        </div>
+        <div class="item-detail-body">
+          <div class="item-score-row">${statusHtml}${scoreRowExtra}<span class="mono">${slotUsage}</span></div>
+          <div class="item-detail-desc">${this._escape(sk.desc || '')}</div>
+          ${chips.length ? `<div class="sk-detail-tags">${chips.map((c) => `<span class="sk-mech-chip ${c.cls}">${this._escape(c.txt)}</span>`).join('')}</div>` : ''}
+          ${lockHintHtml}
+          ${slotWarnHtml}
+        </div>
+        <div class="item-detail-actions">${primaryActionHtml}<button class="item-act" data-skill-close>关闭</button></div>
+      </div>`;
+    el.classList.remove('hidden');
+  }
+
+  _closeSkillDetail() {
+    const el = document.getElementById('m-skill-detail');
     if (el) {
       el.classList.add('hidden');
       el.innerHTML = '';
