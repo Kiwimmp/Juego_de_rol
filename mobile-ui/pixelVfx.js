@@ -1,0 +1,473 @@
+/**
+ * ============================================================================
+ * PixelFX 技能像素特效引擎桥接层（基于 patch-gg/pixelfx，MIT License）
+ * ----------------------------------------------------------------------------
+ * - 为全职业 113 个技能 + 敌方技能 + 普攻/防御/蓄力/消耗品配置专属像素特效与调色板
+ * - 动态按需懒加载 assets/pixelfx/fx/<category>/<name>.js，启动零负担且全部 244 特效可用
+ * - BattlePixelVfxStage：战场透明像素画布叠加层（仅在有特效播放时运行 rAF，空闲 0 耗电）
+ * - SkillPreviewPlayer：技能详情二级弹窗实时像素动画预览器
+ * ============================================================================
+ */
+
+import { clearFrame, composite, createFrame, createFx } from '../assets/pixelfx/core/fx.js';
+import { PAL } from '../assets/pixelfx/core/color.js';
+
+/** 全部 113 个游戏技能的专属 pixelfx 映射（fx = category/name，pal = PAL 键名，place = target|aoe|caster） */
+export const SKILL_VFX_MAP = {
+  // ==================== 勇者 (novice: 6) ====================
+  nov_slash: { fx: 'melee/sword-slash', pal: 'metal', place: 'target', label: '剑气斜斩' },
+  nov_sweep: { fx: 'melee/spin-slash', pal: 'gold', place: 'aoe', label: '回旋斩波' },
+  nov_guard_strike: { fx: 'melee/thrust', pal: 'ice', place: 'target', label: '盾锋突刺' },
+  nov_first_aid: { fx: 'holy/heal', pal: 'heal', place: 'target', label: '战地急救光环' },
+  nov_p_resolve: { fx: 'holy/halo', pal: 'gold', place: 'caster', label: '勇者信念光轮' },
+  nov_p_bond: { fx: 'holy/blessing', pal: 'holy', place: 'caster', label: '同伴庇佑祝福' },
+
+  // ==================== 坦克 (tank: 15) ====================
+  tank_fortress_vow: { fx: 'holy/divine-shield', pal: 'holy', place: 'aoe', label: '全体圣盾壁垒' },
+  tank_aegis_pulse: { fx: 'holy/heal', pal: 'water', place: 'target', label: '圣盾回复脉动' },
+  tank_titan_bulwark: { fx: 'scifi/force-field', pal: 'gold', place: 'aoe', label: '泰坦全队力场' },
+  tank_shield_slam: { fx: 'melee/hammer-smash', pal: 'metal', place: 'target', label: '重盾猛击' },
+  tank_iron_recovery: { fx: 'impacts/shield-block', pal: 'heal', place: 'target', label: '钢铁吸血反震' },
+  tank_bastion_crush: { fx: 'impacts/ground-slam', pal: 'earth', place: 'target', label: '堡垒重碾嘲讽' },
+  tank_shockwave: { fx: 'nature/quake', pal: 'stone', place: 'aoe', label: '震荡地裂盾波' },
+  tank_earthshatter: { fx: 'nature/earth-spike', pal: 'earth', place: 'aoe', label: '裂地岩刺重压' },
+  tank_dread_domain: { fx: 'shadow/hex-sigil', pal: 'shadow', place: 'aoe', label: '战栗威压法阵' },
+  tank_p_aegis_aura: { fx: 'holy/divine-shield', pal: 'gold', place: 'caster', label: '神盾常驻光环' },
+  tank_p_phalanx: { fx: 'arcane/rune-circle', pal: 'stone', place: 'caster', label: '不动明王法阵' },
+  tank_p_adamant: { fx: 'impacts/parry', pal: 'metal', place: 'caster', label: '金刚铁壁护体' },
+  tank_p_regen: { fx: 'nature/healing-bloom', pal: 'heal', place: 'caster', label: '不屈再生脉动' },
+  tank_p_sunder: { fx: 'impacts/blunt-hit', pal: 'ember', place: 'caster', label: '破甲重击专精' },
+  tank_p_intimidate: { fx: 'status/rage', pal: 'blood', place: 'caster', label: '战栗威压气场' },
+
+  // ==================== 战士 (warrior: 15) ====================
+  war_whirlwind: { fx: 'melee/spin-slash', pal: 'fire', place: 'aoe', label: '烈焰旋风横扫' },
+  war_blood_cleave: { fx: 'melee/heavy-cleave', pal: 'blood', place: 'target', label: '嗜血重劈斩' },
+  war_sunder: { fx: 'melee/double-slash', pal: 'ember', place: 'target', label: '破甲双连斩' },
+  war_front_breaker: { fx: 'melee/spear-sweep', pal: 'lava', place: 'aoe', label: '断阵重斧横劈' },
+  war_execute: { fx: 'melee/scythe-reap', pal: 'blood', place: 'target', label: '处决血镰终结' },
+  war_crimson_nova: { fx: 'fire/fire-ring', pal: 'blood', place: 'aoe', label: '血怒赤炎震爆' },
+  war_vampiric_fury: { fx: 'shadow/life-steal', pal: 'blood', place: 'target', label: '狂血连斩汲取' },
+  war_sky_splitter: { fx: 'melee/heavy-cleave', pal: 'lava', place: 'aoe', label: '裂空霸斩冲击' },
+  war_dread_charge: { fx: 'impacts/ground-slam', pal: 'fire', place: 'aoe', label: '崩阵烈焰践踏' },
+  war_p_bloodlust: { fx: 'status/bleeding', pal: 'blood', place: 'caster', label: '狂热血统沸腾' },
+  war_p_battle_hardened: { fx: 'fire/spirit-flame', pal: 'ember', place: 'caster', label: '百战不屈护炎' },
+  war_p_berserk_edge: { fx: 'impacts/crit-hit', pal: 'fire', place: 'caster', label: '无双暴击锋芒' },
+  war_p_war_banner: { fx: 'holy/sunburst', pal: 'fire', place: 'caster', label: '战神战意旗帜' },
+  war_p_breaker: { fx: 'impacts/heavy-landing', pal: 'lava', place: 'caster', label: '破阵裂甲之力' },
+  war_p_momentum: { fx: 'status/haste', pal: 'fire', place: 'caster', label: '乘胜追击疾风' },
+
+  // ==================== 刺客 (assassin: 15) ====================
+  asn_shadow_step: { fx: 'melee/dagger-flurry', pal: 'shadow', place: 'target', label: '暗影背刺连闪' },
+  asn_twin_fang: { fx: 'melee/double-slash', pal: 'neon', place: 'target', label: '双刃交叉连刺' },
+  asn_venom_cut: { fx: 'nature/acid-splash', pal: 'poison', place: 'target', label: '淬毒割喉飞溅' },
+  asn_blade_fan: { fx: 'melee/spin-slash', pal: 'shadow', place: 'aoe', label: '暗刃回旋风暴' },
+  asn_siphon_blade: { fx: 'shadow/soul-drain', pal: 'blood', place: 'target', label: '饮血瞬杀汲魂' },
+  asn_phantom_slash: { fx: 'melee/double-slash', pal: 'shadow', place: 'target', label: '幻影十字绝斩' },
+  asn_death_mark: { fx: 'shadow/curse', pal: 'blood', place: 'target', label: '死神诅咒印记' },
+  asn_nightmare_dance: { fx: 'shadow/dark-explosion', pal: 'shadow', place: 'aoe', label: '永夜千刃暗爆' },
+  asn_plague_burst: { fx: 'nature/poison-cloud', pal: 'poison', place: 'aoe', label: '瘟疫毒云爆发' },
+  asn_p_lethal: { fx: 'impacts/crit-hit', pal: 'blood', place: 'caster', label: '致命要害锁定' },
+  asn_p_shadow_haste: { fx: 'arcane/blink-out', pal: 'shadow', place: 'caster', label: '影步残影疾行' },
+  asn_p_leech: { fx: 'shadow/life-steal', pal: 'shadow', place: 'caster', label: '暗影生命汲取' },
+  asn_p_ambush_aura: { fx: 'shadow/shadow-flames', pal: 'shadow', place: 'caster', label: '猎杀暗炎直觉' },
+  asn_p_venom: { fx: 'status/poisoned', pal: 'poison', place: 'caster', label: '剧毒淬刃专精' },
+  asn_p_chronic: { fx: 'nature/toxic-puddle', pal: 'poison', place: 'caster', label: '慢性腐毒蔓延' },
+
+  // ==================== 弓手 (archer: 15) ====================
+  arc_rapid_volley: { fx: 'projectiles/arrow', pal: 'leaf', place: 'target', label: '疾风连射箭矢' },
+  arc_piercing_arrow: { fx: 'projectiles/laser-bolt', pal: 'gold', place: 'target', label: '穿云破甲光箭' },
+  arc_arrow_rain: { fx: 'arcane/star-fall', pal: 'leaf', place: 'aoe', label: '漫天星落箭雨' },
+  arc_headshot: { fx: 'impacts/crit-hit', pal: 'gold', place: 'target', label: '精准爆头暴击' },
+  arc_wind_pierce: { fx: 'nature/tornado', pal: 'leaf', place: 'aoe', label: '飓风贯穿龙卷' },
+  arc_gale_barrage: { fx: 'arcane/arcane-missiles', pal: 'leaf', place: 'target', label: '苍穹疾风齐射' },
+  arc_sniper_shot: { fx: 'projectiles/plasma-shot', pal: 'gold', place: 'target', label: '星辰狙击穿星' },
+  arc_tempest_storm: { fx: 'nature/leaf-storm', pal: 'leaf', place: 'aoe', label: '风暴万箭狂岚' },
+  arc_skyfall: { fx: 'arcane/star-fall', pal: 'gold', place: 'aoe', label: '天降黄金箭幕' },
+  arc_p_eagle_eye: { fx: 'scifi/scanner', pal: 'gold', place: 'caster', label: '鹰眼弱点锁定' },
+  arc_p_quickdraw: { fx: 'status/haste', pal: 'leaf', place: 'caster', label: '迅捷拉弦疾影' },
+  arc_p_steady_aim: { fx: 'pickups/power-star', pal: 'gold', place: 'caster', label: '稳固凝神瞄准' },
+  arc_p_wind_aura: { fx: 'weather/falling-leaves', pal: 'leaf', place: 'caster', label: '疾风行军光环' },
+  arc_p_rainmaster: { fx: 'weather/shooting-stars', pal: 'gold', place: 'caster', label: '箭雨宗师星轨' },
+  arc_p_quiver: { fx: 'projectiles/energy-disc', pal: 'leaf', place: 'caster', label: '破空附魔箭袋' },
+
+  // ==================== 法师 (mage: 16) ====================
+  mag_arcane_nova: { fx: 'arcane/mana-burst', pal: 'arcane', place: 'aoe', label: '奥术新星魔爆' },
+  mag_meteor_lance: { fx: 'fire/fireball', pal: 'arcane', place: 'target', label: '星陨烈焰射线' },
+  mag_frost_burst: { fx: 'ice/frost-nova', pal: 'ice', place: 'aoe', label: '极寒冰环爆裂' },
+  mag_chain_lightning: { fx: 'lightning/chain-lightning', pal: 'electric', place: 'aoe', label: '雷霆连锁电弧' },
+  mag_void_lance: { fx: 'shadow/void-orb', pal: 'shadow', place: 'target', label: '虚空暗球穿刺' },
+  mag_solar_flare: { fx: 'fire/flame-pillar', pal: 'fire', place: 'aoe', label: '烈阳焚天炎柱' },
+  mag_arcane_disintegrate: { fx: 'arcane/arcane-beam', pal: 'arcane', place: 'target', label: '奥术解离射线' },
+  mag_cataclysm: { fx: 'fire/meteor', pal: 'lava', place: 'aoe', label: '末日天降星陨' },
+  mag_flame_wave: { fx: 'fire/fire-breath', pal: 'fire', place: 'aoe', label: '炽烈焰浪喷涌' },
+  mag_p_arcane_focus: { fx: 'arcane/spell-charge', pal: 'arcane', place: 'caster', label: '奥术洪流凝聚' },
+  mag_p_mana_surge: { fx: 'arcane/arcane-orb', pal: 'arcane', place: 'caster', label: '法力涌动魔球' },
+  mag_p_elemental_mastery: { fx: 'arcane/magic-circle-cast', pal: 'neon', place: 'caster', label: '元素主宰法阵' },
+  mag_p_wisdom_aura: { fx: 'arcane/rune-circle', pal: 'arcane', place: 'caster', label: '秘法共鸣符阵' },
+  mag_p_pyro: { fx: 'status/burning', pal: 'fire', place: 'caster', label: '烈焰元素专精' },
+  mag_p_permafrost: { fx: 'ice/ice-crystal', pal: 'ice', place: 'caster', label: '永冻冰晶领域' },
+  mag_p_shatter: { fx: 'ice/ice-shatter', pal: 'ice', place: 'caster', label: '碎冰寒晶迸裂' },
+
+  // ==================== 牧师 (priest: 15) ====================
+  pri_holy_mend: { fx: 'holy/heal', pal: 'holy', place: 'target', label: '圣光治愈柔光' },
+  pri_divine_sanctuary: { fx: 'holy/heal-aoe', pal: 'holy', place: 'aoe', label: '神圣庇护光域' },
+  pri_smite: { fx: 'holy/smite', pal: 'holy', place: 'target', label: '天降神圣惩击' },
+  pri_flash_heal: { fx: 'holy/feather-burst', pal: 'heal', place: 'target', label: '瞬发圣羽急救' },
+  pri_holy_nova: { fx: 'holy/sunburst', pal: 'holy', place: 'aoe', label: '圣光新星绽放' },
+  pri_prayer_renewal: { fx: 'holy/blessing', pal: 'heal', place: 'aoe', label: '生命赞美圣歌' },
+  pri_angelic_touch: { fx: 'holy/feather-burst', pal: 'holy', place: 'target', label: '天使之触圣羽' },
+  pri_miracle: { fx: 'holy/resurrection', pal: 'holy', place: 'aoe', label: '神迹光柱降临' },
+  pri_judgement_day: { fx: 'holy/holy-pillar', pal: 'gold', place: 'aoe', label: '末日圣光审判' },
+  pri_p_grace_aura: { fx: 'holy/halo', pal: 'holy', place: 'caster', label: '恩典圣洁光环' },
+  pri_p_devotion: { fx: 'holy/blessing', pal: 'gold', place: 'caster', label: '虔诚祈祷祝圣' },
+  pri_p_sanctified: { fx: 'holy/divine-shield', pal: 'holy', place: 'caster', label: '圣洁护体微光' },
+  pri_p_blessed_shield: { fx: 'holy/divine-shield', pal: 'gold', place: 'caster', label: '圣光壁垒全队' },
+  pri_p_mercy: { fx: 'pickups/heart-pickup', pal: 'heal', place: 'caster', label: '慈悲仁心愈光' },
+  pri_p_judgement: { fx: 'holy/smite', pal: 'gold', place: 'caster', label: '圣光审判印记' },
+
+  // ==================== 辅助 / 诗人 (support: 16) ====================
+  sup_war_hymn: { fx: 'arcane/rune-circle', pal: 'gold', place: 'aoe', label: '破阵金色乐章' },
+  sup_soothing_ballad: { fx: 'nature/healing-bloom', pal: 'heal', place: 'aoe', label: '治愈花瓣夜曲' },
+  sup_sonic_bolt: { fx: 'projectiles/energy-disc', pal: 'candy', place: 'target', label: '穿心音刃飞轮' },
+  sup_rally_chord: { fx: 'holy/blessing', pal: 'gold', place: 'target', label: '鼓舞和弦圣辉' },
+  sup_dissonance: { fx: 'lightning/thunderclap', pal: 'arcane', place: 'aoe', label: '破甲震荡和音' },
+  sup_symphony_heal: { fx: 'holy/heal-aoe', pal: 'heal', place: 'aoe', label: '生命交响光波' },
+  sup_crescendo: { fx: 'lightning/plasma-ball', pal: 'candy', place: 'aoe', label: '狂想高潮音波' },
+  sup_heroic_finale: { fx: 'explosions/firework-burst', pal: 'gold', place: 'aoe', label: '史诗终章华彩' },
+  sup_harvest_waltz: { fx: 'weather/cherry-blossoms', pal: 'candy', place: 'aoe', label: '丰收樱舞圆舞' },
+  sup_aegis_chorus: { fx: 'holy/divine-shield', pal: 'gold', place: 'aoe', label: '圣盾全队合唱' },
+  sup_p_war_anthem: { fx: 'status/rage', pal: 'gold', place: 'caster', label: '战神颂歌共鸣' },
+  sup_p_guardian_march: { fx: 'holy/divine-shield', pal: 'water', place: 'caster', label: '守护进行曲幕' },
+  sup_p_fortune_tune: { fx: 'pickups/coin-spin', pal: 'gold', place: 'caster', label: '丰饶幸运旋律' },
+  sup_p_crit_symphony: { fx: 'ui/confetti', pal: 'candy', place: 'caster', label: '狂澜暴击协奏' },
+  sup_p_ward: { fx: 'scifi/force-field', pal: 'water', place: 'caster', label: '守护和弦力场' },
+  sup_p_harvest: { fx: 'pickups/collect-burst', pal: 'gold', place: 'caster', label: '丰收财宝微光' },
+};
+
+/** 通用行动 / 消耗品 / 敌方技能兜底映射 */
+export const ACTION_VFX_MAP = {
+  hero_basic: { fx: 'impacts/hit-spark', pal: 'gold', place: 'target', label: '普攻火花' },
+  enemy_basic: { fx: 'melee/claw-swipe', pal: 'blood', place: 'target', label: '敌方爪击' },
+  crit_bonus: { fx: 'impacts/crit-hit', pal: 'fire', place: 'target', label: '暴击闪爆' },
+  defend: { fx: 'impacts/shield-block', pal: 'water', place: 'caster', label: '防御格挡' },
+  focus: { fx: 'lightning/charge-up', pal: 'gold', place: 'caster', label: '蓄力聚能' },
+  item_heal_potion: { fx: 'holy/heal', pal: 'heal', place: 'aoe', label: '治疗药水' },
+  item_fire_bomb: { fx: 'explosions/big-explosion', pal: 'fire', place: 'aoe', label: '烈焰炸弹' },
+  item_frost_trap: { fx: 'ice/frost-nova', pal: 'ice', place: 'aoe', label: '冰霜陷阱' },
+};
+
+/** 根据技能 ID / 名称解析像素特效配置（覆盖全部我方技能 + 敌方技能 + 普攻/战术） */
+export function getSkillVfxSpec(skillId, skillName = '', side = 'hero') {
+  if (skillId && SKILL_VFX_MAP[skillId]) return SKILL_VFX_MAP[skillId];
+  const nm = String(skillName || '');
+  if (/火|焰|炎|爆|燃|阳|熔/.test(nm)) return { fx: 'fire/fireball', pal: 'fire', place: 'target', label: '烈焰冲击' };
+  if (/冰|霜|寒|冻|雪/.test(nm)) return { fx: 'ice/ice-lance', pal: 'ice', place: 'target', label: '寒冰冲击' };
+  if (/雷|电|霆|闪/.test(nm)) return { fx: 'lightning/lightning-strike', pal: 'electric', place: 'target', label: '雷霆打击' };
+  if (/毒|疫|酸|腐/.test(nm)) return { fx: 'nature/poison-cloud', pal: 'poison', place: 'target', label: '剧毒侵蚀' };
+  if (/愈|疗|血|生|回|春/.test(nm)) return { fx: 'holy/heal', pal: 'heal', place: 'target', label: '生命回复' };
+  if (/盾|护|壁|甲|防/.test(nm)) return { fx: 'holy/divine-shield', pal: 'water', place: 'caster', label: '护盾展开' };
+  if (/暗|影|咒|死|虚|夜|冥/.test(nm)) return { fx: 'shadow/dark-explosion', pal: 'shadow', place: 'target', label: '暗影冲击' };
+  if (/吼|咆|震|踏|裂|砸/.test(nm)) return { fx: 'impacts/ground-slam', pal: 'blood', place: 'aoe', label: '怒吼震荡' };
+  if (/箭|射|狙|枪/.test(nm)) return { fx: 'projectiles/arrow', pal: 'ember', place: 'target', label: '远程穿刺' };
+  return side === 'enemy'
+    ? { fx: 'melee/claw-swipe', pal: 'blood', place: 'target', label: '敌方突袭' }
+    : { fx: 'melee/sword-slash', pal: 'gold', place: 'target', label: '武器斩击' };
+}
+
+/** 懒加载缓存：每个 pixelfx 模块仅导入一次 */
+const _modCache = new Map();
+export function loadPixelfxModule(fxPath) {
+  if (_modCache.has(fxPath)) return _modCache.get(fxPath);
+  const p = import(`../assets/pixelfx/fx/${fxPath}.js`).catch((err) => {
+    console.warn(`[PixelVFX] Failed to load fx "${fxPath}":`, err);
+    _modCache.delete(fxPath);
+    return null;
+  });
+  _modCache.set(fxPath, p);
+  return p;
+}
+
+/**
+ * 战场透明像素特效叠加层控制器
+ * - 内部采用低分辨率像素帧（~220px 宽），经 CSS image-rendering: pixelated 放大呈现纯正像素味
+ * - 空闲时自动停止 rAF，0 CPU/电耗
+ */
+export class BattlePixelVfxStage {
+  constructor(canvasEl) {
+    this.canvas = canvasEl;
+    this.ctx = canvasEl ? canvasEl.getContext('2d') : null;
+    this.frame = null;
+    this.imgData = null;
+    this.w = 0;
+    this.h = 0;
+    this.active = []; // [{ fx, maxLife, age, speedMul }]
+    this._raf = 0;
+    this._lastTs = 0;
+    this._seed = 1;
+    this.maxConcurrent = 6;
+  }
+
+  _ensureSize() {
+    if (!this.canvas || !this.ctx) return false;
+    const rect = this.canvas.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return false;
+    const targetW = 220;
+    const targetH = Math.max(120, Math.round((rect.height / rect.width) * targetW));
+    if (this.w !== targetW || this.h !== targetH) {
+      this.w = targetW;
+      this.h = targetH;
+      this.canvas.width = targetW;
+      this.canvas.height = targetH;
+      this.frame = createFrame(targetW, targetH);
+      this.imgData = this.ctx.createImageData(targetW, targetH);
+    }
+    return true;
+  }
+
+  /** 将 DOM 视口坐标转换为像素帧坐标 */
+  domPointToFrame(clientX, clientY) {
+    if (!this._ensureSize()) return null;
+    const rect = this.canvas.getBoundingClientRect();
+    return {
+      x: ((clientX - rect.left) / rect.width) * this.w,
+      y: ((clientY - rect.top) / rect.height) * this.h,
+    };
+  }
+
+  /** 在像素帧指定目标点播放一个 pixelfx 特效 */
+  async spawnAt(spec, fxX, fxY, opts = {}) {
+    if (!spec?.fx || !this._ensureSize()) return;
+    const mod = await loadPixelfxModule(spec.fx);
+    if (!mod) return;
+    if (!this._ensureSize()) return;
+
+    const meta = mod.meta || {};
+    const [mw, mh] = meta.size || [96, 96];
+    const [ox, oy] = meta.origin || [mw / 2, mh / 2];
+    const flip = Boolean(opts.flip);
+    // 让特效包围盒中心对齐目标卡片中心
+    const placeX = Math.round(fxX + (flip ? mw / 2 - ox : -(mw / 2 - ox)));
+    const placeY = Math.round(fxY - (mh / 2 - oy));
+
+    const fxOpts = {
+      x: placeX,
+      y: placeY,
+      flip,
+      seed: (this._seed = (this._seed + 7) % 997),
+      light: opts.light ?? 1.0,
+    };
+    if (spec.pal && PAL[spec.pal]) {
+      fxOpts.palette = PAL[spec.pal];
+    }
+
+    try {
+      const fx = createFx(mod, fxOpts);
+      const isLoop = Boolean(meta.loop);
+      const speedMul = Math.min(3.2, Math.max(1.0, opts.speedMul || 1.0));
+      const maxLife = isLoop ? 0.72 : Math.min(2.0, (meta.duration || 0.9) + 0.15);
+      this.active.push({ fx, age: 0, maxLife, isLoop, speedMul });
+      if (this.active.length > this.maxConcurrent) {
+        this.active.shift();
+      }
+      this._startLoop();
+    } catch (err) {
+      console.warn(`[PixelVFX] Error creating fx "${spec.fx}":`, err);
+    }
+  }
+
+  /** 播放一次回合动作对应的完整像素特效 */
+  playTurn(e, getRectFn, timeScale = 1) {
+    if (!this.canvas || !this._ensureSize()) return;
+    const speedMul = timeScale >= 10 ? 2.6 : timeScale >= 5 ? 1.9 : timeScale >= 2 ? 1.35 : 1.0;
+    const actions = Array.isArray(e.actions) ? e.actions : [];
+
+    // 决定本回合主特效规格
+    let spec = null;
+    if (e.actionType === 'defend') {
+      spec = ACTION_VFX_MAP.defend;
+    } else if (e.actionType === 'focus') {
+      spec = ACTION_VFX_MAP.focus;
+    } else if (e.actionType === 'item') {
+      const itemKey = `item_${e.skillName || ''}`;
+      if (/治疗|药/.test(e.skillName || '')) spec = ACTION_VFX_MAP.item_heal_potion;
+      else if (/烈焰|炸弹/.test(e.skillName || '')) spec = ACTION_VFX_MAP.item_fire_bomb;
+      else if (/减速|冰|霜/.test(e.skillName || '')) spec = ACTION_VFX_MAP.item_frost_trap;
+      else spec = ACTION_VFX_MAP[itemKey] || ACTION_VFX_MAP.item_heal_potion;
+    } else if (e.actionType === 'skill') {
+      spec = getSkillVfxSpec(e.skillId, e.skillName, e.side);
+    } else {
+      spec = e.side === 'enemy' ? ACTION_VFX_MAP.enemy_basic : ACTION_VFX_MAP.hero_basic;
+    }
+
+    const toCenter = (rect) => (rect ? this.domPointToFrame(rect.left + rect.width * 0.5, rect.top + rect.height * 0.5) : null);
+    const casterRect = getRectFn(e.side, e.actorId);
+    const flip = e.side === 'enemy';
+
+    if (spec.place === 'caster') {
+      const pt = toCenter(casterRect);
+      if (pt) this.spawnAt(spec, pt.x, pt.y, { flip, speedMul });
+      return;
+    }
+
+    // 收集目标中心坐标
+    const targetPts = [];
+    for (const act of actions) {
+      const r = getRectFn(act.targetSide, act.targetId);
+      const pt = toCenter(r);
+      if (pt) targetPts.push({ pt, act });
+    }
+
+    if (spec.place === 'aoe' || targetPts.length >= 3) {
+      // AOE：在所有受击目标的质心播放主范围特效（干净利落不糊屏）
+      if (targetPts.length > 0) {
+        const cx = targetPts.reduce((s, x) => s + x.pt.x, 0) / targetPts.length;
+        const cy = targetPts.reduce((s, x) => s + x.pt.y, 0) / targetPts.length;
+        this.spawnAt(spec, cx, cy, { flip, speedMul, light: 1.05 });
+      } else {
+        const pt = toCenter(casterRect);
+        if (pt) this.spawnAt(spec, pt.x, pt.y, { flip, speedMul });
+      }
+      return;
+    }
+
+    if (targetPts.length > 0) {
+      targetPts.slice(0, 2).forEach(({ pt, act }) => {
+        this.spawnAt(spec, pt.x, pt.y, { flip, speedMul });
+        if (act.isCrit && e.actionType === 'basic') {
+          this.spawnAt(ACTION_VFX_MAP.crit_bonus, pt.x, pt.y, { flip, speedMul });
+        }
+      });
+    } else {
+      const pt = toCenter(casterRect);
+      if (pt) this.spawnAt(spec, pt.x, pt.y, { flip, speedMul });
+    }
+  }
+
+  clear() {
+    this.active = [];
+    if (this._raf) {
+      cancelAnimationFrame(this._raf);
+      this._raf = 0;
+    }
+    if (this.ctx && this.w > 0 && this.h > 0) {
+      this.ctx.clearRect(0, 0, this.w, this.h);
+    }
+  }
+
+  _startLoop() {
+    if (this._raf) return;
+    this._lastTs = performance.now();
+    const tick = (ts) => {
+      const rawDt = Math.min(0.05, Math.max(0.004, (ts - this._lastTs) / 1000));
+      this._lastTs = ts;
+
+      clearFrame(this.frame);
+      const next = [];
+      for (const item of this.active) {
+        const dt = rawDt * item.speedMul;
+        item.age += dt;
+        if (item.isLoop && item.age >= item.maxLife * 0.65) {
+          item.fx.stop();
+        }
+        try {
+          item.fx.update(dt);
+          item.fx.draw(this.frame, 'back');
+          item.fx.draw(this.frame, 'front');
+        } catch {
+          continue;
+        }
+        if (!item.fx.done() && item.age < item.maxLife + 0.35) {
+          next.push(item);
+        }
+      }
+      this.active = next;
+
+      composite(this.frame, this.imgData.data, null, 1.0);
+      this.ctx.putImageData(this.imgData, 0, 0);
+
+      if (this.active.length > 0) {
+        this._raf = requestAnimationFrame(tick);
+      } else {
+        this._raf = 0;
+        this.ctx.clearRect(0, 0, this.w, this.h);
+      }
+    };
+    this._raf = requestAnimationFrame(tick);
+  }
+}
+
+/**
+ * 技能详情弹窗实时循环像素预览播放器
+ * - 按特效原生 meta.size 与 meta.origin 精准构图，零裁切
+ */
+export class SkillPreviewPlayer {
+  constructor() {
+    this._raf = 0;
+    this._token = 0;
+  }
+
+  stop() {
+    this._token += 1;
+    if (this._raf) {
+      cancelAnimationFrame(this._raf);
+      this._raf = 0;
+    }
+  }
+
+  async play(canvasEl, spec) {
+    this.stop();
+    if (!canvasEl || !spec?.fx) return;
+    const token = this._token;
+    const mod = await loadPixelfxModule(spec.fx);
+    if (!mod || token !== this._token || !canvasEl.isConnected) return;
+
+    const ctx = canvasEl.getContext('2d');
+    if (!ctx) return;
+    const meta = mod.meta || {};
+    const [mw, mh] = meta.size || [96, 96];
+    const [ox, oy] = meta.origin || [mw / 2, mh / 2];
+
+    canvasEl.width = mw;
+    canvasEl.height = mh;
+    const frame = createFrame(mw, mh);
+    const imgData = ctx.createImageData(mw, mh);
+
+    let seed = 3;
+    const makeFx = () => {
+      const o = { x: ox, y: oy, seed: (seed = (seed + 5) % 97), light: 1.0 };
+      if (spec.pal && PAL[spec.pal]) o.palette = PAL[spec.pal];
+      return createFx(mod, o);
+    };
+
+    let fx = makeFx();
+    let pauseLeft = 0;
+    let lastTs = performance.now();
+
+    const step = (ts) => {
+      if (token !== this._token || !canvasEl.isConnected) return;
+      const dt = Math.min(0.05, Math.max(0.004, (ts - lastTs) / 1000));
+      lastTs = ts;
+
+      if (pauseLeft > 0) {
+        pauseLeft -= dt;
+        if (pauseLeft <= 0) fx = makeFx();
+      } else {
+        try {
+          fx.update(dt);
+          clearFrame(frame);
+          fx.draw(frame, 'back');
+          fx.draw(frame, 'front');
+          composite(frame, imgData.data, null, 1.0);
+          ctx.putImageData(imgData, 0, 0);
+        } catch {
+          return;
+        }
+        if (fx.done()) {
+          pauseLeft = 0.32;
+        }
+      }
+      this._raf = requestAnimationFrame(step);
+    };
+    this._raf = requestAnimationFrame(step);
+  }
+}

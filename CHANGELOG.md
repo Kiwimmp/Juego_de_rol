@@ -4,6 +4,18 @@
 
 ---
 
+## [v7.20.0] - 2026-12-09
+
+### 新增 (Added)
+- **接入开源像素特效引擎 `patch-gg/pixelfx`（MIT License，完整 244 特效库 + 官方 Skill）**：
+  - 安装官方 `pixelfx` Skill 至项目目录 `.agents/skills/pixelfx/SKILL.md` 与全局 `~/.gemini/config/skills/pixelfx/SKILL.md`，并将零依赖核心渲染器与全部特效模块引入 `assets/pixelfx/`。
+  - 新增 `mobile-ui/pixelVfx.js`：为全职业 **113 个技能**（勇者 / 坦克 / 战士 / 刺客 / 弓手 / 法师 / 牧师 / 辅助的主动与被动技能）以及敌方技能、普攻、暴击、防御格挡、蓄力聚能与 3 类消耗品配置专属 `pixelfx` 像素特效、调色板与落点策略（单体目标 / 群体质心 / 施法者自身）。
+  - **战场透明像素特效叠加层 (`#m-pixel-vfx-canvas`)**：在战斗页双九宫格上方叠加低分辨率 `image-rendering: pixelated` 透明 `<canvas>`（`pointer-events: none`，空闲自动休眠 0 耗电），角色出手时实时在对应目标/施法者卡片或 AOE 质心播放像素帧特效，自适应 `1x / 2x / 5x / 10x` 倍速，并受「🎛️ 挂机与战斗设置」视觉开关控制。
+  - **技能详情二级弹窗实时像素预览 (`#m-skill-preview-canvas`)**：打开任意技能（含已解锁、未解锁与被动光环）详情弹卡时，顶部实时循环播放该技能专属像素动画，并支持点击 `↻ 重播` 随时重放。
+- `CombatSystem.js`：敌方回合 `COMBAT_TURN` 事件同步补充 `skillId` 字段，使敌方技能也能精准触发对应像素特效。
+
+---
+
 ## [v7.19.0] - 2026-12-09
 
 ### 变更 (Changed)

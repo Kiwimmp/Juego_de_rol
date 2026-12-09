@@ -52,8 +52,9 @@
         <!-- ========== 页签 1：冒险（单屏无滚动 · 双九宫格战场 + 右下角统一悬浮汉堡菜单） ========== -->
         <section class="m-tab active" id="mtab-battle">
           <div class="battle-stage-canvas">
-            <!-- 回合过渡斩击横幅 + 飘字特效层（pointer-events: none，不遮挡交互） -->
+            <!-- 回合过渡斩击横幅 + PixelFX 像素画布层 + 飘字特效层（pointer-events: none，不遮挡交互） -->
             <div class="round-banner hidden" id="m-round-banner" aria-hidden="true"></div>
+            <canvas class="pixel-vfx-canvas" id="m-pixel-vfx-canvas" aria-hidden="true"></canvas>
             <div class="vfx-layer" id="m-vfx-layer" aria-hidden="true"></div>
 
             <!-- 异界迷宫进行中紧凑浮条（仅迷宫内显示） -->

@@ -979,6 +979,7 @@ export class CombatSystem {
     // 敌方 AI：优先释放就绪技能，否则普攻
     this._turnActions = [];
     let casted = false;
+    let usedSkillId = null;
     let usedSkillName = null;
     for (const sk of enemy.activeSkills) {
       if ((enemy.skillCooldowns[sk.id] || 0) > 0) continue;
@@ -986,6 +987,7 @@ export class CombatSystem {
         enemy.skillCooldowns[sk.id] = calcBaseSkillCooldownTurns(sk);
         this.lastActionSummary = `[第${this.round}回合] 敌方 ${enemy.name} 施放【${sk.name}】`;
         casted = true;
+        usedSkillId = sk.id;
         usedSkillName = sk.name;
         break;
       }
@@ -1006,6 +1008,7 @@ export class CombatSystem {
       actorId: enemy.uid,
       actorName: enemy.name,
       actionType: casted ? 'skill' : 'basic',
+      skillId: usedSkillId,
       skillName: usedSkillName,
       actions: [...this._turnActions],
       summary: this.lastActionSummary,

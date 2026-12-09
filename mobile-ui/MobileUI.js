@@ -54,6 +54,7 @@ import {
   renderItemIcon,
   renderLabNodeIcon,
 } from './portraits.js';
+import { BattlePixelVfxStage, getSkillVfxSpec, SkillPreviewPlayer } from './pixelVfx.js';
 
 const NINE_GRID_ORDER = [0, 3, 6, 1, 4, 7, 2, 5, 8];
 const SPEEDS = [1, 2, 5, 10];
@@ -183,6 +184,8 @@ export class MobileUI {
     ]);
 
     this._initStatic();
+    this.pixelVfx = new BattlePixelVfxStage(document.getElementById('m-pixel-vfx-canvas'));
+    this.skillPreview = new SkillPreviewPlayer();
     this._bindEvents();
     this._subscribeEvents();
     this._syncAccordionClasses();
@@ -236,6 +239,7 @@ export class MobileUI {
 
   _switchTab(tabId) {
     this.activeTab = tabId;
+    if (tabId !== 'battle') this.pixelVfx?.clear();
     this._closeAllFabPopovers();
     this._closeBattleOverlay();
     this._closeHeroOverlay();
@@ -437,7 +441,8 @@ export class MobileUI {
 
     document.getElementById('m-cfg-vfx').addEventListener('change', (e) => {
       this.vfxEnabled = Boolean(e.target.checked);
-      this._showToast(this.vfxEnabled ? '✨ 已开启回合斩击与伤害飘字特效' : '已关闭回合特效（性能/极简模式）');
+      if (!this.vfxEnabled) this.pixelVfx?.clear();
+      this._showToast(this.vfxEnabled ? '✨ 已开启 PixelFX 技能像素特效与飘字' : '已关闭视觉特效（性能/极简模式）');
     });
 
     document.getElementById('m-cfg-offline-1h').addEventListener('click', () => {
@@ -844,6 +849,16 @@ export class MobileUI {
     document.getElementById('m-skill-detail').addEventListener('click', (e) => {
       if (e.target.closest('[data-skill-close]')) {
         this._closeSkillDetail();
+        return;
+      }
+      const replayBtn = e.target.closest('[data-skill-replay]');
+      if (replayBtn) {
+        const sid = replayBtn.dataset.skillReplay;
+        const sk = SKILLS_MAP[sid];
+        const canvas = document.getElementById('m-skill-preview-canvas');
+        if (sk && canvas) {
+          this.skillPreview?.play(canvas, getSkillVfxSpec(sk.id, sk.name, 'hero'));
+        }
         return;
       }
       const btn = e.target.closest('button[data-skill-action]');
@@ -1642,6 +1657,15 @@ export class MobileUI {
     const actorCard = findCard(e.side, e.actorId);
     if (actorCard) {
       this._pulseCardClass(actorCard, e.side === 'hero' ? 'vfx-lunge-up' : 'vfx-lunge-down', 300);
+    }
+
+    // 播放 PixelFX 像素帧特效（精准落在目标/施法者/AOE 质心）
+    if (this.pixelVfx && !this.activeBattleOverlay) {
+      this.pixelVfx.playTurn(
+        e,
+        (side, id) => findCard(side, id)?.getBoundingClientRect() || null,
+        this.engine.loop.timeScale || 1
+      );
     }
 
     const actions = Array.isArray(e.actions) ? e.actions : [];
@@ -3351,6 +3375,7 @@ export class MobileUI {
       primaryActionHtml = `<button class="item-act accent" data-skill-action="equip" data-skill-id="${sk.id}" ${full || capConflict ? 'disabled' : ''}>装配使用</button>`;
     }
 
+    const vfxSpec = getSkillVfxSpec(sk.id, sk.name, 'hero');
     const sub = `${sk.type === 'active' ? '主动技能' : '被动技能'} · ${vis.roleTag} · ${this._formatSkillTargetLabel(sk)}${isCapstone ? ' · ★招牌技' : ''}`;
     el.innerHTML = `
       <div class="item-detail-backdrop" data-skill-close></div>
@@ -3364,6 +3389,11 @@ export class MobileUI {
           <button class="item-detail-close" data-skill-close>✕</button>
         </div>
         <div class="item-detail-body">
+          <div class="sk-preview-stage">
+            <span class="sk-preview-caption">✨ 像素特效 · ${this._escape(vfxSpec.label || vfxSpec.fx)}</span>
+            <canvas class="sk-preview-canvas" id="m-skill-preview-canvas"></canvas>
+            <button class="sk-preview-replay" data-skill-replay="${sk.id}" title="重新播放技能特效">↻ 重播</button>
+          </div>
           <div class="item-score-row">${statusHtml}${scoreRowExtra}<span class="mono">${slotUsage}</span></div>
           <div class="item-detail-desc">${this._escape(sk.desc || '')}</div>
           ${chips.length ? `<div class="sk-detail-tags">${chips.map((c) => `<span class="sk-mech-chip ${c.cls}">${this._escape(c.txt)}</span>`).join('')}</div>` : ''}
@@ -3373,9 +3403,14 @@ export class MobileUI {
         <div class="item-detail-actions">${primaryActionHtml}<button class="item-act" data-skill-close>关闭</button></div>
       </div>`;
     el.classList.remove('hidden');
+    const previewCanvas = document.getElementById('m-skill-preview-canvas');
+    if (previewCanvas && this.skillPreview) {
+      this.skillPreview.play(previewCanvas, vfxSpec);
+    }
   }
 
   _closeSkillDetail() {
+    this.skillPreview?.stop();
     const el = document.getElementById('m-skill-detail');
     if (el) {
       el.classList.add('hidden');
