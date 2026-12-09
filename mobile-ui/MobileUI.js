@@ -54,7 +54,7 @@ import {
   renderItemIcon,
   renderLabNodeIcon,
 } from './portraits.js';
-import { BattlePixelVfxStage, getSkillVfxSpec, SkillPreviewPlayer } from './pixelVfx.js';
+import { BattlePixelVfxStage, getSkillVfxSpec, isDirectionalFx, SkillPreviewPlayer } from './pixelVfx.js';
 
 const NINE_GRID_ORDER = [0, 3, 6, 1, 4, 7, 2, 5, 8];
 const SPEEDS = [1, 2, 5, 10];
@@ -162,6 +162,11 @@ export class MobileUI {
     this.roundLogs = [];
     this.maxRounds = 20;
     this.vfxEnabled = true;
+    this.vfxOrientation = 'vertical_aim'; // 'vertical_aim' | 'vertical_90' | 'horizontal'
+    this.vfxMirror = false;
+    this.previewVertical = true;
+    this.previewMirror = false;
+    this._previewSkillId = null;
     this._lastBannerKey = '';
     this._lastVfxTime = 0;
     this._bannerHideTimer = null;
@@ -443,6 +448,26 @@ export class MobileUI {
       this.vfxEnabled = Boolean(e.target.checked);
       if (!this.vfxEnabled) this.pixelVfx?.clear();
       this._showToast(this.vfxEnabled ? '✨ 已开启 PixelFX 技能像素特效与飘字' : '已关闭视觉特效（性能/极简模式）');
+    });
+
+    document.getElementById('m-cfg-vfx-orient').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-vfx-orient]');
+      if (!btn) return;
+      this.vfxOrientation = btn.dataset.vfxOrient;
+      this.pixelVfx?.setConfig({ orientation: this.vfxOrientation });
+      const labels = {
+        vertical_aim: '↕ 竖向瞄准（沿施法者→目标方向竖向飞行）',
+        vertical_90: '↑↓ 纯垂直 90°（我方直上 / 敌方直下）',
+        horizontal: '↔ 横向原版（经典横版方向）',
+      };
+      this._showToast(`弹道/特效方向：${labels[this.vfxOrientation] || this.vfxOrientation}`);
+      this._renderBattleCfgOverlay(this.engine.getSnapshot());
+    });
+
+    document.getElementById('m-cfg-vfx-mirror').addEventListener('change', (e) => {
+      this.vfxMirror = Boolean(e.target.checked);
+      this.pixelVfx?.setConfig({ mirror: this.vfxMirror });
+      this._showToast(this.vfxMirror ? '⇄ 已开启特效水平镜像翻转' : '已恢复默认特效朝向');
     });
 
     document.getElementById('m-cfg-offline-1h').addEventListener('click', () => {
@@ -853,12 +878,22 @@ export class MobileUI {
       }
       const replayBtn = e.target.closest('[data-skill-replay]');
       if (replayBtn) {
-        const sid = replayBtn.dataset.skillReplay;
-        const sk = SKILLS_MAP[sid];
-        const canvas = document.getElementById('m-skill-preview-canvas');
-        if (sk && canvas) {
-          this.skillPreview?.play(canvas, getSkillVfxSpec(sk.id, sk.name, 'hero'));
-        }
+        this._refreshSkillPreview(replayBtn.dataset.skillReplay);
+        return;
+      }
+      const orientBtn = e.target.closest('[data-skill-orient]');
+      if (orientBtn) {
+        this.previewVertical = !this.previewVertical;
+        orientBtn.textContent = this.previewVertical ? '↕ 竖向' : '↔ 横向';
+        orientBtn.classList.toggle('active', this.previewVertical);
+        this._refreshSkillPreview(this._previewSkillId);
+        return;
+      }
+      const mirrorBtn = e.target.closest('[data-skill-mirror]');
+      if (mirrorBtn) {
+        this.previewMirror = !this.previewMirror;
+        mirrorBtn.classList.toggle('active', this.previewMirror);
+        this._refreshSkillPreview(this._previewSkillId);
         return;
       }
       const btn = e.target.closest('button[data-skill-action]');
@@ -1722,6 +1757,11 @@ export class MobileUI {
     }
     const vfxCb = document.getElementById('m-cfg-vfx');
     if (vfxCb) vfxCb.checked = Boolean(this.vfxEnabled);
+    document.querySelectorAll('#m-cfg-vfx-orient .seg-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.vfxOrient === this.vfxOrientation);
+    });
+    const mirrorCb = document.getElementById('m-cfg-vfx-mirror');
+    if (mirrorCb) mirrorCb.checked = Boolean(this.vfxMirror);
   }
 
   _heroHasAlert(hero) {
@@ -3376,6 +3416,10 @@ export class MobileUI {
     }
 
     const vfxSpec = getSkillVfxSpec(sk.id, sk.name, 'hero');
+    const isDir = isDirectionalFx(vfxSpec.fx);
+    this._previewSkillId = sk.id;
+    this.previewVertical = this.vfxOrientation !== 'horizontal';
+    this.previewMirror = this.vfxMirror;
     const sub = `${sk.type === 'active' ? '主动技能' : '被动技能'} · ${vis.roleTag} · ${this._formatSkillTargetLabel(sk)}${isCapstone ? ' · ★招牌技' : ''}`;
     el.innerHTML = `
       <div class="item-detail-backdrop" data-skill-close></div>
@@ -3392,7 +3436,11 @@ export class MobileUI {
           <div class="sk-preview-stage">
             <span class="sk-preview-caption">✨ 像素特效 · ${this._escape(vfxSpec.label || vfxSpec.fx)}</span>
             <canvas class="sk-preview-canvas" id="m-skill-preview-canvas"></canvas>
-            <button class="sk-preview-replay" data-skill-replay="${sk.id}" title="重新播放技能特效">↻ 重播</button>
+            <div class="sk-preview-controls">
+              ${isDir ? `<button class="sk-preview-btn ${this.previewVertical ? 'active' : ''}" data-skill-orient="1" title="切换竖向/横向预览">${this.previewVertical ? '↕ 竖向' : '↔ 横向'}</button>` : ''}
+              <button class="sk-preview-btn ${this.previewMirror ? 'active' : ''}" data-skill-mirror="1" title="切换水平镜像翻转">⇄ 镜像</button>
+              <button class="sk-preview-btn" data-skill-replay="${sk.id}" title="重新播放技能特效">↻ 重播</button>
+            </div>
           </div>
           <div class="item-score-row">${statusHtml}${scoreRowExtra}<span class="mono">${slotUsage}</span></div>
           <div class="item-detail-desc">${this._escape(sk.desc || '')}</div>
@@ -3403,13 +3451,22 @@ export class MobileUI {
         <div class="item-detail-actions">${primaryActionHtml}<button class="item-act" data-skill-close>关闭</button></div>
       </div>`;
     el.classList.remove('hidden');
-    const previewCanvas = document.getElementById('m-skill-preview-canvas');
-    if (previewCanvas && this.skillPreview) {
-      this.skillPreview.play(previewCanvas, vfxSpec);
+    this._refreshSkillPreview(sk.id);
+  }
+
+  _refreshSkillPreview(skillId) {
+    const sk = SKILLS_MAP[skillId];
+    const canvas = document.getElementById('m-skill-preview-canvas');
+    if (sk && canvas && this.skillPreview) {
+      this.skillPreview.play(canvas, getSkillVfxSpec(sk.id, sk.name, 'hero'), {
+        vertical: this.previewVertical,
+        mirror: this.previewMirror,
+      });
     }
   }
 
   _closeSkillDetail() {
+    this._previewSkillId = null;
     this.skillPreview?.stop();
     const el = document.getElementById('m-skill-detail');
     if (el) {

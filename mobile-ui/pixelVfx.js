@@ -3,14 +3,102 @@
  * PixelFX 技能像素特效引擎桥接层（基于 patch-gg/pixelfx，MIT License）
  * ----------------------------------------------------------------------------
  * - 为全职业 113 个技能 + 敌方技能 + 普攻/防御/蓄力/消耗品配置专属像素特效与调色板
- * - 动态按需懒加载 assets/pixelfx/fx/<category>/<name>.js，启动零负担且全部 244 特效可用
- * - BattlePixelVfxStage：战场透明像素画布叠加层（仅在有特效播放时运行 rAF，空闲 0 耗电）
- * - SkillPreviewPlayer：技能详情二级弹窗实时像素动画预览器
+ * - 原生适配手机端上下双九宫格：弹道/射线/挥砍支持竖向自动瞄准、纯垂直 90°、横向原版
+ * - 支持不反转发射方向的真左右镜像（angle + π & flip）与技能详情弹窗实时切换预览
+ * - BattlePixelVfxStage：战场透明像素画布叠加层（空闲 0 耗电，弹道真实飞行+命中火花）
+ * - SkillPreviewPlayer：技能详情二级弹窗实时循环预览器（旋转包围盒自适应零裁切）
  * ============================================================================
  */
 
 import { clearFrame, composite, createFrame, createFx } from '../assets/pixelfx/core/fx.js';
 import { PAL } from '../assets/pixelfx/core/color.js';
+
+/** 自动判定特效的定向类型：projectile（飞行弹道）/ beam（定向射线）/ slash（定向挥砍）/ burst（原地爆发/光环） */
+const PROJECTILE_FX = new Set([
+  'projectiles/arrow',
+  'projectiles/laser-bolt',
+  'projectiles/plasma-shot',
+  'projectiles/energy-disc',
+  'projectiles/magic-missile',
+  'projectiles/bullet-tracer',
+  'projectiles/homing-missile',
+  'projectiles/rocket',
+  'projectiles/cannonball',
+  'fire/fireball',
+  'ice/ice-lance',
+  'arcane/arcane-missiles',
+]);
+
+const BEAM_FX = new Set([
+  'arcane/arcane-beam',
+  'fire/fire-breath',
+  'fire/flamethrower',
+  'ice/frost-breath',
+  'lightning/chain-lightning',
+]);
+
+const SLASH_FX = new Set([
+  'melee/sword-slash',
+  'melee/double-slash',
+  'melee/heavy-cleave',
+  'melee/thrust',
+  'melee/spear-sweep',
+  'melee/dagger-flurry',
+  'melee/claw-swipe',
+  'melee/scythe-reap',
+  'melee/hammer-smash',
+  'melee/whip-crack',
+]);
+
+export function getFxMotionKind(fxPath) {
+  if (PROJECTILE_FX.has(fxPath)) return 'projectile';
+  if (BEAM_FX.has(fxPath)) return 'beam';
+  if (SLASH_FX.has(fxPath)) return 'slash';
+  return 'burst';
+}
+
+export function isDirectionalFx(fxPath) {
+  const kind = getFxMotionKind(fxPath);
+  return kind === 'projectile' || kind === 'beam' || kind === 'slash';
+}
+
+/**
+ * 计算旋转 + 镜像后将特效局部包围盒中心对齐到 (destX, destY) 所需的 (x, y, flip, angle)
+ * 数学原理：在 Painter 中 toX = tx + lx*fx*cos(a) - ly*sin(a), toY = ty + lx*fx*sin(a) + ly*cos(a)
+ * 当沿方向角 theta 发射并启用「左右镜像」时，采用 angle = theta + π 且 flip = true：
+ * 发射轴仍严格指向 theta，而垂直于发射轴的横截面（左右纹理/弧线）完整镜像！
+ */
+export function resolveOrientedPlacement(mod, destX, destY, { angle = 0, mirror = false, anchorAtOrigin = false } = {}) {
+  const meta = mod?.meta || {};
+  const [mw, mh] = meta.size || [96, 96];
+  const [ox, oy] = meta.origin || [mw / 2, mh / 2];
+
+  const finalAngle = mirror && angle !== 0 ? angle + Math.PI : angle;
+  const flip = Boolean(mirror);
+  const fx = flip ? -1 : 1;
+  const cs = Math.cos(finalAngle);
+  const sn = Math.sin(finalAngle);
+
+  if (anchorAtOrigin) {
+    return { x: Math.round(destX), y: Math.round(destY), flip, angle: finalAngle, outW: mw, outH: mh };
+  }
+
+  const lcx = mw / 2 - ox;
+  const lcy = mh / 2 - oy;
+  const rotCx = lcx * fx * cs - lcy * sn;
+  const rotCy = lcx * fx * sn + lcy * cs;
+  const outW = Math.max(24, Math.ceil(Math.abs(mw * cs) + Math.abs(mh * sn)));
+  const outH = Math.max(24, Math.ceil(Math.abs(mw * sn) + Math.abs(mh * cs)));
+
+  return {
+    x: Math.round(destX - rotCx),
+    y: Math.round(destY - rotCy),
+    flip,
+    angle: finalAngle,
+    outW,
+    outH,
+  };
+}
 
 /** 全部 113 个游戏技能的专属 pixelfx 映射（fx = category/name，pal = PAL 键名，place = target|aoe|caster） */
 export const SKILL_VFX_MAP = {
@@ -190,6 +278,7 @@ export function loadPixelfxModule(fxPath) {
 /**
  * 战场透明像素特效叠加层控制器
  * - 内部采用低分辨率像素帧（~220px 宽），经 CSS image-rendering: pixelated 放大呈现纯正像素味
+ * - 支持手机端上下双九宫格竖向弹道飞行（vertical_aim / vertical_90 / horizontal）与全局镜像翻转
  * - 空闲时自动停止 rAF，0 CPU/电耗
  */
 export class BattlePixelVfxStage {
@@ -200,11 +289,21 @@ export class BattlePixelVfxStage {
     this.imgData = null;
     this.w = 0;
     this.h = 0;
-    this.active = []; // [{ fx, maxLife, age, speedMul }]
+    this.active = [];
     this._raf = 0;
     this._lastTs = 0;
     this._seed = 1;
-    this.maxConcurrent = 6;
+    this.maxConcurrent = 7;
+
+    /** 方向模式：'vertical_aim'（竖向自动瞄准，手机默认）| 'vertical_90'（纯垂直90°）| 'horizontal'（横向原版） */
+    this.orientation = 'vertical_aim';
+    /** 是否启用水平镜像翻转 */
+    this.mirror = false;
+  }
+
+  setConfig({ orientation, mirror } = {}) {
+    if (orientation) this.orientation = orientation;
+    if (typeof mirror === 'boolean') this.mirror = mirror;
   }
 
   _ensureSize() {
@@ -234,25 +333,50 @@ export class BattlePixelVfxStage {
     };
   }
 
-  /** 在像素帧指定目标点播放一个 pixelfx 特效 */
+  /** 计算定向特效的旋转角（弧度） */
+  _resolveAngle(kind, side, fromPt, toPt) {
+    if (kind === 'burst') return 0;
+    if (this.orientation === 'horizontal') {
+      return side === 'enemy' ? Math.PI : 0;
+    }
+    const verticalBase = side === 'enemy' ? Math.PI / 2 : -Math.PI / 2;
+    if (this.orientation === 'vertical_90' || !fromPt || !toPt) {
+      return verticalBase;
+    }
+    const dx = toPt.x - fromPt.x;
+    const dy = toPt.y - fromPt.y;
+    if (Math.hypot(dx, dy) < 6) return verticalBase;
+    const rawAngle = Math.atan2(dy, dx);
+    if (kind === 'slash') {
+      // 挥砍类温和跟随目标方位（在 ±32° 内偏移，保持砍击手势自然）
+      let delta = rawAngle - verticalBase;
+      while (delta > Math.PI) delta -= Math.PI * 2;
+      while (delta < -Math.PI) delta += Math.PI * 2;
+      return verticalBase + Math.max(-0.55, Math.min(0.55, delta));
+    }
+    return rawAngle;
+  }
+
+  /** 在像素帧指定目标点播放一个静态/原地/定向 pixelfx 特效 */
   async spawnAt(spec, fxX, fxY, opts = {}) {
     if (!spec?.fx || !this._ensureSize()) return;
     const mod = await loadPixelfxModule(spec.fx);
-    if (!mod) return;
-    if (!this._ensureSize()) return;
+    if (!mod || !this._ensureSize()) return;
 
     const meta = mod.meta || {};
-    const [mw, mh] = meta.size || [96, 96];
-    const [ox, oy] = meta.origin || [mw / 2, mh / 2];
-    const flip = Boolean(opts.flip);
-    // 让特效包围盒中心对齐目标卡片中心
-    const placeX = Math.round(fxX + (flip ? mw / 2 - ox : -(mw / 2 - ox)));
-    const placeY = Math.round(fxY - (mh / 2 - oy));
+    const angle = opts.angle ?? 0;
+    const mirror = opts.mirror ?? this.mirror;
+    const placement = resolveOrientedPlacement(mod, fxX, fxY, {
+      angle,
+      mirror,
+      anchorAtOrigin: Boolean(opts.anchorAtOrigin),
+    });
 
     const fxOpts = {
-      x: placeX,
-      y: placeY,
-      flip,
+      x: placement.x,
+      y: placement.y,
+      flip: placement.flip,
+      angle: placement.angle,
       seed: (this._seed = (this._seed + 7) % 997),
       light: opts.light ?? 1.0,
     };
@@ -264,14 +388,80 @@ export class BattlePixelVfxStage {
       const fx = createFx(mod, fxOpts);
       const isLoop = Boolean(meta.loop);
       const speedMul = Math.min(3.2, Math.max(1.0, opts.speedMul || 1.0));
-      const maxLife = isLoop ? 0.72 : Math.min(2.0, (meta.duration || 0.9) + 0.15);
-      this.active.push({ fx, age: 0, maxLife, isLoop, speedMul });
-      if (this.active.length > this.maxConcurrent) {
-        this.active.shift();
-      }
+      const maxLife = opts.maxLife ?? (isLoop ? 0.68 : Math.min(2.0, (meta.duration || 0.9) + 0.15));
+      this.active.push({ fx, age: 0, maxLife, isLoop, speedMul, travel: null });
+      if (this.active.length > this.maxConcurrent) this.active.shift();
       this._startLoop();
     } catch (err) {
       console.warn(`[PixelVFX] Error creating fx "${spec.fx}":`, err);
+    }
+  }
+
+  /** 发射一枚竖向/瞄准飞行弹道（从起点沿飞行向量疾飞至目标点，命中瞬间触发受击火花） */
+  async spawnProjectile(spec, fromPt, toPt, opts = {}) {
+    if (!spec?.fx || !this._ensureSize()) return;
+    const mod = await loadPixelfxModule(spec.fx);
+    if (!mod || !this._ensureSize()) return;
+
+    const side = opts.side || 'hero';
+    const isHoriz = this.orientation === 'horizontal';
+    const isStrict90 = this.orientation === 'vertical_90';
+
+    // 计算飞行起止点
+    let sx = fromPt ? fromPt.x : toPt.x;
+    let sy = fromPt ? fromPt.y : toPt.y + (side === 'enemy' ? -90 : 90);
+    if (isStrict90) {
+      sx = toPt.x;
+    } else if (isHoriz) {
+      sx = side === 'enemy' ? toPt.x + 88 : toPt.x - 88;
+      sy = toPt.y;
+    }
+
+    const angle = this._resolveAngle('projectile', side, { x: sx, y: sy }, toPt);
+    const mirror = opts.mirror ?? this.mirror;
+    const placement = resolveOrientedPlacement(mod, sx, sy, {
+      angle,
+      mirror,
+      anchorAtOrigin: true, // 弹道局部 (0,0) 即弹头/箭尖！
+    });
+
+    const fxOpts = {
+      x: sx,
+      y: sy,
+      flip: placement.flip,
+      angle: placement.angle,
+      seed: (this._seed = (this._seed + 11) % 997),
+      light: opts.light ?? 1.05,
+    };
+    if (spec.pal && PAL[spec.pal]) fxOpts.palette = PAL[spec.pal];
+
+    try {
+      const fx = createFx(mod, fxOpts);
+      const speedMul = Math.min(3.2, Math.max(1.0, opts.speedMul || 1.0));
+      const travelDur = 0.32;
+      this.active.push({
+        fx,
+        age: 0,
+        maxLife: travelDur + 0.08,
+        isLoop: Boolean(mod.meta?.loop),
+        speedMul,
+        travel: {
+          sx,
+          sy,
+          ex: toPt.x,
+          ey: toPt.y,
+          dur: travelDur,
+          impacted: false,
+          onImpact: () => {
+            const hitSpec = opts.isCrit ? ACTION_VFX_MAP.crit_bonus : ACTION_VFX_MAP.hero_basic;
+            this.spawnAt(hitSpec, toPt.x, toPt.y, { speedMul, mirror });
+          },
+        },
+      });
+      if (this.active.length > this.maxConcurrent) this.active.shift();
+      this._startLoop();
+    } catch (err) {
+      console.warn(`[PixelVFX] Error creating projectile "${spec.fx}":`, err);
     }
   }
 
@@ -281,65 +471,85 @@ export class BattlePixelVfxStage {
     const speedMul = timeScale >= 10 ? 2.6 : timeScale >= 5 ? 1.9 : timeScale >= 2 ? 1.35 : 1.0;
     const actions = Array.isArray(e.actions) ? e.actions : [];
 
-    // 决定本回合主特效规格
     let spec = null;
     if (e.actionType === 'defend') {
       spec = ACTION_VFX_MAP.defend;
     } else if (e.actionType === 'focus') {
       spec = ACTION_VFX_MAP.focus;
     } else if (e.actionType === 'item') {
-      const itemKey = `item_${e.skillName || ''}`;
       if (/治疗|药/.test(e.skillName || '')) spec = ACTION_VFX_MAP.item_heal_potion;
       else if (/烈焰|炸弹/.test(e.skillName || '')) spec = ACTION_VFX_MAP.item_fire_bomb;
       else if (/减速|冰|霜/.test(e.skillName || '')) spec = ACTION_VFX_MAP.item_frost_trap;
-      else spec = ACTION_VFX_MAP[itemKey] || ACTION_VFX_MAP.item_heal_potion;
+      else spec = ACTION_VFX_MAP.item_heal_potion;
     } else if (e.actionType === 'skill') {
       spec = getSkillVfxSpec(e.skillId, e.skillName, e.side);
     } else {
       spec = e.side === 'enemy' ? ACTION_VFX_MAP.enemy_basic : ACTION_VFX_MAP.hero_basic;
     }
 
-    const toCenter = (rect) => (rect ? this.domPointToFrame(rect.left + rect.width * 0.5, rect.top + rect.height * 0.5) : null);
-    const casterRect = getRectFn(e.side, e.actorId);
-    const flip = e.side === 'enemy';
+    const toCenter = (rect) =>
+      rect ? this.domPointToFrame(rect.left + rect.width * 0.5, rect.top + rect.height * 0.5) : null;
+    const casterPt = toCenter(getRectFn(e.side, e.actorId));
+    const kind = getFxMotionKind(spec.fx);
 
     if (spec.place === 'caster') {
-      const pt = toCenter(casterRect);
-      if (pt) this.spawnAt(spec, pt.x, pt.y, { flip, speedMul });
+      if (casterPt) this.spawnAt(spec, casterPt.x, casterPt.y, { angle: 0, speedMul });
       return;
     }
 
-    // 收集目标中心坐标
     const targetPts = [];
     for (const act of actions) {
-      const r = getRectFn(act.targetSide, act.targetId);
-      const pt = toCenter(r);
+      const pt = toCenter(getRectFn(act.targetSide, act.targetId));
       if (pt) targetPts.push({ pt, act });
     }
 
+    // 1. 弹道类：从施法者竖向/瞄准飞行至目标卡片！
+    if (kind === 'projectile' && targetPts.length > 0) {
+      targetPts.slice(0, 2).forEach(({ pt, act }) => {
+        this.spawnProjectile(spec, casterPt, pt, {
+          side: e.side,
+          speedMul,
+          isCrit: Boolean(act.isCrit),
+        });
+      });
+      return;
+    }
+
+    // 2. 射线/喷射类：居中放在施法者与目标连线中点并严格指向目标！
+    if (kind === 'beam' && targetPts.length > 0) {
+      const cx = targetPts.reduce((s, x) => s + x.pt.x, 0) / targetPts.length;
+      const cy = targetPts.reduce((s, x) => s + x.pt.y, 0) / targetPts.length;
+      const midX = casterPt ? (casterPt.x + cx) * 0.5 : cx;
+      const midY = casterPt ? (casterPt.y + cy) * 0.5 : cy;
+      const angle = this._resolveAngle('beam', e.side, casterPt, { x: cx, y: cy });
+      this.spawnAt(spec, midX, midY, { angle, speedMul, light: 1.05 });
+      return;
+    }
+
+    // 3. AOE 范围类：在受击目标质心爆发
     if (spec.place === 'aoe' || targetPts.length >= 3) {
-      // AOE：在所有受击目标的质心播放主范围特效（干净利落不糊屏）
       if (targetPts.length > 0) {
         const cx = targetPts.reduce((s, x) => s + x.pt.x, 0) / targetPts.length;
         const cy = targetPts.reduce((s, x) => s + x.pt.y, 0) / targetPts.length;
-        this.spawnAt(spec, cx, cy, { flip, speedMul, light: 1.05 });
-      } else {
-        const pt = toCenter(casterRect);
-        if (pt) this.spawnAt(spec, pt.x, pt.y, { flip, speedMul });
+        const angle = this._resolveAngle(kind, e.side, casterPt, { x: cx, y: cy });
+        this.spawnAt(spec, cx, cy, { angle, speedMul, light: 1.05 });
+      } else if (casterPt) {
+        this.spawnAt(spec, casterPt.x, casterPt.y, { speedMul });
       }
       return;
     }
 
+    // 4. 单体挥砍 / 爆发
     if (targetPts.length > 0) {
       targetPts.slice(0, 2).forEach(({ pt, act }) => {
-        this.spawnAt(spec, pt.x, pt.y, { flip, speedMul });
+        const angle = this._resolveAngle(kind, e.side, casterPt, pt);
+        this.spawnAt(spec, pt.x, pt.y, { angle, speedMul });
         if (act.isCrit && e.actionType === 'basic') {
-          this.spawnAt(ACTION_VFX_MAP.crit_bonus, pt.x, pt.y, { flip, speedMul });
+          this.spawnAt(ACTION_VFX_MAP.crit_bonus, pt.x, pt.y, { speedMul });
         }
       });
-    } else {
-      const pt = toCenter(casterRect);
-      if (pt) this.spawnAt(spec, pt.x, pt.y, { flip, speedMul });
+    } else if (casterPt) {
+      this.spawnAt(spec, casterPt.x, casterPt.y, { speedMul });
     }
   }
 
@@ -366,9 +576,23 @@ export class BattlePixelVfxStage {
       for (const item of this.active) {
         const dt = rawDt * item.speedMul;
         item.age += dt;
-        if (item.isLoop && item.age >= item.maxLife * 0.65) {
+
+        // 弹道轨迹推进（缓入加速命中，视觉干脆有力）
+        if (item.travel) {
+          const tr = item.travel;
+          const u = Math.min(1, item.age / tr.dur);
+          const eased = u * u * (2 - u);
+          item.fx.options.x = Math.round(tr.sx + (tr.ex - tr.sx) * eased);
+          item.fx.options.y = Math.round(tr.sy + (tr.ey - tr.sy) * eased);
+          if (u >= 1 && !tr.impacted) {
+            tr.impacted = true;
+            item.fx.stop();
+            if (tr.onImpact) tr.onImpact();
+          }
+        } else if (item.isLoop && item.age >= item.maxLife * 0.65) {
           item.fx.stop();
         }
+
         try {
           item.fx.update(dt);
           item.fx.draw(this.frame, 'back');
@@ -398,7 +622,8 @@ export class BattlePixelVfxStage {
 
 /**
  * 技能详情弹窗实时循环像素预览播放器
- * - 按特效原生 meta.size 与 meta.origin 精准构图，零裁切
+ * - 支持「竖向 (vertical)」与「横向 (horizontal)」及「镜像 (mirror)」实时切换
+ * - 根据旋转后真实包围盒自适应画布尺寸，确保竖向箭矢/火球/射线零裁切完整居中
  */
 export class SkillPreviewPlayer {
   constructor() {
@@ -414,7 +639,7 @@ export class SkillPreviewPlayer {
     }
   }
 
-  async play(canvasEl, spec) {
+  async play(canvasEl, spec, { vertical = true, mirror = false } = {}) {
     this.stop();
     if (!canvasEl || !spec?.fx) return;
     const token = this._token;
@@ -423,18 +648,30 @@ export class SkillPreviewPlayer {
 
     const ctx = canvasEl.getContext('2d');
     if (!ctx) return;
-    const meta = mod.meta || {};
-    const [mw, mh] = meta.size || [96, 96];
-    const [ox, oy] = meta.origin || [mw / 2, mh / 2];
 
-    canvasEl.width = mw;
-    canvasEl.height = mh;
-    const frame = createFrame(mw, mh);
-    const imgData = ctx.createImageData(mw, mh);
+    const directional = isDirectionalFx(spec.fx);
+    const angle = directional && vertical ? -Math.PI / 2 : 0;
+    // 先算旋转后包围盒尺寸，再将中心对齐到画布正中
+    const probe = resolveOrientedPlacement(mod, 0, 0, { angle, mirror });
+    const cw = probe.outW;
+    const ch = probe.outH;
+    const placed = resolveOrientedPlacement(mod, cw / 2, ch / 2, { angle, mirror });
+
+    canvasEl.width = cw;
+    canvasEl.height = ch;
+    const frame = createFrame(cw, ch);
+    const imgData = ctx.createImageData(cw, ch);
 
     let seed = 3;
     const makeFx = () => {
-      const o = { x: ox, y: oy, seed: (seed = (seed + 5) % 97), light: 1.0 };
+      const o = {
+        x: placed.x,
+        y: placed.y,
+        flip: placed.flip,
+        angle: placed.angle,
+        seed: (seed = (seed + 5) % 97),
+        light: 1.0,
+      };
       if (spec.pal && PAL[spec.pal]) o.palette = PAL[spec.pal];
       return createFx(mod, o);
     };

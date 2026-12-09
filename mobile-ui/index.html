@@ -404,10 +404,19 @@
             </div>
 
             <div class="cfg-block">
-              <div class="cfg-title">✨ 战斗视觉演出</div>
+              <div class="cfg-title">✨ 战斗视觉演出 & 弹道方向</div>
               <label class="opt-item">
-                <span>回合过渡斩击动画与伤害/治疗飘字</span>
+                <span>回合斩击动画、PixelFX 技能特效与飘字</span>
                 <input type="checkbox" id="m-cfg-vfx" checked />
+              </label>
+              <div class="seg-group cfg-seg" id="m-cfg-vfx-orient">
+                <button class="seg-btn active" data-vfx-orient="vertical_aim">↕ 竖向瞄准</button>
+                <button class="seg-btn" data-vfx-orient="vertical_90">↑↓ 纯垂直</button>
+                <button class="seg-btn" data-vfx-orient="horizontal">↔ 横向</button>
+              </div>
+              <label class="opt-item">
+                <span>⇄ 特效水平镜像翻转（左右反转）</span>
+                <input type="checkbox" id="m-cfg-vfx-mirror" />
               </label>
             </div>
 
