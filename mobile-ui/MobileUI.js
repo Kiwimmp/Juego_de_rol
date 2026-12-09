@@ -717,6 +717,29 @@ export class MobileUI {
       if (!res.ok) this._showToast(res.reason || '无法执行', true);
     });
 
+    // 底部 4 枚大圆角技能按钮交互（手操态直接施放，自动态查看技能说明，空槽跳转装配）
+    document.getElementById('m-battle-skill-bar').addEventListener('click', (e) => {
+      const emptyBtn = e.target.closest('button[data-bsk-empty]');
+      if (emptyBtn) {
+        if (emptyBtn.dataset.bskHero) this.selectedHeroId = emptyBtn.dataset.bskHero;
+        this._switchTab('heroes');
+        this._openHeroOverlay('skills', { category: 'active' });
+        return;
+      }
+      const btn = e.target.closest('button[data-bsk-id]');
+      if (!btn) return;
+      const sid = btn.dataset.bskId;
+      if (btn.dataset.bskCastable === '1') {
+        const res = this.engine.performPlayerAction(sid);
+        if (!res.ok) this._showToast(res.reason || '无法释放技能', true);
+        return;
+      }
+      const sk = SKILLS_MAP[sid];
+      if (sk) {
+        this._showToast(`⚡【${sk.name}】${sk.desc}`);
+      }
+    });
+
     document.getElementById('m-enemy-grid').addEventListener('click', (e) => {
       const card = e.target.closest('[data-menemy-uid]');
       if (!card) return;
@@ -2176,13 +2199,14 @@ export class MobileUI {
       ].join('·');
     }
 
-    // 行动顺位条
+    // 右上角紧凑行动顺位（最多展示前 5 位，防挤压）
     document.getElementById('m-turn-order').innerHTML =
       turnState.turnOrder.length === 0
-        ? '<span class="hint-txt">等待下波敌军...</span>'
+        ? '<span class="hint-txt">待机...</span>'
         : turnState.turnOrder
-            .map((u) => `<span class="t-pill ${u.side} ${u.isCurrent ? 'current' : ''}">${u.isCurrent ? '▶' : ''}${this._escape(u.name)}</span>`)
-            .join('<span style="color:var(--muted)">›</span>');
+            .slice(0, 5)
+            .map((u) => `<span class="t-pill ${u.side} ${u.isCurrent ? 'current' : ''}">${u.isCurrent ? '▶' : ''}${this._escape(u.name.replace('[队长] ', '★'))}</span>`)
+            .join('');
 
     // 敌方 3×3 九宫格（签名增量渲染 + 原地血条/延迟白条更新，保留受击震动与打击高光不中断）
     const ENEMY_MOBILE_ORDER = [6, 7, 8, 3, 4, 5, 0, 1, 2];
@@ -2321,97 +2345,101 @@ export class MobileUI {
       }
     }
 
-    // 局外消耗品快捷栏 (v7)
-    const consSig = CONSUMABLE_LIST.map((c) => `${c.id}:${state.consumables?.[c.id] || 0}`).join('|');
-    this._renderIfChanged('mConsumables', consSig, () => {
-      document.getElementById('m-consumables-bar').innerHTML = CONSUMABLE_LIST.map((c) => {
-        const qty = state.consumables?.[c.id] || 0;
-        return `<button class="consumable-btn ${qty > 0 ? 'has-stock' : ''}" data-mcons="${c.id}" title="${this._escape(c.desc)}" ${qty > 0 ? '' : 'disabled'}>
-          <span style="display:inline-flex;align-items:center;gap:3px">${renderConsumableIcon(c.id)}${c.name.slice(0, 2)}</span>
-          <span class="mono">×${qty}</span>
-        </button>`;
-      }).join('');
-    });
-
-    // 回合指令坞（严格签名防抖，支持 技能 / 普攻 / 防御 / 蓄力 / 使用道具 + 三档控制）
+    // 左下战术口袋 + 底部常驻 4 枚大圆角技能按钮（消耗品已隐藏）
     const activeHeroSlot =
       turnState.activeTurnActor?.side === 'hero'
         ? activeSlots.find((s) => s.hero && s.hero.id === turnState.activeTurnActor.id)
         : null;
+    if (activeHeroSlot) {
+      this._lastBattleHeroId = activeHeroSlot.hero.id;
+    }
+    const displayHeroSlot =
+      activeHeroSlot ||
+      deployed.find((s) => s.hero.id === this._lastBattleHeroId && s.hero.alive) ||
+      deployed.find((s) => s.hero.alive) ||
+      deployed[0] ||
+      null;
+
+    const isAwaiting = battleMode !== 'auto' && turnState.awaitingPlayerAction && Boolean(activeHeroSlot);
     const dockSig = [
       battleMode,
-      turnState.awaitingPlayerAction ? 'wait' : 'run',
-      consSig,
-      activeHeroSlot
-        ? `${activeHeroSlot.hero.id}:${Math.round((activeHeroSlot.stats?.cdr || 0) * 100)}:${activeHeroSlot.focusStacks || 0}`
-        : 'none',
-      activeHeroSlot
-        ? activeHeroSlot.activeSkills.map((sk) => `${sk.id}:${activeHeroSlot.cooldowns[sk.id] || 0}`).join(',')
-        : '',
-      turnState.selectedTargetEnemyUid || 'auto',
+      isAwaiting ? 'wait' : 'run',
+      displayHeroSlot ? `${displayHeroSlot.hero.id}:${displayHeroSlot.focusStacks || 0}` : 'none',
+      activeHeroSlot ? activeHeroSlot.hero.id : 'none',
     ].join('|');
 
     this._renderIfChanged('mCommandDock', dockSig, () => {
       const dock = document.getElementById('m-command-dock');
-      const isAwaiting = battleMode !== 'auto' && turnState.awaitingPlayerAction && Boolean(activeHeroSlot);
       dock.classList.toggle('awaiting', isAwaiting);
       dock.classList.toggle('slim-auto', !isAwaiting);
 
-      if (battleMode === 'auto') {
-        dock.innerHTML = `<div class="hint-txt">🤖 全自动托管 · 技能自动释放 / 真空期普攻防御</div>`;
-        return;
-      }
-      if (!turnState.awaitingPlayerAction || !activeHeroSlot) {
-        dock.innerHTML =
-          battleMode === 'semi'
-            ? `<div class="hint-txt">⚡ 半自动 · 真空期自动攻防 / 技能就绪暂停手操</div>`
-            : `<div class="hint-txt">⏳ 敌方回合行动中...</div>`;
+      if (!isAwaiting) {
+        const modeLabel =
+          battleMode === 'auto' ? '🤖 全自动' : battleMode === 'semi' ? '⚡ 半自动' : '🎮 全手动';
+        const heroLabel = displayHeroSlot ? this._escape(displayHeroSlot.hero.name) : '小队待命';
+        const subLabel =
+          battleMode === 'auto'
+            ? '自动施放技能'
+            : battleMode === 'semi'
+              ? '技能就绪暂停'
+              : '等待我方回合';
+        dock.innerHTML = `
+          <div class="diag-auto-badge">
+            <span class="diag-auto-hero">${heroLabel}</span>
+            <span class="diag-auto-sub">${modeLabel} · ${subLabel}</span>
+          </div>`;
         return;
       }
 
-      const { hero, stats, activeSkills, cooldowns, focusStacks } = activeHeroSlot;
-      const cdr = stats?.cdr || 0;
-      const allOnCd = activeSkills.every((sk) => (cooldowns[sk.id] || 0) > 0);
-      const skillBtns = activeSkills
-        .map((sk) => {
+      const { hero, focusStacks } = activeHeroSlot;
+      dock.innerHTML = `
+        <div class="diag-await-title">⚡ ${this._escape(hero.name)}${focusStacks > 0 ? '🔥' : ''}</div>
+        <div class="diag-tactics-col">
+          <button class="dock-act-btn attack" data-mturn-skill="__basic__"><strong>⚔️ 攻击</strong></button>
+          <button class="dock-act-btn defend" data-mturn-skill="__defend__"><strong>🛡️ 防御</strong></button>
+          <button class="dock-act-btn focus" data-mturn-skill="__focus__"><strong>⚡ 蓄力</strong></button>
+          <button class="mini-btn" data-mturn-skill="__auto__">🤖 托管</button>
+        </div>`;
+    });
+
+    // 底部常驻 4 枚大圆角技能按钮（展示当前行动/焦点英雄的 4 个主动技能）
+    const skillBarSig = [
+      isAwaiting ? 'cast' : 'view',
+      displayHeroSlot
+        ? `${displayHeroSlot.hero.id}:${Math.round((displayHeroSlot.stats?.cdr || 0) * 100)}:${displayHeroSlot.activeSkills.map((sk) => `${sk.id}:${displayHeroSlot.cooldowns[sk.id] || 0}`).join(',')}`
+        : 'none',
+    ].join('|');
+
+    this._renderIfChanged('mBattleSkillBar', skillBarSig, () => {
+      const bar = document.getElementById('m-battle-skill-bar');
+      if (!bar) return;
+      const hero = displayHeroSlot?.hero || null;
+      const activeSkills = displayHeroSlot?.activeSkills || [];
+      const cooldowns = displayHeroSlot?.cooldowns || {};
+      const cdr = displayHeroSlot?.stats?.cdr || 0;
+
+      bar.innerHTML = [0, 1, 2, 3]
+        .map((idx) => {
+          const sk = activeSkills[idx];
+          if (!sk) {
+            return `<button class="bsk-btn empty" data-bsk-empty="1" data-bsk-hero="${hero ? hero.id : ''}" title="前往英雄页装配更多主动技能">
+              <span class="bsk-ico">＋</span>
+              <span class="bsk-name">空技能槽</span>
+            </button>`;
+          }
           const cd = cooldowns[sk.id] || 0;
           const eff = calcEffectiveCooldownTurns(sk, cdr);
-          return `<button class="dock-skill-btn" data-mturn-skill="${sk.id}" ${cd > 0 ? 'disabled' : ''}>
-            <span class="dsk-name">${sk.name}</span>
-            <span class="dsk-meta mono">${cd > 0 ? `冷却 ${cd} 回合` : `CD ${eff}回合`}</span>
+          const vis = this._getSkillVisual(sk);
+          const castable = isAwaiting && cd <= 0;
+          const cdLabel = cd > 0 ? `${cd}回` : isAwaiting ? '可放' : '✓';
+          return `<button class="bsk-btn ${cd > 0 ? 'on-cd' : ''} ${castable ? 'castable' : ''}" style="--bsk-color:${vis.color}" data-bsk-id="${sk.id}" data-bsk-castable="${castable ? '1' : '0'}" title="${this._escape(`${sk.name} (CD ${eff}回合) · ${sk.desc}`)}">
+            ${idx === 0 && hero ? `<span class="bsk-owner">${this._escape(hero.name.slice(0, 3))}</span>` : ''}
+            <span class="bsk-cd-pill mono ${cd <= 0 ? 'ready' : ''}">${cdLabel}</span>
+            <span class="bsk-ico">${vis.icon}</span>
+            <span class="bsk-name">${this._escape(sk.name)}</span>
           </button>`;
         })
         .join('');
-
-      const itemBtns = CONSUMABLE_LIST.map((c) => {
-        const qty = state.consumables?.[c.id] || 0;
-        return `<button class="consumable-btn ${qty > 0 ? 'has-stock' : ''}" data-mturn-skill="__item__:${c.id}" ${qty > 0 ? '' : 'disabled'}>
-          <span style="display:inline-flex;align-items:center;gap:3px">${renderConsumableIcon(c.id)}${c.name.slice(0, 2)}</span>
-          <span class="mono">×${qty}</span>
-        </button>`;
-      }).join('');
-
-      dock.innerHTML = `
-        <div class="turn-strip-top">
-          <strong style="color:#fde68a">⚡ 轮到【${this._escape(hero.name)}】${focusStacks > 0 ? '🔥已蓄力' : ''}${allOnCd ? ' (技能冷却·请选战术行动)' : ''}</strong>
-          <button class="mini-btn" data-mturn-skill="__auto__">🤖 本回合托管</button>
-        </div>
-        <div class="dock-skills-grid">${skillBtns}</div>
-        <div class="dock-tactics-grid">
-          <button class="dock-act-btn attack" data-mturn-skill="__basic__">
-            <strong>⚔️ 攻击</strong>
-            <small>稳定伤害</small>
-          </button>
-          <button class="dock-act-btn defend" data-mturn-skill="__defend__">
-            <strong>🛡️ 防御</strong>
-            <small>盾+减伤·CD-1</small>
-          </button>
-          <button class="dock-act-btn focus" data-mturn-skill="__focus__">
-            <strong>⚡ 蓄力</strong>
-            <small>+45%伤·CD-1</small>
-          </button>
-        </div>
-        <div class="dock-items-row">${itemBtns}</div>`;
     });
 
     // 浮层 3：章节进度 (3+1) + 右下角悬浮角标

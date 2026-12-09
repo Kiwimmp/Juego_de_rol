@@ -49,9 +49,9 @@
       <!-- ==================== 主视口（战斗页锁定单屏无滚动） ==================== -->
       <main class="main-viewport" id="m-viewport">
 
-        <!-- ========== 页签 1：冒险（单屏无滚动 · 双九宫格战场 + 右下角统一悬浮汉堡菜单） ========== -->
+        <!-- ========== 页签 1：冒险（单屏无滚动 · 对角错位双九宫格 + 右上集成菜单 + 底部 4 大技能栏） ========== -->
         <section class="m-tab active" id="mtab-battle">
-          <div class="battle-stage-canvas">
+          <div class="battle-stage-canvas diag-arena">
             <!-- 回合过渡斩击横幅 + 边缘闪光保护层 + PixelFX 像素画布层 + 飘字特效层（pointer-events: none） -->
             <div class="round-banner hidden" id="m-round-banner" aria-hidden="true"></div>
             <div class="impact-flash-layer" id="m-impact-flash" aria-hidden="true"></div>
@@ -61,64 +61,69 @@
             <!-- 异界迷宫进行中紧凑浮条（仅迷宫内显示） -->
             <div class="tower-live-banner hidden" id="m-battle-tower-banner"></div>
 
-            <!-- 顶部行动顺位精简条（无顶部角标遮挡，全宽展示） -->
-            <div class="battle-turn-slim">
-              <div class="battle-turn-meta">
-                <span class="round-pill mono" id="m-turn-round">第 1 回合</span>
-                <span class="combo-pill hidden mono" id="m-combo-pill">🔥 2连破</span>
-                <span class="squad-mini-name" id="m-enemy-squad-name">敌方九宫格</span>
-                <span class="enemy-buff-pill" id="m-enemy-buffs"></span>
+            <!-- 上半区：左上敌方 3×3 九宫格 (~66%宽) + 右上集成菜单与回合/顺位口袋 (~34%宽) -->
+            <div class="diag-upper-band">
+              <div class="arena-enemy-grid arena-nine-grid battle-grid-flex diag-enemy-zone" id="m-enemy-grid"></div>
+              <div class="diag-upper-right">
+                <div class="fab-menu-anchor battle-top-anchor" id="m-battle-fab-anchor">
+                  <button class="fab-hamburger-btn square-menu" id="m-battle-fab-toggle" aria-expanded="false" title="展开集成菜单">
+                    <span class="fhb-icon">☰</span>
+                    <span class="fhb-lbl">菜单</span>
+                    <span class="fab-badge mono hidden" id="m-battle-fab-badge"></span>
+                  </button>
+                  <div class="fab-popover pop-down hidden" id="m-battle-fab-popover">
+                    <div class="fab-pop-head">⚔️ 战场集成菜单</div>
+                    <button class="fab-pop-item" id="m-fab-log" data-boverlay="log">
+                      <span class="fpi-ico">📜</span>
+                      <span class="fpi-txt">战斗与掉落日志</span>
+                      <span class="fpi-badge mono" id="m-fab-log-badge">0</span>
+                    </button>
+                    <button class="fab-pop-item" id="m-fab-meters" data-boverlay="meters">
+                      <span class="fpi-ico">★</span>
+                      <span class="fpi-txt">输出 / 治疗 / 承伤统计</span>
+                      <span class="fpi-badge subtle">占比</span>
+                    </button>
+                    <button class="fab-pop-item" id="m-fab-chapter" data-boverlay="chapter">
+                      <span class="fpi-ico">🗺️</span>
+                      <span class="fpi-txt">章节进度 & 玩法解锁</span>
+                      <span class="fpi-badge purple mono" id="m-fab-chap-badge">1-1</span>
+                    </button>
+                    <button class="fab-pop-item" id="m-fab-battlecfg" data-boverlay="battlecfg">
+                      <span class="fpi-ico">🎛️</span>
+                      <span class="fpi-txt">挂机与战斗设置</span>
+                      <span class="fpi-badge green mono" id="m-fab-cfg-badge">全自动</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="diag-info-pocket">
+                  <span class="round-pill mono" id="m-turn-round">第 1 回合</span>
+                  <span class="combo-pill hidden mono" id="m-combo-pill">🔥 2连破</span>
+                  <span class="squad-mini-name" id="m-enemy-squad-name">敌方九宫格</span>
+                  <span class="enemy-buff-pill" id="m-enemy-buffs"></span>
+                  <div class="turn-order-stack mono" id="m-turn-order"></div>
+                </div>
               </div>
-              <div class="turn-order-scroll mono" id="m-turn-order"></div>
             </div>
 
-            <!-- 上半战场：敌方 3×3 九宫格（后排→中排→前排朝向中央对阵线） -->
-            <div class="arena-enemy-grid arena-nine-grid battle-grid-flex" id="m-enemy-grid"></div>
-
             <!-- 中央实时战报交锋线 -->
-            <div class="clash-divider-bar" id="m-clash-divider">
+            <div class="clash-divider-bar diag-clash" id="m-clash-divider">
               <span class="last-action-bar mono" id="m-last-action">准备进入回合战斗...</span>
               <span class="party-count-tag mono" id="m-party-squad-name">4/6</span>
             </div>
 
-            <!-- 下半战场：我方 3×3 九宫格（前排朝向中央对阵线→中排→后排） -->
-            <div class="arena-party-grid arena-nine-grid battle-grid-flex" id="m-party-grid"></div>
-
-            <!-- 底部战术区：3 个主动消耗品槽 + 超精简托管状态条（手动时弹起指令坞） -->
-            <div class="battle-bottom-tray">
-              <div class="consumable-bar" id="m-consumables-bar"></div>
-              <div class="command-dock" id="m-command-dock"></div>
-            </div>
-            <div class="fab-menu-anchor battle-anchor" id="m-battle-fab-anchor">
-              <div class="fab-popover hidden" id="m-battle-fab-popover">
-                <div class="fab-pop-head">⚔️ 战场快捷菜单</div>
-                <button class="fab-pop-item" id="m-fab-log" data-boverlay="log">
-                  <span class="fpi-ico">📜</span>
-                  <span class="fpi-txt">战斗与掉落日志</span>
-                  <span class="fpi-badge mono" id="m-fab-log-badge">0</span>
-                </button>
-                <button class="fab-pop-item" id="m-fab-meters" data-boverlay="meters">
-                  <span class="fpi-ico">★</span>
-                  <span class="fpi-txt">输出 / 治疗 / 承伤统计</span>
-                  <span class="fpi-badge subtle">占比</span>
-                </button>
-                <button class="fab-pop-item" id="m-fab-chapter" data-boverlay="chapter">
-                  <span class="fpi-ico">🗺️</span>
-                  <span class="fpi-txt">章节进度 & 玩法解锁</span>
-                  <span class="fpi-badge purple mono" id="m-fab-chap-badge">1-1</span>
-                </button>
-                <button class="fab-pop-item" id="m-fab-battlecfg" data-boverlay="battlecfg">
-                  <span class="fpi-ico">🎛️</span>
-                  <span class="fpi-txt">挂机与战斗设置</span>
-                  <span class="fpi-badge green mono" id="m-fab-cfg-badge">全自动</span>
-                </button>
+            <!-- 下半区：左下战术留白/手操指令口袋 (~34%宽) + 右下我方 3×3 九宫格 (~66%宽) -->
+            <div class="diag-lower-band">
+              <div class="diag-lower-left">
+                <div class="consumable-bar hidden" id="m-consumables-bar" aria-hidden="true"></div>
+                <div class="command-dock diag-command-dock" id="m-command-dock"></div>
               </div>
-              <button class="fab-hamburger-btn" id="m-battle-fab-toggle" aria-expanded="false" title="展开战场快捷菜单">
-                <span class="fhb-icon">☰</span>
-                <span class="fab-badge mono hidden" id="m-battle-fab-badge"></span>
-              </button>
+              <div class="arena-party-grid arena-nine-grid battle-grid-flex diag-party-zone" id="m-party-grid"></div>
             </div>
           </div>
+
+          <!-- 底部常驻 4 枚大圆角技能按钮（紧贴底部导航上方，展示当前英雄 4 主动技能） -->
+          <div class="battle-skill-bar" id="m-battle-skill-bar"></div>
         </section>
 
         <!-- ========== 页签 2：英雄（单屏无滚动：顶部全局入口 + 装备环绕立绘 + 前置技能栏） ========== -->
