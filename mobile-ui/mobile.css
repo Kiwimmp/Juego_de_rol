@@ -6813,3 +6813,169 @@ body.reduce-motion .arena-unit.active-turn .enemy-emblem,
 body.reduce-motion .to-avatar.current {
   transform: none !important;
 }
+
+
+/* =========================================================================
+   v7.25.0：全界面统一 Game-icons.net 正版矢量图标样式体系 (CC BY 3.0)
+   让战斗技能栏、英雄立绘技能槽、技能仓库、技能详情、分支技能树、
+   底部导航栏与集成菜单 100% 共享一致的高对比度暗黑幻想矢量风格
+   ========================================================================= */
+.gi-svg,
+.gi-skill-svg,
+.gi-inline-svg,
+.tree-node-svg {
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+  fill: currentColor;
+}
+
+.gi-inline-svg {
+  width: 13px;
+  height: 13px;
+  margin-right: 2px;
+  color: #93c5fd;
+}
+
+/* 顶部设置图标 */
+.hud-ico-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+}
+.hud-ico-wrap .gi-svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* 底部 6 大导航栏矢量图标 */
+.bnav-svg-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+}
+.bnav-svg-wrap .gi-svg {
+  width: 19px;
+  height: 19px;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+.bnav-btn.active .bnav-svg-wrap .gi-svg {
+  color: #60a5fa;
+  filter: drop-shadow(0 0 8px rgba(96, 165, 250, 0.72));
+  transform: scale(1.08);
+}
+
+/* 集成菜单 & 英雄顶栏按钮图标 */
+.fpi-ico .gi-svg {
+  width: 16px;
+  height: 16px;
+  color: #93c5fd;
+}
+.hg-ico .gi-svg {
+  width: 16px;
+  height: 16px;
+}
+.hero-global-btn.form .hg-ico .gi-svg { color: #38bdf8; }
+.hero-global-btn.rec .hg-ico .gi-svg { color: #e879f9; }
+
+/* 英雄立绘页前置技能槽（与战斗页 SkillButton 同色同图标） */
+.stage-skill-slot.filled {
+  background: radial-gradient(circle at 35% 28%, color-mix(in srgb, var(--sk-color, #60a5fa) 26%, rgba(20, 28, 48, 0.92)), rgba(10, 15, 28, 0.95));
+}
+.stage-skill-slot .sss-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  color: color-mix(in srgb, var(--sk-color, #60a5fa) 84%, #ffffff);
+  filter: drop-shadow(0 1px 4px color-mix(in srgb, var(--sk-color, #60a5fa) 55%, rgba(0, 0, 0, 0.8)));
+}
+.stage-skill-slot .gi-skill-svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* 技能仓库：顶部已装 6 槽 */
+.sk-gear-slot.filled {
+  background: radial-gradient(circle at 35% 25%, color-mix(in srgb, var(--sk-color, #60a5fa) 28%, rgba(20, 28, 48, 0.92)), rgba(10, 15, 28, 0.96));
+}
+.sk-gear-slot .sk-slot-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  color: color-mix(in srgb, var(--sk-color, #60a5fa) 84%, #ffffff);
+  filter: drop-shadow(0 2px 5px color-mix(in srgb, var(--sk-color, #60a5fa) 50%, rgba(0, 0, 0, 0.85)));
+}
+.sk-gear-slot .gi-skill-svg {
+  width: 21px;
+  height: 21px;
+}
+
+/* 技能仓库：4 列技能图标网格 */
+.sk-cell-emblem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--sk-color, #60a5fa) 32%, rgba(26, 36, 62, 0.92)), rgba(11, 16, 28, 0.96));
+  border: 1px solid color-mix(in srgb, var(--sk-color, #60a5fa) 55%, rgba(255, 255, 255, 0.14));
+  color: color-mix(in srgb, var(--sk-color, #60a5fa) 84%, #ffffff);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--sk-color, #60a5fa) 28%, transparent);
+}
+.sk-cell-emblem .gi-skill-svg {
+  width: 22px;
+  height: 22px;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.72));
+}
+.sk-cell.locked .sk-cell-emblem {
+  filter: grayscale(100%) brightness(0.62);
+  box-shadow: none;
+}
+
+/* 技能详情二级弹卡：头部大矢量图标 */
+.sk-detail-ico {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--sk-color, #60a5fa) 36%, rgba(24, 34, 58, 0.95)), rgba(10, 15, 28, 0.98));
+  border: 1.5px solid color-mix(in srgb, var(--sk-color, #60a5fa) 70%, rgba(255, 255, 255, 0.2));
+  color: color-mix(in srgb, var(--sk-color, #60a5fa) 86%, #ffffff);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--sk-color, #60a5fa) 42%, transparent);
+}
+.sk-detail-ico .gi-skill-svg {
+  width: 28px;
+  height: 28px;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.78));
+}
+
+/* 分支技能树圆形节点图标 */
+.tree-node .tree-node-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: color-mix(in srgb, var(--sk-color, #93c5fd) 85%, #ffffff);
+}
+.tree-node-svg {
+  width: 22px;
+  height: 22px;
+  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.8));
+}
+.tree-node.locked .tree-node-glyph {
+  filter: grayscale(100%) opacity(0.55);
+}
+.tree-node.maxed .tree-node-glyph {
+  color: #fde047;
+  filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.7));
+}

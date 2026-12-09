@@ -4,6 +4,20 @@
 
 ---
 
+## [v7.25.0] - 2026-12-09
+
+### 变更 (Changed)
+- **全界面图标统一升级为正版 `Game-icons.net` 矢量图标体系（CC BY 3.0）**：
+  - 新增本地离线正版矢量库 [gameIconsData.js](mobile-ui/gameIconsData.js)（收录来自 https://game-icons.net/ 的 64 枚 512×512 矢量 SVG 图标，作者：Lorc / Delapouite / sbed / Skoll，统一 `fill="currentColor"` 支持主题色动态着色与零网络延迟离线加载）。
+  - 新增统一图标映射注册表 [gameIcons.js](mobile-ui/gameIcons.js)（`SKILL_ICON_MAP` / `resolveSkillVisual` / `resolveTreeNodeVisual` / `hydrateStaticGameIcons`），为游戏全部 **113 个主/被动技能** 逐一绑定专属 Game-icons 图标与主题强调色。
+  - **彻底消除战斗页与技能页两套图标分裂**：
+    - 战斗页底部 4 技能按钮、4 基础指令（攻击/防御/蓄力/托管）、敌方下一回合行动意图与 Buff/Debuff 状态角标全部改用正版 `game-icons.net` 矢量图；
+    - 英雄立绘页前置 6 格技能槽、技能图标仓库（顶部 6 已装槽 + 4 列网格）、技能详情二级弹卡全部委托同一套 `resolveSkillVisual`，与战斗页完全同图同色；
+    - 分支技能树圆形节点改用对应技能/流派的 Game-icons 矢量图替代单字字符；
+    - 底部 6 大导航栏（冒险/英雄/庄园/工坊/集市/迷宫）、战场集成菜单、英雄阵型/招募与设置入口统一水合为同风格 Game-icons 矢量图标。
+
+---
+
 ## [v7.24.0] - 2026-12-09
 
 ### 变更 (Changed)

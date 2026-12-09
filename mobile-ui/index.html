@@ -58,28 +58,28 @@
               <div class="fab-popover pop-down glass-panel hidden" id="m-battle-fab-popover">
                 <div class="fab-pop-head">⚔️ 战场集成菜单</div>
                 <button class="fab-pop-item" id="m-fab-log" data-boverlay="log">
-                  <span class="fpi-ico">📜</span>
+                  <span class="fpi-ico" data-gicon="scroll">📜</span>
                   <span class="fpi-txt">战斗与掉落日志</span>
                   <span class="fpi-badge mono" id="m-fab-log-badge">0</span>
                 </button>
                 <button class="fab-pop-item" id="m-fab-meters" data-boverlay="meters">
-                  <span class="fpi-ico">★</span>
+                  <span class="fpi-ico" data-gicon="chart">★</span>
                   <span class="fpi-txt">输出 / 治疗 / 承伤统计</span>
                   <span class="fpi-badge subtle">占比</span>
                 </button>
                 <button class="fab-pop-item" id="m-fab-chapter" data-boverlay="chapter">
-                  <span class="fpi-ico">🗺️</span>
+                  <span class="fpi-ico" data-gicon="map">🗺️</span>
                   <span class="fpi-txt">章节进度 & 玩法解锁</span>
                   <span class="fpi-badge purple mono" id="m-fab-chap-badge">1-1</span>
                 </button>
                 <button class="fab-pop-item" id="m-fab-battlecfg" data-boverlay="battlecfg">
-                  <span class="fpi-ico">🎛️</span>
+                  <span class="fpi-ico" data-gicon="gear">🎛️</span>
                   <span class="fpi-txt">场景背景 & 战斗设置</span>
                   <span class="fpi-badge green mono" id="m-fab-cfg-badge">全自动</span>
                 </button>
               </div>
             </div>
-            <button class="pill-btn icon-btn" id="m-btn-settings" title="设置与存档">⚙️</button>
+            <button class="pill-btn icon-btn" id="m-btn-settings" title="设置与存档"><span class="hud-ico-wrap" data-gicon="gear">⚙️</span></button>
           </div>
         </div>
         <!-- 4 项资源货币条（战斗页隐藏以释放战场空间，切到英雄/庄园/工坊/集市/迷宫页自动显示） -->
@@ -146,8 +146,8 @@
           <div class="hero-top-strip">
             <div class="hero-carousel compact" id="m-hero-carousel"></div>
             <div class="hero-global-actions">
-              <button class="hero-global-btn form" data-hoverlay="formation" title="九宫格战术阵型"><span class="hg-ico">🧭</span><span class="hg-lbl">阵型</span></button>
-              <button class="hero-global-btn rec" data-hoverlay="recruit" title="招募与碎片抽卡"><span class="hg-ico">🎴</span><span class="hg-lbl">招募</span></button>
+              <button class="hero-global-btn form" data-hoverlay="formation" title="九宫格战术阵型"><span class="hg-ico" data-gicon="maze_compass">🧭</span><span class="hg-lbl">阵型</span></button>
+              <button class="hero-global-btn rec" data-hoverlay="recruit" title="招募与碎片抽卡"><span class="hg-ico" data-gicon="summon">🎴</span><span class="hg-lbl">招募</span></button>
             </div>
           </div>
 
@@ -321,30 +321,30 @@
         </section>
       </main>
 
-      <!-- ==================== 底部 6 大手游导航栏 ==================== -->
+      <!-- ==================== 底部 6 大手游导航栏 (Game-icons.net 统一矢量体系) ==================== -->
       <nav class="bottom-nav" id="m-bottom-nav">
         <button class="bnav-btn active" data-mtab="battle">
-          <span class="bnav-ico">⚔️</span>
+          <span class="bnav-ico"><span class="bnav-svg-wrap" data-gicon="crossed_swords">⚔️</span></span>
           <span class="bnav-txt">冒险</span>
         </button>
         <button class="bnav-btn" data-mtab="heroes">
-          <span class="bnav-ico">🦸<i class="red-dot hidden" id="m-dot-heroes"></i></span>
+          <span class="bnav-ico"><span class="bnav-svg-wrap" data-gicon="hero_helm">🦸</span><i class="red-dot hidden" id="m-dot-heroes"></i></span>
           <span class="bnav-txt">英雄</span>
         </button>
         <button class="bnav-btn" data-mtab="life" data-unlock-key="life">
-          <span class="bnav-ico">🌾</span>
+          <span class="bnav-ico"><span class="bnav-svg-wrap" data-gicon="farm_wheat">🌾</span></span>
           <span class="bnav-txt">庄园</span>
         </button>
         <button class="bnav-btn" data-mtab="forge" data-unlock-key="forge">
-          <span class="bnav-ico">🔨</span>
+          <span class="bnav-ico"><span class="bnav-svg-wrap" data-gicon="forge_anvil">🔨</span></span>
           <span class="bnav-txt">工坊</span>
         </button>
         <button class="bnav-btn" data-mtab="shop" data-unlock-key="shop">
-          <span class="bnav-ico">🏪</span>
+          <span class="bnav-ico"><span class="bnav-svg-wrap" data-gicon="shop_coins">🏪</span></span>
           <span class="bnav-txt">集市</span>
         </button>
         <button class="bnav-btn" data-mtab="tower" data-unlock-key="tower">
-          <span class="bnav-ico">🧭<i class="red-dot hidden" id="m-dot-tower"></i></span>
+          <span class="bnav-ico"><span class="bnav-svg-wrap" data-gicon="maze_compass">🧭</span><i class="red-dot hidden" id="m-dot-tower"></i></span>
           <span class="bnav-txt">迷宫</span>
         </button>
       </nav>

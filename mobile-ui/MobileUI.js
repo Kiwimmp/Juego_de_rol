@@ -74,6 +74,12 @@ import {
   renderBattlefieldArena,
   renderTurnOrderBar,
 } from './battleView.js';
+import {
+  hydrateStaticGameIcons,
+  renderGameIcon,
+  resolveSkillVisual,
+  resolveTreeNodeVisual,
+} from './gameIcons.js';
 
 const NINE_GRID_ORDER = [0, 3, 6, 1, 4, 7, 2, 5, 8];
 const SPEEDS = [1, 2, 5, 10];
@@ -268,6 +274,7 @@ export class MobileUI {
   }
 
   _initStatic() {
+    hydrateStaticGameIcons(document);
     const optsHtml = OPTION_META.map(
       (opt) => `
       <label class="sheet-opt">
@@ -2495,7 +2502,7 @@ export class MobileUI {
         const sk = id ? SKILLS_MAP[id] : null;
         if (sk) {
           const vis = this._getSkillVisual(sk);
-          return `<button class="stage-skill-slot filled" style="border-color:${vis.color}88" data-hskill-id="${sk.id}" title="${this._escape(sk.name + ' · 点击查看详情/卸下')}">
+          return `<button class="stage-skill-slot filled" style="--sk-color:${vis.color};border-color:${vis.color}88" data-hskill-id="${sk.id}" title="${this._escape(sk.name + ' · 点击查看详情/卸下')}">
             <span class="sss-ico">${vis.icon}</span>
             <span class="sss-name">${this._escape(sk.name)}</span>
           </button>`;
@@ -2521,8 +2528,8 @@ export class MobileUI {
               ${jobInfo.current ? `<span class="showcase-job-tag">👑 ${jobInfo.current.name}</span>` : `<span class="m-acc-meta">${cls.name}</span>`}
             </div>
             <div class="stage-corner-actions">
-              <button class="stage-mini-btn" data-hoverlay="alloc">✨ 属性${allocInfo.available > 0 ? '<i class="dot-hot"></i>' : ''}</button>
-              <button class="stage-mini-btn" data-hoverlay="tree">🌳 技能树</button>
+              <button class="stage-mini-btn" data-hoverlay="alloc">${renderGameIcon('passive', 'gi-inline-svg')} 属性${allocInfo.available > 0 ? '<i class="dot-hot"></i>' : ''}</button>
+              <button class="stage-mini-btn" data-hoverlay="tree">${renderGameIcon('tree', 'gi-inline-svg')} 技能树</button>
             </div>
           </div>
           <div class="stage-gear-col">${['ring', 'amulet'].map(gearSlot).join('')}</div>
@@ -2996,10 +3003,10 @@ export class MobileUI {
       const readyCls = v.canUp && !maxed ? 'ready' : '';
       const selected = this._treeSelectedNodeId === node.id ? 'selected' : '';
       const pips = Array.from({ length: node.maxRank }, (_, i) => `<i class="${i < v.rank ? 'on' : ''}"></i>`).join('');
-      const glyph = node.isCapstone ? '★' : (node.name || '?').slice(0, 1);
+      const tVis = resolveTreeNodeVisual(node, SKILLS_MAP);
       return `<div class="tree-node-wrap ${selected}" style="left:${((v.x / 360) * 100).toFixed(2)}%;top:${v.y - (v.kind === 'general' ? 20 : 25)}px" data-tree-node="${node.id}">
-        <div class="tree-node ${stateCls} ${lockCls} ${readyCls} ${node.isCapstone ? 'capstone' : ''}">
-          <span class="tree-node-glyph">${glyph}</span>
+        <div class="tree-node ${stateCls} ${lockCls} ${readyCls} ${node.isCapstone ? 'capstone' : ''}" style="--sk-color:${tVis.color}">
+          <span class="tree-node-glyph">${tVis.icon}</span>
           <span class="tree-node-pips">${pips}</span>
         </div>
         <div class="tree-node-name">${this._escape(node.name)}</div>
@@ -3329,44 +3336,9 @@ export class MobileUI {
     }
   }
 
-  // ---- 技能图标仓库：视觉图标映射 + 4 列图标网格 + 二级详情弹卡 ----
+  // ---- 技能图标仓库：统一使用正版 Game-icons.net 矢量图标体系（与战斗技能栏 100% 同源） ----
   _getSkillVisual(sk) {
-    if (!sk) return { icon: '✨', color: '#94a3b8', roleTag: '技能' };
-    if (sk.type === 'passive') {
-      return sk.scope === 'party'
-        ? { icon: '🌟', color: '#eab308', roleTag: '全队光环' }
-        : { icon: '💎', color: '#a855f7', roleTag: '个人被动' };
-    }
-    if ((sk.shieldMaxHpRatio || 0) > 0 || (sk.shieldAtkMultiplier || 0) > 0) {
-      return { icon: '🛡️', color: '#38bdf8', roleTag: '护盾守护' };
-    }
-    if ((sk.healAtkMultiplier || 0) > 0 || (sk.healMaxHpRatio || 0) > 0) {
-      return { icon: sk.targetType === 'all_allies' ? '✨' : '💚', color: '#22c55e', roleTag: '治疗回复' };
-    }
-    if ((sk.tauntSeconds || 0) > 0) {
-      return { icon: '🔰', color: '#60a5fa', roleTag: '嘲讽控制' };
-    }
-    if ((sk.dotPctAtk || 0) > 0 || (sk.healBlockSeconds || 0) > 0) {
-      return { icon: '☠️', color: '#c084fc', roleTag: '持续/禁疗' };
-    }
-    if ((sk.executeBonus || 0) > 0) {
-      return { icon: '💀', color: '#ef4444', roleTag: '斩杀爆发' };
-    }
-    if ((sk.defDownPct || 0) > 0 || (sk.atkDownPct || 0) > 0) {
-      return { icon: '⚡', color: '#a855f7', roleTag: '削弱破防' };
-    }
-    if ((sk.hits || 1) > 1) {
-      return { icon: '⚔️', color: '#f97316', roleTag: `${sk.hits}连击` };
-    }
-    if ((sk.healRatio || 0) > 0) {
-      return { icon: '🩸', color: '#f43f5e', roleTag: '吸血打击' };
-    }
-    if (sk.targetType === 'all_enemies' || sk.targetType === 'front_row' || sk.targetType === 'back_row') {
-      const aoeIcons = { mage: '🔥', archer: '🏹', warrior: '🌪️', tank: '💥', assassin: '🗡️', novice: '🌪️' };
-      return { icon: aoeIcons[sk.classId] || '💥', color: '#f59e0b', roleTag: '群体攻击' };
-    }
-    const singleIcons = { assassin: '🗡️', archer: '🏹', mage: '🔮', priest: '✨', support: '🎵', tank: '🛡️' };
-    return { icon: singleIcons[sk.classId] || '⚔️', color: '#3b82f6', roleTag: '单体输出' };
+    return resolveSkillVisual(sk, 'gi-skill-svg');
   }
 
   _formatSkillTargetLabel(sk) {
@@ -3405,7 +3377,7 @@ export class MobileUI {
         </button>`;
       }
       const vis = this._getSkillVisual(sk);
-      return `<button class="sk-gear-slot filled ${isPassive ? 'passive' : ''}" style="border-color:${vis.color}" data-sk-equipped-id="${sk.id}" title="${this._escape(sk.name)} · 点击查看详情或卸下">
+      return `<button class="sk-gear-slot filled ${isPassive ? 'passive' : ''}" style="--sk-color:${vis.color};border-color:${vis.color}" data-sk-equipped-id="${sk.id}" title="${this._escape(sk.name)} · 点击查看详情或卸下">
         <span class="sk-slot-tag">${label}</span>
         <span class="sk-slot-ico">${vis.icon}</span>
         <span class="sk-slot-name">${this._escape(sk.name)}</span>

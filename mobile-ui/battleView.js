@@ -18,6 +18,7 @@ import { calcEffectiveCooldownTurns } from '../src/data/formulas.js';
 import { formatNum } from '../src/core/NumberUtils.js';
 import { parseStageIndex } from '../src/data/monsters.js';
 import { renderEnemyEmblem, renderHeroPortraitSvg } from './portraits.js';
+import { renderGameIcon, resolveSkillVisual } from './gameIcons.js';
 
 const ENEMY_MOBILE_ORDER = [6, 7, 8, 3, 4, 5, 0, 1, 2];
 const ALLY_MOBILE_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8];
@@ -232,106 +233,19 @@ export function applyBackgroundTheme(bgEl, backgroundTheme = 'auto', stageConfig
 }
 
 // ============================================================================
-// 2. Game-icons.net 风格矢量 SVG 图标集（技能、指令、敌方意图、状态 Buff/Debuff）
+// 2. 统一 Game-icons.net 矢量图标封装（委托 ./gameIcons.js）
 // ============================================================================
 
-const SVG_PATHS = {
-  sword:
-    '<path d="M19.5 4.5l-1.5 5-7.5 7.5-3.5-3.5 7.5-7.5 5-1.5zM6.5 14.5l3 3-3.5 2.5-1.5-1.5 2-4z"/>',
-  cleave:
-    '<path d="M4 18c2-8 7-13 15-14-3 5-5 9-6 14l-3-2-3 4-3-2z"/><path d="M14 5l5-1-1 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
-  axe:
-    '<path d="M14 4c3 1 5 3.5 5 6.5S17 15 14 15l-2-2 1-9h1zM12 11l-7 8 2 1.8 7-7.8z"/>',
-  dagger:
-    '<path d="M19 5l-7 10-3-3L19 5zM8.5 13.5l2 2-3.5 3.5-2-2 3.5-3.5z"/>',
-  bow:
-    '<path d="M6 19c2-7 6-11 13-13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M6 19L19 6M14 6h5v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
-  volley:
-    '<path d="M5 17l7-7M10 19l8-8M7 10l5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M9 5h3v3M14 11h4v4M9 10h3v3" fill="none" stroke="currentColor" stroke-width="1.7"/>',
-  shield:
-    '<path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3z"/>',
-  fire:
-    '<path d="M12.5 3c.5 3.5-2.5 5-2.5 7.5 0 1.4 1 2.4 2.2 2.4 1.6 0 2.6-1.5 2.4-3.4 2.5 1.7 3.9 4 3.9 6.5A6.5 6.5 0 0 1 12 22a6.5 6.5 0 0 1-6.5-6.5c0-4.2 3.3-7.6 7-12.5z"/>',
-  frost:
-    '<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M10 5l2 2 2-2M10 19l2-2 2 2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" fill="none"/>',
-  lightning:
-    '<path d="M13 2L5 13h6l-1 9 9-12h-6l0-8z"/>',
-  arcane:
-    '<path d="M12 3l2.2 6.2L20.5 12l-6.3 2.8L12 21l-2.2-6.2L3.5 12l6.3-2.8L12 3z"/>',
-  heal:
-    '<path d="M9 4h6v5h5v6h-5v5H9v-5H4V9h5V4z"/>',
-  poison:
-    '<path d="M12 3c-4.4 0-8 3.2-8 7.3 0 2.4 1.2 4.5 3 5.8V19h10v-2.9c1.8-1.3 3-3.4 3-5.8C20 6.2 16.4 3 12 3zm-3 8.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm6 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/>',
-  buff:
-    '<path d="M12 4l6 6h-4v10h-4V10H6l6-6z"/>',
-  charge:
-    '<path d="M13 2L6 13h5l-1 9 8-11h-5l0-9z"/>',
-  auto:
-    '<path d="M12 4a8 8 0 1 0 7.7 10h-2.2A5.8 5.8 0 1 1 12 6.2V9l4.5-3.5L12 2v2z"/>',
-  dropletBan:
-    '<path d="M12 3C9 7.2 6.5 10.2 6.5 13.5a5.5 5.5 0 0 0 11 0C17.5 10.2 15 7.2 12 3z"/><path d="M5 19L19 5" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>',
-  crosshair:
-    '<circle cx="12" cy="12" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
-  crack:
-    '<path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3z" opacity="0.45"/><path d="M13 5l-3 5 4 2-3 6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>',
-  ban:
-    '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M6.5 17.5l11-11" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
-  aoe:
-    '<path d="M12 2l2.5 5.5L20 6l-3 5 5 3-5.5 1.5L18 21l-6-3.5L6 21l1.5-5.5L2 14l5-3-3-5 5.5 1.5L12 2z"/>',
-};
-
 export function renderVectorIcon(kind, cls = 'vec-ico') {
-  const body = SVG_PATHS[kind] || SVG_PATHS.arcane;
-  return `<svg class="${cls}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${body}</svg>`;
+  return renderGameIcon(kind, cls);
 }
 
 /**
- * 为任意技能选择匹配的 Game-icons 风格矢量图标与主题强调色
+ * 为任意技能选择匹配的 Game-icons.net 矢量图标与主题强调色（与技能仓库完全同源）
  */
 export function resolveSkillIconMeta(sk) {
-  if (!sk) return { kind: 'arcane', color: '#60a5fa' };
-  const name = sk.name || '';
-  const id = sk.id || '';
-  if ((sk.healAtkMultiplier || 0) > 0 || (sk.healMaxHpRatio || 0) > 0 || /治疗|圣光|复苏|生命|愈合|祝福|祈祷/.test(name)) {
-    return { kind: 'heal', color: '#10b981' };
-  }
-  if ((sk.shieldAtkMultiplier || 0) > 0 || (sk.shieldMaxHpRatio || 0) > 0 || (sk.tauntSeconds || 0) > 0 || /盾|壁垒|坚守|守护|铁壁|圣佑/.test(name)) {
-    return { kind: 'shield', color: '#38bdf8' };
-  }
-  if ((sk.dotPctAtk || 0) > 0 || /毒|瘟疫|淬毒|剧毒|腐化|诅咒|暗影/.test(name)) {
-    return { kind: 'poison', color: '#a855f7' };
-  }
-  if (/火|焰|烈|爆|焚|熔|陨/.test(name)) {
-    return { kind: 'fire', color: '#f97316' };
-  }
-  if (/冰|霜|寒|冻|雪/.test(name)) {
-    return { kind: 'frost', color: '#38bdf8' };
-  }
-  if (/雷|电|霆|闪|震/.test(name)) {
-    return { kind: 'lightning', color: '#facc15' };
-  }
-  if (/箭雨|万箭|齐射|散射|风暴/.test(name)) {
-    return { kind: 'volley', color: '#22c55e' };
-  }
-  if (/箭|射|狙|穿云|弓/.test(name) || id.startsWith('arc_')) {
-    return { kind: 'bow', color: '#34d399' };
-  }
-  if (/刃|刺|瞬|影|割|背刺|饮血|双刃/.test(name) || id.startsWith('asn_')) {
-    return { kind: 'dagger', color: '#e879f9' };
-  }
-  if (/斧|裂|狂|血|斩|旋风/.test(name) || id.startsWith('war_')) {
-    return { kind: 'cleave', color: '#ef4444' };
-  }
-  if (/破甲|重击|突刺|猛击|剑/.test(name)) {
-    return { kind: 'sword', color: '#f59e0b' };
-  }
-  if (/奥术|星|魔|法|秘|灵/.test(name) || id.startsWith('mag_')) {
-    return { kind: 'arcane', color: '#818cf8' };
-  }
-  if (/鼓舞|战歌|号角|奏|光环|增益/.test(name) || id.startsWith('sup_')) {
-    return { kind: 'buff', color: '#06b6d4' };
-  }
-  return { kind: 'sword', color: '#60a5fa' };
+  const vis = resolveSkillVisual(sk, 'skbtn-svg');
+  return { kind: vis.key, color: vis.color, roleTag: vis.roleTag };
 }
 
 // ============================================================================
@@ -422,7 +336,7 @@ export function renderBattleHeader(els, snap, helpers = {}) {
 const INTENT_META = {
   attack: { icon: 'sword', cls: 'intent-atk', label: '即将攻击' },
   aoe: { icon: 'aoe', cls: 'intent-aoe', label: '群体攻击' },
-  debuff: { icon: 'poison', cls: 'intent-debuff', label: '施加减益' },
+  debuff: { icon: 'skull', cls: 'intent-debuff', label: '施加减益' },
   shield: { icon: 'shield', cls: 'intent-shield', label: '防御/增益' },
   heal: { icon: 'heal', cls: 'intent-heal', label: '治疗友军' },
 };
@@ -523,9 +437,9 @@ export function renderBattlefieldArena(els, snap, helpers) {
     const tagBox = card.querySelector(`[data-me-tags="${e.uid}"]`);
     if (tagBox) {
       const tags = [];
-      if (isTarget) tags.push(renderStatusChip('crosshair', null, 'st-target', '已锁定集火目标'));
+      if (isTarget) tags.push(renderStatusChip('bullseye', null, 'st-target', '已锁定集火目标'));
       if ((e.dots || []).length > 0) tags.push(renderStatusChip('poison', e.dots.length, 'st-poison', `中毒/持续伤害 ×${e.dots.length}`));
-      if ((e.defDownTimer || 0) > 0) tags.push(renderStatusChip('crack', e.defDownTimer, 'st-debuff', `破甲 ${e.defDownTimer} 回合`));
+      if ((e.defDownTimer || 0) > 0) tags.push(renderStatusChip('broken_shield', e.defDownTimer, 'st-debuff', `破甲 ${e.defDownTimer} 回合`));
       if ((e.atkDownTimer || 0) > 0) tags.push(renderStatusChip('sword', e.atkDownTimer, 'st-weak', `降攻 ${e.atkDownTimer} 回合`));
       if ((e.healBlockTimer || 0) > 0) tags.push(renderStatusChip('ban', e.healBlockTimer, 'st-ban', `禁疗 ${e.healBlockTimer} 回合`));
       const tSig = tags.join('');
@@ -620,9 +534,9 @@ export function renderBattlefieldArena(els, snap, helpers) {
     if (statusBox) {
       const chips = [];
       if (shield > 0) chips.push(renderStatusChip('shield', null, 'st-shield', `护盾 ${formatNum(shield, 0)}`));
-      if (defendTimer > 0) chips.push(renderStatusChip('shield', defendTimer, 'st-defend', `防御减伤 ${defendTimer} 回合`));
-      if (tauntTimer > 0) chips.push(renderStatusChip('buff', tauntTimer, 'st-taunt', `嘲讽 ${tauntTimer} 回合`));
-      if (focusStacks > 0) chips.push(renderStatusChip('charge', focusStacks, 'st-focus', '蓄力强化：下击+45%伤'));
+      if (defendTimer > 0) chips.push(renderStatusChip('shield_reflect', defendTimer, 'st-defend', `防御减伤 ${defendTimer} 回合`));
+      if (tauntTimer > 0) chips.push(renderStatusChip('taunt', tauntTimer, 'st-taunt', `嘲讽 ${tauntTimer} 回合`));
+      if (focusStacks > 0) chips.push(renderStatusChip('lightning', focusStacks, 'st-focus', '蓄力强化：下击+45%伤'));
       const sSig = chips.join('');
       if (statusBox.dataset.ssig !== sSig) {
         statusBox.dataset.ssig = sSig;
@@ -756,7 +670,7 @@ export function renderSkillButton(sk, opts = {}) {
     state === 'cooldown'
       ? `<span class="skbtn-cd-scrim" aria-label="冷却 ${cd} 回合"><span class="skbtn-cd-num mono">${cd}</span></span>`
       : state === 'no_mana'
-        ? `<span class="skbtn-nomana-scrim" aria-label="能量不足"><span class="skbtn-nomana-badge">${renderVectorIcon('dropletBan', 'skbtn-nomana-svg')}</span></span>`
+        ? `<span class="skbtn-nomana-scrim" aria-label="能量不足"><span class="skbtn-nomana-badge">${renderVectorIcon('droplet', 'skbtn-nomana-svg')}</span></span>`
         : '';
 
   return `<button class="skbtn state-${state} ${canCastNow ? 'castable' : ''}"
@@ -845,10 +759,10 @@ export function renderActionConsole(els, snap, helpers) {
           ${renderVectorIcon('shield', 'cmd-svg')}<span>防御</span>
         </button>
         <button class="cmd-ico-btn foc" data-mturn-skill="__focus__" ${disabledAttr} title="蓄力（下击+45%伤/+20%暴 + 回血）">
-          ${renderVectorIcon('charge', 'cmd-svg')}<span>蓄力</span>
+          ${renderVectorIcon('lightning', 'cmd-svg')}<span>蓄力</span>
         </button>
         <button class="cmd-ico-btn auto ${battleMode === 'auto' ? 'active' : ''}" ${autoActionAttr} title="${isAwaiting ? '本回合交给 AI 托管' : '切换托管模式'}">
-          ${renderVectorIcon('auto', 'cmd-svg')}<span>托管</span>
+          ${renderVectorIcon('cycle', 'cmd-svg')}<span>托管</span>
         </button>
       </div>`;
   });

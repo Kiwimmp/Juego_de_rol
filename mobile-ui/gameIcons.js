@@ -1,0 +1,259 @@
+/**
+ * ============================================================================
+ * 统一 Game-icons.net 矢量图标引擎 (CC BY 3.0)
+ * ----------------------------------------------------------------------------
+ * 所有界面（战斗技能栏 / 英雄立绘技能槽 / 技能图标仓库 / 技能详情弹卡 /
+ * 分支技能树节点 / 敌方行动意图 / Buff&Debuff / 底部导航与全局菜单）
+ * 统一从此模块取用同一套正版 Game-icons.net 矢量图标，确保视觉语言 100% 一致。
+ *
+ * 图标来源：https://game-icons.net/ (CC BY 3.0 — Lorc, Delapouite, sbed, Skoll)
+ * ============================================================================
+ */
+
+import { GAME_ICON_PATHS } from './gameIconsData.js';
+
+/**
+ * 113 个技能的精确 Game-icons 映射表：{ key, color, roleTag }
+ */
+export const SKILL_ICON_MAP = {
+  // ---- 勇者 (novice) ----
+  nov_slash: { key: 'sword', color: '#60a5fa', roleTag: '单体输出' },
+  nov_sweep: { key: 'whirlwind', color: '#f59e0b', roleTag: '群体攻击' },
+  nov_guard_strike: { key: 'shield_bash', color: '#38bdf8', roleTag: '攻防一体' },
+  nov_first_aid: { key: 'heal', color: '#10b981', roleTag: '治疗回复' },
+  nov_p_resolve: { key: 'heart', color: '#a855f7', roleTag: '个人被动' },
+  nov_p_bond: { key: 'aura', color: '#eab308', roleTag: '全队光环' },
+
+  // ---- 坦克 (tank) ----
+  tank_fortress_vow: { key: 'castle', color: '#38bdf8', roleTag: '群体护盾' },
+  tank_aegis_pulse: { key: 'shield_reflect', color: '#60a5fa', roleTag: '护盾守护' },
+  tank_titan_bulwark: { key: 'shield', color: '#0ea5e9', roleTag: '终极壁垒' },
+  tank_shield_slam: { key: 'shield_bash', color: '#3b82f6', roleTag: '嘲讽控制' },
+  tank_iron_recovery: { key: 'heart', color: '#10b981', roleTag: '自我复苏' },
+  tank_bastion_crush: { key: 'fist', color: '#60a5fa', roleTag: '防御重击' },
+  tank_shockwave: { key: 'shockwave', color: '#f59e0b', roleTag: '群体震荡' },
+  tank_earthshatter: { key: 'broken_shield', color: '#f97316', roleTag: '前排破甲' },
+  tank_dread_domain: { key: 'taunt', color: '#a855f7', roleTag: '群体威压' },
+  tank_p_aegis_aura: { key: 'shield_reflect', color: '#eab308', roleTag: '全队光环' },
+  tank_p_phalanx: { key: 'castle', color: '#eab308', roleTag: '全队光环' },
+  tank_p_adamant: { key: 'shield', color: '#38bdf8', roleTag: '个人被动' },
+  tank_p_regen: { key: 'heart', color: '#22c55e', roleTag: '个人被动' },
+  tank_p_sunder: { key: 'broken_shield', color: '#f97316', roleTag: '全队光环' },
+  tank_p_intimidate: { key: 'taunt', color: '#c084fc', roleTag: '全队光环' },
+
+  // ---- 战士 (warrior) ----
+  war_whirlwind: { key: 'whirlwind', color: '#f97316', roleTag: '群体攻击' },
+  war_blood_cleave: { key: 'blood_sword', color: '#f43f5e', roleTag: '吸血打击' },
+  war_sunder: { key: 'broken_shield', color: '#f59e0b', roleTag: '破甲重击' },
+  war_front_breaker: { key: 'axe', color: '#ef4444', roleTag: '前排劈斩' },
+  war_execute: { key: 'execute', color: '#dc2626', roleTag: '斩杀爆发' },
+  war_crimson_nova: { key: 'aoe', color: '#f43f5e', roleTag: '血怒震爆' },
+  war_vampiric_fury: { key: 'blood_sword', color: '#fb7185', roleTag: '多段吸血' },
+  war_sky_splitter: { key: 'cleave', color: '#f97316', roleTag: '终极群斩' },
+  war_dread_charge: { key: 'stomp', color: '#ef4444', roleTag: '崩阵践踏' },
+  war_p_bloodlust: { key: 'blood_sword', color: '#f43f5e', roleTag: '个人被动' },
+  war_p_battle_hardened: { key: 'hero_helm', color: '#a855f7', roleTag: '个人被动' },
+  war_p_berserk_edge: { key: 'axe', color: '#f97316', roleTag: '个人被动' },
+  war_p_war_banner: { key: 'aura', color: '#eab308', roleTag: '全队光环' },
+  war_p_breaker: { key: 'broken_shield', color: '#f59e0b', roleTag: '全队光环' },
+  war_p_momentum: { key: 'buff_up', color: '#eab308', roleTag: '全队光环' },
+
+  // ---- 刺客 (assassin) ----
+  asn_shadow_step: { key: 'backstab', color: '#a855f7', roleTag: '切后突袭' },
+  asn_twin_fang: { key: 'daggers', color: '#e879f9', roleTag: '双刃连刺' },
+  asn_venom_cut: { key: 'poison', color: '#22c55e', roleTag: '淬毒持续' },
+  asn_blade_fan: { key: 'shuriken', color: '#c084fc', roleTag: '群体飞刃' },
+  asn_siphon_blade: { key: 'blood_sword', color: '#f43f5e', roleTag: '吸血瞬杀' },
+  asn_phantom_slash: { key: 'crossed_swords', color: '#d946ef', roleTag: '幻影连斩' },
+  asn_death_mark: { key: 'skull', color: '#ef4444', roleTag: '斩杀印记' },
+  asn_nightmare_dance: { key: 'shuriken', color: '#a855f7', roleTag: '终极千刃' },
+  asn_plague_burst: { key: 'plague', color: '#4ade80', roleTag: '瘟疫群毒' },
+  asn_p_lethal: { key: 'dagger', color: '#f43f5e', roleTag: '个人被动' },
+  asn_p_shadow_haste: { key: 'backstab', color: '#c084fc', roleTag: '个人被动' },
+  asn_p_leech: { key: 'blood_sword', color: '#fb7185', roleTag: '个人被动' },
+  asn_p_ambush_aura: { key: 'skull', color: '#eab308', roleTag: '全队光环' },
+  asn_p_venom: { key: 'poison', color: '#22c55e', roleTag: '个人被动' },
+  asn_p_chronic: { key: 'plague', color: '#4ade80', roleTag: '个人被动' },
+
+  // ---- 射手 (archer) ----
+  arc_rapid_volley: { key: 'bow', color: '#34d399', roleTag: '多段连射' },
+  arc_piercing_arrow: { key: 'bow', color: '#10b981', roleTag: '穿透狙击' },
+  arc_arrow_rain: { key: 'volley', color: '#22c55e', roleTag: '群体箭雨' },
+  arc_headshot: { key: 'bullseye', color: '#f59e0b', roleTag: '精准爆头' },
+  arc_wind_pierce: { key: 'tornado', color: '#38bdf8', roleTag: '前排贯穿' },
+  arc_gale_barrage: { key: 'quiver', color: '#34d399', roleTag: '多段齐射' },
+  arc_sniper_shot: { key: 'bullseye', color: '#ef4444', roleTag: '终极狙杀' },
+  arc_tempest_storm: { key: 'volley', color: '#10b981', roleTag: '风暴万箭' },
+  arc_skyfall: { key: 'volley', color: '#38bdf8', roleTag: '天降箭幕' },
+  arc_p_eagle_eye: { key: 'bullseye', color: '#f59e0b', roleTag: '个人被动' },
+  arc_p_quickdraw: { key: 'bow', color: '#34d399', roleTag: '个人被动' },
+  arc_p_steady_aim: { key: 'quiver', color: '#10b981', roleTag: '个人被动' },
+  arc_p_wind_aura: { key: 'tornado', color: '#eab308', roleTag: '全队光环' },
+  arc_p_rainmaster: { key: 'volley', color: '#22c55e', roleTag: '全队光环' },
+  arc_p_quiver: { key: 'quiver', color: '#38bdf8', roleTag: '全队光环' },
+
+  // ---- 法师 (mage) ----
+  mag_arcane_nova: { key: 'arcane', color: '#818cf8', roleTag: '奥术群伤' },
+  mag_meteor_lance: { key: 'meteor', color: '#f97316', roleTag: '星陨射线' },
+  mag_frost_burst: { key: 'frost', color: '#38bdf8', roleTag: '极寒爆裂' },
+  mag_chain_lightning: { key: 'lightning_storm', color: '#facc15', roleTag: '雷霆链击' },
+  mag_void_lance: { key: 'arcane', color: '#a855f7', roleTag: '虚空穿刺' },
+  mag_solar_flare: { key: 'fire', color: '#f97316', roleTag: '烈阳焚天' },
+  mag_arcane_disintegrate: { key: 'lightning', color: '#818cf8', roleTag: '奥术解离' },
+  mag_cataclysm: { key: 'meteor', color: '#ef4444', roleTag: '末日星陨' },
+  mag_flame_wave: { key: 'fire_wave', color: '#f97316', roleTag: '前排焰浪' },
+  mag_p_arcane_focus: { key: 'arcane', color: '#818cf8', roleTag: '个人被动' },
+  mag_p_mana_surge: { key: 'passive', color: '#38bdf8', roleTag: '个人被动' },
+  mag_p_elemental_mastery: { key: 'stars', color: '#c084fc', roleTag: '个人被动' },
+  mag_p_wisdom_aura: { key: 'aura', color: '#eab308', roleTag: '全队光环' },
+  mag_p_pyro: { key: 'fire', color: '#f97316', roleTag: '个人被动' },
+  mag_p_permafrost: { key: 'frost', color: '#38bdf8', roleTag: '全队光环' },
+  mag_p_shatter: { key: 'ice_bolt', color: '#60a5fa', roleTag: '全队光环' },
+
+  // ---- 牧师 (priest) ----
+  pri_holy_mend: { key: 'heal', color: '#10b981', roleTag: '单体治疗' },
+  pri_divine_sanctuary: { key: 'sunbeams', color: '#38bdf8', roleTag: '群体庇护' },
+  pri_smite: { key: 'holy', color: '#facc15', roleTag: '神圣惩击' },
+  pri_flash_heal: { key: 'heal', color: '#34d399', roleTag: '瞬发急救' },
+  pri_holy_nova: { key: 'angel_wings', color: '#fde047', roleTag: '圣光群伤' },
+  pri_prayer_renewal: { key: 'sunbeams', color: '#22c55e', roleTag: '群体治疗' },
+  pri_angelic_touch: { key: 'angel_wings', color: '#34d399', roleTag: '天使治愈' },
+  pri_miracle: { key: 'sunbeams', color: '#facc15', roleTag: '神迹群疗' },
+  pri_judgement_day: { key: 'holy', color: '#f59e0b', roleTag: '末日审判' },
+  pri_p_grace_aura: { key: 'angel_wings', color: '#eab308', roleTag: '全队光环' },
+  pri_p_devotion: { key: 'holy', color: '#fde047', roleTag: '个人被动' },
+  pri_p_sanctified: { key: 'shield_reflect', color: '#38bdf8', roleTag: '个人被动' },
+  pri_p_blessed_shield: { key: 'shield', color: '#eab308', roleTag: '全队光环' },
+  pri_p_mercy: { key: 'heart', color: '#34d399', roleTag: '个人被动' },
+  pri_p_judgement: { key: 'sunbeams', color: '#f59e0b', roleTag: '全队光环' },
+
+  // ---- 辅助 (support) ----
+  sup_war_hymn: { key: 'war_horn', color: '#f59e0b', roleTag: '破阵乐章' },
+  sup_soothing_ballad: { key: 'lyre', color: '#10b981', roleTag: '群体治愈' },
+  sup_sonic_bolt: { key: 'sound_waves', color: '#06b6d4', roleTag: '后排音刃' },
+  sup_rally_chord: { key: 'buff_up', color: '#38bdf8', roleTag: '鼓舞护盾' },
+  sup_dissonance: { key: 'sound_waves', color: '#a855f7', roleTag: '前排破甲' },
+  sup_symphony_heal: { key: 'lyre', color: '#34d399', roleTag: '群体交响' },
+  sup_crescendo: { key: 'war_horn', color: '#f97316', roleTag: '狂想高潮' },
+  sup_heroic_finale: { key: 'crown', color: '#facc15', roleTag: '史诗终章' },
+  sup_harvest_waltz: { key: 'farm_wheat', color: '#22c55e', roleTag: '丰收圆舞' },
+  sup_aegis_chorus: { key: 'shield_reflect', color: '#38bdf8', roleTag: '圣盾合唱' },
+  sup_p_war_anthem: { key: 'war_horn', color: '#eab308', roleTag: '全队光环' },
+  sup_p_guardian_march: { key: 'shield', color: '#38bdf8', roleTag: '全队光环' },
+  sup_p_fortune_tune: { key: 'shop_coins', color: '#facc15', roleTag: '全队光环' },
+  sup_p_crit_symphony: { key: 'lyre', color: '#f97316', roleTag: '全队光环' },
+  sup_p_ward: { key: 'shield_reflect', color: '#06b6d4', roleTag: '全队光环' },
+  sup_p_harvest: { key: 'farm_wheat', color: '#4ade80', roleTag: '全队光环' },
+};
+
+/**
+ * 渲染正版 Game-icons.net SVG（512×512，自动继承 currentColor）
+ */
+export function renderGameIcon(key, cls = 'gi-svg') {
+  const body = GAME_ICON_PATHS[key] || GAME_ICON_PATHS.arcane || '';
+  return `<svg class="${cls}" viewBox="0 0 512 512" fill="currentColor" aria-hidden="true">${body}</svg>`;
+}
+
+/**
+ * 统一解析任意技能的图标 key、主题色、定位标签与 SVG 片段
+ */
+export function resolveSkillVisual(sk, svgClass = 'gi-svg') {
+  if (!sk) {
+    return { key: 'arcane', color: '#94a3b8', roleTag: '技能', icon: renderGameIcon('arcane', svgClass) };
+  }
+  const mapped = SKILL_ICON_MAP[sk.id];
+  if (mapped) {
+    return { ...mapped, icon: renderGameIcon(mapped.key, svgClass) };
+  }
+
+  // 语义回退（兼容未来新技能或敌方技能）
+  let key = 'sword';
+  let color = '#60a5fa';
+  let roleTag = '单体输出';
+
+  if (sk.type === 'passive') {
+    key = sk.scope === 'party' ? 'aura' : 'passive';
+    color = sk.scope === 'party' ? '#eab308' : '#a855f7';
+    roleTag = sk.scope === 'party' ? '全队光环' : '个人被动';
+  } else if ((sk.shieldMaxHpRatio || 0) > 0 || (sk.shieldAtkMultiplier || 0) > 0) {
+    key = 'shield';
+    color = '#38bdf8';
+    roleTag = '护盾守护';
+  } else if ((sk.healAtkMultiplier || 0) > 0 || (sk.healMaxHpRatio || 0) > 0) {
+    key = sk.targetType === 'all_allies' ? 'sunbeams' : 'heal';
+    color = '#10b981';
+    roleTag = '治疗回复';
+  } else if ((sk.tauntSeconds || 0) > 0) {
+    key = 'taunt';
+    color = '#60a5fa';
+    roleTag = '嘲讽控制';
+  } else if ((sk.dotPctAtk || 0) > 0 || (sk.healBlockSeconds || 0) > 0) {
+    key = 'poison';
+    color = '#a855f7';
+    roleTag = '持续/禁疗';
+  } else if ((sk.executeBonus || 0) > 0) {
+    key = 'execute';
+    color = '#ef4444';
+    roleTag = '斩杀爆发';
+  } else if ((sk.defDownPct || 0) > 0 || (sk.atkDownPct || 0) > 0) {
+    key = 'broken_shield';
+    color = '#f97316';
+    roleTag = '削弱破防';
+  } else if ((sk.healRatio || 0) > 0) {
+    key = 'blood_sword';
+    color = '#f43f5e';
+    roleTag = '吸血打击';
+  } else if (sk.targetType === 'all_enemies' || sk.targetType === 'front_row' || sk.targetType === 'back_row') {
+    const aoeMap = { mage: 'fire', archer: 'volley', warrior: 'whirlwind', tank: 'shockwave', assassin: 'shuriken', support: 'war_horn' };
+    key = aoeMap[sk.classId] || 'aoe';
+    color = '#f59e0b';
+    roleTag = '群体攻击';
+  } else {
+    const clsMap = { assassin: 'dagger', archer: 'bow', mage: 'arcane', priest: 'holy', support: 'sound_waves', tank: 'shield_bash', warrior: 'axe' };
+    key = clsMap[sk.classId] || 'sword';
+    color = '#3b82f6';
+    roleTag = '单体输出';
+  }
+
+  return { key, color, roleTag, icon: renderGameIcon(key, svgClass) };
+}
+
+/**
+ * 为分支技能树节点选择匹配的 Game-icons 图标
+ */
+export function resolveTreeNodeVisual(node, skillsMap = null) {
+  const firstSkillId = (node?.unlockSkills || [])[0];
+  if (firstSkillId && skillsMap && skillsMap[firstSkillId]) {
+    return resolveSkillVisual(skillsMap[firstSkillId], 'tree-node-svg');
+  }
+  const name = node?.name || '';
+  if (node?.isCapstone) return { key: 'crown', color: '#facc15', icon: renderGameIcon('crown', 'tree-node-svg') };
+  if (/火|焰|焚/.test(name)) return { key: 'fire', color: '#f97316', icon: renderGameIcon('fire', 'tree-node-svg') };
+  if (/冰|霜|冻/.test(name)) return { key: 'frost', color: '#38bdf8', icon: renderGameIcon('frost', 'tree-node-svg') };
+  if (/毒|瘟/.test(name)) return { key: 'poison', color: '#22c55e', icon: renderGameIcon('poison', 'tree-node-svg') };
+  if (/盾|壁|守|铁/.test(name)) return { key: 'shield', color: '#38bdf8', icon: renderGameIcon('shield', 'tree-node-svg') };
+  if (/光|圣|疗|愈/.test(name)) return { key: 'sunbeams', color: '#fde047', icon: renderGameIcon('sunbeams', 'tree-node-svg') };
+  if (/箭|狙|弓|风/.test(name)) return { key: 'bow', color: '#34d399', icon: renderGameIcon('bow', 'tree-node-svg') };
+  if (/歌|乐|弦|音/.test(name)) return { key: 'lyre', color: '#06b6d4', icon: renderGameIcon('lyre', 'tree-node-svg') };
+  if (/血|狂|斩|斧/.test(name)) return { key: 'axe', color: '#ef4444', icon: renderGameIcon('axe', 'tree-node-svg') };
+  if (/影|刺|刃|暗/.test(name)) return { key: 'daggers', color: '#c084fc', icon: renderGameIcon('daggers', 'tree-node-svg') };
+  return { key: 'stars', color: '#93c5fd', icon: renderGameIcon('stars', 'tree-node-svg') };
+}
+
+/**
+ * 批量水合静态 HTML 中带 data-gicon="<key>" 的容器为正版 Game-icons SVG
+ */
+export function hydrateStaticGameIcons(root = document) {
+  if (!root || typeof root.querySelectorAll !== 'function') return 0;
+  const nodes = root.querySelectorAll('[data-gicon]');
+  let count = 0;
+  nodes.forEach((el) => {
+    const key = el.dataset.gicon;
+    const cls = el.dataset.giconCls || 'gi-svg';
+    if (key && GAME_ICON_PATHS[key]) {
+      el.innerHTML = renderGameIcon(key, cls);
+      count += 1;
+    }
+  });
+  return count;
+}
