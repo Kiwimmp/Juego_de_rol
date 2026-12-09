@@ -21,8 +21,66 @@ export const CLASS_PALETTES = {
 const VALID_HERO_SPRITES = new Set(['novice', 'tank', 'warrior', 'assassin', 'archer', 'mage', 'priest', 'support']);
 const VALID_ENEMY_SPRITES = new Set(['vanguard', 'bruiser', 'assassin', 'caster', 'healer', 'commander']);
 const VALID_ITEM_SPRITES = new Set(['weapon', 'armor', 'helm', 'ring', 'amulet']);
+const VALID_WEAPON_SPRITES = new Set([
+  'iron_sword',
+  'hunter_blade',
+  'rune_greatsword',
+  'mithril_katana',
+  'dawn_greatsword',
+  'battle_axe',
+  'twin_daggers',
+  'elven_bow',
+  'arcane_staff',
+  'holy_mace',
+]);
 const VALID_CONS_SPRITES = new Set(['potion', 'bomb', 'trap']);
 const VALID_LAB_SPRITES = new Set(['battle', 'elite', 'boss', 'fountain', 'revive', 'wagon']);
+
+const WEAPON_BY_RARITY = {
+  common: 'iron_sword',
+  uncommon: 'hunter_blade',
+  rare: 'rune_greatsword',
+  epic: 'mithril_katana',
+  legendary: 'dawn_greatsword',
+};
+
+const WEAPON_BY_CLASS = {
+  warrior: 'battle_axe',
+  assassin: 'twin_daggers',
+  archer: 'elven_bow',
+  mage: 'arcane_staff',
+  priest: 'holy_mace',
+  support: 'holy_mace',
+  tank: 'iron_sword',
+  novice: 'iron_sword',
+};
+
+/**
+ * 解析武器装备对应的像素武器图标键名（支持稀有度前缀、武器子类型名称与职业原型）
+ */
+export function resolveWeaponSpriteKey(item = null, heroClassId = null) {
+  if (item?.weaponIcon && VALID_WEAPON_SPRITES.has(item.weaponIcon)) {
+    return item.weaponIcon;
+  }
+  const name = item?.name || '';
+  if (/破晓/.test(name)) return 'dawn_greatsword';
+  if (/秘银|太刀/.test(name)) return 'mithril_katana';
+  if (/符文|重剑/.test(name)) return 'rune_greatsword';
+  if (/猎魔|战刃/.test(name)) return 'hunter_blade';
+  if (/铁铸|长剑/.test(name)) return 'iron_sword';
+  if (/斧/.test(name)) return 'battle_axe';
+  if (/匕|双刃/.test(name)) return 'twin_daggers';
+  if (/弓/.test(name)) return 'elven_bow';
+  if (/法杖/.test(name)) return 'arcane_staff';
+  if (/权杖|圣锤/.test(name)) return 'holy_mace';
+  if (item?.rarity && WEAPON_BY_RARITY[item.rarity]) {
+    return WEAPON_BY_RARITY[item.rarity];
+  }
+  if (heroClassId && WEAPON_BY_CLASS[heroClassId]) {
+    return WEAPON_BY_CLASS[heroClassId];
+  }
+  return null;
+}
 
 /**
  * 渲染英雄像素立绘卡片（带职业背景光环、SSR 金边与像素缩放保真）
@@ -61,10 +119,16 @@ export function renderEnemyEmblem(role = 'dps', isBoss = false, classId = null) 
 }
 
 /**
- * 渲染装备槽位像素图标
+ * 渲染装备槽位像素图标（武器自动按品质/名称/职业匹配专属 LibreSprite 分层武器图标）
  */
-export function renderItemIcon(slotId) {
+export function renderItemIcon(slotId, item = null, heroClassId = null) {
   const safeSlot = VALID_ITEM_SPRITES.has(slotId) ? slotId : 'weapon';
+  if (safeSlot === 'weapon') {
+    const wKey = resolveWeaponSpriteKey(item, heroClassId);
+    if (wKey) {
+      return `<img class="pixel-item-ico pixel-weapon-ico" src="../assets/pixel/items/weapons/${wKey}.png" alt="${wKey}" loading="lazy" />`;
+    }
+  }
   return `<img class="pixel-item-ico" src="../assets/pixel/items/${safeSlot}.png" alt="${safeSlot}" loading="lazy" />`;
 }
 

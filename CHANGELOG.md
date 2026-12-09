@@ -4,6 +4,18 @@
 
 ---
 
+## [v7.26.0] - 2026-12-10
+
+### 新增 (Added)
+- **按项目现有 32×32 LibreSprite 分层像素美术风格生成全套 10 把武器图标 (`assets/libresprite/generate_weapons.js`)**：
+  - 严格沿用 4 独立可编辑图层结构（`Shadow / Base / Detail / Outline`）与统一深紫黑 1px 描边（`[22, 18, 32]`），所有武器均同时输出可编辑 `.ase` 工程（`assets/libresprite/weapons/*.ase`）、游戏用 `.png` 图标（`assets/pixel/items/weapons/*.png`）与总览图 `assets/libresprite/preview_weapons.png`，并新增 `npm run art:weapons` 一键重绘脚本。
+  - **5 阶稀有度主线武器**（与 `ITEM_NAME_PREFIXES.weapon` 一一对应）：`iron_sword`（普通·铁铸长剑）、`hunter_blade`（优秀·猎魔战刃）、`rune_greatsword`（精良·符文重剑）、`mithril_katana`（史诗·秘银太刀）、`dawn_greatsword`（传说·破晓巨刃）。
+  - **5 把经典职业原型武器**：`battle_axe`（狂战重斧）、`twin_daggers`（淬毒双匕）、`elven_bow`（精灵长弓）、`arcane_staff`（星辉法杖）、`holy_mace`（圣光权杖）。
+- **全界面装备武器图标联动 (`mobile-ui/portraits.js`, `mobile-ui/MobileUI.js`)**：
+  - `renderItemIcon(slotId, item, heroClassId)` 与 `resolveWeaponSpriteKey` 自动按武器名称、品质与角色职业展示对应专属像素武器图标（英雄立绘武器槽、装备仓库 4 列网格、装备详情弹卡、工坊强化与宝石镶嵌列表全面生效）。
+
+---
+
 ## [v7.25.0] - 2026-12-09
 
 ### 变更 (Changed)

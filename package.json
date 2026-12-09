@@ -1,6 +1,6 @@
 {
   "name": "idle-rpg-framework",
-  "version": "7.25.0",
+  "version": "7.26.0",
   "type": "module",
   "description": "Headless, data-driven JavaScript Idle RPG framework focused on architecture and numerical design.",
   "scripts": {
@@ -8,6 +8,7 @@
     "sim": "node scripts/simulate.js",
     "export": "node scripts/export-data.js",
     "art:export": "powershell -ExecutionPolicy Bypass -File scripts/export-libresprite.ps1",
-    "art:gen": "powershell -Command \"Start-Process -Wait -NoNewWindow -FilePath 'D:\\Descargas\\libresprite-v1.3-windows-x86_64\\libresprite.exe' -ArgumentList '-b','assets/libresprite/_base32_4layers.ase','--script','assets/libresprite/generate_all.js'\""
+    "art:gen": "powershell -Command \"Start-Process -Wait -NoNewWindow -FilePath 'D:\\Descargas\\libresprite-v1.3-windows-x86_64\\libresprite.exe' -ArgumentList '-b','assets/libresprite/_base32_4layers.ase','--script','assets/libresprite/generate_all.js'\"",
+    "art:weapons": "powershell -Command \"Start-Process -Wait -NoNewWindow -FilePath 'D:\\Descargas\\libresprite-v1.3-windows-x86_64\\libresprite.exe' -ArgumentList '-b','assets/libresprite/_base32_4layers.ase','--script','assets/libresprite/generate_weapons.js'\""
   }
 }

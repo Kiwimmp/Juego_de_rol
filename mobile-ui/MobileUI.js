@@ -1276,7 +1276,7 @@ export class MobileUI {
         this._showToast('该部位尚未装备', true);
         return;
       }
-      this._openItemDetail({ kind: 'equipped', key: `eq:${it.id}`, item: it, name: it.name, sub: `${it.slotName} · 已装备`, icon: renderItemIcon(it.slot), color: it.color, qty: 1 });
+      this._openItemDetail({ kind: 'equipped', key: `eq:${it.id}`, item: it, name: it.name, sub: `${it.slotName} · 已装备`, icon: renderItemIcon(it.slot, it, hero.classId), color: it.color, qty: 1 });
     });
     document.getElementById('m-eq-sort').addEventListener('click', () => {
       const res = this.engine.sortInventory();
@@ -2487,13 +2487,13 @@ export class MobileUI {
         const it = hero.equipment[slotId];
         if (!it) {
           return `<button class="stage-gear-slot side" data-hgear-slot="${slot.id}" title="点击挑选【${slot.name}】装备">
-            ${renderItemIcon(slot.id)}
+            ${renderItemIcon(slot.id, null, hero.classId)}
             <span class="sg-lbl">${slot.name}</span>
           </button>`;
         }
         return `<button class="stage-gear-slot side equipped" style="border-color:${it.color}" data-hgear-slot="${slot.id}" title="${this._escape(it.name)} · 点击更换">
           ${it.enhanceLevel ? `<span class="sg-enh mono">+${it.enhanceLevel}</span>` : ''}
-          ${renderItemIcon(slot.id)}
+          ${renderItemIcon(slot.id, it, hero.classId)}
           <span class="sg-lbl" style="color:${it.color}">${slot.name}</span>
         </button>`;
       };
@@ -3145,7 +3145,7 @@ export class MobileUI {
     document.getElementById('m-eq-gear').innerHTML = EQUIPMENT_SLOTS.map((slot) => {
       const it = hero.equipment[slot.id];
       return `<button class="eq-gear-slot ${it ? 'filled' : ''}" data-gear-slot="${slot.id}" style="border-color:${it ? it.color : 'rgba(148,163,184,.25)'}">
-        <span class="eq-gear-ico">${it ? renderItemIcon(slot.id) : '＋'}</span>
+        <span class="eq-gear-ico">${it ? renderItemIcon(slot.id, it, hero.classId) : '＋'}</span>
         <span class="eq-gear-name">${slot.name}</span>
         ${it && it.enhanceLevel ? `<span class="eq-gear-plus">+${it.enhanceLevel}</span>` : ''}
       </button>`;
@@ -3170,10 +3170,10 @@ export class MobileUI {
     };
     const entries = [];
     for (const it of state.inventory) {
-      entries.push({ kind: 'equip', key: `eq:${it.id}`, item: it, name: it.name.replace(/ Lv\..*$/, ''), sub: it.slotName, icon: renderItemIcon(it.slot), color: it.color, qty: 1, locked: Boolean(it.locked) });
+      entries.push({ kind: 'equip', key: `eq:${it.id}`, item: it, name: it.name.replace(/ Lv\..*$/, ''), sub: it.slotName, icon: renderItemIcon(it.slot, it), color: it.color, qty: 1, locked: Boolean(it.locked) });
     }
     for (const it of state.overflow || []) {
-      entries.push({ kind: 'overflow', key: `ov:${it.id}`, item: it, name: it.name.replace(/ Lv\..*$/, ''), sub: it.slotName, icon: renderItemIcon(it.slot), color: '#ef4444', qty: 1, locked: Boolean(it.locked) });
+      entries.push({ kind: 'overflow', key: `ov:${it.id}`, item: it, name: it.name.replace(/ Lv\..*$/, ''), sub: it.slotName, icon: renderItemIcon(it.slot, it), color: '#ef4444', qty: 1, locked: Boolean(it.locked) });
     }
     for (const [id, qty] of Object.entries(state.materials || {})) {
       if (qty <= 0) continue;
@@ -3668,7 +3668,7 @@ export class MobileUI {
 
           return `<div class="m-row-card">
             <div class="m-row-info">
-              <div class="m-row-title" style="color:${it.color}">${renderItemIcon(slot.id)}[${slot.name}] +${sp.currentLevel} ${this._escape(it.name)}${this._renderSocketPips(it)}</div>
+              <div class="m-row-title" style="color:${it.color}">${renderItemIcon(slot.id, it, hero.classId)}[${slot.name}] +${sp.currentLevel} ${this._escape(it.name)}${this._renderSocketPips(it)}</div>
               <div class="m-row-desc mono">${getItemLevelBand(it.itemLevel).label} · ${maxed ? '已满级 (+20)' : `石×${sp.stoneCost} 金${formatNum(sp.goldCost, 0)} · 率${formatPercent(rate, 0)}`}</div>
             </div>
             <div class="inline-gap">
@@ -3781,7 +3781,7 @@ export class MobileUI {
           const gemNames = gems.map((gid) => GEMS[gid]?.name || gid).join(' · ');
           return `<div class="m-row-card">
             <div class="m-row-info">
-              <div class="m-row-title" style="color:${it.color}">${renderItemIcon(it.slot)}[${tag}] ${this._escape(it.name)}${this._renderSocketPips(it)}</div>
+              <div class="m-row-title" style="color:${it.color}">${renderItemIcon(it.slot, it)}[${tag}] ${this._escape(it.name)}${this._renderSocketPips(it)}</div>
               <div class="m-row-desc mono">${gemNames ? `已嵌: ${gemNames}` : `孔位 ${gems.length}/${sockets}`} ${canDrill ? `· 钻孔:${drillStone}石/${formatNum(drillGold, 0)}金` : '· 孔满'}</div>
             </div>
             <div class="inline-gap">
