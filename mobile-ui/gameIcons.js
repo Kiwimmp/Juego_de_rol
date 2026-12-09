@@ -241,6 +241,81 @@ export function resolveTreeNodeVisual(node, skillsMap = null) {
 }
 
 /**
+ * 武器正版 Game-icons.net 图标映射（与技能图标 100% 同风格、同色域发光徽章）
+ */
+export const WEAPON_ICON_MAP = {
+  iron_sword: { key: 'wpn_iron_sword', color: '#9ca3af', label: '铁铸长剑' },
+  hunter_blade: { key: 'wpn_hunter_blade', color: '#22c55e', label: '猎魔战刃' },
+  rune_greatsword: { key: 'wpn_rune_greatsword', color: '#3b82f6', label: '符文重剑' },
+  mithril_katana: { key: 'wpn_mithril_katana', color: '#a855f7', label: '秘银太刀' },
+  dawn_greatsword: { key: 'wpn_dawn_greatsword', color: '#f59e0b', label: '破晓巨刃' },
+  battle_axe: { key: 'wpn_battle_axe', color: '#ef4444', label: '狂战重斧' },
+  twin_daggers: { key: 'wpn_twin_daggers', color: '#e879f9', label: '淬毒双匕' },
+  elven_bow: { key: 'wpn_elven_bow', color: '#34d399', label: '精灵长弓' },
+  arcane_staff: { key: 'wpn_arcane_staff', color: '#38bdf8', label: '星辉法杖' },
+  holy_mace: { key: 'wpn_holy_mace', color: '#facc15', label: '圣光权杖' },
+  crystal_wand: { key: 'wpn_crystal_wand', color: '#818cf8', label: '奥术魔杖' },
+  halberd: { key: 'wpn_halberd', color: '#f97316', label: '战戟' },
+  greatsword: { key: 'wpn_greatsword', color: '#60a5fa', label: '双手大剑' },
+  shard_sword: { key: 'wpn_shard_sword', color: '#c084fc', label: '裂晶魔剑' },
+};
+
+const WEAPON_BY_RARITY = {
+  common: 'iron_sword',
+  uncommon: 'hunter_blade',
+  rare: 'rune_greatsword',
+  epic: 'mithril_katana',
+  legendary: 'dawn_greatsword',
+};
+
+const WEAPON_BY_CLASS = {
+  warrior: 'battle_axe',
+  assassin: 'twin_daggers',
+  archer: 'elven_bow',
+  mage: 'arcane_staff',
+  priest: 'holy_mace',
+  support: 'crystal_wand',
+  tank: 'greatsword',
+  novice: 'iron_sword',
+};
+
+/**
+ * 解析武器装备的 Game-icons 矢量图标与发光强调色（与技能图标同一套视觉体系）
+ */
+export function resolveWeaponVisual(item = null, heroClassId = null, svgClass = 'gi-wpn-svg') {
+  let typeId = null;
+  if (item?.weaponIcon && WEAPON_ICON_MAP[item.weaponIcon]) {
+    typeId = item.weaponIcon;
+  } else {
+    const name = item?.name || '';
+    if (/破晓/.test(name)) typeId = 'dawn_greatsword';
+    else if (/秘银|太刀/.test(name)) typeId = 'mithril_katana';
+    else if (/符文|重剑/.test(name)) typeId = 'rune_greatsword';
+    else if (/猎魔|战刃/.test(name)) typeId = 'hunter_blade';
+    else if (/铁铸|长剑/.test(name)) typeId = 'iron_sword';
+    else if (/斧/.test(name)) typeId = 'battle_axe';
+    else if (/匕|双刃/.test(name)) typeId = 'twin_daggers';
+    else if (/弓/.test(name)) typeId = 'elven_bow';
+    else if (/法杖/.test(name)) typeId = 'arcane_staff';
+    else if (/魔杖/.test(name)) typeId = 'crystal_wand';
+    else if (/权杖|圣锤/.test(name)) typeId = 'holy_mace';
+    else if (/戟/.test(name)) typeId = 'halberd';
+    else if (item?.rarity && WEAPON_BY_RARITY[item.rarity]) typeId = WEAPON_BY_RARITY[item.rarity];
+    else if (heroClassId && WEAPON_BY_CLASS[heroClassId]) typeId = WEAPON_BY_CLASS[heroClassId];
+    else typeId = 'iron_sword';
+  }
+  const meta = WEAPON_ICON_MAP[typeId] || WEAPON_ICON_MAP.iron_sword;
+  const color = item?.color || meta.color;
+  return {
+    typeId,
+    key: meta.key,
+    color,
+    label: meta.label,
+    icon: renderGameIcon(meta.key, svgClass),
+  };
+}
+
+/**
  * 批量水合静态 HTML 中带 data-gicon="<key>" 的容器为正版 Game-icons SVG
  */
 export function hydrateStaticGameIcons(root = document) {

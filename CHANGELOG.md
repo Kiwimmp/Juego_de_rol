@@ -4,6 +4,17 @@
 
 ---
 
+## [v7.27.0] - 2026-12-10
+
+### 变更 (Changed)
+- **武器图标风格切换为与技能图标一致的 `Game-icons.net` 暗黑幻想发光矢量徽章 (`mobile-ui/gameIconsData.js`, `mobile-ui/gameIcons.js`, `mobile-ui/portraits.js`, `mobile-ui/mobile.css`)**：
+  - 扩充正版 `game-icons.net` 离线矢量库至 **78 枚 512×512 SVG**，新增 **14 枚专属武器矢量图标**：
+    - 5 阶稀有度主线武器：`wpn_iron_sword`（铁铸长剑 · `broadsword`）、`wpn_hunter_blade`（猎魔战刃 · `relic-blade`）、`wpn_rune_greatsword`（符文重剑 · `rune-sword`）、`wpn_mithril_katana`（秘银太刀 · `katana`）、`wpn_dawn_greatsword`（破晓巨刃 · `winged-sword`）；
+    - 职业与扩展武器库：`wpn_battle_axe`（狂战重斧）、`wpn_twin_daggers`（淬毒双匕）、`wpn_elven_bow`（精灵长弓）、`wpn_arcane_staff`（星辉法杖）、`wpn_holy_mace`（圣光权杖）、`wpn_crystal_wand`（奥术魔杖）、`wpn_halberd`（战戟）、`wpn_greatsword`（双手大剑）、`wpn_shard_sword`（裂晶魔剑）。
+  - `renderItemIcon('weapon', item, heroClassId)` 改为输出与 `.sk-cell-emblem` / `.sk-detail-ico` 完全一致的 `.wpn-emblem` 发光径向渐变矢量徽章（按装备品质色自动着色与发光；空槽按角色职业展示柔和矢量剪影），覆盖英雄立绘槽、装备仓库 4 列网格、装备详情弹卡、工坊强化与宝石镶嵌全部界面。
+
+---
+
 ## [v7.26.0] - 2026-12-10
 
 ### 新增 (Added)

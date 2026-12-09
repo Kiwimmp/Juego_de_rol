@@ -7,6 +7,8 @@
  * ============================================================================
  */
 
+import { resolveWeaponVisual } from './gameIcons.js';
+
 export const CLASS_PALETTES = {
   novice: { bg1: '#1e293b', bg2: '#0f172a', glow: '#38bdf8', accent: '#94a3b8', tier: 'N' },
   tank: { bg1: '#172554', bg2: '#0b132b', glow: '#3b82f6', accent: '#60a5fa', tier: 'SR' },
@@ -119,15 +121,16 @@ export function renderEnemyEmblem(role = 'dps', isBoss = false, classId = null) 
 }
 
 /**
- * 渲染装备槽位像素图标（武器自动按品质/名称/职业匹配专属 LibreSprite 分层武器图标）
+ * 渲染装备槽位图标：
+ * - 武器槽位统一采用与技能图标完全一致的 Game-icons.net 暗黑幻想发光矢量徽章；
+ * - 其余槽位沿用现有像素图标。
  */
 export function renderItemIcon(slotId, item = null, heroClassId = null) {
   const safeSlot = VALID_ITEM_SPRITES.has(slotId) ? slotId : 'weapon';
   if (safeSlot === 'weapon') {
-    const wKey = resolveWeaponSpriteKey(item, heroClassId);
-    if (wKey) {
-      return `<img class="pixel-item-ico pixel-weapon-ico" src="../assets/pixel/items/weapons/${wKey}.png" alt="${wKey}" loading="lazy" />`;
-    }
+    const vis = resolveWeaponVisual(item, heroClassId, 'gi-wpn-svg');
+    const stateCls = item ? 'filled' : 'empty';
+    return `<span class="wpn-emblem ${stateCls}" style="--wpn-color:${vis.color}" data-wpn-type="${vis.typeId}">${vis.icon}</span>`;
   }
   return `<img class="pixel-item-ico" src="../assets/pixel/items/${safeSlot}.png" alt="${safeSlot}" loading="lazy" />`;
 }

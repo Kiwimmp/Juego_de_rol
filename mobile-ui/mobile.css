@@ -6979,3 +6979,80 @@ body.reduce-motion .to-avatar.current {
   color: #fde047;
   filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.7));
 }
+
+
+/* =========================================================================
+   v7.27.0：武器图标统一采用与技能图标一致的 Game-icons.net 发光矢量徽章风格
+   ========================================================================= */
+.wpn-emblem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  vertical-align: middle;
+  flex-shrink: 0;
+  background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--wpn-color, #60a5fa) 32%, rgba(26, 36, 62, 0.92)), rgba(11, 16, 28, 0.96));
+  border: 1px solid color-mix(in srgb, var(--wpn-color, #60a5fa) 58%, rgba(255, 255, 255, 0.16));
+  color: color-mix(in srgb, var(--wpn-color, #60a5fa) 84%, #ffffff);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--wpn-color, #60a5fa) 32%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.wpn-emblem .gi-wpn-svg {
+  width: 72%;
+  height: 72%;
+  display: block;
+  fill: currentColor;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.78));
+}
+
+/* 空武器槽：按英雄职业呈现柔和暗淡矢量剪影 */
+.wpn-emblem.empty {
+  background: rgba(15, 23, 42, 0.55);
+  border-color: rgba(148, 163, 184, 0.25);
+  color: #64748b;
+  box-shadow: none;
+}
+
+/* 装备仓库 4 列网格：与技能网格 .sk-cell-emblem 保持完全一致的 34×34 发光徽章规格 */
+.eq-cell-ico .wpn-emblem {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--wpn-color, #60a5fa) 32%, transparent);
+}
+.eq-cell-ico .wpn-emblem .gi-wpn-svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* 装备详情二级弹卡头部：与技能详情 .sk-detail-ico 保持一致的 44×44 大徽章 */
+.item-detail-ico .wpn-emblem {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  border-width: 1.5px;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--wpn-color, #60a5fa) 44%, transparent);
+}
+.item-detail-ico .wpn-emblem .gi-wpn-svg {
+  width: 28px;
+  height: 28px;
+}
+
+/* 英雄立绘页侧边装备槽 & 仓库顶部已装备槽 */
+.stage-gear-slot .wpn-emblem {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+}
+.eq-gear-ico .wpn-emblem {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+}
+
+/* 工坊强化/镶嵌行内标题图标 */
+.m-row-title .wpn-emblem {
+  margin-right: 4px;
+}
