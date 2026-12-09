@@ -5663,3 +5663,1153 @@ body.reduce-motion *::after {
   color: #93c5fd;
   opacity: 0.85;
 }
+
+
+/* =========================================================================
+   v7.24.0：竖屏 RPG 沉浸式 5 层毛玻璃战斗界面重构
+   - 底层全屏动态场景（支持 grassland/forest/fortress/abyss 及自定义 URL）+ 边缘暗角遮罩
+   - 极简单行悬浮顶栏 + 收益详情 Popover
+   - 去九宫格实线框/去水印主战场 + 地面站位光圈 + 极简角色名牌 + 敌方行动意图 + 右侧头像行动条
+   - 无边框渐变战报字幕条 + 底部统一磨砂玻璃双栏操作台 + 去文字化 3 态矢量技能按钮
+   ========================================================================= */
+
+/* ---- 全局玻璃拟态公共材质 ---- */
+.glass-panel {
+  background: rgba(15, 20, 30, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* ---- 底层全屏场景容器（仅冒险战斗页展示） ---- */
+.battle-scene-layer {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.app-shell.battle-mode .battle-scene-layer {
+  display: block;
+}
+
+.battle-scene-bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center center;
+  background-repeat: no-repeat;
+  background-color: #0b1322;
+  transition: background-image 0.35s ease;
+}
+
+.battle-scene-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(6, 10, 18, 0.74) 0%, rgba(6, 10, 18, 0.22) 18%, rgba(6, 10, 18, 0.14) 52%, rgba(6, 10, 18, 0.62) 84%, rgba(6, 10, 18, 0.86) 100%),
+    radial-gradient(ellipse 85% 70% at 50% 44%, transparent 45%, rgba(4, 8, 16, 0.62) 100%);
+}
+
+/* 确保所有前景层正确浮于背景层之上 */
+.app-shell.battle-mode > .top-hud,
+.app-shell.battle-mode > .main-viewport,
+.app-shell.battle-mode > .bottom-nav,
+.app-shell.battle-mode > .m-toast {
+  position: relative;
+  z-index: 2;
+}
+
+.app-shell.battle-mode > .top-hud {
+  z-index: 32;
+}
+
+/* ---- 层 1：极简单行悬浮顶栏 (约 8%) ---- */
+.battle-header-left {
+  display: none;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+
+.battle-only { display: none; }
+.app-shell.battle-mode .battle-header-left { display: flex; }
+.app-shell.battle-mode .battle-only { display: inline-flex; }
+.app-shell.battle-mode .nonbattle-only { display: none; }
+
+.app-shell.battle-mode .top-hud {
+  background: linear-gradient(180deg, rgba(10, 15, 26, 0.84) 0%, rgba(10, 15, 26, 0.38) 78%, transparent 100%);
+  border-bottom: none;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  padding: max(8px, env(safe-area-inset-top)) 10px 6px;
+  gap: 0;
+}
+
+.app-shell.battle-mode .hud-row-top {
+  min-height: 32px;
+  gap: 6px;
+}
+
+.battle-stage-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #f8fafc;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.92), 0 0 10px rgba(0, 0, 0, 0.6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: 0.2px;
+}
+
+.gain-info-anchor {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.gain-info-btn {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(8px);
+}
+
+.gain-info-btn:hover,
+.gain-info-btn.open {
+  background: rgba(59, 130, 246, 0.35);
+  border-color: rgba(147, 197, 253, 0.6);
+  color: #fff;
+}
+
+.gain-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: -18px;
+  width: 236px;
+  border-radius: 14px;
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 60;
+  animation: fabPopoverDown 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.gp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11.5px;
+  color: #f8fafc;
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.gp-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+}
+
+.gp-k {
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+
+.gp-v {
+  color: #e2e8f0;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gp-dps {
+  color: #fde68a;
+  font-size: 12px;
+}
+
+.gp-actions {
+  margin-top: 2px;
+}
+
+/* 顶栏右侧磨砂小胶囊按钮 */
+.app-shell.battle-mode .hud-actions {
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.app-shell.battle-mode .hud-actions .pill-btn {
+  padding: 4px 8px;
+  font-size: 11px;
+  background: rgba(15, 20, 30, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.app-shell.battle-mode .hud-actions .pill-btn.auto-pill.on {
+  background: rgba(16, 185, 129, 0.28);
+  border-color: rgba(52, 211, 153, 0.55);
+  color: #a7f3d0;
+}
+
+.app-shell.battle-mode .hud-actions .pill-btn.auto-pill.semi {
+  background: rgba(245, 158, 11, 0.28);
+  border-color: rgba(251, 191, 36, 0.6);
+  color: #fef3c7;
+}
+
+.app-shell.battle-mode .hud-actions .pill-btn.auto-pill.manual {
+  background: rgba(99, 102, 241, 0.32);
+  border-color: rgba(129, 140, 248, 0.6);
+  color: #e0e7ff;
+}
+
+.hud-fab-anchor {
+  position: relative;
+  right: auto;
+  bottom: auto;
+  z-index: 45;
+}
+
+.hud-fab-anchor .fab-hamburger-btn {
+  position: relative;
+  width: 28px;
+  height: 25px;
+  padding: 0;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.hud-fab-anchor .fab-hamburger-btn .fhb-icon {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.hud-fab-anchor .fab-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 14px;
+  height: 14px;
+  font-size: 8.5px;
+  padding: 0 3px;
+}
+
+/* ---- 主视口在战斗页完全透明，零外框 ---- */
+.app-shell.battle-mode .main-viewport {
+  padding: 2px 8px 6px;
+  background: transparent;
+}
+
+.app-shell.battle-mode #mtab-battle.active {
+  gap: 5px;
+  padding: 0;
+}
+
+/* ---- 层 2：沉浸式无框主战场 (约 52% ~ 58%) ---- */
+.battle-stage-canvas.immersive-arena {
+  flex: 1 1 56%;
+  min-height: 0;
+  position: relative;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0;
+  padding: 2px 46px 4px 2px; /* 右侧为悬浮行动条留出清爽呼吸空间 */
+  display: flex;
+  flex-direction: column;
+  overflow: visible;
+}
+
+.arena-formations-col {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* 彻底删除九宫格实线框与背景底板：3×3 空间坐标完全透明透出场景 */
+.immersive-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 4px 6px !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  align-items: center;
+  justify-items: center;
+}
+
+.arena-empty-spacer {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  background: transparent;
+  border: none;
+}
+
+.arena-wait-pill {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(15, 20, 30, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(10px);
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* ---- 极简无框战斗单位（地面光圈 + 头像主体 + 紧凑双色条 + 等级 + 短名） ---- */
+.arena-unit {
+  position: relative;
+  width: 100%;
+  max-width: 106px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 2px 2px 1px;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  transition: transform 0.16s ease, opacity 0.2s ease, filter 0.2s ease;
+}
+
+.arena-unit.dead {
+  opacity: 0.24;
+  filter: grayscale(0.95);
+}
+
+.arena-unit.dead .unit-ground-halo {
+  opacity: 0;
+}
+
+/* 地面椭圆站位光圈与投影底座（仅存活角色脚下呈现） */
+.unit-ground-halo {
+  position: absolute;
+  left: 50%;
+  top: 28px;
+  width: 66px;
+  height: 18px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
+  transition: transform 0.18s ease, opacity 0.2s ease, box-shadow 0.2s ease;
+}
+
+.unit-ground-halo.ally {
+  background: radial-gradient(ellipse at center, rgba(16, 185, 129, 0.34) 0%, rgba(56, 189, 248, 0.22) 52%, rgba(0, 0, 0, 0.42) 78%, transparent 100%);
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.28);
+  border: 1px solid rgba(110, 231, 183, 0.36);
+}
+
+.unit-ground-halo.enemy {
+  background: radial-gradient(ellipse at center, rgba(239, 68, 68, 0.36) 0%, rgba(244, 63, 94, 0.18) 55%, rgba(0, 0, 0, 0.48) 80%, transparent 100%);
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.28);
+  border: 1px solid rgba(252, 165, 165, 0.34);
+}
+
+.arena-unit.active-turn .unit-ground-halo {
+  transform: translateX(-50%) scale(1.16);
+  border-color: rgba(250, 204, 21, 0.92);
+  box-shadow: 0 0 16px rgba(250, 204, 21, 0.65);
+}
+
+.arena-unit.targeted .unit-ground-halo {
+  border-color: #f87171;
+  box-shadow: 0 0 16px rgba(239, 68, 68, 0.85);
+}
+
+.unit-avatar-stage {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.arena-unit .hero-portrait-svg.compact,
+.arena-unit .enemy-emblem {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border-width: 1.5px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.68);
+}
+
+.arena-unit.active-turn .hero-portrait-svg.compact,
+.arena-unit.active-turn .enemy-emblem {
+  border-color: #fde047 !important;
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.68), 0 4px 10px rgba(0, 0, 0, 0.72);
+  transform: translateY(-2px);
+}
+
+.arena-unit.targeted .enemy-emblem {
+  border-color: #ef4444 !important;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.7), 0 0 14px rgba(239, 68, 68, 0.65);
+}
+
+/* 我方头像旁 1~2 个技能/大招就绪小圆点 */
+.unit-ready-dots {
+  position: absolute;
+  right: -7px;
+  top: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  z-index: 3;
+}
+
+.rdot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  border: 1px solid rgba(2, 6, 23, 0.9);
+  box-shadow: 0 0 6px currentColor;
+}
+
+.rdot.skill {
+  background: #10b981;
+  color: #10b981;
+}
+
+.rdot.ult {
+  background: #facc15;
+  color: #facc15;
+}
+
+.unit-lv-chip {
+  position: absolute;
+  left: -7px;
+  bottom: -2px;
+  padding: 0 3.5px;
+  border-radius: 999px;
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 1.35;
+  background: rgba(8, 12, 22, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #f8fafc;
+  z-index: 3;
+}
+
+.unit-boss-mark {
+  position: absolute;
+  left: -5px;
+  top: -5px;
+  font-size: 11px;
+  color: #fde047;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.95));
+  z-index: 3;
+}
+
+/* 敌方头顶/侧上方“下一回合行动意图”图标 */
+.unit-intent-slot {
+  position: absolute;
+  top: -8px;
+  right: -10px;
+  z-index: 4;
+}
+
+.enemy-intent-badge {
+  width: 19px;
+  height: 19px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(12, 16, 26, 0.9);
+  border: 1.5px solid currentColor;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.8), 0 0 8px color-mix(in srgb, currentColor 45%, transparent);
+}
+
+.enemy-intent-badge .intent-svg {
+  width: 11px;
+  height: 11px;
+}
+
+.enemy-intent-badge.intent-atk { color: #f87171; }
+.enemy-intent-badge.intent-aoe { color: #fb923c; }
+.enemy-intent-badge.intent-debuff { color: #c084fc; }
+.enemy-intent-badge.intent-shield { color: #38bdf8; }
+.enemy-intent-badge.intent-heal { color: #34d399; }
+
+/* 紧凑高对比度单位名牌（名称 + 描边血/蓝细条 + 图标化 Buff/Debuff） */
+.unit-plate {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 5px 3px;
+  border-radius: 8px;
+  background: rgba(10, 15, 26, 0.62);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.unit-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  min-width: 0;
+}
+
+.unit-name {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #f8fafc;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ally-unit .unit-name-row {
+  justify-content: center;
+}
+
+.unit-lv {
+  font-size: 8px;
+  color: #cbd5e1;
+  flex-shrink: 0;
+}
+
+/* 高对比度描边状态条（防与草地/森林亮色背景融为一体） */
+.hc-bar {
+  position: relative;
+  width: 100%;
+  border-radius: 999px;
+  background: rgba(5, 8, 16, 0.92);
+  border: 1px solid rgba(2, 6, 23, 0.96);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.88), inset 0 1px 1px rgba(0, 0, 0, 0.7);
+  overflow: hidden;
+}
+
+.hc-bar.hp {
+  height: 7px;
+}
+
+.enemy-unit .hc-bar.hp {
+  height: 10px;
+}
+
+.hc-bar.mp {
+  height: 4px;
+}
+
+.hc-fill {
+  position: relative;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.14s ease;
+}
+
+.hc-fill.ally {
+  background: linear-gradient(90deg, #059669, #10b981 55%, #34d399);
+}
+
+.hc-fill.enemy {
+  background: linear-gradient(90deg, #dc2626, #ef4444 55%, #f87171);
+}
+
+.hc-fill.mp-bar {
+  background: linear-gradient(90deg, #2563eb, #3b82f6 60%, #60a5fa);
+}
+
+.hc-fill.shield-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: rgba(125, 211, 252, 0.85);
+}
+
+.hc-bar-val {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 7.5px;
+  font-weight: 800;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.98);
+  pointer-events: none;
+  line-height: 1;
+}
+
+/* 图标化 Buff / Debuff 展示（去纯文字标签） */
+.unit-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 3px;
+  min-height: 0;
+}
+
+.unit-status-row:empty {
+  display: none;
+}
+
+.status-ico-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.5px;
+  padding: 1px 3.5px;
+  border-radius: 999px;
+  background: rgba(8, 12, 22, 0.88);
+  border: 1px solid color-mix(in srgb, currentColor 55%, transparent);
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.status-ico-chip .st-svg {
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+}
+
+.status-ico-chip .st-num {
+  font-size: 8px;
+  color: #f8fafc;
+}
+
+.status-ico-chip.st-poison { color: #4ade80; }
+.status-ico-chip.st-debuff { color: #fb923c; }
+.status-ico-chip.st-weak { color: #f87171; }
+.status-ico-chip.st-ban { color: #e879f9; }
+.status-ico-chip.st-target { color: #ef4444; }
+.status-ico-chip.st-shield { color: #38bdf8; }
+.status-ico-chip.st-defend { color: #60a5fa; }
+.status-ico-chip.st-taunt { color: #facc15; }
+.status-ico-chip.st-focus { color: #fde047; }
+
+/* ---- 战场右侧边缘悬浮行动序列条 (TurnOrderBar) ---- */
+.turn-order-dock {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 40px;
+  max-height: 92%;
+  padding: 6px 4px;
+  border-radius: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  z-index: 14;
+}
+
+.turn-order-dock .round-pill {
+  font-size: 9px;
+  font-weight: 900;
+  padding: 1px 5px;
+  background: rgba(245, 158, 11, 0.24);
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  color: #fef08a;
+}
+
+.turn-order-dock .combo-pill {
+  font-size: 8px;
+  padding: 1px 4px;
+}
+
+.turn-order-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+}
+
+.to-avatar {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  padding: 2px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1.5px solid rgba(148, 163, 184, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.to-avatar.hero {
+  border-color: rgba(59, 130, 246, 0.78);
+}
+
+.to-avatar.enemy {
+  border-color: rgba(239, 68, 68, 0.78);
+}
+
+.to-avatar.current {
+  width: 30px;
+  height: 30px;
+  border-color: #fde047;
+  background: radial-gradient(circle, rgba(250, 204, 21, 0.28), rgba(15, 23, 42, 0.95));
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.65);
+  transform: scale(1.06);
+}
+
+.to-avatar .pixel-sprite {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+
+.to-active-caret {
+  position: absolute;
+  left: -6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 0;
+  height: 0;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  border-left: 5px solid #fde047;
+}
+
+.to-empty {
+  font-size: 10px;
+  color: #64748b;
+}
+
+/* ---- 层 3：无边框半透明渐变居中战报字幕条 (BattleLogTicker · 约 5%) ---- */
+.clash-divider-bar.ticker-bar {
+  flex-shrink: 0;
+  height: 24px;
+  min-height: 24px;
+  padding: 0 12px;
+  margin: 0;
+  border: none !important;
+  border-radius: 0 !important;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(6, 10, 18, 0.76) 16%,
+    rgba(6, 10, 18, 0.82) 50%,
+    rgba(6, 10, 18, 0.76) 84%,
+    transparent 100%
+  ) !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: none !important;
+}
+
+.clash-divider-bar.ticker-bar .last-action-bar {
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  font-size: 11px;
+  font-weight: 600;
+  color: #f1f5f9;
+  text-align: center;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+  letter-spacing: 0.2px;
+}
+
+/* ---- 层 4：底部磨砂玻璃双栏战术操作台 (ActionConsole · 约 23%) ---- */
+.battle-action-console {
+  flex: 0 0 auto;
+  height: clamp(134px, 21.5dvh, 162px);
+  border-radius: 18px;
+  padding: 8px 9px;
+  display: grid;
+  grid-template-columns: 42fr 58fr;
+  gap: 8px;
+  align-items: stretch;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.battle-action-console.awaiting {
+  border-color: rgba(250, 204, 21, 0.55);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5), 0 0 16px rgba(250, 204, 21, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+/* 左栏：当前行动角色焦点 + 4 紧凑图标基础指令 */
+.console-left {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding-right: 7px;
+  border-right: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.console-hero-focus {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.console-portrait-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.console-portrait-wrap .hero-portrait-svg {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  border-width: 1.5px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+}
+
+.console-portrait-wrap.acting .hero-portrait-svg {
+  border-color: #fde047 !important;
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.55);
+}
+
+.console-focus-badge {
+  position: absolute;
+  right: -4px;
+  top: -4px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #f59e0b;
+  color: #111827;
+  font-size: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 6px rgba(245, 158, 11, 0.8);
+}
+
+.console-hero-meta {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.console-hero-name {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.console-hero-sub {
+  font-size: 9.5px;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.console-mode-pill {
+  align-self: flex-start;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+}
+
+.console-mode-pill.hot {
+  background: rgba(250, 204, 21, 0.24);
+  color: #fef08a;
+  border: 1px solid rgba(250, 204, 21, 0.5);
+}
+
+.console-basic-cmds {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.cmd-ico-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 5px 2px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #e2e8f0;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.cmd-ico-btn .cmd-svg {
+  width: 15px;
+  height: 15px;
+}
+
+.cmd-ico-btn.atk:not(:disabled) {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fecaca;
+}
+
+.cmd-ico-btn.def:not(:disabled) {
+  background: rgba(59, 130, 246, 0.22);
+  border-color: rgba(96, 165, 250, 0.45);
+  color: #bfdbfe;
+}
+
+.cmd-ico-btn.foc:not(:disabled) {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: rgba(251, 191, 36, 0.45);
+  color: #fde68a;
+}
+
+.cmd-ico-btn.auto.active {
+  background: rgba(16, 185, 129, 0.24);
+  border-color: rgba(52, 211, 153, 0.5);
+  color: #a7f3d0;
+}
+
+/* 右栏：4 枚横向大图标矢量技能按钮 (SkillButton · 3 态去文字化状态机) */
+.console-right {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  align-items: center;
+}
+
+.skbtn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 2px 0;
+  background: transparent;
+  border: none;
+  color: #f1f5f9;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.skbtn-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  max-width: 56px;
+  border-radius: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--sk-accent, #60a5fa) 32%, rgba(30, 41, 66, 0.92)), rgba(11, 16, 28, 0.95));
+  border: 1.5px solid color-mix(in srgb, var(--sk-accent, #60a5fa) 62%, rgba(255, 255, 255, 0.16));
+  transition: transform 0.12s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.skbtn-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64%;
+  height: 64%;
+  color: color-mix(in srgb, var(--sk-accent, #60a5fa) 82%, #ffffff);
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.72));
+}
+
+.skbtn-svg,
+.skbtn-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.skbtn-label {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #e2e8f0;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+
+/* 状态 1：Ready（全彩高亮 + 微弱主题色外发光，无“可放”文字角标） */
+.skbtn.state-ready .skbtn-frame {
+  box-shadow:
+    0 0 12px color-mix(in srgb, var(--sk-accent, #60a5fa) 38%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.skbtn.state-ready.castable .skbtn-frame {
+  border-color: color-mix(in srgb, var(--sk-accent, #fde047) 75%, #ffffff);
+  box-shadow:
+    0 0 16px color-mix(in srgb, var(--sk-accent, #fde047) 65%, transparent),
+    0 0 0 1.5px rgba(255, 255, 255, 0.25),
+    inset 0 0 12px color-mix(in srgb, var(--sk-accent, #fde047) 26%, transparent);
+}
+
+/* 状态 2：Cooldown（整体去色变灰 grayscale(100%) + 暗化遮罩 + 居中大号白色数字倒计时） */
+.skbtn.state-cooldown .skbtn-frame {
+  border-color: rgba(148, 163, 184, 0.24);
+  box-shadow: none;
+}
+
+.skbtn.state-cooldown .skbtn-icon {
+  filter: grayscale(100%) brightness(0.55);
+}
+
+.skbtn-cd-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 8, 16, 0.62);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.skbtn-cd-num {
+  font-size: 21px;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.98);
+}
+
+/* 状态 3：NoMana（冷蓝色半透明遮罩 + 右下角红色水滴禁用标记） */
+.skbtn.state-no_mana .skbtn-frame {
+  border-color: rgba(59, 130, 246, 0.45);
+}
+
+.skbtn-nomana-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(29, 78, 216, 0.48);
+  backdrop-filter: saturate(0.75);
+}
+
+.skbtn-nomana-badge {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(248, 113, 113, 0.85);
+  color: #ef4444;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.skbtn-nomana-svg {
+  width: 11px;
+  height: 11px;
+}
+
+/* 空技能槽 */
+.skbtn.empty .skbtn-frame {
+  background: rgba(15, 23, 42, 0.45);
+  border: 1px dashed rgba(255, 255, 255, 0.18);
+  box-shadow: none;
+}
+
+.skbtn-plus {
+  font-size: 18px;
+  color: rgba(148, 163, 184, 0.65);
+}
+
+.skbtn.empty .skbtn-label {
+  color: #64748b;
+}
+
+/* ---- 层 5：底部导航栏在战斗进行中降低视觉权重（约 10~12%） ---- */
+.app-shell.battle-mode .bottom-nav {
+  background: rgba(10, 15, 24, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  opacity: 0.76;
+  transition: opacity 0.2s ease, background 0.2s ease;
+}
+
+.app-shell.battle-mode .bottom-nav:hover,
+.app-shell.battle-mode .bottom-nav:focus-within {
+  opacity: 1;
+  background: rgba(12, 18, 30, 0.9);
+}
+
+/* ---- 设置浮层内背景 URL 输入行 ---- */
+.cfg-bg-url-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.cfg-bg-url-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  font-size: 11px;
+  background: rgba(8, 12, 24, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+/* ---- 减弱动态效果同步覆盖新组件 ---- */
+@media (prefers-reduced-motion: reduce) {
+  .arena-unit.active-turn .hero-portrait-svg.compact,
+  .arena-unit.active-turn .enemy-emblem,
+  .to-avatar.current {
+    transform: none !important;
+  }
+}
+
+body.reduce-motion .arena-unit.active-turn .hero-portrait-svg.compact,
+body.reduce-motion .arena-unit.active-turn .enemy-emblem,
+body.reduce-motion .to-avatar.current {
+  transform: none !important;
+}

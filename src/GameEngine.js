@@ -991,7 +991,10 @@ export class GameEngine {
       heroStatsMap: this.stats.heroStatsMap,
       heroBreakdownMap: this.stats.heroBreakdownMap,
       partySummary: this.stats.partySummary,
-      enemies: this.combat.enemies,
+      enemies: this.combat.enemies.map((e) => {
+        e.nextIntent = this.combat.predictEnemyIntent(e);
+        return e;
+      }),
       enemySquadInfo: this.combat.enemySquadInfo,
       isBossEncounter: this.combat.isBossEncounter,
       bossTimer: this.combat.bossTimer,

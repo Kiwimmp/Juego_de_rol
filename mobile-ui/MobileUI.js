@@ -65,6 +65,15 @@ import {
   SoundEngine,
   triggerHaptic,
 } from './juice.js';
+import {
+  BATTLE_THEMES,
+  applyBackgroundTheme,
+  renderActionConsole,
+  renderBattleHeader,
+  renderBattleLogTicker,
+  renderBattlefieldArena,
+  renderTurnOrderBar,
+} from './battleView.js';
 
 const NINE_GRID_ORDER = [0, 3, 6, 1, 4, 7, 2, 5, 8];
 const SPEEDS = [1, 2, 5, 10];
@@ -175,6 +184,7 @@ export class MobileUI {
     this.vfxEnabled = this.juice.state.vfxEnabled;
     this.vfxOrientation = 'vertical_aim'; // 'vertical_aim' | 'vertical_90' | 'horizontal'
     this.vfxMirror = false;
+    this.backgroundTheme = this._loadBackgroundTheme();
     this.previewVertical = true;
     this.previewMirror = false;
     this._previewSkillId = null;
@@ -220,6 +230,41 @@ export class MobileUI {
     this._sigs[key] = sig;
     fn();
     return true;
+  }
+
+  _loadBackgroundTheme() {
+    try {
+      return localStorage.getItem('idle_rpg_bg_theme_v1') || 'auto';
+    } catch {
+      return 'auto';
+    }
+  }
+
+  setBackgroundTheme(themeOrUrl = 'auto') {
+    const val = String(themeOrUrl || 'auto').trim() || 'auto';
+    this.backgroundTheme = val;
+    try {
+      localStorage.setItem('idle_rpg_bg_theme_v1', val);
+    } catch {
+      // 忽略无痕/受限环境持久化错误
+    }
+    const snap = this.engine.getSnapshot();
+    applyBackgroundTheme(
+      document.getElementById('m-battle-scene-bg'),
+      this.backgroundTheme,
+      snap.stageConfig,
+      Boolean(snap.state.tower?.active)
+    );
+  }
+
+  _toggleGainPopover(forceState = null) {
+    const pop = document.getElementById('m-gain-popover');
+    const btn = document.getElementById('m-btn-gain-info');
+    if (!pop || !btn) return;
+    const willOpen = forceState !== null ? Boolean(forceState) : pop.classList.contains('hidden');
+    pop.classList.toggle('hidden', !willOpen);
+    btn.classList.toggle('open', willOpen);
+    btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
   }
 
   _initStatic() {
@@ -281,6 +326,10 @@ export class MobileUI {
       this._closeAllFabPopovers();
       return true;
     }
+    if (isOpen('m-gain-popover')) {
+      this._toggleGainPopover(false);
+      return true;
+    }
     return false;
   }
 
@@ -292,6 +341,7 @@ export class MobileUI {
       this.hitStop?.cancel((f) => this.pixelVfx?.setFrozen(f));
     }
     this._closeAllFabPopovers();
+    this._toggleGainPopover(false);
     this._closeBattleOverlay();
     this._closeHeroOverlay();
     const shell = document.getElementById('m-app-shell');
@@ -573,6 +623,30 @@ export class MobileUI {
       this._showToast(this.vfxMirror ? '⇄ 已开启特效水平镜像翻转' : '已恢复默认特效朝向');
     });
 
+    // 战斗场景背景主题（预设 + 自定义 URL）
+    document.getElementById('m-cfg-bg-theme')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-bg-theme]');
+      if (!btn) return;
+      const theme = btn.dataset.bgTheme;
+      this.setBackgroundTheme(theme);
+      const urlInput = document.getElementById('m-cfg-bg-url');
+      if (urlInput) urlInput.value = '';
+      this._showToast(`🏞️ 场景背景已切换：${BATTLE_THEMES[theme]?.name || theme}`);
+      this._renderBattleCfgOverlay(this.engine.getSnapshot());
+    });
+    document.getElementById('m-cfg-bg-url-apply')?.addEventListener('click', () => {
+      const urlInput = document.getElementById('m-cfg-bg-url');
+      const url = (urlInput?.value || '').trim();
+      if (!url) {
+        this.setBackgroundTheme('auto');
+        this._showToast('🏞️ 已恢复随章节自动切换场景');
+      } else {
+        this.setBackgroundTheme(url);
+        this._showToast('🏞️ 已应用自定义战斗场景背景图');
+      }
+      this._renderBattleCfgOverlay(this.engine.getSnapshot());
+    });
+
     document.getElementById('m-cfg-offline-1h').addEventListener('click', () => {
       const r = this.engine.simulateOffline(3600);
       if (r) {
@@ -618,9 +692,15 @@ export class MobileUI {
       }
     });
 
-    // ---- 右下角统一悬浮汉堡菜单开关 & 点击外部收起 ----
+    // ---- 顶栏收益详情 Popover 与集成菜单开关 & 点击外部收起 ----
+    document.getElementById('m-btn-gain-info')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this._closeAllFabPopovers();
+      this._toggleGainPopover();
+    });
     document.getElementById('m-battle-fab-toggle').addEventListener('click', (e) => {
       e.stopPropagation();
+      this._toggleGainPopover(false);
       this._toggleFabPopover('battle');
     });
     const heroFabToggle = document.getElementById('m-hero-fab-toggle');
@@ -633,6 +713,9 @@ export class MobileUI {
     document.addEventListener('click', (e) => {
       if (!e.target.closest('.fab-menu-anchor')) {
         this._closeAllFabPopovers();
+      }
+      if (!e.target.closest('.gain-info-anchor')) {
+        this._toggleGainPopover(false);
       }
     });
 
@@ -711,6 +794,11 @@ export class MobileUI {
     });
 
     document.getElementById('m-command-dock').addEventListener('click', (e) => {
+      const autoToggle = e.target.closest('button[data-console-toggle-auto]');
+      if (autoToggle) {
+        document.getElementById('m-btn-autobattle')?.click();
+        return;
+      }
       const btn = e.target.closest('button[data-mturn-skill]');
       if (!btn || btn.disabled) return;
       const res = this.engine.performPlayerAction(btn.dataset.mturnSkill);
@@ -2024,6 +2112,14 @@ export class MobileUI {
     if (flCb) flCb.checked = Boolean(js.flashes);
     const rmCb = document.getElementById('m-cfg-reduce-motion');
     if (rmCb) rmCb.checked = Boolean(js.reduceMotion);
+    const isPresetBg = Object.prototype.hasOwnProperty.call(BATTLE_THEMES, this.backgroundTheme);
+    document.querySelectorAll('#m-cfg-bg-theme .seg-btn').forEach((b) => {
+      b.classList.toggle('active', isPresetBg && b.dataset.bgTheme === this.backgroundTheme);
+    });
+    const bgUrlInput = document.getElementById('m-cfg-bg-url');
+    if (bgUrlInput && !isPresetBg && document.activeElement !== bgUrlInput) {
+      bgUrlInput.value = this.backgroundTheme;
+    }
   }
 
   _heroHasAlert(hero) {
@@ -2082,23 +2178,48 @@ export class MobileUI {
     }
   }
 
-  // ==================== 1. 冒险页（回合制战场 + 折叠卡片） ====================
+  // ==================== 1. 冒险页（5 层沉浸毛玻璃战斗界面：组件化委托 battleView.js） ====================
   _renderBattleTab(snap) {
-    const { state, stageConfig, activeSlots, enemies, enemySquadInfo, isBossEncounter, turnState, towerInfo, sweepCooldown } = snap;
+    const { state, stageConfig, activeSlots, enemySquadInfo, isBossEncounter, turnState, towerInfo } = snap;
     const inTower = Boolean(state.tower?.active);
 
-    document.getElementById('m-stage-title').textContent = inTower
-      ? `🧭 异界迷宫 第 ${towerInfo.floor} 层${towerInfo.activeNode ? ` · ${towerInfo.activeNode.icon}${towerInfo.activeNode.name}` : ' · 棋盘待命'}`
-      : `${stageConfig.code} · ${stageConfig.zoneName}`;
-    const waveTxt = inTower
-      ? `诅咒 ×${towerInfo.curses} (敌+${Math.round((towerInfo.curseMul - 1) * 100)}%) · 已清 ${towerInfo.nodesCleared} 格`
-      : stageConfig.isMajor
-        ? '★ 4v4精英大关 · 掉装备、原料箱与英雄碎片'
-        : `波次 ${state.stage.stageWaves || 0}/${stageConfig.waves} · 钱×${stageConfig.rewardProfile.goldMul.toFixed(1)} 经×${stageConfig.rewardProfile.expMul.toFixed(1)}`;
-    document.getElementById('m-stage-sub').textContent = inTower ? waveTxt : `${stageConfig.factionName} | ${waveTxt}`;
+    // 底层全屏动态场景背景（支持 grassland / forest / fortress / abyss / auto 或外部图片 URL）
+    applyBackgroundTheme(
+      document.getElementById('m-battle-scene-bg'),
+      this.backgroundTheme,
+      stageConfig,
+      inTower
+    );
+
+    // 层 1：BattleHeader（单行极简进度 + 收益详情 Popover + 右侧控制组）
+    renderBattleHeader(
+      {
+        titleEl: document.getElementById('m-stage-title'),
+        stageChipEl: document.getElementById('m-hud-stage'),
+        stageSubEl: document.getElementById('m-stage-sub'),
+        rateBadgeEl: document.getElementById('m-farm-rate-badge'),
+        frontierBtn: document.getElementById('m-btn-frontier'),
+        gainDpsEl: document.getElementById('m-gain-dps'),
+        autoBtn: document.getElementById('m-btn-autobattle'),
+        sweepBtn: document.getElementById('m-btn-sweep'),
+      },
+      snap,
+      { sweepUnlocked: isUnlocked(state, 'sweep') }
+    );
+
     document.getElementById('m-stage-prev').disabled = inTower || state.stage.current <= 1;
     document.getElementById('m-stage-next').disabled = inTower || state.stage.current >= state.stage.maxUnlocked;
     document.getElementById('m-btn-major').disabled = inTower;
+
+    if (enemySquadInfo) {
+      document.getElementById('m-enemy-squad-name').textContent =
+        `${enemySquadInfo.isElite ? '★ ' : ''}${enemySquadInfo.name}`;
+      const buffTxt = [
+        ...(enemySquadInfo.eliteAffix ? [enemySquadInfo.eliteAffix.name] : []),
+        ...(enemySquadInfo.activeSynergies || []).map((s) => s.name),
+      ].join(' · ');
+      document.getElementById('m-enemy-buffs').textContent = buffTxt || '无特殊词缀';
+    }
 
     // 异界迷宫进行中浮条
     const towerBannerEl = document.getElementById('m-battle-tower-banner');
@@ -2127,40 +2248,7 @@ export class MobileUI {
       }
     });
 
-    // 前沿挑战 & 顶栏扫荡按钮
-    const frontierCode = parseStageIndex(state.stage.maxUnlocked).code;
-    const frontierBtn = document.getElementById('m-btn-frontier');
-    const onFrontier = state.stage.current >= state.stage.maxUnlocked;
-    frontierBtn.textContent = `⚔️${frontierCode}`;
-    frontierBtn.disabled = inTower || onFrontier;
-    frontierBtn.classList.toggle('hidden', inTower || onFrontier);
-
-    const sweepUnlocked = isUnlocked(state, 'sweep');
-    const cdSec = Math.ceil(sweepCooldown || 0);
-    const sweepBtn = document.getElementById('m-btn-sweep');
-    if (!sweepUnlocked) {
-      sweepBtn.textContent = '🔒扫荡';
-      sweepBtn.disabled = true;
-    } else if (cdSec > 0) {
-      sweepBtn.textContent = `⚡${cdSec}s`;
-      sweepBtn.disabled = true;
-    } else {
-      sweepBtn.textContent = '⚡扫荡';
-      sweepBtn.disabled = inTower || onFrontier;
-    }
-
-    const rateBadge = document.getElementById('m-farm-rate-badge');
-    rateBadge.classList.toggle('tower', inTower);
-    if (inTower) rateBadge.textContent = `🧭 迷宫`;
-    else if (state.stage.current < state.stage.maxUnlocked) rateBadge.textContent = '刷图 0.8×';
-    else rateBadge.textContent = '开荒 1.0×';
-
     const battleMode = turnState.battleMode || (state.options?.autoBattle !== false ? 'auto' : 'manual');
-    const autoBtn = document.getElementById('m-btn-autobattle');
-    autoBtn.textContent = battleMode === 'auto' ? '🤖全自动' : battleMode === 'semi' ? '⚡半自动' : '🎮全手动';
-    autoBtn.classList.toggle('on', battleMode === 'auto');
-    autoBtn.classList.toggle('semi', battleMode === 'semi');
-
     const cfgBadge = document.getElementById('m-fab-cfg-badge');
     if (cfgBadge) {
       cfgBadge.textContent = battleMode === 'auto' ? '全自动' : battleMode === 'semi' ? '半自动' : '全手动';
@@ -2185,262 +2273,48 @@ export class MobileUI {
     }
     this._lastBannerKey = roundKey;
 
-    document.getElementById('m-turn-round').textContent = isBossEncounter
-      ? `第 ${turnState.round}/${turnState.bossMaxRounds} 回合`
-      : `第 ${turnState.round} 回合`;
-    document.getElementById('m-last-action').textContent = turnState.lastActionSummary || '回合战斗进行中...';
-
-    if (enemySquadInfo) {
-      document.getElementById('m-enemy-squad-name').textContent =
-        `${enemySquadInfo.isElite ? '★ ' : ''}${enemySquadInfo.name}`;
-      document.getElementById('m-enemy-buffs').textContent = [
-        ...(enemySquadInfo.eliteAffix ? [enemySquadInfo.eliteAffix.name] : []),
-        ...(enemySquadInfo.activeSynergies || []).map((s) => s.name),
-      ].join('·');
-    }
-
-    // 右上角紧凑行动顺位（最多展示前 5 位，防挤压）
-    document.getElementById('m-turn-order').innerHTML =
-      turnState.turnOrder.length === 0
-        ? '<span class="hint-txt">待机...</span>'
-        : turnState.turnOrder
-            .slice(0, 5)
-            .map((u) => `<span class="t-pill ${u.side} ${u.isCurrent ? 'current' : ''}">${u.isCurrent ? '▶' : ''}${this._escape(u.name.replace('[队长] ', '★'))}</span>`)
-            .join('');
-
-    // 敌方 3×3 九宫格（签名增量渲染 + 原地血条/延迟白条更新，保留受击震动与打击高光不中断）
-    const ENEMY_MOBILE_ORDER = [6, 7, 8, 3, 4, 5, 0, 1, 2];
-    const ALLY_MOBILE_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8];
-    const enemyGrid = document.getElementById('m-enemy-grid');
-    const enemyRosterSig =
-      enemies.length === 0
-        ? `empty:${inTower && !towerInfo.inBattle ? 'lab' : 'wait'}`
-        : enemies.map((e) => `${e.uid}:${typeof e.gridIndex === 'number' ? e.gridIndex : (e.formation?.index ?? 0)}`).join('|');
-
-    this._renderIfChanged('mBattleEnemies', enemyRosterSig, () => {
-      if (enemies.length === 0) {
-        enemyGrid.innerHTML = inTower && !towerInfo.inBattle
-          ? '<div class="empty-hint" style="grid-column:1/-1">🧭 本格已结束！请点击上方「返回迷宫」选择圣遗物并踏入下一个棋盘格子</div>'
-          : '<div class="empty-hint" style="grid-column:1/-1">搜寻下一支敌方小队...</div>';
-        return;
-      }
-      const enemyByCell = new Map();
-      for (const e of enemies) {
-        const idx = typeof e.gridIndex === 'number' ? e.gridIndex : (e.formation?.index ?? 0);
-        enemyByCell.set(idx, e);
-      }
-      enemyGrid.innerHTML = ENEMY_MOBILE_ORDER.map((cellIdx) => {
-        const e = enemyByCell.get(cellIdx);
-        const fSlot = FORMATION_SLOTS[cellIdx];
-        if (!e) {
-          return `<div class="battle-grid-empty ${cellIdx === 4 ? 'center-cell' : ''} mono"><span>${fSlot.label.slice(0, 2)}</span></div>`;
-        }
-        const pct = Math.min(100, (e.hp / Math.max(1, e.maxHp)) * 100);
-        return `<div class="battle-enemy-card" data-menemy-uid="${e.uid}">
-          <div class="mini-hero-top">
-            ${renderEnemyEmblem(e.role, e.isBoss, e.classId)}
-            <div class="mini-hero-info">
-              <div class="mini-hero-name">${this._escape(e.name.replace('[队长] ', '★'))}</div>
-              <div class="mini-hero-sub mono" data-mehp-txt="${e.uid}">${formatNum(e.hp, 0)}/${formatNum(e.maxHp, 0)}</div>
-            </div>
-          </div>
-          <div class="hp-track">
-            <div class="hp-fill-ghost" data-mehp-ghost="${e.uid}" style="width:${pct}%"></div>
-            <div class="hp-fill enemy" data-mehp-bar="${e.uid}" style="width:${pct}%"></div>
-          </div>
-          <div class="mini-cd-dots" data-me-tags="${e.uid}"></div>
-        </div>`;
-      }).join('');
-    });
-
-    for (const e of enemies) {
-      const card = enemyGrid.querySelector(`[data-menemy-uid="${e.uid}"]`);
-      if (!card) continue;
-      const pct = Math.min(100, (e.hp / Math.max(1, e.maxHp)) * 100);
-      const isTurn = turnState.activeTurnActor?.side === 'enemy' && turnState.activeTurnActor.id === e.uid;
-      const isTarget = turnState.selectedTargetEnemyUid === e.uid;
-      card.classList.toggle('dead', !e.alive);
-      card.classList.toggle('active-turn', isTurn);
-      card.classList.toggle('targeted', isTarget);
-      const txtEl = card.querySelector(`[data-mehp-txt="${e.uid}"]`);
-      if (txtEl) txtEl.textContent = `${formatNum(e.hp, 0)}/${formatNum(e.maxHp, 0)}`;
-      const barEl = card.querySelector(`[data-mehp-bar="${e.uid}"]`);
-      if (barEl) barEl.style.width = `${pct}%`;
-      const ghostEl = card.querySelector(`[data-mehp-ghost="${e.uid}"]`);
-      if (ghostEl) ghostEl.style.width = `${pct}%`;
-      const tagBox = card.querySelector(`[data-me-tags="${e.uid}"]`);
-      if (tagBox) {
-        const tags = [];
-        if (isTarget) tags.push('<span class="cd-pip debuff">🎯</span>');
-        if ((e.defDownTimer || 0) > 0) tags.push(`<span class="cd-pip debuff">破${e.defDownTimer}</span>`);
-        if ((e.atkDownTimer || 0) > 0) tags.push(`<span class="cd-pip debuff">弱${e.atkDownTimer}</span>`);
-        if ((e.healBlockTimer || 0) > 0) tags.push(`<span class="cd-pip debuff">禁${e.healBlockTimer}</span>`);
-        if ((e.dots || []).length > 0) tags.push(`<span class="cd-pip debuff">毒×${e.dots.length}</span>`);
-        tagBox.innerHTML = tags.join('');
-      }
-    }
-
-    // 我方 3×3 九宫格（自上而下：前排 0/1/2 紧贴交锋线 → 中排 3/4/5 → 后排 6/7/8）
     const deployed = activeSlots.filter((s) => s.hero);
-    document.getElementById('m-party-squad-name').textContent = `${deployed.length}/${MAX_PARTY_DEPLOY}`;
-    const partySig = activeSlots
-      .map((s) => (s.hero ? `${s.formation.index}:${s.hero.id}:${s.hero.classId}:${s.hero.jobId || ''}:${s.hero.level}` : `${s.formation.index}:e`))
-      .join('|');
+    const squadCountEl = document.getElementById('m-party-squad-name');
+    if (squadCountEl) squadCountEl.textContent = `${deployed.length}/${MAX_PARTY_DEPLOY}`;
 
-    this._renderIfChanged('mBattleParty', partySig, () => {
-      document.getElementById('m-party-grid').innerHTML = ALLY_MOBILE_ORDER.map((cellIdx) => {
-        const slot = activeSlots[cellIdx];
-        const fSlot = slot.formation;
-        if (!slot.hero) {
-          return `<div class="battle-grid-empty ${cellIdx === 4 ? 'center-cell' : ''} mono"><span>${fSlot.label.slice(0, 2)}</span></div>`;
-        }
-        const { hero } = slot;
-        const cls = CLASSES[hero.classId] || CLASSES.novice;
-        return `<div class="battle-hero-card" data-mhero-id="${hero.id}" data-mbcard="${hero.id}">
-          <div class="mini-hero-top">
-            ${renderHeroPortraitSvg(hero.classId, hero.jobId, true)}
-            <div class="mini-hero-info">
-              <div class="mini-hero-name">${this._escape(hero.name)}</div>
-              <div class="mini-hero-sub mono">${cls.name} ${hero.level}</div>
-            </div>
-          </div>
-          <div class="hp-track">
-            <div class="hp-fill-ghost" data-mhpghost="${hero.id}" style="width:100%"></div>
-            <div class="hp-fill ally" data-mhpbar="${hero.id}"></div>
-            <div class="hp-fill shield-bar" data-mshbar="${hero.id}"></div>
-          </div>
-          <div class="mini-cd-dots" data-mcds="${hero.id}"></div>
-        </div>`;
-      }).join('');
-    });
+    // 层 2A：BattlefieldArena（无网格边框、地面光圈、极简名牌、敌方行动意图、图标化状态）
+    renderBattlefieldArena(
+      {
+        enemyGrid: document.getElementById('m-enemy-grid'),
+        partyGrid: document.getElementById('m-party-grid'),
+      },
+      snap,
+      { renderIfChanged: (k, s, fn) => this._renderIfChanged(k, s, fn) }
+    );
 
-    for (const { hero, stats, activeSkills, cooldowns, shield, tauntTimer, defendTimer, focusStacks } of deployed) {
-      if (!stats) continue;
-      const card = document.querySelector(`[data-mbcard="${hero.id}"]`);
-      if (!card) continue;
-      card.classList.toggle('dead', !hero.alive);
-      card.classList.toggle(
-        'active-turn',
-        turnState.activeTurnActor?.side === 'hero' && turnState.activeTurnActor.id === hero.id
-      );
-      const hpPct = Math.min(100, (hero.hp / Math.max(1, stats.maxHp)) * 100);
-      const hpBar = card.querySelector(`[data-mhpbar="${hero.id}"]`);
-      const hpGhost = card.querySelector(`[data-mhpghost="${hero.id}"]`);
-      const shBar = card.querySelector(`[data-mshbar="${hero.id}"]`);
-      const cdBox = card.querySelector(`[data-mcds="${hero.id}"]`);
-      if (hpBar) hpBar.style.width = `${hpPct}%`;
-      if (hpGhost) hpGhost.style.width = `${hpPct}%`;
-      if (shBar) shBar.style.width = `${Math.min(100, (shield / Math.max(1, stats.maxHp)) * 100)}%`;
-      if (cdBox) {
-        const pips = activeSkills.map((sk) => {
-          const cd = cooldowns[sk.id] || 0;
-          return `<span class="cd-pip mono ${cd <= 0 ? 'ready' : ''}">${sk.name.slice(0, 2)}${cd <= 0 ? '✓' : cd}</span>`;
-        });
-        if (hero.isMercenary) pips.push('<span class="cd-pip taunt">佣</span>');
-        if (tauntTimer > 0) pips.push(`<span class="cd-pip taunt">嘲${tauntTimer}</span>`);
-        if (defendTimer > 0) pips.push(`<span class="cd-pip defend">防${defendTimer}</span>`);
-        if (focusStacks > 0) pips.push('<span class="cd-pip focus">⚡蓄</span>');
-        if (shield > 0) pips.push('<span class="cd-pip shield">盾</span>');
-        cdBox.innerHTML = pips.join('');
+    // 层 2B：TurnOrderBar（右侧边缘悬浮紧凑头像行动条）
+    renderTurnOrderBar(
+      {
+        roundEl: document.getElementById('m-turn-round'),
+        listEl: document.getElementById('m-turn-order'),
+      },
+      snap
+    );
+
+    // 层 3：BattleLogTicker（无边框半透明渐变居中战报字幕条）
+    renderBattleLogTicker(document.getElementById('m-last-action'), turnState.lastActionSummary, turnState.round);
+
+    // 层 4：ActionConsole + SkillButton（底部磨砂玻璃双栏操作台 + 3 态去文字化矢量技能按钮）
+    const consoleState = renderActionConsole(
+      {
+        consoleEl: document.getElementById('m-action-console'),
+        commandDock: document.getElementById('m-command-dock'),
+        skillBar: document.getElementById('m-battle-skill-bar'),
+      },
+      snap,
+      {
+        renderIfChanged: (k, s, fn) => this._renderIfChanged(k, s, fn),
+        lastHeroId: this._lastBattleHeroId,
       }
+    );
+    if (consoleState?.activeHeroSlot) {
+      this._lastBattleHeroId = consoleState.activeHeroSlot.hero.id;
     }
-
-    // 左下战术口袋 + 底部常驻 4 枚大圆角技能按钮（消耗品已隐藏）
-    const activeHeroSlot =
-      turnState.activeTurnActor?.side === 'hero'
-        ? activeSlots.find((s) => s.hero && s.hero.id === turnState.activeTurnActor.id)
-        : null;
-    if (activeHeroSlot) {
-      this._lastBattleHeroId = activeHeroSlot.hero.id;
-    }
-    const displayHeroSlot =
-      activeHeroSlot ||
-      deployed.find((s) => s.hero.id === this._lastBattleHeroId && s.hero.alive) ||
-      deployed.find((s) => s.hero.alive) ||
-      deployed[0] ||
-      null;
-
-    const isAwaiting = battleMode !== 'auto' && turnState.awaitingPlayerAction && Boolean(activeHeroSlot);
-    const dockSig = [
-      battleMode,
-      isAwaiting ? 'wait' : 'run',
-      displayHeroSlot ? `${displayHeroSlot.hero.id}:${displayHeroSlot.focusStacks || 0}` : 'none',
-      activeHeroSlot ? activeHeroSlot.hero.id : 'none',
-    ].join('|');
-
-    this._renderIfChanged('mCommandDock', dockSig, () => {
-      const dock = document.getElementById('m-command-dock');
-      dock.classList.toggle('awaiting', isAwaiting);
-      dock.classList.toggle('slim-auto', !isAwaiting);
-
-      if (!isAwaiting) {
-        const modeLabel =
-          battleMode === 'auto' ? '🤖 全自动' : battleMode === 'semi' ? '⚡ 半自动' : '🎮 全手动';
-        const heroLabel = displayHeroSlot ? this._escape(displayHeroSlot.hero.name) : '小队待命';
-        const subLabel =
-          battleMode === 'auto'
-            ? '自动施放技能'
-            : battleMode === 'semi'
-              ? '技能就绪暂停'
-              : '等待我方回合';
-        dock.innerHTML = `
-          <div class="diag-auto-badge">
-            <span class="diag-auto-hero">${heroLabel}</span>
-            <span class="diag-auto-sub">${modeLabel} · ${subLabel}</span>
-          </div>`;
-        return;
-      }
-
-      const { hero, focusStacks } = activeHeroSlot;
-      dock.innerHTML = `
-        <div class="diag-await-title">⚡ ${this._escape(hero.name)}${focusStacks > 0 ? '🔥' : ''}</div>
-        <div class="diag-tactics-col">
-          <button class="dock-act-btn attack" data-mturn-skill="__basic__"><strong>⚔️ 攻击</strong></button>
-          <button class="dock-act-btn defend" data-mturn-skill="__defend__"><strong>🛡️ 防御</strong></button>
-          <button class="dock-act-btn focus" data-mturn-skill="__focus__"><strong>⚡ 蓄力</strong></button>
-          <button class="mini-btn" data-mturn-skill="__auto__">🤖 托管</button>
-        </div>`;
-    });
-
-    // 底部常驻 4 枚大圆角技能按钮（展示当前行动/焦点英雄的 4 个主动技能）
-    const skillBarSig = [
-      isAwaiting ? 'cast' : 'view',
-      displayHeroSlot
-        ? `${displayHeroSlot.hero.id}:${Math.round((displayHeroSlot.stats?.cdr || 0) * 100)}:${displayHeroSlot.activeSkills.map((sk) => `${sk.id}:${displayHeroSlot.cooldowns[sk.id] || 0}`).join(',')}`
-        : 'none',
-    ].join('|');
-
-    this._renderIfChanged('mBattleSkillBar', skillBarSig, () => {
-      const bar = document.getElementById('m-battle-skill-bar');
-      if (!bar) return;
-      const hero = displayHeroSlot?.hero || null;
-      const activeSkills = displayHeroSlot?.activeSkills || [];
-      const cooldowns = displayHeroSlot?.cooldowns || {};
-      const cdr = displayHeroSlot?.stats?.cdr || 0;
-
-      bar.innerHTML = [0, 1, 2, 3]
-        .map((idx) => {
-          const sk = activeSkills[idx];
-          if (!sk) {
-            return `<button class="bsk-btn empty" data-bsk-empty="1" data-bsk-hero="${hero ? hero.id : ''}" title="前往英雄页装配更多主动技能">
-              <span class="bsk-ico">＋</span>
-              <span class="bsk-name">空技能槽</span>
-            </button>`;
-          }
-          const cd = cooldowns[sk.id] || 0;
-          const eff = calcEffectiveCooldownTurns(sk, cdr);
-          const vis = this._getSkillVisual(sk);
-          const castable = isAwaiting && cd <= 0;
-          const cdLabel = cd > 0 ? `${cd}回` : isAwaiting ? '可放' : '✓';
-          return `<button class="bsk-btn ${cd > 0 ? 'on-cd' : ''} ${castable ? 'castable' : ''}" style="--bsk-color:${vis.color}" data-bsk-id="${sk.id}" data-bsk-castable="${castable ? '1' : '0'}" title="${this._escape(`${sk.name} (CD ${eff}回合) · ${sk.desc}`)}">
-            ${idx === 0 && hero ? `<span class="bsk-owner">${this._escape(hero.name.slice(0, 3))}</span>` : ''}
-            <span class="bsk-cd-pill mono ${cd <= 0 ? 'ready' : ''}">${cdLabel}</span>
-            <span class="bsk-ico">${vis.icon}</span>
-            <span class="bsk-name">${this._escape(sk.name)}</span>
-          </button>`;
-        })
-        .join('');
-    });
 
     // 浮层 3：章节进度 (3+1) + 右下角悬浮角标
     const maxCode = parseStageIndex(state.stage.maxUnlocked).code;

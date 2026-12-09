@@ -783,6 +783,61 @@ export class CombatSystem {
   }
 
   /**
+   * 预测指定敌方单位下一回合的行动意图（与敌方 AI 出招顺序一致）
+   * @returns {{ type: 'attack'|'aoe'|'debuff'|'shield'|'heal', label: string, skillName: string }}
+   */
+  predictEnemyIntent(enemy) {
+    if (!enemy || !enemy.alive) {
+      return { type: 'attack', label: '待命', skillName: '' };
+    }
+    const aliveAllies = this.enemies.filter((e) => e.alive);
+    const anyInjured = aliveAllies.some((e) => e.hp / Math.max(1, e.maxHp) < 0.88);
+    const skills = Array.isArray(enemy.activeSkills) ? enemy.activeSkills : [];
+
+    for (const sk of skills) {
+      // 下回合开始时所有技能 CD 会先 -1，因此 CD <= 1 意味着下回合就绪
+      const cd = enemy.skillCooldowns?.[sk.id] || 0;
+      if (cd > 1) continue;
+
+      const isHeal =
+        sk.targetType === 'lowest_ally' ||
+        sk.targetType === 'all_allies' ||
+        (sk.healAtkMultiplier || 0) > 0 ||
+        (sk.healMaxHpRatio || 0) > 0;
+      if (isHeal) {
+        if (!anyInjured) continue;
+        return { type: 'heal', label: '治疗', skillName: sk.name };
+      }
+
+      const isShield =
+        (sk.shieldAtkMultiplier || 0) > 0 ||
+        (sk.shieldMaxHpRatio || 0) > 0 ||
+        (sk.tauntSeconds || 0) > 0 ||
+        sk.targetType === 'self';
+      if (isShield) {
+        return { type: 'shield', label: '防御/增益', skillName: sk.name };
+      }
+
+      const isDebuff =
+        (sk.dotPctAtk || 0) > 0 ||
+        (sk.defDownPct || 0) > 0 ||
+        (sk.atkDownPct || 0) > 0 ||
+        (sk.healBlockSeconds || 0) > 0;
+      if (isDebuff) {
+        return { type: 'debuff', label: '施加减益', skillName: sk.name };
+      }
+
+      if (sk.targetType === 'all_enemies' || sk.targetType === 'front_row' || sk.targetType === 'back_row') {
+        return { type: 'aoe', label: '群体攻击', skillName: sk.name };
+      }
+
+      return { type: 'attack', label: '强力攻击', skillName: sk.name };
+    }
+
+    return { type: 'attack', label: '普通攻击', skillName: '普攻' };
+  }
+
+  /**
    * 推进所有存活单位的行动条，选出下一名率先达到 100 的行动者
    */
   _advanceToNextActor(state, activeMembers) {
