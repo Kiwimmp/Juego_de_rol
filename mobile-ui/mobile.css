@@ -7494,3 +7494,485 @@ body.reduce-motion .to-avatar.current {
   background: rgba(15, 23, 42, 0.72);
   border-color: color-mix(in srgb, var(--wpn-color, #60a5fa) 45%, rgba(255, 255, 255, 0.14));
 }
+
+
+/* =========================================================================
+   v7.31.0：11 项综合缺陷修复与体验升级样式
+   - #3 半透明悬浮 Toast（彻底不挤压战斗画面）
+   - #4 英雄九宫格敌方朝向指示条
+   - #5/#6/#7 技能树路线连动标签 + 节点技能成长提示 + 可点开技能详情卡
+   - #8 战斗操作台英雄血量与护盾条 (.console-hero-vitals)
+   - #9 全页签统一顶栏 (.top-hud / .hud-row-top) 毛玻璃视觉规范
+   - #10 全功能全局设置抽屉 (#m-settings-sheet)
+   - #11 敌方详细属性与技能情报卡 (#m-enemy-detail & .unit-inspect-btn)
+   ========================================================================= */
+
+/* ---- #3：全局半透明毛玻璃悬浮 Tips（绝不挤压画面布局） ---- */
+.m-toast,
+.app-shell.battle-mode > .m-toast {
+  position: absolute !important;
+  top: 52px;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 28px);
+  z-index: 95 !important;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(12, 18, 32, 0.76);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(96, 165, 250, 0.42);
+  color: #f1f5f9;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: center;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  pointer-events: none;
+  line-height: 1.35;
+}
+
+.m-toast.error,
+.app-shell.battle-mode > .m-toast.error {
+  background: rgba(69, 10, 10, 0.78);
+  border-color: rgba(248, 113, 113, 0.65);
+  color: #fecaca;
+}
+
+/* ---- #9：统一全页签顶栏 (.top-hud / .hud-row-top) 磨砂玻璃风格 ---- */
+.top-hud {
+  padding: max(8px, env(safe-area-inset-top)) 10px 7px;
+  background: linear-gradient(180deg, rgba(10, 15, 26, 0.9) 0%, rgba(12, 18, 32, 0.78) 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  gap: 6px;
+}
+
+.hud-row-top {
+  min-height: 32px;
+  gap: 6px;
+}
+
+.hud-actions {
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.hud-actions .pill-btn {
+  padding: 4px 8px;
+  font-size: 11px;
+  background: rgba(15, 20, 30, 0.74);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.32);
+}
+
+.hud-stage-group {
+  gap: 5px;
+  min-width: 0;
+}
+
+.stage-chip {
+  padding: 3px 9px;
+  font-size: 11.5px;
+  background: rgba(15, 23, 42, 0.74);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #f8fafc;
+}
+
+.dps-chip {
+  padding: 3px 8px;
+  font-size: 10.5px;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  color: #fde68a;
+}
+
+/* 英雄页/养成页保留顶部资源条微玻璃统一质感 */
+.res-pill {
+  background: rgba(15, 20, 30, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* ---- #4：英雄九宫格阵型朝向条 ---- */
+.nine-dir-banner {
+  text-align: center;
+  font-size: 10px;
+  font-weight: 700;
+  color: #fca5a5;
+  padding: 3px 8px;
+  margin-bottom: 5px;
+  border-radius: 7px;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(248, 113, 113, 0.28);
+}
+
+/* ---- #8：战斗操作台左侧（英雄头像与基础指令之间的血量与护盾条） ---- */
+.battle-action-console {
+  height: clamp(148px, 23dvh, 174px);
+}
+
+.console-left {
+  gap: 4px;
+}
+
+.console-portrait-wrap .hero-portrait-svg {
+  width: 42px;
+  height: 42px;
+}
+
+.console-hero-vitals {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.chv-labels {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.chv-hp-txt {
+  color: #6ee7b7;
+}
+
+.chv-sh-txt {
+  color: #7dd3fc;
+}
+
+.chv-bar {
+  height: 6px;
+}
+
+/* ---- #5/#6/#7：技能树路线连动 + 节点成长提示 + 可点击技能详情预览卡 ---- */
+.tree-branch-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+
+.tree-branch-tab.combo-on {
+  border-color: rgba(250, 204, 21, 0.5);
+  background: rgba(250, 204, 21, 0.1);
+}
+
+.tree-combo-pill {
+  font-style: normal;
+  font-size: 8.5px;
+  color: #94a3b8;
+  white-space: nowrap;
+}
+
+.tree-branch-tab.combo-on .tree-combo-pill {
+  color: #fde047;
+  font-weight: 700;
+}
+
+.tree-rank-scale-pill {
+  margin-top: 6px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgba(59, 130, 246, 0.14);
+  border: 1px solid rgba(96, 165, 250, 0.32);
+  color: #bfdbfe;
+  font-size: 10.5px;
+  line-height: 1.35;
+}
+
+.tree-combo-box {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.68);
+  border: 1px dashed rgba(148, 163, 184, 0.3);
+  font-size: 10.5px;
+  color: #cbd5e1;
+  line-height: 1.35;
+}
+
+.tree-combo-box.on {
+  border-style: solid;
+  border-color: rgba(250, 204, 21, 0.5);
+  background: rgba(250, 204, 21, 0.1);
+  color: #fef3c7;
+}
+
+.tree-combo-box strong {
+  display: block;
+  font-size: 11px;
+  margin-bottom: 2px;
+}
+
+.tree-skill-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 7px;
+}
+
+.tree-skill-preview-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  text-align: left;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid color-mix(in srgb, var(--sk-color, #60a5fa) 50%, rgba(255, 255, 255, 0.14));
+  color: #f1f5f9;
+}
+
+.tree-skill-preview-card:hover {
+  border-color: var(--sk-color, #60a5fa);
+  background: rgba(24, 34, 58, 0.94);
+}
+
+.tsp-ico {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--sk-color, #60a5fa) 32%, rgba(30, 41, 66, 0.92)), rgba(11, 16, 28, 0.95));
+  border: 1px solid color-mix(in srgb, var(--sk-color, #60a5fa) 62%, rgba(255, 255, 255, 0.16));
+  color: color-mix(in srgb, var(--sk-color, #60a5fa) 82%, #ffffff);
+}
+
+.tsp-ico .gi-skill-svg {
+  width: 20px;
+  height: 20px;
+}
+
+.tsp-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tsp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11.5px;
+}
+
+.tsp-tag {
+  font-style: normal;
+  font-size: 9.5px;
+  color: #93c5fd;
+  flex-shrink: 0;
+}
+
+.tsp-desc {
+  font-size: 10px;
+  color: #94a3b8;
+  line-height: 1.3;
+}
+
+.sk-status-pill.rank {
+  background: rgba(245, 158, 11, 0.22);
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  color: #fde68a;
+}
+
+/* ---- #10：全功能设置抽屉滚动与排版优化 ---- */
+#m-settings-sheet {
+  max-height: 86dvh;
+  overflow-y: auto;
+}
+
+/* ---- #11：敌方单位详情入口与属性/技能情报卡 (#m-enemy-detail) ---- */
+.unit-inspect-btn {
+  position: absolute;
+  top: -7px;
+  left: -9px;
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(12, 18, 32, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.5);
+  color: #cbd5e1;
+  font-size: 10px;
+  font-weight: 900;
+  font-style: italic;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 5;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.75);
+}
+
+.unit-inspect-btn:hover {
+  background: rgba(59, 130, 246, 0.45);
+  border-color: #93c5fd;
+  color: #fff;
+}
+
+.enemy-unit .unit-boss-mark {
+  left: auto;
+  right: 12px;
+  top: -8px;
+}
+
+#m-enemy-detail {
+  z-index: 88;
+}
+
+.enemy-detail-card {
+  border-color: rgba(248, 113, 113, 0.45);
+}
+
+.enemy-detail-hp {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.edh-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.enemy-intent-banner {
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  color: #fecaca;
+  font-size: 11px;
+  margin-bottom: 8px;
+}
+
+.enemy-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+.es-cell {
+  padding: 5px 6px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.76);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: center;
+}
+
+.es-cell span {
+  font-size: 9px;
+  color: #94a3b8;
+}
+
+.es-cell strong {
+  font-size: 11px;
+  color: #f8fafc;
+}
+
+.enemy-debuff-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.enemy-affix-note {
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  color: #fde68a;
+  font-size: 10.5px;
+  margin-bottom: 8px;
+}
+
+.enemy-detail-skills-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: #cbd5e1;
+  margin-bottom: 5px;
+}
+
+.enemy-detail-skills {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.enemy-detail-skill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid color-mix(in srgb, var(--sk-color, #f87171) 42%, rgba(255, 255, 255, 0.1));
+}
+
+.eds-ico {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--sk-color, #f87171) 30%, rgba(30, 41, 66, 0.92)), rgba(11, 16, 28, 0.95));
+  color: color-mix(in srgb, var(--sk-color, #f87171) 82%, #ffffff);
+}
+
+.eds-ico .gi-skill-svg {
+  width: 18px;
+  height: 18px;
+}
+
+.eds-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.eds-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  color: #f8fafc;
+}
+
+.eds-cd {
+  font-size: 9.5px;
+  color: #94a3b8;
+}
+
+.eds-cd.ready {
+  color: #fca5a5;
+  font-weight: 800;
+}
+
+.eds-desc {
+  font-size: 10px;
+  color: #94a3b8;
+  margin-top: 2px;
+  line-height: 1.3;
+}

@@ -58,11 +58,47 @@ function passive(classId, id, name, scope, modifiers, desc) {
 }
 
 const ALL_SKILLS = [
-  // ==================== 勇者 (novice: 4 主动 + 2 被动) ====================
+  // ==================== 勇者 (novice: 8 主动 + 3 被动 · 开局即有 5 主动 + 2 被动差异化流派可选) ====================
   active('novice', 'nov_slash', '勇者斩击', {
     cooldown: 4.5,
     damageMultiplier: 1.85,
-    desc: '对主目标造成 185% 攻击力伤害',
+    desc: '对主目标造成 185% 攻击力伤害，稳定的单体直伤',
+  }),
+  active('novice', 'nov_taunt_guard', '守护架势', {
+    targetType: 'single_enemy',
+    cooldown: 6.5,
+    damageMultiplier: 1.15,
+    defScaling: 0.85,
+    shieldMaxHpRatio: 0.14,
+    shieldSeconds: 6,
+    tauntSeconds: 4,
+    desc: '【初始·守护向】造成 115% 攻 + 85% 防，为自身附加 14% 最大生命护盾并嘲讽敌人 4 秒',
+  }),
+  active('novice', 'nov_pierce_shot', '穿隙毒箭', {
+    targetType: 'back_row_single',
+    cooldown: 5.5,
+    damageMultiplier: 1.4,
+    armorPen: 0.15,
+    dotPctAtk: 0.45,
+    dotSeconds: 6,
+    desc: '【初始·游猎向】狙击敌方后排造成 140% 伤害（无视 15% 防御）并附加持续毒伤',
+  }),
+  active('novice', 'nov_ember_bolt', '余烬火球', {
+    targetType: 'front_row',
+    cooldown: 6.0,
+    damageMultiplier: 1.25,
+    defDownPct: 0.15,
+    defDownSeconds: 6,
+    desc: '【初始·法术向】轰击敌方前排造成 125% 伤害，并施加 15% 破甲持续 6 秒',
+  }),
+  active('novice', 'nov_battle_hymn', '战地鼓舞', {
+    targetType: 'lowest_ally',
+    cooldown: 6.5,
+    healAtkMultiplier: 1.05,
+    healMaxHpRatio: 0.06,
+    shieldMaxHpRatio: 0.06,
+    shieldSeconds: 6,
+    desc: '【初始·支援向】为血量最低队友回复 105% 攻 + 6% 最大生命，并附加 6% 生命护盾',
   }),
   active('novice', 'nov_sweep', '回旋横斩', {
     targetType: 'all_enemies',
@@ -93,6 +129,17 @@ const ALL_SKILLS = [
       { stat: 'maxHp', mode: 'pct', value: 0.1 },
     ],
     '自身攻击 +10%，最大生命 +10%'
+  ),
+  passive(
+    'novice',
+    'nov_p_swift',
+    '灵巧步伐',
+    'self',
+    [
+      { stat: 'critRate', mode: 'flat', value: 0.05 },
+      { stat: 'cdr', mode: 'flat', value: 0.05 },
+    ],
+    '【初始·敏捷向】自身暴击率 +5%，技能冷却缩减 +5%'
   ),
   passive(
     'novice',

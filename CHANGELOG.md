@@ -4,6 +4,25 @@
 
 ---
 
+## [v7.31.0] - 2026-12-10
+
+### 修复与升级 (Fixed & Upgraded — 11 项全量闭环)
+1. **修复小关波次推进卡 2/3 → 0/3 不自动进下一关 Bug** (`src/systems/ProgressionSystem.js`, `mobile-ui/battleView.js`)：开启「自动推关」清完 3 波后自动进入下一关（遇到大关时遵循「自动挑大关」与重试冷却门控）；顶栏波次显示改为直观的 `1/3 → 2/3 → 3/3`。
+2. **修复托管模式技能真空期偶发跳过回合 / 未调用攻防模块 Bug** (`src/systems/CombatSystem.js`, `src/GameEngine.js`)：抽出统一真空期决策模块 `_selectVacuumAction`（当无技能就绪或就绪治疗/护盾暂无需释放时，统一触发低血防御 / 蓄力备战 / 普攻，绝不空过）；并在暂停与切换托管时重置 `turnStepTimer`，避免切换瞬间单帧连吞多回合。
+3. **修复战斗界面 Toast Tips 挤压画面问题** (`mobile-ui/mobile.css`)：移除 `.app-shell.battle-mode > .m-toast` 的 `position: relative` 覆盖，升级为 `position: absolute; pointer-events: none` 半透明毛玻璃悬浮提示条。
+4. **同步英雄养成九宫格与实战九宫格排序** (`mobile-ui/MobileUI.js`, `mobile-ui/index.html`)：`NINE_GRID_ORDER` 统一改为行优先 `[0,1,2,3,4,5,6,7,8]`（上=前排 · 中=中排 · 下=后排），与实战 `ALLY_MOBILE_ORDER` 100% 一致并增加敌方朝向指示条。
+5. **技能树高阶点数真实强化技能威力** (`src/data/skillTrees.js`, `src/systems/StatSystem.js`)：新增 `getEffectiveSkillForHero`——主动技能自 2 阶起每阶伤害/治疗/护盾/持续伤害倍率 **+14%**、穿甲/减益/吸血 **+2%**，满阶额外冷却 **-1.2 秒（约 -1 回合）**；被动技能每阶数值 **+15%**。
+6. **技能树节点详情支持完整技能介绍并直通技能详情二级弹窗** (`mobile-ui/MobileUI.js`, `mobile-ui/index.html`)：将 `#m-skill-detail` 提升至浮层根部，在技能树节点详情中展示成长倍率与可点击技能预览卡，点击直接打开带 PixelFX 特效预览与实时阶数加成的技能详情页。
+7. **重设计 7 职业 × 3 分支共 21 套路线技能连动 + 扩充 Lv.1 差异化初始技能池** (`src/data/skills.js`, `src/data/skillTrees.js`, `src/systems/PartySystem.js`, `src/systems/CombatSystem.js`)：
+   - 新增 5 个开局可选技能（`守护架势`、`穿隙毒箭`、`余烬火球`、`战地鼓舞`、`灵巧步伐`），开局 4 勇者即拥有差异化战术定位与可自由切换的 5 主动 + 2 被动初始池；
+   - 7 大职业 21 条分支各配备独立实战连动机制（如护盾共鸣、嘲讽反震、崩甲连锁、引爆剧毒、连斩节奏、狩猎律动、灼魂爆燃、碎冰连携、救赎奇迹、圣光回响、高潮合奏等），分支投入 ≥2 点即激活并在战斗中实时生效。
+8. **战斗操作台新增当前角色血量与护盾条** (`mobile-ui/battleView.js`, `mobile-ui/mobile.css`)：在 `console-hero-focus` 与 `console-basic-cmds` 之间加入实时原地刷新的 `.console-hero-vitals` 血量/护盾条与精准数值显示。
+9. **统一全页签顶栏 `top-hud` / `hud-row-top` 美术风格** (`mobile-ui/mobile.css`)：冒险页与英雄/庄园/工坊/集市/迷宫页共享同一套磨砂玻璃顶栏质感、胶囊按钮与字号层级。
+10. **合并全功能至全局设置抽屉 `#m-settings-sheet`** (`mobile-ui/index.html`, `mobile-ui/MobileUI.js`)：将托管模式、倍速、场景背景、自动化、PixelFX 视听手感与无障碍开关、统计与存档工具全量收拢至 `#m-settings-sheet`，顶栏 `⚙️` 与战斗菜单「场景背景 & 战斗设置」直通同一完整面板。
+11. **新增敌方详细属性与技能情报卡 `#m-enemy-detail`** (`mobile-ui/battleView.js`, `mobile-ui/MobileUI.js`, `mobile-ui/index.html`, `mobile-ui/mobile.css`)：点击敌方头像左上角 `i` 按钮或长按敌方卡片即可查看完整面板属性、阵位增减伤、下回合意图、全主动技能与冷却、当前减益与精英词缀，并支持在卡内一键锁定/取消集火目标。
+
+---
+
 ## [v7.30.0] - 2026-12-10
 
 ### 变更 (Changed)

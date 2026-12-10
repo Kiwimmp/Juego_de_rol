@@ -257,7 +257,7 @@ export function renderBattleHeader(els, snap, helpers = {}) {
   const inTower = Boolean(state.tower?.active);
   const onFrontier = state.stage.current >= state.stage.maxUnlocked;
 
-  // 左侧主标题：单行极简核心进度（例如：20-3 猩红堡垒 (2/3)）
+  // 左侧主标题：单行极简核心进度（例如：20-3 猩红堡垒 (2/3) — 显示当前正在打的第 1/3 ~ 3/3 波）
   if (els.titleEl) {
     if (inTower) {
       const nodeTag = towerInfo.activeNode ? ` · ${towerInfo.activeNode.name}` : '';
@@ -265,7 +265,8 @@ export function renderBattleHeader(els, snap, helpers = {}) {
     } else if (stageConfig.isMajor) {
       els.titleEl.textContent = `${stageConfig.code} ${stageConfig.zoneName} ★大关`;
     } else {
-      els.titleEl.textContent = `${stageConfig.code} ${stageConfig.zoneName} (${state.stage.stageWaves || 0}/${stageConfig.waves})`;
+      const curWave = Math.min(stageConfig.waves, (state.stage.stageWaves || 0) + 1);
+      els.titleEl.textContent = `${stageConfig.code} ${stageConfig.zoneName} (${curWave}/${stageConfig.waves})`;
     }
   }
 
@@ -387,6 +388,7 @@ export function renderBattlefieldArena(els, snap, helpers) {
       return `<div class="arena-unit enemy-unit ${e.isBoss ? 'is-boss' : ''}" data-menemy-uid="${e.uid}">
         <div class="unit-ground-halo enemy" aria-hidden="true"></div>
         <div class="unit-avatar-stage">
+          <button class="unit-inspect-btn" type="button" data-menemy-inspect="${e.uid}" title="查看敌方详细属性与技能">i</button>
           <div class="unit-intent-slot" data-me-intent="${e.uid}">${renderIntentBadgeHtml(e.nextIntent)}</div>
           ${renderEnemyEmblem(e.role, e.isBoss, e.classId)}
           ${e.isBoss || e.isCaptain ? '<span class="unit-boss-mark" title="精英首领">★</span>' : ''}
@@ -751,8 +753,18 @@ export function renderActionConsole(els, snap, helpers) {
           <span class="console-mode-pill ${isAwaiting ? 'hot' : ''}">${modeTag}</span>
         </div>
       </div>
+      <div class="console-hero-vitals" data-console-vitals>
+        <div class="chv-labels mono">
+          <span class="chv-hp-txt" data-chv-hp>HP 0/0</span>
+          <span class="chv-sh-txt hidden" data-chv-sh>🛡️ 0</span>
+        </div>
+        <div class="hc-bar chv-bar">
+          <div class="hc-fill ally" data-chv-hpbar style="width:100%"></div>
+          <div class="hc-fill shield-bar" data-chv-shbar style="width:0%"></div>
+        </div>
+      </div>
       <div class="console-basic-cmds">
-        <button class="cmd-ico-btn atk" data-mturn-skill="__basic__" ${disabledAttr} title="普通攻击（并使所有冷却 -1）">
+        <button class="cmd-ico-btn atk" data-mturn-skill="__basic__" ${disabledAttr} title="普通攻击（稳定输出）">
           ${renderVectorIcon('sword', 'cmd-svg')}<span>攻击</span>
         </button>
         <button class="cmd-ico-btn def" data-mturn-skill="__defend__" ${disabledAttr} title="防御姿态（护盾 + 减伤40% + 冷却 -1）">
@@ -766,6 +778,27 @@ export function renderActionConsole(els, snap, helpers) {
         </button>
       </div>`;
   });
+
+  // 原地实时更新当前焦点英雄的血量与护盾条（不重建按钮，点击事件零丢失）
+  if (els.commandDock && displayHeroSlot?.hero && displayHeroSlot?.stats) {
+    const h = displayHeroSlot.hero;
+    const maxHp = Math.max(1, displayHeroSlot.stats.maxHp || 1);
+    const curHp = Math.max(0, Math.round(h.hp || 0));
+    const shieldAmt = Math.max(0, Math.round(displayHeroSlot.shield || 0));
+    const hpPct = Math.min(100, (curHp / maxHp) * 100);
+    const shPct = Math.min(100, (shieldAmt / maxHp) * 100);
+    const hpTxt = els.commandDock.querySelector('[data-chv-hp]');
+    const shTxt = els.commandDock.querySelector('[data-chv-sh]');
+    const hpBar = els.commandDock.querySelector('[data-chv-hpbar]');
+    const shBar = els.commandDock.querySelector('[data-chv-shbar]');
+    if (hpTxt) hpTxt.textContent = `HP ${formatNum(curHp, 0)}/${formatNum(maxHp, 0)}`;
+    if (shTxt) {
+      shTxt.classList.toggle('hidden', shieldAmt <= 0);
+      if (shieldAmt > 0) shTxt.textContent = `🛡 ${formatNum(shieldAmt, 0)}`;
+    }
+    if (hpBar) hpBar.style.width = `${hpPct}%`;
+    if (shBar) shBar.style.width = `${shPct}%`;
+  }
 
   // ---- 右栏：当前行动角色的 4 个大图标技能槽 ----
   const activeSkills = displayHeroSlot?.activeSkills || [];

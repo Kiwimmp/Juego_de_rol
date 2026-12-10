@@ -16,6 +16,7 @@ import {
 import { getStageConfig } from '../data/monsters.js';
 import { GEMS } from '../data/items.js';
 import { TOWER_CURSE_PER_STACK } from '../data/relics.js';
+import { getHeroActiveBranchCombos } from '../data/skillTrees.js';
 
 /**
  * ============================================================================
@@ -357,6 +358,7 @@ export class CombatSystem {
             round: this.round,
           });
         }
+        this.turnStepTimer = 0;
         return;
       }
     }
@@ -598,6 +600,26 @@ export class CombatSystem {
   }
 
   /**
+   * 技能真空期 / 无可施放技能时的统一战术决策模块（防御 / 蓄力 / 普攻，绝不跳过回合）
+   */
+  _selectVacuumAction(member, heroStats, rt, equippedSkills) {
+    const cls = CLASSES[member.hero.classId] || CLASSES.novice;
+    const selfHpRatio = heroStats.maxHp > 0 ? member.hero.hp / heroStats.maxHp : 1;
+    const defendThreshold = cls.role === 'tank' ? 0.58 : 0.42;
+    if (selfHpRatio < defendThreshold && (rt.shield || 0) <= 0 && (rt.defendTimer || 0) <= 0) {
+      return { type: 'defend', skill: null, targetEnemy: null, reason: '低血防御保命·减CD' };
+    }
+    // 若下回合有高威力输出技能即将就绪且尚未蓄力，优先蓄力聚能（+45%伤/+20%暴 · 回血 · CD-1）
+    const hasSkillSoon = equippedSkills.some(
+      (sk) => (sk.damageMultiplier || 0) >= 1.3 && (rt.skillCooldowns[sk.id] || 0) === 1
+    );
+    if (hasSkillSoon && (rt.focusStacks || 0) <= 0 && selfHpRatio >= 0.45) {
+      return { type: 'focus', skill: null, targetEnemy: null, reason: '蓄力备战·减CD' };
+    }
+    return { type: 'basic', skill: null, targetEnemy: null, reason: '技能真空·普攻' };
+  }
+
+  /**
    * 智能自动托管 AI：根据战局实时为当前英雄评分并自动决定最优技能释放顺序
    */
   selectAutoAction(state, member, heroStats, activeMembers) {
@@ -608,13 +630,7 @@ export class CombatSystem {
     const readySkills = equippedSkills.filter((sk) => (rt.skillCooldowns[sk.id] || 0) <= 0);
 
     if (readySkills.length === 0) {
-      const cls = CLASSES[member.hero.classId] || CLASSES.novice;
-      const selfHpRatio = heroStats.maxHp > 0 ? member.hero.hp / heroStats.maxHp : 1;
-      const defendThreshold = cls.role === 'tank' ? 0.52 : 0.36;
-      if (selfHpRatio < defendThreshold && (rt.shield || 0) <= 0 && (rt.defendTimer || 0) <= 0) {
-        return { type: 'defend', skill: null, targetEnemy: null, reason: '低血防御保命·减CD' };
-      }
-      return { type: 'basic', skill: null, targetEnemy: null, reason: '技能冷却·普攻' };
+      return this._selectVacuumAction(member, heroStats, rt, equippedSkills);
     }
 
     // 汇总我方血线与护盾状况
@@ -771,7 +787,7 @@ export class CombatSystem {
       }
     }
 
-    return best || { type: 'basic', skill: null, targetEnemy: null, reason: '普攻' };
+    return best || this._selectVacuumAction(member, heroStats, rt, equippedSkills);
   }
 
   _isActorAlive(state, actor, activeMembers) {
@@ -1270,11 +1286,71 @@ export class CombatSystem {
     return picked ? picked.item : alive[0];
   }
 
+  _getComboSet(hero) {
+    return new Set(getHeroActiveBranchCombos(hero).map((c) => c.comboKey));
+  }
+
   _tryCastHeroSkill(state, member, heroStats, skill, activeMembers, preferredTargetUid = null) {
     const aliveAllies = activeMembers.filter((m) => m.hero.alive);
     const aliveEnemies = this.enemies.filter((e) => e.alive);
     const hasShield = (skill.shieldAtkMultiplier || 0) > 0 || (skill.shieldMaxHpRatio || 0) > 0;
     const hasHeal = (skill.healAtkMultiplier || 0) > 0 || (skill.healMaxHpRatio || 0) > 0;
+    const combos = this._getComboSet(member.hero);
+    const rtCaster = this._ensureRuntime(member.hero.id);
+
+    // 辅助·战歌连动：施放主动技能后为攻击力最高的友军附加⚡蓄力
+    const applyPostCastCombos = (dealtTotalDamage = 0, anyCrit = false) => {
+      if (combos.has('support:war') && aliveAllies.length > 0) {
+        const topCarry = [...aliveAllies].sort((a, b) => {
+          const sa = this.statSystem.getHeroStats(a.hero.id);
+          const sb = this.statSystem.getHeroStats(b.hero.id);
+          return Math.max(sb?.atk || 0, sb?.magicAtk || 0) - Math.max(sa?.atk || 0, sa?.magicAtk || 0);
+        })[0];
+        if (topCarry) {
+          this._ensureRuntime(topCarry.hero.id).focusStacks = 1;
+        }
+      }
+      // 射手·游猎连动：技能暴击后其他冷却中的技能 CD -1
+      if (combos.has('archer:hunt') && anyCrit) {
+        for (const sid of Object.keys(rtCaster.skillCooldowns)) {
+          if (sid !== skill.id && rtCaster.skillCooldowns[sid] > 0) {
+            rtCaster.skillCooldowns[sid] = Math.max(0, rtCaster.skillCooldowns[sid] - 1);
+          }
+        }
+      }
+      // 牧师·惩戒连动：进攻技能 25% 伤害转化为最低血队友圣光治疗
+      if (combos.has('priest:judgement') && dealtTotalDamage > 0 && aliveAllies.length > 0) {
+        const lowest = [...aliveAllies]
+          .map((m) => {
+            const st = this.statSystem.getHeroStats(m.hero.id);
+            return { m, st, r: st ? m.hero.hp / Math.max(1, st.maxHp) : 1 };
+          })
+          .sort((a, b) => a.r - b.r)[0];
+        if (lowest && lowest.st) {
+          const bonusHeal = Math.max(1, Math.round(dealtTotalDamage * 0.25));
+          const before = lowest.m.hero.hp;
+          lowest.m.hero.hp = Math.min(lowest.st.maxHp, lowest.m.hero.hp + bonusHeal);
+          const actual = Math.max(0, Math.round(lowest.m.hero.hp - before));
+          if (actual > 0) {
+            this.heroMeters[member.hero.id].healing += actual;
+            this._turnActions?.push({
+              kind: 'heal',
+              targetSide: 'hero',
+              targetId: lowest.m.hero.id,
+              targetName: lowest.m.hero.name,
+              amount: actual,
+              isCrit: false,
+            });
+          }
+        }
+      }
+      // 坦克·壁垒连动：嘲讽/防御状态下施放主动技能自回 6% 生命
+      if (combos.has('tank:bulwark') && ((rtCaster.tauntTimer || 0) > 0 || (rtCaster.defendTimer || 0) > 0)) {
+        const selfHeal = Math.max(1, Math.round((heroStats.maxHp || 100) * 0.06));
+        member.hero.hp = Math.min(heroStats.maxHp, member.hero.hp + selfHeal);
+        this.heroMeters[member.hero.id].healing += selfHeal;
+      }
+    };
 
     if (skill.targetType === 'lowest_ally') {
       const injured = aliveAllies
@@ -1284,8 +1360,10 @@ export class CombatSystem {
         })
         .sort((a, b) => a.ratio - b.ratio)[0];
       if (!injured) return false;
-      if (hasShield) this._applyHeroShield(member, heroStats, injured.member, injured.stats, skill);
-      if (hasHeal) this._applyHeroHeal(member, heroStats, injured.member, injured.stats, skill);
+      const hadShieldBefore = (this.heroRuntime[injured.member.hero.id]?.shield || 0) > 0;
+      if (hasShield) this._applyHeroShield(member, heroStats, injured.member, injured.stats, skill, combos, hadShieldBefore);
+      if (hasHeal) this._applyHeroHeal(member, heroStats, injured.member, injured.stats, skill, combos, injured.ratio);
+      applyPostCastCombos(0, false);
       return true;
     }
 
@@ -1294,20 +1372,41 @@ export class CombatSystem {
       for (const ally of aliveAllies) {
         const st = this.statSystem.getHeroStats(ally.hero.id);
         if (!st) continue;
-        if (hasHeal) this._applyHeroHeal(member, heroStats, ally, st, skill);
-        if (hasShield) this._applyHeroShield(member, heroStats, ally, st, skill);
+        const hadShieldBefore = (this.heroRuntime[ally.hero.id]?.shield || 0) > 0;
+        const allyRatio = ally.hero.hp / Math.max(1, st.maxHp);
+        if (hasHeal) this._applyHeroHeal(member, heroStats, ally, st, skill, combos, allyRatio);
+        if (hasShield) this._applyHeroShield(member, heroStats, ally, st, skill, combos, hadShieldBefore);
       }
+      // 牧师·祷言连动：群体治疗后全队英雄最长冷却技能 CD -1
+      if (combos.has('priest:prayer') && hasHeal) {
+        for (const ally of aliveAllies) {
+          const art = this._ensureRuntime(ally.hero.id);
+          let maxSid = null;
+          let maxCd = 0;
+          for (const [sid, cd] of Object.entries(art.skillCooldowns || {})) {
+            if (cd > maxCd) {
+              maxCd = cd;
+              maxSid = sid;
+            }
+          }
+          if (maxSid && maxCd > 0) art.skillCooldowns[maxSid] = Math.max(0, maxCd - 1);
+        }
+      }
+      applyPostCastCombos(0, false);
       return true;
     }
 
     if (aliveEnemies.length === 0) return false;
+
+    let dealtSum = 0;
+    let anyCrit = false;
 
     if (skill.targetType === 'all_enemies') {
       const hits = Math.max(1, skill.hits || 1);
       for (let i = 0; i < hits; i++) {
         for (const enemy of aliveEnemies) {
           if (!enemy.alive) continue;
-          this._heroDealDamage(
+          const h = this._heroDealDamage(
             state,
             member,
             heroStats,
@@ -1316,11 +1415,19 @@ export class CombatSystem {
               skillMultiplier: skill.damageMultiplier || 1.0,
               defScaling: skill.defScaling || 0,
               armorPen: skill.armorPen || 0,
+              hitIndex: i,
+              aliveEnemyCount: aliveEnemies.length,
+              combos,
             },
             skill
           );
+          if (h) {
+            dealtSum += h.damage;
+            if (h.isCrit) anyCrit = true;
+          }
         }
       }
+      applyPostCastCombos(dealtSum, anyCrit);
       return true;
     }
 
@@ -1331,7 +1438,7 @@ export class CombatSystem {
       for (let i = 0; i < hits; i++) {
         for (const enemy of targets) {
           if (!enemy.alive) continue;
-          this._heroDealDamage(
+          const h = this._heroDealDamage(
             state,
             member,
             heroStats,
@@ -1340,11 +1447,19 @@ export class CombatSystem {
               skillMultiplier: skill.damageMultiplier || 1.0,
               defScaling: skill.defScaling || 0,
               armorPen: skill.armorPen || 0,
+              hitIndex: i,
+              aliveEnemyCount: aliveEnemies.length,
+              combos,
             },
             skill
           );
+          if (h) {
+            dealtSum += h.damage;
+            if (h.isCrit) anyCrit = true;
+          }
         }
       }
+      applyPostCastCombos(dealtSum, anyCrit);
       return true;
     }
 
@@ -1364,21 +1479,42 @@ export class CombatSystem {
           skillMultiplier: skill.damageMultiplier || 1.0,
           defScaling: skill.defScaling || 0,
           armorPen: skill.armorPen || 0,
+          hitIndex: i,
+          aliveEnemyCount: aliveEnemies.length,
+          combos,
         },
         skill
       );
+      if (hit) {
+        dealtSum += hit.damage;
+        if (hit.isCrit) anyCrit = true;
+      }
+    }
+    if (hit && hasShield) {
+      this._applyHeroShield(member, heroStats, member, heroStats, skill, combos, (rtCaster.shield || 0) > 0);
     }
     if (hit && skill.tauntSeconds > 0) {
-      const rt = this._ensureRuntime(member.hero.id);
-      rt.tauntTimer = Math.max(rt.tauntTimer || 0, secToTurns(skill.tauntSeconds));
+      rtCaster.tauntTimer = Math.max(rtCaster.tauntTimer || 0, secToTurns(skill.tauntSeconds));
     }
+    applyPostCastCombos(dealtSum, anyCrit);
     return true;
   }
 
-  _applyHeroHeal(casterMember, casterStats, targetMember, targetStats, skill) {
+  _applyHeroHeal(casterMember, casterStats, targetMember, targetStats, skill, combos = null, preHpRatio = 1) {
     const res = calcHeal(casterStats, targetStats, skill, this.rng);
+    let amount = res.amount;
+    if (combos?.has('priest:holy') && preHpRatio < 0.5) {
+      amount = Math.round(amount * 1.35);
+      const bonusShield = Math.round((targetStats.maxHp || 100) * 0.1);
+      const trt = this._ensureRuntime(targetMember.hero.id);
+      trt.shield = Math.min(targetStats.maxHp, (trt.shield || 0) + bonusShield);
+      trt.shieldTimer = Math.max(trt.shieldTimer || 0, 2);
+    }
+    if (combos?.has('support:guard') && skill.targetType === 'all_allies') {
+      amount = Math.round(amount * 1.25);
+    }
     const before = targetMember.hero.hp;
-    targetMember.hero.hp = Math.min(targetStats.maxHp, targetMember.hero.hp + res.amount);
+    targetMember.hero.hp = Math.min(targetStats.maxHp, targetMember.hero.hp + amount);
     const actualHeal = Math.max(0, Math.round(targetMember.hero.hp - before));
 
     this._ensureRuntime(casterMember.hero.id);
@@ -1400,21 +1536,33 @@ export class CombatSystem {
       casterName: casterMember.hero.name,
       targetName: targetMember.hero.name,
       skillName: skill.name,
-      amount: res.amount,
+      amount,
       actualHeal,
       isCrit: res.isCrit,
     });
   }
 
-  _applyHeroShield(casterMember, casterStats, targetMember, targetStats, skill) {
+  _applyHeroShield(casterMember, casterStats, targetMember, targetStats, skill, combos = null, hadShieldBefore = false) {
     const atkPart = (casterStats.atk || 0) * (skill.shieldAtkMultiplier || 0) * DAMAGE_SCALE;
     const hpPart = (targetStats.maxHp || 0) * (skill.shieldMaxHpRatio || 0);
-    const amount = Math.round(atkPart + hpPart);
+    let amount = Math.round(atkPart + hpPart);
     if (amount <= 0) return 0;
+
+    let extraTurns = 0;
+    if (combos?.has('tank:guard') && hadShieldBefore) {
+      amount = Math.round(amount * 1.25);
+      const bonusHeal = Math.max(1, Math.round((targetStats.maxHp || 100) * 0.05));
+      targetMember.hero.hp = Math.min(targetStats.maxHp, targetMember.hero.hp + bonusHeal);
+      this.heroMeters[casterMember.hero.id].healing += bonusHeal;
+    }
+    if (combos?.has('support:guard') && skill.targetType === 'all_allies') {
+      amount = Math.round(amount * 1.25);
+      extraTurns = 1;
+    }
 
     const rt = this._ensureRuntime(targetMember.hero.id);
     rt.shield = Math.min(targetStats.maxHp || amount, (rt.shield || 0) + amount);
-    rt.shieldTimer = Math.max(rt.shieldTimer || 0, secToTurns(skill.shieldSeconds || 8));
+    rt.shieldTimer = Math.max(rt.shieldTimer || 0, secToTurns(skill.shieldSeconds || 8) + extraTurns);
 
     if (this._turnActions) {
       this._turnActions.push({
@@ -1469,11 +1617,80 @@ export class CombatSystem {
   _heroDealDamage(state, member, heroStats, enemy, opts, skill) {
     if (!enemy || !enemy.alive) return null;
     const rt = this._ensureRuntime(member.hero.id);
+    const combos = opts?.combos || (skill ? this._getComboSet(member.hero) : null);
     const focusMul = (rt.focusStacks || 0) > 0 ? 1.45 : 1.0;
-    const effAttacker =
-      (rt.focusStacks || 0) > 0
-        ? { ...heroStats, critRate: Math.min(1, (heroStats.critRate || 0) + 0.2) }
-        : heroStats;
+    const enemyHpRatio = enemy.hp / Math.max(1, enemy.maxHp);
+    const hasDebuff = (enemy.defDownTimer || 0) > 0 || (enemy.atkDownTimer || 0) > 0 || (enemy.healBlockTimer || 0) > 0;
+    const hasDots = (enemy.dots || []).length > 0;
+
+    // 计算同分支路线连动增益
+    let comboDmgMul = 1.0;
+    let extraCritRate = (rt.focusStacks || 0) > 0 ? 0.2 : 0;
+    let extraCritDmg = 0;
+    let extraArmorPen = 0;
+    let extraDefScale = 0;
+    let extraLifesteal = 0;
+
+    if (skill && combos && combos.size > 0) {
+      if (combos.has('tank:bulwark') && ((rt.tauntTimer || 0) > 0 || (rt.defendTimer || 0) > 0)) {
+        extraDefScale += 0.3;
+      }
+      if (combos.has('tank:suppress') && hasDebuff) {
+        comboDmgMul *= 1.28;
+        if (enemy.defDownTimer > 0) enemy.defDownTimer += 1;
+        if (enemy.atkDownTimer > 0) enemy.atkDownTimer += 1;
+      }
+      if (combos.has('warrior:berserk') && enemyHpRatio < 0.5) {
+        comboDmgMul *= 1.22;
+        extraCritRate += 0.25;
+      }
+      if (combos.has('warrior:bloodlust')) {
+        const missingSteps = Math.floor((1 - member.hero.hp / Math.max(1, heroStats.maxHp)) * 10);
+        if (missingSteps > 0) {
+          comboDmgMul *= 1 + missingSteps * 0.06;
+          extraLifesteal += 0.1;
+        }
+      }
+      if (combos.has('warrior:breaker') && (enemy.defDownTimer || 0) > 0 && (skill.targetType === 'all_enemies' || skill.targetType === 'front_row')) {
+        comboDmgMul *= 1.3;
+        extraArmorPen += 0.15;
+      }
+      if (combos.has('assassin:shadow') && (enemy.formation?.row === 'back' || enemyHpRatio < 0.6)) {
+        extraCritDmg += 0.28;
+        extraArmorPen += 0.2;
+      }
+      if (combos.has('assassin:swift') && (opts?.hitIndex || 0) > 0) {
+        comboDmgMul *= 1 + opts.hitIndex * 0.12;
+      }
+      if (combos.has('archer:snipe') && (enemy.formation?.row === 'back' || this.selectedTargetEnemyUid === enemy.uid)) {
+        extraCritRate += 0.2;
+        extraArmorPen += 0.25;
+      }
+      if (combos.has('archer:rain') && (opts?.aliveEnemyCount || 1) >= 2 && (skill.targetType === 'all_enemies' || skill.targetType === 'front_row')) {
+        comboDmgMul *= 1.2;
+        extraArmorPen += 0.1;
+      }
+      if (combos.has('mage:pyro') && hasDots) {
+        comboDmgMul *= 1.32;
+      }
+      if (combos.has('mage:arcane') && (skill.targetType === 'single_enemy' || skill.targetType === 'back_row_single')) {
+        comboDmgMul *= 1.24;
+        extraArmorPen += 0.2;
+      }
+      if (combos.has('mage:frost') && hasDebuff) {
+        comboDmgMul *= 1.25;
+        extraCritRate += 1.0; // 碎冰必暴
+      }
+      if (combos.has('support:harvest') && (hasDebuff || hasDots)) {
+        comboDmgMul *= 1.25;
+      }
+    }
+
+    const effAttacker = {
+      ...heroStats,
+      critRate: Math.min(1, (heroStats.critRate || 0) + extraCritRate),
+      critDmg: (heroStats.critDmg || 1.5) + extraCritDmg,
+    };
     const defender =
       (enemy.defDownPct || 0) > 0 ? { ...enemy, def: enemy.def * (1 - enemy.defDownPct) } : enemy;
     const res = calcDamage(
@@ -1481,15 +1698,23 @@ export class CombatSystem {
       defender,
       {
         ...opts,
-        attackerDmgMul: member.formation.dmgDealtMul * focusMul,
+        defScaling: (opts?.defScaling || 0) + extraDefScale,
+        armorPen: Math.min(0.85, (opts?.armorPen || 0) + extraArmorPen),
+        attackerDmgMul: member.formation.dmgDealtMul * focusMul * comboDmgMul,
         defenderTakenMul: enemy.formation.dmgTakenMul,
         attackerLevel: member.hero.level,
         defenderLevel: enemy.level,
         executeBonus: skill ? skill.executeBonus || 0 : 0,
-        defenderHpRatio: enemy.hp / Math.max(1, enemy.maxHp),
+        defenderHpRatio: enemyHpRatio,
       },
       this.rng
     );
+
+    // 刺客·剧毒连动：命中已中毒目标立即引爆每层毒素 +22% 额外爆发伤
+    if (skill && combos?.has('assassin:venom') && hasDots) {
+      const detonate = Math.round(res.damage * Math.min(0.88, enemy.dots.length * 0.22));
+      res.damage += detonate;
+    }
 
     enemy.hp = Math.max(0, enemy.hp - res.damage);
     if (skill) this._applyDebuff(enemy, skill, heroStats, member.hero.id);
@@ -1497,8 +1722,9 @@ export class CombatSystem {
     this._ensureRuntime(member.hero.id);
     this.heroMeters[member.hero.id].damage += res.damage;
 
-    if (skill && (skill.healRatio || 0) > 0) {
-      const healVal = Math.round(res.damage * skill.healRatio);
+    const totalHealRatio = (skill?.healRatio || 0) + extraLifesteal;
+    if (skill && totalHealRatio > 0) {
+      const healVal = Math.round(res.damage * totalHealRatio);
       member.hero.hp = Math.min(heroStats.maxHp, member.hero.hp + healVal);
       this.heroMeters[member.hero.id].healing += healVal;
     }

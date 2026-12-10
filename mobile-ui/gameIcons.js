@@ -18,10 +18,15 @@ import { GAME_ICON_PATHS } from './gameIconsData.js';
 export const SKILL_ICON_MAP = {
   // ---- 勇者 (novice) ----
   nov_slash: { key: 'sword', color: '#60a5fa', roleTag: '单体输出' },
+  nov_taunt_guard: { key: 'shield_bash', color: '#38bdf8', roleTag: '守护嘲讽' },
+  nov_pierce_shot: { key: 'bow', color: '#34d399', roleTag: '后排毒箭' },
+  nov_ember_bolt: { key: 'fire', color: '#f97316', roleTag: '前排破甲' },
+  nov_battle_hymn: { key: 'lyre', color: '#10b981', roleTag: '治疗护盾' },
   nov_sweep: { key: 'whirlwind', color: '#f59e0b', roleTag: '群体攻击' },
   nov_guard_strike: { key: 'shield_bash', color: '#38bdf8', roleTag: '攻防一体' },
   nov_first_aid: { key: 'heal', color: '#10b981', roleTag: '治疗回复' },
   nov_p_resolve: { key: 'heart', color: '#a855f7', roleTag: '个人被动' },
+  nov_p_swift: { key: 'lightning', color: '#38bdf8', roleTag: '个人被动' },
   nov_p_bond: { key: 'aura', color: '#eab308', roleTag: '全队光环' },
 
   // ---- 坦克 (tank) ----

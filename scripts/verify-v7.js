@@ -48,11 +48,11 @@ console.log('\n== 1. 初始状态 / 存档字段 ==');
 console.log('\n== 2. 推关规则 ==');
 {
   const e = makeEngine(11);
-  ok('自动只打已通关：初始停在 1-1', e.state.stage.current === 1 && e.state.stage.maxUnlocked === 1);
+  ok('初始停在 1-1', e.state.stage.current === 1 && e.state.stage.maxUnlocked === 1);
   e.simulateSeconds(600, 0.25);
   ok(
-    '通关后自动不越境',
-    e.state.stage.maxUnlocked > 1 && e.state.stage.current < e.state.stage.maxUnlocked,
+    '开启自动推关后清完波次自动进下一关',
+    e.state.stage.maxUnlocked > 1 && e.state.stage.current > 1,
     `current=${e.state.stage.current}, max=${e.state.stage.maxUnlocked}`
   );
   const f = e.challengeFrontier();

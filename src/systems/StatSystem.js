@@ -11,7 +11,7 @@ import {
 } from '../data/formulas.js';
 import { getJobById } from '../data/jobs.js';
 import { SKILLS_MAP } from '../data/skills.js';
-import { getHeroSkillTreeNodes } from '../data/skillTrees.js';
+import { getEffectiveSkillForHero, getHeroSkillTreeNodes } from '../data/skillTrees.js';
 
 /**
  * 小队分层属性计算系统 (九宫格 + 专精 + 自由属性点 + 技能树 + 4主2被装配版)
@@ -146,18 +146,20 @@ export class StatSystem {
     return this.heroBreakdownMap[heroId] || null;
   }
 
-  /** 返回角色当前【已装备】的主动技能（最多 4 个） */
+  /** 返回角色当前【已装备】的主动技能（最多 4 个，已按技能树阶数实时强化） */
   getEquippedActiveSkills(hero) {
     return (hero.equippedActiveIds || [])
       .map((id) => SKILLS_MAP[id])
-      .filter((sk) => sk && sk.type === 'active');
+      .filter((sk) => sk && sk.type === 'active')
+      .map((sk) => getEffectiveSkillForHero(hero, sk));
   }
 
-  /** 返回角色当前【已装备】的被动技能（最多 2 个） */
+  /** 返回角色当前【已装备】的被动技能（最多 2 个，已按技能树阶数实时强化） */
   getEquippedPassiveSkills(hero) {
     return (hero.equippedPassiveIds || [])
       .map((id) => SKILLS_MAP[id])
-      .filter((sk) => sk && sk.type === 'passive');
+      .filter((sk) => sk && sk.type === 'passive')
+      .map((sk) => getEffectiveSkillForHero(hero, sk));
   }
 
   /** 兼容旧调用名 */

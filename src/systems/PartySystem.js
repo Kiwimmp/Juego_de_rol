@@ -25,6 +25,17 @@ import {
   SPECIALIZATION_TREES,
 } from '../data/skillTrees.js';
 
+/** 开局 Lv.1 即免费解锁的多流派差异化初始技能池（5 主动 + 2 被动，可自由装配切换） */
+export const INITIAL_UNLOCKED_SKILL_IDS = [
+  'nov_slash',
+  'nov_taunt_guard',
+  'nov_pierce_shot',
+  'nov_ember_bolt',
+  'nov_battle_hymn',
+  'nov_p_resolve',
+  'nov_p_swift',
+];
+
 /**
  * 小队、九宫格站位（最多 6 人）、属性点、技能树与 20 级职业专精管理系统
  */
@@ -76,9 +87,20 @@ export class PartySystem {
     state.roster = [];
     state.party.slots = new Array(GRID_SIZE).fill(null);
     const startSlots = [0, 1, 4, 7];
+    const startLoadouts = [
+      { active: ['nov_taunt_guard', 'nov_slash'], passive: ['nov_p_resolve'] },
+      { active: ['nov_slash', 'nov_ember_bolt'], passive: ['nov_p_resolve'] },
+      { active: ['nov_pierce_shot', 'nov_slash'], passive: ['nov_p_swift'] },
+      { active: ['nov_battle_hymn', 'nov_ember_bolt'], passive: ['nov_p_swift'] },
+    ];
 
-    startSlots.forEach((slotIdx) => {
+    startSlots.forEach((slotIdx, idx) => {
       const hero = this.createHero(state, null, 1, 'novice');
+      const load = startLoadouts[idx];
+      if (load) {
+        hero.equippedActiveIds = [...load.active];
+        hero.equippedPassiveIds = [...load.passive];
+      }
       state.roster.push(hero);
       state.party.slots[slotIdx] = hero.id;
     });
@@ -476,10 +498,10 @@ export class PartySystem {
   }
 
   /**
-   * 获取该角色当前已解锁的全部技能 ID（勇者初始技能 + 已点亮技能树节点解锁的技能）
+   * 获取该角色当前已解锁的全部技能 ID（勇者多流派初始技能池 + 已点亮技能树节点解锁的技能）
    */
   getUnlockedSkillIds(hero) {
-    const unlocked = new Set(['nov_slash', 'nov_p_resolve']);
+    const unlocked = new Set(INITIAL_UNLOCKED_SKILL_IDS);
     const nodes = getHeroSkillTreeNodes(hero.classId);
     for (const node of nodes) {
       const rank = hero.skillRanks?.[node.id] || 0;

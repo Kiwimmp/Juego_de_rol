@@ -397,95 +397,8 @@
             <div class="unlock-chip-grid" id="m-unlocks-list"></div>
           </div>
 
-          <!-- 浮层内容 4：挂机与战斗设置 -->
-          <div class="overlay-pane hidden" id="m-ov-pane-battlecfg">
-            <div class="cfg-block">
-              <div class="cfg-title">🏞️ 战斗场景背景（backgroundTheme）</div>
-              <div class="seg-group cfg-seg wrap-seg" id="m-cfg-bg-theme">
-                <button class="seg-btn active" data-bg-theme="auto">自动</button>
-                <button class="seg-btn" data-bg-theme="grassland">🌿草原</button>
-                <button class="seg-btn" data-bg-theme="forest">🌲森林</button>
-                <button class="seg-btn" data-bg-theme="fortress">🏰堡垒</button>
-                <button class="seg-btn" data-bg-theme="abyss">🌌迷宫</button>
-              </div>
-              <div class="cfg-bg-url-row">
-                <input id="m-cfg-bg-url" type="url" placeholder="可选：输入自定义背景图 URL（留空使用预设）" />
-                <button class="mini-btn accent" id="m-cfg-bg-url-apply">应用</button>
-              </div>
-            </div>
-
-            <div class="cfg-block">
-              <div class="cfg-title">⚔️ 战斗托管模式</div>
-              <div class="seg-group cfg-seg" id="m-cfg-mode-group">
-                <button class="seg-btn active" data-cfg-mode="auto">🤖 全自动</button>
-                <button class="seg-btn" data-cfg-mode="semi">⚡ 半自动</button>
-                <button class="seg-btn" data-cfg-mode="manual">🎮 全手动</button>
-              </div>
-              <div class="cfg-desc" id="m-cfg-mode-desc">技能就绪自动最优释放，真空期智能普攻/低血防御</div>
-            </div>
-
-            <div class="cfg-block">
-              <div class="cfg-title">⚡ 战斗节奏倍速</div>
-              <div class="seg-group cfg-seg" id="m-cfg-speed-group">
-                <button class="seg-btn active" data-cfg-speed="1">1x</button>
-                <button class="seg-btn" data-cfg-speed="2">2x</button>
-                <button class="seg-btn" data-cfg-speed="5">5x</button>
-                <button class="seg-btn" data-cfg-speed="10">10x</button>
-              </div>
-            </div>
-
-            <div class="cfg-block">
-              <div class="cfg-title">🤖 挂机与养成自动化</div>
-              <div class="sheet-options" id="m-cfg-options"></div>
-            </div>
-
-            <div class="cfg-block">
-              <div class="cfg-title">✨ 视听打击感 & 无障碍保护</div>
-              <label class="opt-item">
-                <span>PixelFX 技能特效、斩击横幅与飘字</span>
-                <input type="checkbox" id="m-cfg-vfx" checked />
-              </label>
-              <div class="seg-group cfg-seg" id="m-cfg-vfx-orient">
-                <button class="seg-btn active" data-vfx-orient="vertical_aim">↕ 竖向瞄准</button>
-                <button class="seg-btn" data-vfx-orient="vertical_90">↑↓ 纯垂直</button>
-                <button class="seg-btn" data-vfx-orient="horizontal">↔ 横向</button>
-              </div>
-              <label class="opt-item">
-                <span>⇄ 特效水平镜像翻转（左右反转）</span>
-                <input type="checkbox" id="m-cfg-vfx-mirror" />
-              </label>
-              <label class="opt-item">
-                <span>🔊 复古奇幻合成音效（含连杀升调）</span>
-                <input type="checkbox" id="m-cfg-sfx" checked />
-              </label>
-              <div class="cfg-slider-row">
-                <span>音量</span>
-                <input type="range" id="m-cfg-sfx-vol" min="0" max="100" step="5" value="55" />
-                <span class="mono cfg-slider-val" id="m-cfg-sfx-vol-val">55%</span>
-              </div>
-              <div class="cfg-slider-row">
-                <span>📳 震屏强度</span>
-                <input type="range" id="m-cfg-shake-scale" min="0" max="100" step="10" value="100" />
-                <span class="mono cfg-slider-val" id="m-cfg-shake-scale-val">100%</span>
-              </div>
-              <label class="opt-item">
-                <span>⚡ 暴击 / 击杀顿帧（Hit-Stop）</span>
-                <input type="checkbox" id="m-cfg-hitstop" checked />
-              </label>
-              <label class="opt-item">
-                <span>💡 命中边缘闪光（光敏限频 ≤3次/秒）</span>
-                <input type="checkbox" id="m-cfg-flashes" checked />
-              </label>
-              <label class="opt-item">
-                <span>♿ 减弱动态效果（关闭震屏/顿帧/循环脉动）</span>
-                <input type="checkbox" id="m-cfg-reduce-motion" />
-              </label>
-            </div>
-
-            <div class="cfg-actions-row">
-              <button class="mini-btn accent" id="m-cfg-offline-1h" style="flex:1;">⏱ 模拟离线挂机 +1h</button>
-            </div>
-          </div>
+          <!-- 浮层内容 4：挂机与战斗设置（已统一合并至全局设置面板 #m-settings-sheet） -->
+          <div class="overlay-pane hidden" id="m-ov-pane-battlecfg"></div>
         </div>
       </div>
 
@@ -497,8 +410,9 @@
             <button class="mini-btn overlay-close-btn" id="m-btn-close-hero-overlay" title="关闭浮层">✕</button>
           </div>
 
-          <!-- 英雄浮层 1：九宫格战术阵型 -->
+          <!-- 英雄浮层 1：九宫格战术阵型（与实战战场严格一致：上=前排 · 中=中排 · 下=后排） -->
           <div class="overlay-pane hidden" id="m-hov-pane-formation">
+            <div class="nine-dir-banner mono">▲ 敌方方向（上排 = 前排抗伤 · 中排 = 标准/侧翼 · 下排 = 后排高伤）</div>
             <div class="nine-hint-bar mono">
               <span class="f-tag front">前排·抗伤</span>
               <span class="f-tag mid">中排·中心0增减</span>
@@ -572,7 +486,6 @@
             <div class="sk-bottom-bar">
               <button class="eq-action-btn gold" id="m-btn-jump-tree" style="width:100%;">🌳 打开分支技能树解锁更多技能</button>
             </div>
-            <div id="m-skill-detail" class="item-detail hidden"></div>
           </div>
 
           <!-- 英雄浮层 7：自由属性点分配（一屏紧凑 8 维网格） -->
@@ -606,24 +519,103 @@
             <div id="m-skill-tree-body"></div>
             <div id="m-tree-detail" class="tree-detail hidden"></div>
           </div>
+
+          <!-- 技能详情二级弹卡（挂载于英雄浮层根部，技能仓库与分支技能树均可直接调用） -->
+          <div id="m-skill-detail" class="item-detail hidden"></div>
         </div>
       </div>
 
-      <!-- ==================== 设置与存档底部抽屉 (Bottom Sheet) ==================== -->
+      <!-- ==================== 敌方详细属性与技能浮层卡片 (Enemy Detail Card) ==================== -->
+      <div id="m-enemy-detail" class="item-detail hidden"></div>
+
+      <!-- ==================== 全局统一设置与存档底部抽屉（全功能汇总） ==================== -->
       <div class="sheet-backdrop hidden" id="m-settings-backdrop">
         <div class="bottom-sheet" id="m-settings-sheet">
           <div class="sheet-handle"></div>
           <div class="sheet-header">
-            <strong>⚙️ 游戏设置 · 自动化与存档</strong>
+            <strong>⚙️ 游戏设置 · 战斗、视听与存档</strong>
             <button class="mini-btn" id="m-btn-close-settings">关闭</button>
           </div>
-          <div class="sheet-section-title">挂机与战斗自动化</div>
+
+          <div class="sheet-section-title">⚔️ 战斗托管模式</div>
+          <div class="seg-group cfg-seg" id="m-cfg-mode-group">
+            <button class="seg-btn active" data-cfg-mode="auto">🤖 全自动</button>
+            <button class="seg-btn" data-cfg-mode="semi">⚡ 半自动</button>
+            <button class="seg-btn" data-cfg-mode="manual">🎮 全手动</button>
+          </div>
+          <div class="cfg-desc" id="m-cfg-mode-desc">技能就绪自动最优释放，真空期智能普攻/蓄力/低血防御</div>
+
+          <div class="sheet-section-title">⚡ 战斗节奏倍速</div>
+          <div class="seg-group cfg-seg" id="m-cfg-speed-group">
+            <button class="seg-btn active" data-cfg-speed="1">1x</button>
+            <button class="seg-btn" data-cfg-speed="2">2x</button>
+            <button class="seg-btn" data-cfg-speed="5">5x</button>
+            <button class="seg-btn" data-cfg-speed="10">10x</button>
+          </div>
+
+          <div class="sheet-section-title">🏞️ 战斗场景背景（backgroundTheme）</div>
+          <div class="seg-group cfg-seg wrap-seg" id="m-cfg-bg-theme">
+            <button class="seg-btn active" data-bg-theme="auto">自动</button>
+            <button class="seg-btn" data-bg-theme="grassland">🌿草原</button>
+            <button class="seg-btn" data-bg-theme="forest">🌲森林</button>
+            <button class="seg-btn" data-bg-theme="fortress">🏰堡垒</button>
+            <button class="seg-btn" data-bg-theme="abyss">🌌迷宫</button>
+          </div>
+          <div class="cfg-bg-url-row">
+            <input id="m-cfg-bg-url" type="url" placeholder="可选：输入自定义背景图 URL（留空使用预设）" />
+            <button class="mini-btn accent" id="m-cfg-bg-url-apply">应用</button>
+          </div>
+
+          <div class="sheet-section-title">🤖 挂机与养成自动化</div>
           <div class="sheet-options" id="m-options-panel"></div>
 
-          <div class="sheet-section-title">全局进度统计</div>
+          <div class="sheet-section-title">✨ 视听打击感 & 无障碍保护</div>
+          <div class="cfg-block">
+            <label class="opt-item">
+              <span>PixelFX 技能特效、斩击横幅与飘字</span>
+              <input type="checkbox" id="m-cfg-vfx" checked />
+            </label>
+            <div class="seg-group cfg-seg" id="m-cfg-vfx-orient">
+              <button class="seg-btn active" data-vfx-orient="vertical_aim">↕ 竖向瞄准</button>
+              <button class="seg-btn" data-vfx-orient="vertical_90">↑↓ 纯垂直</button>
+              <button class="seg-btn" data-vfx-orient="horizontal">↔ 横向</button>
+            </div>
+            <label class="opt-item">
+              <span>⇄ 特效水平镜像翻转（左右反转）</span>
+              <input type="checkbox" id="m-cfg-vfx-mirror" />
+            </label>
+            <label class="opt-item">
+              <span>🔊 复古奇幻合成音效（含连杀升调）</span>
+              <input type="checkbox" id="m-cfg-sfx" checked />
+            </label>
+            <div class="cfg-slider-row">
+              <span>音量</span>
+              <input type="range" id="m-cfg-sfx-vol" min="0" max="100" step="5" value="55" />
+              <span class="mono cfg-slider-val" id="m-cfg-sfx-vol-val">55%</span>
+            </div>
+            <div class="cfg-slider-row">
+              <span>📳 震屏强度</span>
+              <input type="range" id="m-cfg-shake-scale" min="0" max="100" step="10" value="100" />
+              <span class="mono cfg-slider-val" id="m-cfg-shake-scale-val">100%</span>
+            </div>
+            <label class="opt-item">
+              <span>⚡ 暴击 / 击杀顿帧（Hit-Stop）</span>
+              <input type="checkbox" id="m-cfg-hitstop" checked />
+            </label>
+            <label class="opt-item">
+              <span>💡 命中边缘闪光（光敏限频 ≤3次/秒）</span>
+              <input type="checkbox" id="m-cfg-flashes" checked />
+            </label>
+            <label class="opt-item">
+              <span>♿ 减弱动态效果（关闭震屏/顿帧/循环脉动）</span>
+              <input type="checkbox" id="m-cfg-reduce-motion" />
+            </label>
+          </div>
+
+          <div class="sheet-section-title">📊 全局进度统计</div>
           <div class="sheet-kv mono" id="m-tracker-grid"></div>
 
-          <div class="sheet-section-title">存档与调试工具</div>
+          <div class="sheet-section-title">💾 存档与调试工具</div>
           <div class="sheet-btn-grid">
             <button class="mini-btn accent" id="m-btn-offline-1h">⏱ 模拟离线 +1h</button>
             <button class="mini-btn" id="m-btn-export">📤 导出存档</button>

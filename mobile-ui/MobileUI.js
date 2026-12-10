@@ -43,7 +43,14 @@ import {
   SHOP_GOLD_GOODS,
 } from '../src/data/shop.js';
 import { SKILLS_MAP } from '../src/data/skills.js';
-import { getCapstoneSkillIds, getHeroSkillTreeNodes, getSpecBranches } from '../src/data/skillTrees.js';
+import {
+  getCapstoneSkillIds,
+  getEffectiveSkillForHero,
+  getHeroActiveBranchCombos,
+  getHeroSkillTreeNodes,
+  getSkillUnlockNode,
+  getSpecBranches,
+} from '../src/data/skillTrees.js';
 import { UNLOCK_LIST, getUnlockInfo, isUnlocked } from '../src/data/unlocks.js';
 import { GACHA_COST_SHARDS } from '../src/systems/GachaSystem.js';
 import {
@@ -82,7 +89,8 @@ import {
   resolveTreeNodeVisual,
 } from './gameIcons.js';
 
-const NINE_GRID_ORDER = [0, 3, 6, 1, 4, 7, 2, 5, 8];
+// 与实战战场 ALLY_MOBILE_ORDER 严格同步：上排=前排(0/1/2) · 中排(3/4/5) · 下排=后排(6/7/8)
+const NINE_GRID_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 const SPEEDS = [1, 2, 5, 10];
 
 const OPTION_META = [
@@ -322,6 +330,7 @@ export class MobileUI {
       const el = document.getElementById(id);
       return Boolean(el && !el.classList.contains('hidden'));
     };
+    if (isOpen('m-enemy-detail')) { this._closeEnemyDetail(); return true; }
     if (isOpen('m-skill-detail')) { this._closeSkillDetail(); return true; }
     if (isOpen('m-item-detail')) { this._closeItemDetail(); return true; }
     if (isOpen('m-tree-detail')) { this._closeTreeNodeDetail(); return true; }
@@ -351,6 +360,7 @@ export class MobileUI {
     }
     this._closeAllFabPopovers();
     this._toggleGainPopover(false);
+    this._closeEnemyDetail();
     this._closeBattleOverlay();
     this._closeHeroOverlay();
     const shell = document.getElementById('m-app-shell');
@@ -387,6 +397,15 @@ export class MobileUI {
 
   _openBattleOverlay(kind) {
     this._closeAllFabPopovers();
+    // 统一设置入口：战斗菜单中的「场景背景 & 战斗设置」直接打开全功能全局设置抽屉 #m-settings-sheet
+    if (kind === 'battlecfg') {
+      const sheetBackdrop = document.getElementById('m-settings-backdrop');
+      if (sheetBackdrop) {
+        sheetBackdrop.classList.remove('hidden');
+        this._renderSettingsSheet(this.engine.getSnapshot());
+      }
+      return;
+    }
     const titles = {
       log: '📜 每回合战斗明细与掉落',
       meters: '📊 实时输出 / 治疗 / 承伤统计',
@@ -552,7 +571,7 @@ export class MobileUI {
       this._renderBattleCfgOverlay(this.engine.getSnapshot());
     });
 
-    document.getElementById('m-cfg-options').addEventListener('change', (e) => {
+    document.getElementById('m-cfg-options')?.addEventListener('change', (e) => {
       const inp = e.target.closest('input[data-mopt]');
       if (inp) {
         this.engine.setOption(inp.dataset.mopt, inp.checked);
@@ -655,7 +674,7 @@ export class MobileUI {
       this._renderBattleCfgOverlay(this.engine.getSnapshot());
     });
 
-    document.getElementById('m-cfg-offline-1h').addEventListener('click', () => {
+    document.getElementById('m-cfg-offline-1h')?.addEventListener('click', () => {
       const r = this.engine.simulateOffline(3600);
       if (r) {
         this._showToast(
@@ -836,11 +855,53 @@ export class MobileUI {
       }
     });
 
-    document.getElementById('m-enemy-grid').addEventListener('click', (e) => {
+    const enemyGridEl = document.getElementById('m-enemy-grid');
+    let enemyPressTimer = null;
+    let enemyLongPressed = false;
+    enemyGridEl.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('[data-menemy-inspect]')) return;
+      const card = e.target.closest('[data-menemy-uid]');
+      if (!card) return;
+      enemyLongPressed = false;
+      clearTimeout(enemyPressTimer);
+      const uid = card.dataset.menemyUid;
+      enemyPressTimer = setTimeout(() => {
+        enemyLongPressed = true;
+        this._openEnemyDetail(uid);
+      }, 380);
+    });
+    enemyGridEl.addEventListener('pointerup', () => clearTimeout(enemyPressTimer));
+    enemyGridEl.addEventListener('pointercancel', () => clearTimeout(enemyPressTimer));
+    enemyGridEl.addEventListener('click', (e) => {
+      const inspectBtn = e.target.closest('[data-menemy-inspect]');
+      if (inspectBtn) {
+        e.stopPropagation();
+        this._openEnemyDetail(inspectBtn.dataset.menemyInspect);
+        return;
+      }
+      if (enemyLongPressed) {
+        enemyLongPressed = false;
+        return;
+      }
       const card = e.target.closest('[data-menemy-uid]');
       if (!card) return;
       const uid = card.dataset.menemyUid;
       this.engine.selectTargetEnemy(this.engine.combat.selectedTargetEnemyUid === uid ? null : uid);
+    });
+
+    document.getElementById('m-enemy-detail')?.addEventListener('click', (e) => {
+      if (e.target.closest('[data-enemy-close]')) {
+        this._closeEnemyDetail();
+        return;
+      }
+      const targetBtn = e.target.closest('button[data-enemy-target]');
+      if (targetBtn) {
+        const uid = targetBtn.dataset.enemyTarget;
+        const nextUid = this.engine.combat.selectedTargetEnemyUid === uid ? null : uid;
+        this.engine.selectTargetEnemy(nextUid);
+        this._showToast(nextUid ? '🎯 已锁定集火该敌方目标' : '已取消敌方集火锁定');
+        this._openEnemyDetail(uid);
+      }
     });
 
     document.getElementById('m-party-grid').addEventListener('click', (e) => {
@@ -1234,6 +1295,11 @@ export class MobileUI {
     });
 
     document.getElementById('m-tree-detail').addEventListener('click', (e) => {
+      const skBtn = e.target.closest('[data-tree-skill-detail]');
+      if (skBtn) {
+        this._openSkillDetail(skBtn.dataset.treeSkillDetail);
+        return;
+      }
       const up = e.target.closest('button[data-tree-upgrade]');
       if (up) {
         this._tryUpgradeTreeNode(up.dataset.treeUpgrade);
@@ -3000,11 +3066,17 @@ export class MobileUI {
       ${lines.map(([x1, y1, x2, y2]) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="rgba(255,255,255,.26)" stroke-width="1.5" marker-end="url(#tree-arrow)"></line>`).join('')}
     </svg>`;
 
-    const branchTabs = branches.map((b) => `
-      <div class="tree-branch-tab">
+    const branchTabs = branches
+      .map((b) => {
+        const comboActive = (b.points || 0) >= 2;
+        return `
+      <div class="tree-branch-tab ${comboActive ? 'combo-on' : ''}" title="${this._escape(b.comboTitle ? `${b.comboTitle}：${b.comboDesc}` : b.desc || '')}">
         <span>${b.icon || ''} ${b.name}</span>
         <small class="mono">${b.points}/${b.max}</small>
-      </div>`).join('');
+        ${b.comboTitle ? `<em class="tree-combo-pill">${comboActive ? '🔗' : '○'}${b.comboTitle}</em>` : ''}
+      </div>`;
+      })
+      .join('');
 
     const nodesHtml = views.map((v) => {
       const node = v.node;
@@ -3051,6 +3123,7 @@ export class MobileUI {
   _renderTreeNodeDetail(v) {
     const el = document.getElementById('m-tree-detail');
     if (!el) return;
+    const hero = this.engine.state.roster.find((h) => h.id === this._treeHeroId);
     const node = v.node;
     const maxed = v.rank >= node.maxRank;
     const cost = node.costPerRank || 1;
@@ -3060,14 +3133,48 @@ export class MobileUI {
       : !v.branchOk
         ? `本流派需先投入 ${node.branchReq} 点`
         : maxed
-          ? '已满阶'
-          : `升级消耗 ${cost} 天赋点`;
-    const skills = (node.unlockSkills || [])
+          ? '已满阶（触发满阶冷却 -1 回合大师加成）'
+          : `升级消耗 ${cost} 天赋点 · 节点技能威力再 +14%`;
+
+    const curBonusPct = Math.max(0, Math.max(1, v.rank) - 1) * 14;
+    const nextBonusPct = Math.min(node.maxRank - 1, Math.max(1, v.rank)) * 14;
+    const rankScaleNote =
+      (node.unlockSkills || []).length > 0
+        ? `<div class="tree-rank-scale-pill">⚡ 技能成长：${
+            v.rank <= 0
+              ? `1阶解锁，每多投 1 阶技能威力 +14%（满阶冷却 -1 回合）`
+              : maxed
+                ? `已满阶 · 技能倍率 +${curBonusPct}% · 冷却 -1 回合`
+                : `当前技能倍率 +${curBonusPct}% → 下阶 +${nextBonusPct}%（满阶冷却 -1 回合）`
+          }</div>`
+        : '';
+
+    const branchCfg = node.branch ? getSpecBranches(hero?.classId).find((b) => b.id === node.branch) : null;
+    const branchPts = branchCfg && hero ? this.engine.party.getBranchPoints(hero, branchCfg.id) : 0;
+    const comboHtml = branchCfg?.comboTitle
+      ? `<div class="tree-combo-box ${branchPts >= 2 ? 'on' : ''}">
+          <strong>🔗 路线连动 · ${this._escape(branchCfg.comboTitle)} ${branchPts >= 2 ? '（已激活）' : '（本分支投 ≥2 点激活）'}</strong>
+          <div>${this._escape(branchCfg.comboDesc)}</div>
+        </div>`
+      : '';
+
+    const skillsHtml = (node.unlockSkills || [])
       .map((sid) => {
-        const sk = SKILLS_MAP[sid];
-        return sk ? `<span class="cd-pip ${sk.type === 'active' ? 'ready' : ''}">${sk.type === 'active' ? '主' : '被'}·${sk.name}</span>` : '';
+        const baseSk = SKILLS_MAP[sid];
+        if (!baseSk) return '';
+        const effSk = hero ? getEffectiveSkillForHero(hero, baseSk) : baseSk;
+        const vis = this._getSkillVisual(effSk);
+        const typeLabel = effSk.type === 'active' ? '主动' : effSk.scope === 'party' ? '光环' : '被动';
+        return `<button class="tree-skill-preview-card" type="button" data-tree-skill-detail="${effSk.id}" style="--sk-color:${vis.color}">
+          <span class="tsp-ico">${vis.icon}</span>
+          <span class="tsp-body">
+            <span class="tsp-head"><strong>${this._escape(effSk.name)}</strong><em class="tsp-tag">${typeLabel} · 点看详情 ›</em></span>
+            <span class="tsp-desc">${this._escape(effSk.desc || '')}</span>
+          </span>
+        </button>`;
       })
       .join('');
+
     el.innerHTML = `
       <div class="tree-detail-backdrop" data-tree-close></div>
       <div class="tree-detail-card">
@@ -3078,10 +3185,12 @@ export class MobileUI {
         </div>
         <div class="tree-detail-pips">${pips}<span class="mono">${v.rank}/${node.maxRank}</span></div>
         <div class="tree-detail-desc">${node.desc || ''}</div>
-        ${skills ? `<div class="mini-cd-dots" style="margin-top:6px">${skills}</div>` : ''}
+        ${rankScaleNote}
+        ${comboHtml}
+        ${skillsHtml ? `<div class="tree-skill-list">${skillsHtml}</div>` : ''}
         <div class="tree-detail-req">${req}</div>
         <div class="tree-detail-foot">
-          <span class="hint-txt">长按查看 · 双击节点升级</span>
+          <span class="hint-txt">点击技能卡可预览特效与详情 · 双击节点升级</span>
           <button class="mini-btn ${v.canUp && !maxed ? 'accent' : ''}" data-tree-upgrade="${node.id}" ${v.canUp && !maxed ? '' : 'disabled'}>
             ${maxed ? '已满阶' : v.canUp ? `升 1 阶 · ${cost} 点` : '条件不足'}
           </button>
@@ -3477,11 +3586,13 @@ export class MobileUI {
   }
 
   _openSkillDetail(skillId) {
-    const sk = SKILLS_MAP[skillId];
+    const baseSk = SKILLS_MAP[skillId];
     const el = document.getElementById('m-skill-detail');
     const hero = this.engine.state.roster.find((h) => h.id === this.selectedHeroId);
-    if (!sk || !el || !hero) return;
+    if (!baseSk || !el || !hero) return;
 
+    const sk = getEffectiveSkillForHero(hero, baseSk);
+    const unlockNode = getSkillUnlockNode(hero.classId, sk.id);
     const stats = this.engine.stats.heroStatsMap?.[hero.id] || {};
     const heroCdr = stats.cdr || 0;
     const unlockedSet = new Set(this.engine.party.getUnlockedSkillIds(hero));
@@ -3492,6 +3603,10 @@ export class MobileUI {
     const capstoneSet = new Set(getCapstoneSkillIds(hero.classId));
     const isCapstone = capstoneSet.has(sk.id);
     const vis = this._getSkillVisual(sk);
+    const rankBadgeHtml =
+      unlockNode && unlocked
+        ? `<span class="sk-status-pill rank">Lv.${sk.skillRank}/${sk.skillMaxRank}${sk.rankScale > 1 ? ` · +${Math.round((sk.rankScale - 1) * 100)}%` : ''}${sk.isMaxRank ? ' · CD-1' : ''}</span>`
+        : '';
 
     const statusHtml = equipped
       ? '<span class="sk-status-pill equipped">✓ 已装配</span>'
@@ -3599,7 +3714,7 @@ export class MobileUI {
               <button class="sk-preview-btn" data-skill-replay="${sk.id}" title="重新播放技能特效">↻ 重播</button>
             </div>
           </div>
-          <div class="item-score-row">${statusHtml}${scoreRowExtra}<span class="mono">${slotUsage}</span></div>
+          <div class="item-score-row">${statusHtml}${rankBadgeHtml}${scoreRowExtra}<span class="mono">${slotUsage}</span></div>
           <div class="item-detail-desc">${this._escape(sk.desc || '')}</div>
           ${chips.length ? `<div class="sk-detail-tags">${chips.map((c) => `<span class="sk-mech-chip ${c.cls}">${this._escape(c.txt)}</span>`).join('')}</div>` : ''}
           ${lockHintHtml}
@@ -4231,6 +4346,108 @@ export class MobileUI {
     for (const opt of OPTION_META) {
       const cb = document.querySelector(`#m-options-panel input[data-mopt="${opt.key}"]`);
       if (cb) cb.checked = Boolean(snap.state.options[opt.key]);
+    }
+    this._renderBattleCfgOverlay(snap);
+  }
+
+  // ==================== 敌方详细属性与技能浮层卡 (Enemy Detail Card) ====================
+  _openEnemyDetail(enemyUid) {
+    const el = document.getElementById('m-enemy-detail');
+    if (!el) return;
+    const snap = this.engine.getSnapshot();
+    const enemy = (snap.enemies || []).find((e) => e.uid === enemyUid);
+    if (!enemy) {
+      this._closeEnemyDetail();
+      return;
+    }
+    const isTargeted = snap.turnState?.selectedTargetEnemyUid === enemy.uid;
+    const hpPct = Math.min(100, (enemy.hp / Math.max(1, enemy.maxHp)) * 100);
+    const cleanName = String(enemy.name || '').replace(/^\[队长\]\s*/, '');
+    const formLabel = enemy.formation?.label || '前排';
+    const dmgMulPct = Math.round(((enemy.formation?.dmgDealtMul || 1) - 1) * 100);
+    const takenMulPct = Math.round(((enemy.formation?.dmgTakenMul || 1) - 1) * 100);
+    const intent = enemy.nextIntent || { type: 'attack', label: '普通攻击', skillName: '普攻' };
+    const intentText = intent.skillName && intent.skillName !== '普攻'
+      ? `${intent.label} · 即将施放【${intent.skillName}】`
+      : `${intent.label}`;
+
+    const debuffs = [];
+    if ((enemy.dots || []).length > 0) debuffs.push(`☠️ 中毒/持续 ×${enemy.dots.length}`);
+    if ((enemy.defDownTimer || 0) > 0) debuffs.push(`🛡️ 破甲 -${Math.round((enemy.defDownPct || 0) * 100)}% (${enemy.defDownTimer}回)`);
+    if ((enemy.atkDownTimer || 0) > 0) debuffs.push(`⚔️ 降攻 -${Math.round((enemy.atkDownPct || 0) * 100)}% (${enemy.atkDownTimer}回)`);
+    if ((enemy.healBlockTimer || 0) > 0) debuffs.push(`🚫 禁疗 (${enemy.healBlockTimer}回)`);
+
+    const skillsHtml = (enemy.activeSkills || []).length === 0
+      ? '<div class="hint-txt">仅普通攻击</div>'
+      : (enemy.activeSkills || [])
+          .map((sk) => {
+            const vis = this._getSkillVisual(sk);
+            const cd = enemy.skillCooldowns?.[sk.id] || 0;
+            return `<div class="enemy-detail-skill" style="--sk-color:${vis.color}">
+              <span class="eds-ico">${vis.icon}</span>
+              <div class="eds-info">
+                <div class="eds-head">
+                  <strong>${this._escape(sk.name)}</strong>
+                  <span class="eds-cd mono ${cd <= 0 ? 'ready' : ''}">${cd <= 0 ? '下回就绪' : `CD ${cd}回`}</span>
+                </div>
+                <div class="eds-desc">${this._escape(sk.desc || '')}</div>
+              </div>
+            </div>`;
+          })
+          .join('');
+
+    const affix = snap.enemySquadInfo?.eliteAffix;
+    const synergies = snap.enemySquadInfo?.activeSynergies || [];
+
+    el.innerHTML = `
+      <div class="item-detail-backdrop" data-enemy-close></div>
+      <div class="item-detail-card enemy-detail-card">
+        <div class="item-detail-head">
+          ${renderEnemyEmblem(enemy.role, enemy.isBoss, enemy.classId)}
+          <div class="item-detail-title">
+            <strong style="color:${enemy.isBoss ? '#fde047' : '#fca5a5'}">${enemy.isBoss || enemy.isCaptain ? '★ ' : ''}${this._escape(cleanName)}</strong>
+            <small>Lv.${enemy.level || Math.max(1, (enemy.stage || 1) * 2)} · ${this._escape(enemy.className || enemy.roleLabel || '敌军')} · ${this._escape(formLabel)}</small>
+          </div>
+          <button class="item-detail-close" data-enemy-close>✕</button>
+        </div>
+        <div class="item-detail-body">
+          <div class="enemy-detail-hp">
+            <div class="edh-row mono">
+              <span>${enemy.alive ? '存活中' : '已阵亡'}</span>
+              <strong>${formatNum(enemy.hp, 0)} / ${formatNum(enemy.maxHp, 0)} (${Math.round(hpPct)}%)</strong>
+            </div>
+            <div class="hc-bar hp"><div class="hc-fill enemy" style="width:${hpPct}%"></div></div>
+          </div>
+          <div class="enemy-intent-banner">
+            <span>🔮 下回合意图：</span>
+            <strong>${this._escape(intentText)}</strong>
+          </div>
+          <div class="enemy-stat-grid mono">
+            <div class="es-cell"><span>攻击</span><strong>${formatNum(enemy.atk || 0, 0)}</strong></div>
+            <div class="es-cell"><span>物防</span><strong>${formatNum(enemy.def || 0, 0)}</strong></div>
+            <div class="es-cell"><span>魔抗</span><strong>${formatNum(enemy.magicDef ?? enemy.def ?? 0, 0)}</strong></div>
+            <div class="es-cell"><span>暴击</span><strong>${formatPercent(enemy.critRate || 0, 0)}</strong></div>
+            <div class="es-cell"><span>爆伤</span><strong>${formatPercent(enemy.critDmg || 1.5, 0)}</strong></div>
+            <div class="es-cell"><span>阵位修正</span><strong>伤${dmgMulPct >= 0 ? `+${dmgMulPct}` : dmgMulPct}% / 承${takenMulPct >= 0 ? `+${takenMulPct}` : takenMulPct}%</strong></div>
+          </div>
+          ${debuffs.length > 0 ? `<div class="enemy-debuff-bar">${debuffs.map((d) => `<span class="sk-mech-chip debuff">${this._escape(d)}</span>`).join('')}</div>` : ''}
+          ${affix || synergies.length > 0 ? `<div class="enemy-affix-note">${affix ? `⚡ 精英词缀：<strong>${this._escape(affix.name)}</strong>（${this._escape(affix.desc || '')}）` : ''}${synergies.length ? ` · 羁绊：${synergies.map((s) => this._escape(s.name)).join(' / ')}` : ''}</div>` : ''}
+          <div class="enemy-detail-skills-title">敌方技能情报</div>
+          <div class="enemy-detail-skills">${skillsHtml}</div>
+        </div>
+        <div class="item-detail-actions">
+          ${enemy.alive ? `<button class="item-act ${isTargeted ? 'danger' : 'accent'}" data-enemy-target="${enemy.uid}">${isTargeted ? '✕ 取消集火锁定' : '🎯 锁定集火目标'}</button>` : ''}
+          <button class="item-act" data-enemy-close>关闭</button>
+        </div>
+      </div>`;
+    el.classList.remove('hidden');
+  }
+
+  _closeEnemyDetail() {
+    const el = document.getElementById('m-enemy-detail');
+    if (el) {
+      el.classList.add('hidden');
+      el.innerHTML = '';
     }
   }
 

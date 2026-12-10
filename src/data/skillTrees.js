@@ -90,39 +90,186 @@ function buildBranchSpec(specId, branches) {
  */
 export const SPEC_BRANCHES = {
   tank: [
-    { id: 'guard', name: '守护', icon: '🛡️', desc: '给队友套盾与团队减伤，靠吸收伤害保住全队' },
-    { id: 'bulwark', name: '壁垒', icon: '⚔️', desc: '嘲讽吸仇恨 + 自身防御/反击，把火力全揽到自己身上' },
-    { id: 'suppress', name: '压制', icon: '💥', desc: '破甲 / 减攻 / 群体削弱，让敌人越打越软' },
+    {
+      id: 'guard',
+      name: '守护',
+      icon: '🛡️',
+      desc: '给队友套盾与团队减伤，靠吸收伤害保住全队',
+      comboTitle: '护盾共鸣',
+      comboDesc: '对已有护盾的队友施放护盾/治疗时，额外增厚 +25% 护盾并回复 5% 最大生命',
+    },
+    {
+      id: 'bulwark',
+      name: '壁垒',
+      icon: '⚔️',
+      desc: '嘲讽吸仇恨 + 自身防御/反击，把火力全揽到自己身上',
+      comboTitle: '嘲讽反震',
+      comboDesc: '处于嘲讽或防御姿态下施放技能，附加 +30% 防御系数伤害并自回 6% 生命',
+    },
+    {
+      id: 'suppress',
+      name: '压制',
+      icon: '💥',
+      desc: '破甲 / 减攻 / 群体削弱，让敌人越打越软',
+      comboTitle: '崩甲连锁',
+      comboDesc: '攻击已破甲或降攻的敌人时伤害 +28%，并延长其减益 1 回合',
+    },
   ],
   warrior: [
-    { id: 'berserk', name: '狂战', icon: '🔥', desc: '暴击与斩杀：目标越残血，伤害越离谱' },
-    { id: 'bloodlust', name: '嗜血', icon: '🩸', desc: '吸血续航与低血狂暴，越打越难死' },
-    { id: 'breaker', name: '破阵', icon: '🪓', desc: '群攻与破甲，一刀把整排敌人削软' },
+    {
+      id: 'berserk',
+      name: '狂战',
+      icon: '🔥',
+      desc: '暴击与斩杀：目标越残血，伤害越离谱',
+      comboTitle: '绝境处决',
+      comboDesc: '攻击血量低于 50% 的敌人时，主动技能额外 +25% 暴击率与 +22% 伤害',
+    },
+    {
+      id: 'bloodlust',
+      name: '嗜血',
+      icon: '🩸',
+      desc: '吸血续航与低血狂暴，越打越难死',
+      comboTitle: '血怒连环',
+      comboDesc: '自身每损失 10% 生命，主动技能伤害 +6% 并额外获得 +10% 吸血转化',
+    },
+    {
+      id: 'breaker',
+      name: '破阵',
+      icon: '🪓',
+      desc: '群攻与破甲，一刀把整排敌人削软',
+      comboTitle: '碎甲横扫',
+      comboDesc: '命中已破甲目标时，群体/前排技能伤害 +30% 且额外无视 15% 防御',
+    },
   ],
   assassin: [
-    { id: 'shadow', name: '影袭', icon: '🗡️', desc: '爆发与背刺：绕后一击，残局收割' },
-    { id: 'venom', name: '剧毒', icon: '🧪', desc: '持续伤害与禁疗：让敌人慢慢烂掉' },
-    { id: 'swift', name: '疾影', icon: '💨', desc: '爆伤与连击：快到看不清' },
+    {
+      id: 'shadow',
+      name: '影袭',
+      icon: '🗡️',
+      desc: '爆发与背刺：绕后一击，残局收割',
+      comboTitle: '孤影绝杀',
+      comboDesc: '攻击敌方后排或血量低于 60% 的目标时，暴伤 +28% 且无视额外 20% 防御',
+    },
+    {
+      id: 'venom',
+      name: '剧毒',
+      icon: '🧪',
+      desc: '持续伤害与禁疗：让敌人慢慢烂掉',
+      comboTitle: '引爆剧毒',
+      comboDesc: '技能命中已中毒敌人时立即引爆毒素，每层毒伤额外造成 22% 爆发伤害',
+    },
+    {
+      id: 'swift',
+      name: '疾影',
+      icon: '💨',
+      desc: '爆伤与连击：快到看不清',
+      comboTitle: '连斩节奏',
+      comboDesc: '多段连击技能每多命中 1 段，后续每段伤害递增 +12%',
+    },
   ],
   archer: [
-    { id: 'snipe', name: '狙击', icon: '🎯', desc: '单体穿甲，专杀后排核心' },
-    { id: 'rain', name: '箭雨', icon: '🌧️', desc: '群体覆盖，清场' },
-    { id: 'hunt', name: '游猎', icon: '🏹', desc: '爆伤机动与多段连射' },
+    {
+      id: 'snipe',
+      name: '狙击',
+      icon: '🎯',
+      desc: '单体穿甲，专杀后排核心',
+      comboTitle: '锁定穿心',
+      comboDesc: '攻击后排或已锁定集火目标时，暴击率 +20% 且无视额外 25% 防御',
+    },
+    {
+      id: 'rain',
+      name: '箭雨',
+      icon: '🌧️',
+      desc: '群体覆盖，清场',
+      comboTitle: '箭幕压制',
+      comboDesc: '场上敌方 ≥ 2 人时，群体技能伤害 +20% 并附带 10% 破甲',
+    },
+    {
+      id: 'hunt',
+      name: '游猎',
+      icon: '🏹',
+      desc: '爆伤机动与多段连射',
+      comboTitle: '狩猎律动',
+      comboDesc: '主动技能暴击命中后，自身其他冷却中的技能立即冷却 -1 回合',
+    },
   ],
   mage: [
-    { id: 'pyro', name: '烈焰', icon: '🔥', desc: '爆发与灼烧' },
-    { id: 'arcane', name: '奥术', icon: '🔮', desc: '穿防单体，专杀硬目标' },
-    { id: 'frost', name: '冰霜', icon: '❄️', desc: '控制与削弱，让敌人又慢又脆' },
+    {
+      id: 'pyro',
+      name: '烈焰',
+      icon: '🔥',
+      desc: '爆发与灼烧',
+      comboTitle: '灼魂爆燃',
+      comboDesc: '攻击已带持续灼烧/毒伤的目标时触发爆燃，技能伤害 +32%',
+    },
+    {
+      id: 'arcane',
+      name: '奥术',
+      icon: '🔮',
+      desc: '穿防单体，专杀硬目标',
+      comboTitle: '奥术超载',
+      comboDesc: '单体法术伤害 +24% 并额外无视目标 20% 魔抗',
+    },
+    {
+      id: 'frost',
+      name: '冰霜',
+      icon: '❄️',
+      desc: '控制与削弱，让敌人又慢又脆',
+      comboTitle: '碎冰连携',
+      comboDesc: '命中已降攻或破甲的敌人时触发碎冰：必定暴击且伤害 +25%',
+    },
   ],
   priest: [
-    { id: 'holy', name: '圣愈', icon: '✨', desc: '单体强疗与急救免死' },
-    { id: 'prayer', name: '祷言', icon: '📖', desc: '群疗与持续回复' },
-    { id: 'judgement', name: '惩戒', icon: '⚖️', desc: '治疗转伤害，边打边奶' },
+    {
+      id: 'holy',
+      name: '圣愈',
+      icon: '✨',
+      desc: '单体强疗与急救免死',
+      comboTitle: '救赎奇迹',
+      comboDesc: '治疗血量低于 50% 的队友时，治疗量 +35% 并附加 10% 最大生命护盾',
+    },
+    {
+      id: 'prayer',
+      name: '祷言',
+      icon: '📖',
+      desc: '群疗与持续回复',
+      comboTitle: '圣光回响',
+      comboDesc: '施放群体治疗后，全队所有英雄冷却最长的技能立即冷却 -1 回合',
+    },
+    {
+      id: 'judgement',
+      name: '惩戒',
+      icon: '⚖️',
+      desc: '治疗转伤害，边打边奶',
+      comboTitle: '圣怒转化',
+      comboDesc: '进攻技能造成伤害时，自动将 25% 伤害转化为血量最低队友的圣光治疗',
+    },
   ],
   support: [
-    { id: 'war', name: '战歌', icon: '🎺', desc: '攻击与爆伤增益，全队增伤' },
-    { id: 'guard', name: '守护', icon: '🛡️', desc: '减伤护盾与团队续航' },
-    { id: 'harvest', name: '丰饶', icon: '🌾', desc: '金币经验与掉落增益' },
+    {
+      id: 'war',
+      name: '战歌',
+      icon: '🎺',
+      desc: '攻击与爆伤增益，全队增伤',
+      comboTitle: '高潮合奏',
+      comboDesc: '施放任意主动技能后，为全队攻击最高的友军附加⚡蓄力状态（下击+45%伤/+20%暴）',
+    },
+    {
+      id: 'guard',
+      name: '守护',
+      icon: '🛡️',
+      desc: '减伤护盾与团队续航',
+      comboTitle: '律动壁垒',
+      comboDesc: '群体护盾与治疗技能效果 +25%，且护盾持续延长 1 回合',
+    },
+    {
+      id: 'harvest',
+      name: '丰饶',
+      icon: '🌾',
+      desc: '金币经验与掉落增益',
+      comboTitle: '战利回响',
+      comboDesc: '攻击已带减益的敌人伤害 +25%，并顺带为血量最低队友回复 5% 最大生命',
+    },
   ],
 };
 
@@ -953,4 +1100,94 @@ export function getHeroSkillTreeNodes(classId) {
     costPerRank: n.costPerRank || 1,
   }));
   return [...generalNodes, ...specNodes];
+}
+
+export const SKILL_RANK_ACTIVE_BONUS = 0.14;
+export const SKILL_RANK_PASSIVE_BONUS = 0.15;
+
+/**
+ * 查找解锁指定技能 ID 的技能树节点
+ */
+export function getSkillUnlockNode(classId, skillId) {
+  if (!skillId) return null;
+  const nodes = getHeroSkillTreeNodes(classId);
+  return nodes.find((n) => (n.unlockSkills || []).includes(skillId)) || null;
+}
+
+/**
+ * 按技能树节点投入阶数实时强化技能威力（解决“点高阶只耗点不强化技能”的问题）：
+ * - 主动技能：2 阶起每阶伤害/治疗/护盾/持续伤害倍率 +14%、穿甲/减益/吸血 +2%；满阶额外冷却 -1.2 秒（约 -1 回合）
+ * - 被动技能：2 阶起每阶被动词条数值 +15%
+ */
+export function getEffectiveSkillForHero(hero, baseSkill) {
+  if (!baseSkill) return null;
+  if (!hero) return baseSkill;
+  const node = getSkillUnlockNode(hero.classId, baseSkill.id);
+  const rank = node ? Math.max(0, hero.skillRanks?.[node.id] || 0) : 1;
+  const maxRank = node ? node.maxRank || 5 : 1;
+  const effectiveRank = Math.max(1, rank);
+  const extraRanks = Math.max(0, effectiveRank - 1);
+  const isMaxed = Boolean(node && rank >= maxRank && maxRank > 1);
+
+  if (baseSkill.type === 'passive') {
+    const scale = 1 + extraRanks * SKILL_RANK_PASSIVE_BONUS;
+    return {
+      ...baseSkill,
+      skillRank: effectiveRank,
+      skillMaxRank: maxRank,
+      rankScale: scale,
+      isMaxRank: isMaxed,
+      branchId: node?.branch || null,
+      modifiers: (baseSkill.modifiers || []).map((m) => ({
+        ...m,
+        value: Math.round(m.value * scale * 10000) / 10000,
+      })),
+    };
+  }
+
+  const scale = 1 + extraRanks * SKILL_RANK_ACTIVE_BONUS;
+  const round2 = (v) => Math.round(v * 100) / 100;
+  const round3 = (v) => Math.round(v * 1000) / 1000;
+  return {
+    ...baseSkill,
+    skillRank: effectiveRank,
+    skillMaxRank: maxRank,
+    rankScale: scale,
+    isMaxRank: isMaxed,
+    branchId: node?.branch || null,
+    cooldown: isMaxed ? Math.max(2.5, round2((baseSkill.cooldown || 6) - 1.2)) : baseSkill.cooldown,
+    damageMultiplier: baseSkill.damageMultiplier ? round2(baseSkill.damageMultiplier * scale) : 0,
+    defScaling: baseSkill.defScaling ? round2(baseSkill.defScaling * scale) : 0,
+    healAtkMultiplier: baseSkill.healAtkMultiplier ? round2(baseSkill.healAtkMultiplier * scale) : 0,
+    healMaxHpRatio: baseSkill.healMaxHpRatio ? round3(baseSkill.healMaxHpRatio * scale) : 0,
+    shieldAtkMultiplier: baseSkill.shieldAtkMultiplier ? round2(baseSkill.shieldAtkMultiplier * scale) : 0,
+    shieldMaxHpRatio: baseSkill.shieldMaxHpRatio ? round3(baseSkill.shieldMaxHpRatio * scale) : 0,
+    dotPctAtk: baseSkill.dotPctAtk ? round2(baseSkill.dotPctAtk * scale) : 0,
+    armorPen: baseSkill.armorPen ? Math.min(0.85, round3(baseSkill.armorPen + extraRanks * 0.02)) : 0,
+    defDownPct: baseSkill.defDownPct ? Math.min(0.65, round3(baseSkill.defDownPct + extraRanks * 0.02)) : 0,
+    atkDownPct: baseSkill.atkDownPct ? Math.min(0.55, round3(baseSkill.atkDownPct + extraRanks * 0.02)) : 0,
+    healRatio: baseSkill.healRatio ? Math.min(0.95, round3(baseSkill.healRatio + extraRanks * 0.025)) : 0,
+    executeBonus: baseSkill.executeBonus ? round2(baseSkill.executeBonus + extraRanks * 0.15) : 0,
+  };
+}
+
+/**
+ * 获取角色已激活的同分支路线连动效果（在某分支投入 ≥ 2 点即激活该流派的专属机制连动）
+ */
+export function getHeroActiveBranchCombos(hero) {
+  if (!hero) return [];
+  const branches = getSpecBranches(hero.classId);
+  if (branches.length === 0) return [];
+  const nodes = SPECIALIZATION_TREES[hero.classId] || [];
+  const active = [];
+  for (const b of branches) {
+    let pts = 0;
+    for (const n of nodes) {
+      if (n.branch === b.id) pts += (hero.skillRanks?.[n.id] || 0) * (n.costPerRank || 1);
+    }
+    if (pts >= 2) {
+      active.push({ ...b, points: pts, comboKey: `${hero.classId}:${b.id}` });
+    }
+  }
+  return active;
 }

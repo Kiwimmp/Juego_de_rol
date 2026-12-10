@@ -162,24 +162,20 @@ export class ProgressionSystem {
       state.stage.bossConsecutiveFails = 0;
       state.stage.stageWaves = 0;
 
-      // 通关即解锁下一节点（但不会自动进入）
-      if (state.stage.current >= state.stage.maxUnlocked) {
-        state.stage.maxUnlocked = state.stage.current + 1;
+      const next = state.stage.current + 1;
+      if (next > state.stage.maxUnlocked) {
+        state.stage.maxUnlocked = next;
       }
 
-      // 自动推关：只在「下一节点已经通关」时前进；边境大关原地驻留刷装备
+      // 开启自动推关：击败大关后自动推进到下一章首关 (X+1)-1
       if (state.options.autoAdvance) {
-        const next = state.stage.current + 1;
-        if (next < state.stage.maxUnlocked) {
-          state.stage.current = next;
-          this.bus.emit(Events.STAGE_CHANGED, {
-            stage: state.stage.current,
-            maxUnlocked: state.stage.maxUnlocked,
-            stageConfig: getStageConfig(state.stage.current),
-          });
-          return { spawnBossNext: false, stageAdvanced: true };
-        }
-        return { spawnBossNext: false, stageAdvanced: false, needManualAdvance: true };
+        state.stage.current = next;
+        this.bus.emit(Events.STAGE_CHANGED, {
+          stage: state.stage.current,
+          maxUnlocked: state.stage.maxUnlocked,
+          stageConfig: getStageConfig(state.stage.current),
+        });
+        return { spawnBossNext: false, stageAdvanced: true };
       }
       // 关闭自动推关：停留在大关，可反复刷装备
       return { spawnBossNext: true, stageAdvanced: false };
@@ -192,20 +188,24 @@ export class ProgressionSystem {
     }
 
     const nextStage = state.stage.current + 1;
+    const nextCfg = getStageConfig(nextStage);
     state.stage.stageWaves = 0;
     if (nextStage > state.stage.maxUnlocked) {
       state.stage.maxUnlocked = nextStage;
     }
 
-    // 自动推关：仅推进到「已通关」的节点；边境节点留待玩家手动挑战
-    if (state.options.autoAdvance && nextStage < state.stage.maxUnlocked) {
+    // 开启自动推关：清完 3 波后自动进入下一关；若下一关是大关且关闭了自动挑大关或处于重试冷却中，则留在当前小关发育
+    const blockedByBossGate =
+      nextCfg.isMajor &&
+      (state.options.autoChallengeBoss === false || (state.stage.bossRetryCooldown || 0) > 0);
+    if (state.options.autoAdvance && !blockedByBossGate) {
       state.stage.current = nextStage;
       this.bus.emit(Events.STAGE_CHANGED, {
         stage: state.stage.current,
         maxUnlocked: state.stage.maxUnlocked,
-        stageConfig: getStageConfig(nextStage),
+        stageConfig: nextCfg,
       });
-      return { spawnBossNext: false, stageAdvanced: true };
+      return { spawnBossNext: Boolean(nextCfg.isMajor), stageAdvanced: true };
     }
 
     return { spawnBossNext: false, stageAdvanced: false, needManualAdvance: true };

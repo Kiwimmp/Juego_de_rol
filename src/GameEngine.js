@@ -854,6 +854,7 @@ export class GameEngine {
 
   /** 切换三档战斗控制模式：auto (全自动) / semi (半自动·技能手操) / manual (全手动) */
   setBattleMode(mode) {
+    this.combat.turnStepTimer = 0;
     if (mode === 'auto') {
       this.state.options.autoBattle = true;
       this.state.options.semiAuto = false;

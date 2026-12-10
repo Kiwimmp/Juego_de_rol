@@ -102,12 +102,17 @@ export function resolveOrientedPlacement(mod, destX, destY, { angle = 0, mirror 
 
 /** 全部 113 个游戏技能的专属 pixelfx 映射（fx = category/name，pal = PAL 键名，place = target|aoe|caster） */
 export const SKILL_VFX_MAP = {
-  // ==================== 勇者 (novice: 6) ====================
+  // ==================== 勇者 (novice: 11) ====================
   nov_slash: { fx: 'melee/sword-slash', pal: 'metal', place: 'target', label: '剑气斜斩' },
+  nov_taunt_guard: { fx: 'holy/divine-shield', pal: 'water', place: 'caster', label: '守护盾壁嘲讽' },
+  nov_pierce_shot: { fx: 'projectiles/arrow', pal: 'poison', place: 'target', label: '穿隙毒箭狙击' },
+  nov_ember_bolt: { fx: 'fire/fireball', pal: 'fire', place: 'aoe', label: '余烬破甲火球' },
+  nov_battle_hymn: { fx: 'holy/blessing', pal: 'heal', place: 'target', label: '战地鼓舞护盾' },
   nov_sweep: { fx: 'melee/spin-slash', pal: 'gold', place: 'aoe', label: '回旋斩波' },
   nov_guard_strike: { fx: 'melee/thrust', pal: 'ice', place: 'target', label: '盾锋突刺' },
   nov_first_aid: { fx: 'holy/heal', pal: 'heal', place: 'target', label: '战地急救光环' },
   nov_p_resolve: { fx: 'holy/halo', pal: 'gold', place: 'caster', label: '勇者信念光轮' },
+  nov_p_swift: { fx: 'status/haste', pal: 'ice', place: 'caster', label: '灵巧迅捷气场' },
   nov_p_bond: { fx: 'holy/blessing', pal: 'holy', place: 'caster', label: '同伴庇佑祝福' },
 
   // ==================== 坦克 (tank: 15) ====================
