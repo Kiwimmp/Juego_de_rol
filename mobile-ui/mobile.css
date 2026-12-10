@@ -7110,3 +7110,281 @@ body.reduce-motion .to-avatar.current {
   padding: 2px 4px;
   font-size: 9.5px;
 }
+
+/* ================= v7.29.0 英雄养成主界面：布局平衡与信息减噪 ================= */
+
+/* 1. 立绘：取消实线矩形框，改为底部发光圆形底座 */
+.stage-pedestal {
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  border: none;
+  background: radial-gradient(circle at 50% 46%, rgba(96, 165, 250, 0.2), rgba(15, 23, 42, 0) 68%);
+  box-shadow: none;
+  overflow: visible;
+}
+
+.stage-pedestal.ssr {
+  border: none;
+  background: radial-gradient(circle at 50% 46%, rgba(250, 204, 21, 0.18), rgba(15, 23, 42, 0) 68%);
+  box-shadow: none;
+}
+
+.stage-pedestal::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  width: 124px;
+  height: 20px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(96, 165, 250, 0.55), transparent 72%);
+  filter: blur(5px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.stage-pedestal.ssr::after {
+  background: radial-gradient(ellipse at center, rgba(251, 191, 36, 0.5), transparent 72%);
+}
+
+.stage-pedestal .hero-portrait-svg {
+  position: relative;
+  z-index: 1;
+  width: 104px;
+  height: 104px;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.45));
+}
+
+/* 2. 身份行：唯一职业/等级入口，带可点提示 */
+.stage-identity[data-hoverlay] {
+  cursor: pointer;
+}
+
+.stage-identity.spec-ready {
+  position: relative;
+  padding-right: 10px;
+}
+
+.stage-identity.spec-ready::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  right: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fbbf24;
+  box-shadow: 0 0 6px rgba(251, 191, 36, 0.9);
+}
+
+/* 3. 装备 3 + 3 对称 */
+.stage-gear-col {
+  flex: 0 0 62px;
+}
+
+.stage-gear-slot.side {
+  height: 58px;
+}
+
+/* 4. 核心战力：无实线边框，微透明底色 */
+.stage-kpi-card {
+  border: none;
+  background: rgba(15, 23, 42, 0.42);
+  cursor: default;
+}
+
+.stage-kpi-card:hover {
+  border: none;
+  background: rgba(15, 23, 42, 0.42);
+}
+
+.stage-kpi-head {
+  padding: 0 2px;
+}
+
+/* 5. 技能槽：主动圆角方形，被动圆形，空槽仅显示 + */
+.stage-skill-slot {
+  border: none;
+  background: transparent;
+  padding: 0;
+  gap: 2px;
+}
+
+.stage-skill-slot .sss-ico {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 4px;
+  border: 1.5px solid var(--sk-color, rgba(96, 165, 250, 0.55));
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.85);
+  color: var(--sk-color, #93c5fd);
+}
+
+.stage-skill-slot .sss-ico .gi-svg,
+.stage-skill-slot .sss-ico svg {
+  width: 22px;
+  height: 22px;
+}
+
+.stage-skill-slot.type-passive .sss-ico {
+  border-radius: 50%;
+}
+
+.stage-skill-slot .sss-plus {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1.5px dashed rgba(148, 163, 184, 0.4);
+  border-radius: 9px;
+  color: #94a3b8;
+  font-size: 16px;
+  line-height: 1;
+  background: rgba(15, 23, 42, 0.5);
+}
+
+.stage-skill-slot.type-passive .sss-plus {
+  border-radius: 50%;
+}
+
+.stage-skill-slot .sss-name {
+  font-size: 8.5px;
+}
+
+/* 6. 经验灌注：三个等宽按钮 */
+.hero-exp-dock .exp-btn-row,
+.exp-btn-row {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+/* 7. 顶部头像：去掉位置标签后，保留部署态描边 */
+.hero-tcg-card.deployed {
+  box-shadow: inset 0 0 0 1px rgba(96, 165, 250, 0.35);
+}
+
+.hero-carousel.compact .hero-tcg-card {
+  padding-top: 6px;
+}
+
+/* 8. 属性入口金色提醒 */
+.dot-hot {
+  top: -3px;
+  right: -3px;
+  width: 8px;
+  height: 8px;
+  background: #fbbf24;
+  box-shadow: 0 0 7px rgba(251, 191, 36, 0.95);
+}
+
+/* 9. 合并后的《角色属性与加点》浮层：雷达 + 核心属性 + 加点 */
+.alloc-radar-wrap {
+  display: grid;
+  grid-template-columns: 128px 1fr;
+  gap: 6px;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.alloc-radar-wrap .radar-wrap {
+  min-height: 0;
+  height: 124px;
+}
+
+.alloc-radar-wrap .radar-wrap svg {
+  width: 100%;
+  height: 100%;
+}
+
+.alloc-radar-wrap .core-stat-grid {
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+}
+
+.alloc-radar-wrap .core-stat-tile {
+  padding: 4px 6px;
+}
+
+.alloc-radar-wrap .core-stat-tile small {
+  font-size: 8.5px;
+}
+
+.alloc-radar-wrap .core-stat-tile strong {
+  font-size: 12px;
+}
+
+.alloc-radar-wrap .cap-bars-grid {
+  display: none;
+}
+
+/* 立绘本体去掉矩形底板，只保留圆形底座光 */
+.stage-pedestal .hero-portrait-svg {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+
+/* 职业/等级行不再额外挂黄点，避免与属性入口重复提示 */
+.stage-identity.spec-ready {
+  padding-right: 0;
+}
+
+.stage-identity.spec-ready::after {
+  display: none;
+}
+
+/* 强化底部圆形发光底座 */
+.stage-pedestal::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  width: 120px;
+  height: 22px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  border: 1px solid rgba(147, 197, 253, 0.35);
+  background: radial-gradient(ellipse at center, rgba(56, 189, 248, 0.16), transparent 70%);
+  box-shadow: inset 0 0 14px rgba(96, 165, 250, 0.28);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.stage-pedestal::after {
+  bottom: 0;
+  width: 134px;
+  height: 26px;
+  background: radial-gradient(ellipse at center, rgba(96, 165, 250, 0.62), rgba(96, 165, 250, 0.2) 45%, transparent 72%);
+  filter: blur(4px);
+}
+
+.stage-pedestal.ssr::after {
+  background: radial-gradient(ellipse at center, rgba(251, 191, 36, 0.55), rgba(251, 191, 36, 0.18) 45%, transparent 72%);
+}
+
+/* 属性雷达：合并弹窗内放大利器，隐藏重复数值标签 */
+.alloc-radar-wrap {
+  grid-template-columns: 150px 1fr;
+}
+
+.alloc-radar-wrap .radar-wrap {
+  height: 150px;
+}
+
+.m-radar-svg .r-lbl {
+  font-size: 15px;
+}
+
+.m-radar-svg .r-val {
+  display: none;
+}
+
+.alloc-radar-wrap .hint-txt {
+  font-size: 8.5px;
+  line-height: 1.3;
+  text-align: center;
+}

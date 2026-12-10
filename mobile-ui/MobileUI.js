@@ -425,10 +425,9 @@ export class MobileUI {
       formation: '🧭 九宫格战术阵型与羁绊',
       recruit: '🎴 碎片抽卡、招募与替补席',
       spec: `🌟 ${hName}职业专精 & 进阶转职`,
-      stats: `📊 ${hName}可视化属性 & 八维雷达`,
       equip: `🛡️ ${hName}装备与共享背包`,
       skills: `⚡ ${hName}技能装配 (4主 / 2被)`,
-      alloc: `✨ ${hName}自由属性点分配`,
+      alloc: `✨ ${hName}角色属性与加点`,
       tree: `🌳 ${hName}分支技能树`,
     };
     if (kind === 'equip') {
@@ -442,7 +441,7 @@ export class MobileUI {
     this.activeHeroOverlay = kind;
     const backdrop = document.getElementById('m-hero-overlay');
     document.getElementById('m-hero-overlay-title').textContent = titles[kind] || '英雄详情';
-    ['formation', 'recruit', 'spec', 'stats', 'equip', 'skills', 'alloc', 'tree'].forEach((k) => {
+    ['formation', 'recruit', 'spec', 'equip', 'skills', 'alloc', 'tree'].forEach((k) => {
       document.getElementById(`m-hov-pane-${k}`).classList.toggle('hidden', k !== kind);
     });
     backdrop.classList.remove('hidden');
@@ -2415,11 +2414,9 @@ export class MobileUI {
           const slotIdx = state.party.slots.indexOf(h.id);
           const cls = CLASSES[h.classId] || CLASSES.novice;
           const alert = this._heroHasAlert(h);
-          const posText = slotIdx >= 0 ? FORMATION_SLOTS[slotIdx].label.slice(0, 2) : '替';
-          return `<div class="hero-tcg-card ${h.id === this.selectedHeroId ? 'selected' : ''} ${h.jobId ? 'ssr' : ''}" data-select-tcg="${h.id}">
+          return `<div class="hero-tcg-card ${h.id === this.selectedHeroId ? 'selected' : ''} ${h.jobId ? 'ssr' : ''} ${slotIdx >= 0 ? 'deployed' : ''}" data-select-tcg="${h.id}">
             ${alert ? '<span class="tcg-dot"></span>' : ''}
             <span class="tcg-lv-badge mono">Lv.${h.level}</span>
-            <span class="tcg-pos-badge ${slotIdx < 0 ? 'bench' : ''}">${posText}</span>
             ${renderHeroPortraitSvg(h.classId, h.jobId, false)}
             <div class="tcg-name">${this._escape(h.name)}</div>
             <div class="tcg-cls">${cls.name}</div>
@@ -2462,6 +2459,23 @@ export class MobileUI {
       return it ? `${s.id}:${it.id}:${it.enhanceLevel || 0}` : `${s.id}:e`;
     }).join(',');
 
+    const kpiCells = (() => {
+      const power = { label: '战力', value: formatNum(stats.powerScore || 0, 0) };
+      const hp = { label: '最大生命', value: formatNum(stats.maxHp || 0, 0) };
+      const def = { label: '物抗', value: formatNum(stats.def || 0, 0) };
+      const mdef = { label: '魔抗', value: formatNum(stats.magicDef || 0, 0) };
+      const atk = { label: '物攻', value: formatNum(stats.atk || 0, 0) };
+      const matk = { label: '法伤', value: formatNum(stats.magicAtk || 0, 0) };
+      const crit = { label: '爆伤', value: formatPercent(stats.critDmg || 1.5, 0), color: '#fde68a' };
+      const cdr = { label: '冷却', value: formatPercent(stats.cdr || 0, 0), color: '#67e8f9' };
+      const dps = { label: 'DPS', value: formatNum(stats.effectiveDps || 0, 1), color: '#fde68a' };
+      if (cls.role === 'tank') return [power, hp, def, mdef];
+      if (cls.role === 'healer') return [power, { label: '治疗', value: `+${formatPercent(stats.healPower || 0, 0)}`, color: '#86efac' }, matk, cdr];
+      if (cls.role === 'support') return [power, matk, cdr, def];
+      if (hero.classId === 'mage') return [power, matk, crit, cdr];
+      return [power, atk, crit, dps];
+    })();
+
     const showcaseSig = [
       hero.id,
       hero.classId,
@@ -2479,7 +2493,6 @@ export class MobileUI {
     ].join('|');
 
     this._renderIfChanged('mHeroShowcase', showcaseSig, () => {
-      const tierLabel = hero.jobId ? 'SSR' : palette.tier;
       const actIds = hero.equippedActiveIds || [];
       const pasIds = hero.equippedPassiveIds || [];
       const allocInfo = this.engine.party.getStatPointsInfo(hero);
@@ -2500,31 +2513,28 @@ export class MobileUI {
         </button>`;
       };
 
-      const skillSlot = (id, typeLabel, typeKey) => {
+      const skillSlot = (id, typeKey) => {
         const sk = id ? SKILLS_MAP[id] : null;
         if (sk) {
           const vis = this._getSkillVisual(sk);
-          return `<button class="stage-skill-slot filled" style="--sk-color:${vis.color};border-color:${vis.color}88" data-hskill-id="${sk.id}" title="${this._escape(sk.name + ' · 点击查看详情/卸下')}">
+          return `<button class="stage-skill-slot filled type-${typeKey}" style="--sk-color:${vis.color};border-color:${vis.color}88" data-hskill-id="${sk.id}" title="${this._escape(sk.name + ' · 点击查看详情/卸下')}">
             <span class="sss-ico">${vis.icon}</span>
             <span class="sss-name">${this._escape(sk.name)}</span>
           </button>`;
         }
-        return `<button class="stage-skill-slot" data-hskill-empty="${typeKey}" title="点击挑选${typeLabel}技能">
-          <span class="sss-type">${typeLabel}</span>
-          <span class="sss-name">＋空</span>
+        return `<button class="stage-skill-slot empty type-${typeKey}" data-hskill-empty="${typeKey}" title="点击挑选${typeKey === 'active' ? '主动' : '被动'}技能">
+          <span class="sss-plus">＋</span>
         </button>`;
       };
 
       document.getElementById('m-hero-showcase').innerHTML = `
         <div class="stage-main-row">
-          <div class="stage-gear-col">${['weapon', 'armor', 'helm', 'pants'].map(gearSlot).join('')}</div>
+          <div class="stage-gear-col">${['weapon', 'armor', 'helm'].map(gearSlot).join('')}</div>
           <div class="stage-center">
             <div class="stage-pedestal ${hero.jobId ? 'ssr' : ''}">
-              <span class="stage-tier-badge mono">${tierLabel}</span>
               ${renderHeroPortraitSvg(hero.classId, hero.jobId, false)}
-              <button class="stage-spec-btn ${specReady ? 'hot' : ''}" data-hoverlay="spec" title="查看职业专精与进阶转职">${specBtnLabel}</button>
             </div>
-            <div class="stage-identity">
+            <div class="stage-identity ${specReady ? 'spec-ready' : ''}" data-hoverlay="spec" title="点击查看职业专精与进阶转职">
               <span class="stage-hero-name">${this._escape(hero.name)}</span>
               <span class="m-acc-meta mono">Lv.${hero.level}</span>
               ${jobInfo.current ? `<span class="showcase-job-tag">👑 ${jobInfo.current.name}</span>` : `<span class="m-acc-meta">${cls.name}</span>`}
@@ -2534,28 +2544,26 @@ export class MobileUI {
               <button class="stage-mini-btn" data-hoverlay="tree">${renderGameIcon('tree', 'gi-inline-svg')} 技能树</button>
             </div>
           </div>
-          <div class="stage-gear-col">${['ring', 'amulet'].map(gearSlot).join('')}</div>
+          <div class="stage-gear-col">${['pants', 'ring', 'amulet'].map(gearSlot).join('')}</div>
         </div>
-        <button class="stage-kpi-card" data-hoverlay="stats" title="点击展开可视化属性与八维雷达图">
-          <div class="stage-kpi-head">
-            <span>⚔️ 核心战力速览</span>
-            <span class="sk-more">📊 属性详情 ›</span>
-          </div>
+        <div class="stage-kpi-card">
+          <div class="stage-kpi-head"><span>⚔️ 核心战力速览</span></div>
           <div class="stage-kpi-grid mono">
-            <div class="stage-kpi-cell"><span>战力</span><strong>${formatNum(stats.powerScore || 0, 0)}</strong></div>
-            <div class="stage-kpi-cell"><span>DPS</span><strong style="color:#fde68a">${formatNum(stats.effectiveDps || 0, 1)}</strong></div>
-            <div class="stage-kpi-cell"><span>法伤</span><strong>${formatNum(stats.magicAtk || 0, 0)}</strong></div>
-            <div class="stage-kpi-cell"><span>冷却</span><strong style="color:#67e8f9">${formatPercent(stats.cdr || 0, 0)}</strong></div>
+            ${kpiCells
+              .map(
+                (c) => `<div class="stage-kpi-cell"><span>${c.label}</span><strong${c.color ? ` style="color:${c.color}"` : ''}>${c.value}</strong></div>`
+              )
+              .join('')}
           </div>
-        </button>
+        </div>
         <div class="stage-skill-strip">
           <div class="stage-skill-head">
             <span>⚡ 技能装配 <small class="mono">${actIds.length}/4 主动 · ${pasIds.length}/2 被动</small></span>
             <button class="sk-more" data-hoverlay="skills">编辑 ›</button>
           </div>
           <div class="stage-skill-slots">
-            ${[0, 1, 2, 3].map((i) => skillSlot(actIds[i], '主', 'active')).join('')}
-            ${[0, 1].map((i) => skillSlot(pasIds[i], '被', 'passive')).join('')}
+            ${[0, 1, 2, 3].map((i) => skillSlot(actIds[i], 'active')).join('')}
+            ${[0, 1].map((i) => skillSlot(pasIds[i], 'passive')).join('')}
           </div>
         </div>`;
     });
@@ -2571,7 +2579,6 @@ export class MobileUI {
           <button class="mini-btn accent" data-mlv="1" ${p1.canLevels >= 1 ? '' : 'disabled'}>升+1</button>
           <button class="mini-btn accent" data-mlv="5" ${p5.canLevels >= 1 ? '' : 'disabled'}>升+${Math.max(1, p5.canLevels)}</button>
           <button class="mini-btn gold-btn" data-mlv="max" ${pMax.canLevels >= 1 ? '' : 'disabled'}>拉满+${pMax.canLevels}</button>
-          <button class="mini-btn" data-mlv-even="1" ${canEven ? '' : 'disabled'}>⚡均分</button>
         </div>`;
     });
 
@@ -4261,10 +4268,10 @@ export class MobileUI {
       })
       .join('');
 
-    return `<svg class="m-radar-svg" viewBox="0 0 230 230" role="img" aria-label="八维属性雷达图">
+    return `<svg class="m-radar-svg" viewBox="0 0 230 230" role="img" aria-label="六维属性雷达图">
       ${rings}${axes}${shape}${dots}${labels}
     </svg>
-    <div class="hint-txt">已投入 <strong class="mono" style="color:#fde68a">${total}</strong> 点 · 均衡分配为正八边形</div>`;
+    <div class="hint-txt">已投入 <strong class="mono" style="color:#fde68a">${total}</strong> 点 · 均衡分配为正六边形</div>`;
   }
 
   _formatMods(item) {
