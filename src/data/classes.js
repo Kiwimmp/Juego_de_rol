@@ -73,12 +73,12 @@ export const FORMATION_SLOTS = [
     col: 1,
     lane: 0,
     label: '中排·上(侧翼)',
-    buffDesc: '攻速 +10% / 暴击 +5% · 防御 -12%',
+    buffDesc: '冷却缩减 +10% / 暴击 +5% · 防御 -12%',
     threatMul: 1.05,
     dmgTakenMul: 1.0,
     dmgDealtMul: 1.0,
     modifiers: [
-      { stat: 'atkSpeed', mode: 'pct', value: 0.1 },
+      { stat: 'cdr', mode: 'flat', value: 0.1 },
       { stat: 'critRate', mode: 'flat', value: 0.05 },
       { stat: 'def', mode: 'pct', value: -0.12 },
     ],
@@ -147,12 +147,12 @@ export const FORMATION_SLOTS = [
     col: 2,
     lane: 2,
     label: '后排·下(法阵)',
-    buffDesc: '伤害 +15% / 攻速 +8% / 冷却缩减 +8% · 生命 -15% / 防御 -15%',
+    buffDesc: '伤害 +15% / 冷却缩减 +16% · 生命 -15% / 防御 -15%',
     threatMul: 0.5,
     dmgTakenMul: 1.05,
     dmgDealtMul: 1.15,
     modifiers: [
-      { stat: 'atkSpeed', mode: 'pct', value: 0.08 },
+      { stat: 'cdr', mode: 'flat', value: 0.08 },
       { stat: 'cdr', mode: 'flat', value: 0.08 },
       { stat: 'maxHp', mode: 'pct', value: -0.15 },
       { stat: 'def', mode: 'pct', value: -0.15 },
@@ -165,14 +165,15 @@ export const FORMATION_SLOTS = [
  * 规则：每升 1 级获得 2 点属性点，且每 10 级额外多获 5 点属性点。
  *
  * 设计：把原来的 5 项拆成 8 条互相独立的成长轴——
- *   力量=攻击 / 体质=生命 / 坚韧=防御 / 敏捷=攻速 / 灵巧=暴击 / 感知=爆伤穿甲 / 精神=治疗 / 意志=回复减伤
+ *   六维：力量=物攻 / 体质=生命 / 坚韧=双抗 / 敏捷=暴击冷却 / 感知=爆伤穿甲 / 精神=法伤治疗
  */
 export const ATTRIBUTE_ALLOCATIONS = [
   {
     id: 'str',
     name: '力量',
-    axis: '攻击',
-    desc: '每点：基础攻击 +2.2，攻击加成 +1.1%',
+    icon: 'crossed_swords',
+    axis: '物攻',
+    desc: '每点：物攻 +2.2，物攻加成 +1.1%',
     effects: [
       { stat: 'atk', mode: 'flat', value: 2.2 },
       { stat: 'atk', mode: 'pct', value: 0.011 },
@@ -181,8 +182,9 @@ export const ATTRIBUTE_ALLOCATIONS = [
   {
     id: 'vit',
     name: '体质',
+    icon: 'heart',
     axis: '生命',
-    desc: '每点：基础生命 +20，生命加成 +1.2%，回血 +0.3/s',
+    desc: '每点：生命 +20，生命加成 +1.2%，回血 +0.3/s',
     effects: [
       { stat: 'maxHp', mode: 'flat', value: 20 },
       { stat: 'maxHp', mode: 'pct', value: 0.012 },
@@ -192,38 +194,33 @@ export const ATTRIBUTE_ALLOCATIONS = [
   {
     id: 'end',
     name: '坚韧',
-    axis: '防御',
-    desc: '每点：基础防御 +1.8，防御加成 +1.1%，固定减伤 +0.16%',
+    icon: 'shield',
+    axis: '双抗',
+    desc: '每点：物抗 +1.8 / 魔抗 +1.4，双抗加成 +1%，固定减伤 +0.16%',
     effects: [
       { stat: 'def', mode: 'flat', value: 1.8 },
       { stat: 'def', mode: 'pct', value: 0.011 },
+      { stat: 'magicDef', mode: 'flat', value: 1.4 },
+      { stat: 'magicDef', mode: 'pct', value: 0.01 },
       { stat: 'dmgReduction', mode: 'flat', value: 0.0016 },
     ],
   },
   {
     id: 'agi',
     name: '敏捷',
-    axis: '攻速',
-    desc: '每点：行动速度 +0.8%，冷却缩减 +0.2%，生命偷取 +0.05%',
+    icon: 'tornado',
+    axis: '暴击冷却',
+    desc: '每点：暴击率 +0.35%，冷却缩减 +0.2%，生命偷取 +0.05%',
     effects: [
-      { stat: 'atkSpeed', mode: 'pct', value: 0.008 },
+      { stat: 'critRate', mode: 'flat', value: 0.0035 },
       { stat: 'cdr', mode: 'flat', value: 0.002 },
       { stat: 'lifesteal', mode: 'flat', value: 0.0005 },
     ],
   },
   {
-    id: 'dex',
-    name: '灵巧',
-    axis: '暴击',
-    desc: '每点：暴击率 +0.35%，攻速 +0.2%',
-    effects: [
-      { stat: 'critRate', mode: 'flat', value: 0.0035 },
-      { stat: 'atkSpeed', mode: 'pct', value: 0.002 },
-    ],
-  },
-  {
     id: 'per',
     name: '感知',
+    icon: 'bullseye',
     axis: '爆伤穿甲',
     desc: '每点：暴击伤害 +0.65%，穿甲 +0.25%',
     effects: [
@@ -234,23 +231,15 @@ export const ATTRIBUTE_ALLOCATIONS = [
   {
     id: 'spi',
     name: '精神',
-    axis: '治疗',
-    desc: '每点：治疗加成 +1.1%，冷却缩减 +0.35%，攻击加成 +0.5%',
+    icon: 'arcane',
+    axis: '法伤治疗',
+    desc: '每点：法伤 +2.0 / +1%，治疗 +1.1%，冷却缩减 +0.3%，回血 +0.35/s',
     effects: [
+      { stat: 'magicAtk', mode: 'flat', value: 2.0 },
+      { stat: 'magicAtk', mode: 'pct', value: 0.01 },
       { stat: 'healPower', mode: 'flat', value: 0.011 },
-      { stat: 'cdr', mode: 'flat', value: 0.0035 },
-      { stat: 'atk', mode: 'pct', value: 0.005 },
-    ],
-  },
-  {
-    id: 'wil',
-    name: '意志',
-    axis: '回复减伤',
-    desc: '每点：回血 +0.35/s，回血加成 +0.7%，固定减伤 +0.12%',
-    effects: [
+      { stat: 'cdr', mode: 'flat', value: 0.003 },
       { stat: 'hpRegen', mode: 'flat', value: 0.35 },
-      { stat: 'hpRegen', mode: 'pct', value: 0.007 },
-      { stat: 'dmgReduction', mode: 'flat', value: 0.0012 },
     ],
   },
 ];
@@ -258,6 +247,23 @@ export const ATTRIBUTE_ALLOCATIONS = [
 /** 生成一份全 0 的属性分配表（随 ATTRIBUTE_ALLOCATIONS 自动扩展） */
 export function createEmptyStatAlloc() {
   return Object.fromEntries(ATTRIBUTE_ALLOCATIONS.map((a) => [a.id, 0]));
+}
+
+/** 旧八维（含 dex/wil）迁移到六维：灵巧→敏捷，意志→精神 */
+export function migrateStatAlloc(alloc) {
+  const out = { ...createEmptyStatAlloc(), ...(alloc || {}) };
+  if (out.dex) {
+    out.agi = (out.agi || 0) + out.dex;
+    delete out.dex;
+  }
+  if (out.wil) {
+    out.spi = (out.spi || 0) + out.wil;
+    delete out.wil;
+  }
+  for (const key of Object.keys(out)) {
+    if (!(key in createEmptyStatAlloc())) delete out[key];
+  }
+  return out;
 }
 
 /**
@@ -268,11 +274,11 @@ export const CLASS_STAT_PRIORITY = {
   novice: ['str', 'vit', 'agi'],
   tank: ['vit', 'end', 'str'],
   warrior: ['str', 'vit', 'agi'],
-  assassin: ['agi', 'str', 'dex'],
-  archer: ['dex', 'agi', 'per'],
-  mage: ['per', 'spi', 'wil'],
-  priest: ['spi', 'wil', 'per'],
-  support: ['per', 'wil', 'spi'],
+  assassin: ['agi', 'str', 'per'],
+  archer: ['agi', 'per', 'str'],
+  mage: ['spi', 'per', 'agi'],
+  priest: ['spi', 'vit', 'end'],
+  support: ['spi', 'per', 'agi'],
 };
 
 /**
@@ -401,7 +407,7 @@ export const CLASSES = {
     preferredRow: 'mid',
     threatWeight: 1.1,
     desc: '极致暴击、爆伤与穿甲，擅长绕过前排直接斩杀敌方后排治疗与脆皮核心。',
-    specFocus: '暴击率 +14% / 爆伤 +35% / 攻速 +15% / 冷却缩减 +6%',
+    specFocus: '暴击率 +14% / 爆伤 +35% / 爆伤 +15% / 冷却缩减 +6%',
     base: {
       maxHp: 120,
       atk: 19,
@@ -418,7 +424,7 @@ export const CLASSES = {
     specBonuses: [
       { stat: 'critRate', mode: 'flat', value: 0.14 },
       { stat: 'critDmg', mode: 'flat', value: 0.35 },
-      { stat: 'atkSpeed', mode: 'pct', value: 0.15 },
+      { stat: 'cdr', mode: 'flat', value: 0.1 },
       { stat: 'cdr', mode: 'flat', value: 0.06 },
     ],
     statWeights: { atk: 5.4, critRate: 440, critDmg: 170, atkSpeed: 200, lifesteal: 220, atkPct: 330 },
@@ -432,8 +438,8 @@ export const CLASSES = {
     isSpecialization: true,
     preferredRow: 'back',
     threatWeight: 0.95,
-    desc: '极限攻速与精准连射，兼顾单体穿甲狙击与多箭齐发，持续输出冠绝全队。',
-    specFocus: '攻速 +24% / 暴击率 +10% / 攻击 +14%',
+    desc: '极限爆伤与精准连射，兼顾单体穿甲狙击与多箭齐发，持续输出冠绝全队。',
+    specFocus: '爆伤 +24% / 暴击率 +10% / 攻击 +14%',
     base: {
       maxHp: 115,
       atk: 17,
@@ -448,7 +454,7 @@ export const CLASSES = {
     },
     perLevel: { maxHp: 15, atk: 3.7, def: 1.0, atkSpeed: 0.013, hpRegen: 0.25 },
     specBonuses: [
-      { stat: 'atkSpeed', mode: 'pct', value: 0.24 },
+      { stat: 'cdr', mode: 'flat', value: 0.12 },
       { stat: 'critRate', mode: 'flat', value: 0.1 },
       { stat: 'atk', mode: 'pct', value: 0.14 },
     ],
@@ -527,7 +533,7 @@ export const CLASSES = {
     preferredRow: 'back',
     threatWeight: 0.88,
     desc: '光环大师与战局调度核心，以强力团队增益与辅助治疗成倍放大全队 6 人综合战力。',
-    specFocus: '全队光环专精 · 冷却缩减 +12% / 攻速 +15% / 金币经验 +12%',
+    specFocus: '全队光环专精 · 冷却缩减 +12% / 爆伤 +15% / 金币经验 +12%',
     base: {
       maxHp: 132,
       atk: 14,
@@ -542,7 +548,7 @@ export const CLASSES = {
     },
     perLevel: { maxHp: 19, atk: 3.0, def: 1.4, atkSpeed: 0.009, hpRegen: 0.4 },
     specBonuses: [
-      { stat: 'atkSpeed', mode: 'pct', value: 0.15 },
+      { stat: 'critDmg', mode: 'flat', value: 0.15 },
       { stat: 'cdr', mode: 'flat', value: 0.12 },
       { stat: 'goldBonus', mode: 'flat', value: 0.12 },
       { stat: 'expBonus', mode: 'flat', value: 0.12 },
@@ -595,10 +601,10 @@ export const PARTY_SYNERGIES = [
   {
     id: 'all_out_offense',
     name: '狂怒锋刃',
-    desc: '出战输出专精 ≥ 3 人：全队攻速 +10%，暴击率 +6%',
+    desc: '出战输出专精 ≥ 3 人：全队爆伤 +10%，暴击率 +6%',
     check: (members) => members.filter((m) => CLASSES[m.classId]?.role === 'dps').length >= 3,
     modifiers: [
-      { stat: 'atkSpeed', mode: 'pct', value: 0.1 },
+      { stat: 'critDmg', mode: 'flat', value: 0.1 },
       { stat: 'critRate', mode: 'flat', value: 0.06 },
     ],
   },

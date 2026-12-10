@@ -63,6 +63,7 @@ export class PartySystem {
         helm: null,
         ring: null,
         amulet: null,
+        pants: null,
       },
     };
     return hero;

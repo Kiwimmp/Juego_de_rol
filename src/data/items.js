@@ -8,6 +8,7 @@ export const EQUIPMENT_SLOTS = [
   { id: 'helm', name: '头盔', primaryStat: 'def', baseValue: 5, scalePerLevel: 1.12 },
   { id: 'ring', name: '戒指', primaryStat: 'atk', baseValue: 5, scalePerLevel: 1.12 },
   { id: 'amulet', name: '护符', primaryStat: 'maxHp', baseValue: 35, scalePerLevel: 1.12 },
+  { id: 'pants', name: '裤子', primaryStat: 'def', baseValue: 4, scalePerLevel: 1.12 },
 ];
 
 export const ITEM_RARITIES = [
@@ -27,7 +28,8 @@ export const AFFIX_POOL = [
   { id: 'def_pct', stat: 'def', mode: 'pct', label: '防御力', min: 0.04, max: 0.14, weight: 15 },
   { id: 'crit_rate', stat: 'critRate', mode: 'flat', label: '暴击率', min: 0.015, max: 0.055, weight: 12 },
   { id: 'crit_dmg', stat: 'critDmg', mode: 'flat', label: '暴击伤害', min: 0.08, max: 0.25, weight: 12 },
-  { id: 'atk_speed', stat: 'atkSpeed', mode: 'pct', label: '攻击速度', min: 0.03, max: 0.12, weight: 10 },
+  { id: 'magic_atk_pct', stat: 'magicAtk', mode: 'pct', label: '法伤', min: 0.04, max: 0.14, weight: 10 },
+  { id: 'magic_def_pct', stat: 'magicDef', mode: 'pct', label: '魔抗', min: 0.04, max: 0.14, weight: 10 },
   { id: 'cdr', stat: 'cdr', mode: 'flat', label: '冷却缩减', min: 0.025, max: 0.08, weight: 10 },
   { id: 'lifesteal', stat: 'lifesteal', mode: 'flat', label: '生命偷取', min: 0.01, max: 0.035, weight: 7 },
   { id: 'gold_bonus', stat: 'goldBonus', mode: 'flat', label: '金币掉落', min: 0.05, max: 0.18, weight: 8 },
@@ -40,6 +42,7 @@ export const ITEM_NAME_PREFIXES = {
   helm: ['旅人兜帽', '铁面盔', '骑士头盔', '秘法冠冕', '深渊王冠'],
   ring: ['铜戒', '赤玉指环', '鹰眼之戒', '血誓魔戒', '永恒星环'],
   amulet: ['木雕护符', '银月吊坠', '守护徽记', '灵魂晶核', '神谕圣印'],
+  pants: ['粗布长裤', '皮甲护腿', '板甲战裤', '符文腿铠', '龙鳞护腿'],
 };
 
 /**

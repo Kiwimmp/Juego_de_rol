@@ -137,11 +137,15 @@ export function heroBaseStats(level, classCfg) {
   const tpl = classCfg || CLASSES.novice;
   const lv = Math.max(1, level) - 1;
   const expBoost = Math.pow(1.035, lv);
+  const atk = Math.round((tpl.base.atk + tpl.perLevel.atk * lv) * expBoost);
+  const def = Math.round((tpl.base.def + tpl.perLevel.def * lv) * expBoost);
+  const magic = tpl.damageType === 'magic' || ['mage', 'priest', 'support'].includes(tpl.id);
   return {
     maxHp: Math.round((tpl.base.maxHp + tpl.perLevel.maxHp * lv) * expBoost),
-    atk: Math.round((tpl.base.atk + tpl.perLevel.atk * lv) * expBoost),
-    def: Math.round((tpl.base.def + tpl.perLevel.def * lv) * expBoost),
-    atkSpeed: tpl.base.atkSpeed + tpl.perLevel.atkSpeed * lv,
+    atk,
+    def,
+    magicAtk: Math.max(1, Math.round(atk * (magic ? 1.0 : 0.55))),
+    magicDef: Math.max(1, Math.round(def * (magic ? 1.1 : 0.85))),
     critRate: tpl.base.critRate,
     critDmg: tpl.base.critDmg,
     lifesteal: tpl.base.lifesteal,
@@ -189,6 +193,9 @@ export function enemyUnitBaseStats(stage, classId, opts = {}) {
     maxHp,
     atk: Math.max(3, Math.round(8.4 * atkScale * cls.atkMul * eliteAtkMul)),
     def: Math.max(2, Math.round(14 * defScale * cls.defMul * eliteDefMul)),
+    magicAtk: Math.max(3, Math.round(8.4 * atkScale * cls.atkMul * (['arcanist', 'acolyte'].includes(classId) ? 1.0 : 0.55))),
+    magicDef: Math.max(2, Math.round(14 * defScale * cls.defMul * (['arcanist', 'acolyte'].includes(classId) ? 1.1 : 0.85))),
+    damageType: ['arcanist', 'acolyte'].includes(classId) ? 'magic' : 'physical',
     atkSpeed: cls.atkSpeed * (isCaptain ? 1.06 : 1.0),
     critRate: cls.critRate + (isCaptain ? 0.04 : 0),
     critDmg: cls.critDmg,
@@ -297,10 +304,14 @@ export function calcDamage(attacker, defender, options, rng) {
     defenderHpRatio = 1,
   } = options || {};
 
-  const rawAtk = (attacker.atk * skillMultiplier + (attacker.def || 0) * defScaling) * attackerDmgMul;
-  // 穿甲 = 技能自带穿甲 + 角色/光环提供的全局穿甲
+  const damageType = (options && options.damageType) || attacker.damageType || 'physical';
+  const isMagic = damageType === 'magic';
+  const attackStat = isMagic ? attacker.magicAtk || attacker.atk : attacker.atk;
+  const defenseStat = isMagic ? defender.magicDef || 0 : defender.def || 0;
+  const rawAtk = (attackStat * skillMultiplier + (attacker.def || 0) * defScaling) * attackerDmgMul;
+  // 穿甲 = 技能自带穿甲 + 角色/光环提供的全局穿甲（对物抗/魔抗同时生效）
   const armorPenTotal = clamp(armorPen + (attacker.armorPen || 0), 0, 0.85);
-  const effectiveDef = Math.max(0, (defender.def || 0) * (1 - armorPenTotal));
+  const effectiveDef = Math.max(0, defenseStat * (1 - armorPenTotal));
   const contentLevel = Math.min(Math.max(1, defenderLevel), Math.max(1, attackerLevel));
   const mitigation = calcMitigation(effectiveDef, contentLevel);
   const dmgReduction = clamp(defender.dmgReduction || 0, 0, BALANCE_CONSTANTS.MAX_DMG_REDUCTION);
@@ -332,7 +343,8 @@ export function calcDamage(attacker, defender, options, rng) {
  * 统一治疗量结算公式（受 DAMAGE_SCALE 同比例缩放，确保奶量与实际承伤在同一量纲）
  */
 export function calcHeal(casterStats, targetStats, skill, rng) {
-  const fromAtk = (casterStats.atk || 0) * (skill.healAtkMultiplier || 0) * DAMAGE_SCALE;
+  const healAtk = Math.max(casterStats.atk || 0, casterStats.magicAtk || 0);
+  const fromAtk = healAtk * (skill.healAtkMultiplier || 0) * DAMAGE_SCALE;
   const fromMaxHp = (targetStats.maxHp || 0) * (skill.healMaxHpRatio || 0);
   const powerMul = 1 + (casterStats.healPower || 0);
   const isCrit = rng.chance(clamp((casterStats.critRate || 0) * 0.75, 0, 0.6));
@@ -354,6 +366,7 @@ export function calcExpectedDps(
 ) {
   const critRate = clamp(stats.critRate, 0, BALANCE_CONSTANTS.MAX_CRIT_RATE);
   const critExpected = 1 + critRate * (stats.critDmg - 1);
+  const atkStat = stats.damageType === 'magic' ? stats.magicAtk || stats.atk : stats.atk;
   const scale = DAMAGE_SCALE * (1 - clamp(targetMitigation, 0, 0.9)) * dmgDealtMul;
   const cdr = clamp(stats.cdr || 0, 0, BALANCE_CONSTANTS.MAX_CDR);
 
@@ -376,17 +389,17 @@ export function calcExpectedDps(
           ? Math.min(2, Math.max(1, avgEnemyCount))
           : 1.0;
     const hits = Math.max(1, skill.hits || 1);
-    const baseHit = stats.atk * skill.damageMultiplier + (stats.def || 0) * (skill.defScaling || 0);
+    const baseHit = atkStat * skill.damageMultiplier + (stats.def || 0) * (skill.defScaling || 0);
     let perCast = baseHit * hits * targetFactor * critExpected * scale;
     if ((skill.dotPctAtk || 0) > 0 && (skill.dotSeconds || 0) > 0) {
-      perCast += stats.atk * skill.dotPctAtk * secToTurns(skill.dotSeconds) * 1.5 * targetFactor * scale;
+      perCast += atkStat * skill.dotPctAtk * secToTurns(skill.dotSeconds) * 1.5 * targetFactor * scale;
     }
     skillWeightedDmg += perCast * useShare;
   }
 
   const basicShare = Math.max(0, 1 - skillTurnShare);
-  const basicDmg = stats.atk * critExpected * scale;
-  return (basicDmg * basicShare + skillWeightedDmg) * Math.max(0.2, stats.atkSpeed || 1);
+  const basicDmg = atkStat * critExpected * scale;
+  return basicDmg * basicShare + skillWeightedDmg;
 }
 
 /**
@@ -414,15 +427,17 @@ export function calcItemScore(item, classId = null, heroStats = null, heroLevel 
     const roleDpsW = role === 'tank' ? 0.25 : role === 'healer' ? 0.55 : role === 'support' ? 0.7 : 1.0;
     const roleEhpW = role === 'tank' ? 1.0 : role === 'healer' ? 0.45 : role === 'support' ? 0.35 : 0.22;
 
+    const isMagic = cls.damageType === 'magic' || ['mage', 'priest', 'support'].includes(classId);
+    const curAtkStat = isMagic ? heroStats.magicAtk || heroStats.atk || 1 : heroStats.atk || 1;
     const curMit = calcMitigation(heroStats.def || 1, heroLevel);
     const curEhp = (heroStats.maxHp || 1) / Math.max(0.15, 1 - curMit);
     const curCritFactor = 1 + clamp(heroStats.critRate || 0, 0, BALANCE_CONSTANTS.MAX_CRIT_RATE) * ((heroStats.critDmg || 1.5) - 1);
-    const curOffense = Math.max(1, (heroStats.atk || 1) * (heroStats.atkSpeed || 1) * curCritFactor);
+    const curOffense = Math.max(1, curAtkStat * curCritFactor);
 
     let dAtkFlat = 0, dAtkPct = 0;
     let dHpFlat = 0, dHpPct = 0;
     let dDefFlat = 0, dDefPct = 0;
-    let dAsPct = 0, dCritRate = 0, dCritDmg = 0;
+    let dCritRate = 0, dCritDmg = 0;
     let dLifesteal = 0, dCdr = 0, dUtil = 0;
 
     const enhanceMul = 1 + (item.enhanceLevel || 0) * ENHANCE_CONFIG.PRIMARY_BONUS_PER_LEVEL;
@@ -431,7 +446,8 @@ export function calcItemScore(item, classId = null, heroStats = null, heroLevel 
       if (m.stat === 'atk') m.mode === 'pct' ? (dAtkPct += val) : (dAtkFlat += val);
       else if (m.stat === 'maxHp') m.mode === 'pct' ? (dHpPct += val) : (dHpFlat += val);
       else if (m.stat === 'def') m.mode === 'pct' ? (dDefPct += val) : (dDefFlat += val);
-      else if (m.stat === 'atkSpeed') dAsPct += val;
+      else if (m.stat === 'magicAtk' && isMagic) m.mode === 'pct' ? (dAtkPct += val) : (dAtkFlat += val);
+      else if (m.stat === 'magicDef') m.mode === 'pct' ? (dDefPct += val * 0.6) : (dDefFlat += val * 0.6);
       else if (m.stat === 'critRate') dCritRate += val;
       else if (m.stat === 'critDmg') dCritDmg += val;
       else if (m.stat === 'lifesteal') dLifesteal += val;
@@ -439,12 +455,11 @@ export function calcItemScore(item, classId = null, heroStats = null, heroLevel 
       else if (m.stat === 'goldBonus' || m.stat === 'expBonus') dUtil += val;
     }
 
-    const newAtk = (heroStats.atk || 1) + dAtkFlat + (heroStats.atk || 1) * dAtkPct;
-    // 已达上限的攻速/暴击/吸血，边际增量为 0！
-    const newAs = clamp((heroStats.atkSpeed || 1) * (1 + dAsPct), 0.2, BALANCE_CONSTANTS.MAX_ATTACK_SPEED);
+    const newAtk = curAtkStat + dAtkFlat + curAtkStat * dAtkPct;
+    // 已达上限的暴击/吸血，边际增量为 0！
     const newCr = clamp((heroStats.critRate || 0) + dCritRate, 0, BALANCE_CONSTANTS.MAX_CRIT_RATE);
     const newCd = (heroStats.critDmg || 1.5) + dCritDmg;
-    const newOffense = newAtk * newAs * (1 + newCr * (newCd - 1));
+    const newOffense = newAtk * (1 + newCr * (newCd - 1));
     const dpsGainRatio = (newOffense - curOffense) / curOffense;
 
     const newHp = (heroStats.maxHp || 1) + dHpFlat + (heroStats.maxHp || 1) * dHpPct;
@@ -478,7 +493,8 @@ export function calcItemScore(item, classId = null, heroStats = null, heroLevel 
     atk: 4.5,
     maxHp: 0.45,
     def: 2.2,
-    atkSpeed: 130,
+    magicAtk: 4.5,
+    magicDef: 1.6,
     critRate: 300,
     critDmg: 100,
     cdr: 260,

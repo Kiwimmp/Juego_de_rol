@@ -109,9 +109,9 @@ export const JOB_ADVANCEMENTS = [
     name: '疾风刺客',
     fromSpec: 'assassin',
     branch: 'swift',
-    desc: '疾影流终极形态：攻速与暴击强化，快到看不清。',
+    desc: '疾影流终极形态：爆伤与暴击强化，快到看不清。',
     modifiers: [
-      { stat: 'atkSpeed', mode: 'pct', value: 0.1 },
+      { stat: 'critDmg', mode: 'flat', value: 0.1 },
       { stat: 'critRate', mode: 'flat', value: 0.05 },
     ],
   },
@@ -144,9 +144,9 @@ export const JOB_ADVANCEMENTS = [
     name: '游侠',
     fromSpec: 'archer',
     branch: 'hunt',
-    desc: '游猎流终极形态：攻速与机动强化，多段连射。',
+    desc: '游猎流终极形态：爆伤与机动强化，多段连射。',
     modifiers: [
-      { stat: 'atkSpeed', mode: 'pct', value: 0.12 },
+      { stat: 'critDmg', mode: 'flat', value: 0.12 },
       { stat: 'atk', mode: 'pct', value: 0.06 },
     ],
   },
@@ -227,10 +227,10 @@ export const JOB_ADVANCEMENTS = [
     name: '战歌统帅',
     fromSpec: 'support',
     branch: 'war',
-    desc: '战歌流终极形态：全队攻击与攻速再强化。',
+    desc: '战歌流终极形态：全队攻击与爆伤再强化。',
     modifiers: [
       { stat: 'atk', mode: 'pct', value: 0.08 },
-      { stat: 'atkSpeed', mode: 'pct', value: 0.08 },
+      { stat: 'critDmg', mode: 'flat', value: 0.08 },
     ],
   },
   {

@@ -535,7 +535,7 @@ export class CombatSystem {
         className: cls.name,
         role: cls.role,
         slotIndex: m.slotIndex,
-        speed: Math.max(0.2, st?.atkSpeed || 1),
+        speed: 1,
         gauge: rt.actionGauge || 0,
       });
     }
@@ -548,7 +548,7 @@ export class CombatSystem {
         className: e.className,
         role: e.role,
         slotIndex: e.slotIndex,
-        speed: Math.max(0.2, e.atkSpeed || 1),
+        speed: 1,
         gauge: e.actionGauge || 0,
       });
     }

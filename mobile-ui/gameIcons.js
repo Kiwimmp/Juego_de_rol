@@ -149,6 +149,21 @@ export const SKILL_ICON_MAP = {
 /**
  * 渲染正版 Game-icons.net SVG（512×512，自动继承 currentColor）
  */
+export const ATTRIBUTE_ICON_MAP = {
+  str: { key: 'crossed_swords', color: '#f87171', label: '力量' },
+  vit: { key: 'heart', color: '#4ade80', label: '体质' },
+  end: { key: 'shield', color: '#60a5fa', label: '坚韧' },
+  agi: { key: 'tornado', color: '#22d3ee', label: '敏捷' },
+  per: { key: 'bullseye', color: '#fbbf24', label: '感知' },
+  spi: { key: 'arcane', color: '#c084fc', label: '精神' },
+};
+
+/** 属性图标（六维，Game-icons.net 同风格） */
+export function renderAttributeIcon(id, cls = 'attr-ico') {
+  const m = ATTRIBUTE_ICON_MAP[id] || { key: 'arcane', color: '#94a3b8' };
+  return `<span class="attr-icon" style="color:${m.color}">${renderGameIcon(m.key, cls)}</span>`;
+}
+
 export function renderGameIcon(key, cls = 'gi-svg') {
   const body = GAME_ICON_PATHS[key] || GAME_ICON_PATHS.arcane || '';
   return `<svg class="${cls}" viewBox="0 0 512 512" fill="currentColor" aria-hidden="true">${body}</svg>`;

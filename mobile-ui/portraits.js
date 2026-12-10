@@ -22,7 +22,7 @@ export const CLASS_PALETTES = {
 
 const VALID_HERO_SPRITES = new Set(['novice', 'tank', 'warrior', 'assassin', 'archer', 'mage', 'priest', 'support']);
 const VALID_ENEMY_SPRITES = new Set(['vanguard', 'bruiser', 'assassin', 'caster', 'healer', 'commander']);
-const VALID_ITEM_SPRITES = new Set(['weapon', 'armor', 'helm', 'ring', 'amulet']);
+const VALID_ITEM_SPRITES = new Set(['weapon', 'armor', 'helm', 'ring', 'amulet', 'pants']);
 const VALID_WEAPON_SPRITES = new Set([
   'iron_sword',
   'hunter_blade',

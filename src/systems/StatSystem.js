@@ -253,7 +253,7 @@ export class StatSystem {
     const finalStats = {};
     for (const [stat, b] of Object.entries(breakdown)) {
       let val = (b.base + b.flat) * (1 + b.pct) * b.mult;
-      if (stat === 'maxHp' || stat === 'atk' || stat === 'def') {
+      if (stat === 'maxHp' || stat === 'atk' || stat === 'def' || stat === 'magicAtk' || stat === 'magicDef') {
         val = Math.max(1, Math.round(val));
       } else if (stat === 'atkSpeed') {
         val = clamp(val, 0.2, BALANCE_CONSTANTS.MAX_ATTACK_SPEED);
@@ -277,6 +277,8 @@ export class StatSystem {
       b.final = val;
       finalStats[stat] = val;
     }
+
+    finalStats.damageType = classCfg.damageType || (['mage', 'priest', 'support'].includes(hero.classId) ? 'magic' : 'physical');
 
     const activeSkills = this.getEquippedActiveSkills(hero);
     const dmgDealtMul = formation ? formation.dmgDealtMul : 1.0;

@@ -51,7 +51,8 @@ const STAT_META = [
   { key: 'maxHp', label: '最大生命', fmt: (v) => formatNum(v, 0) },
   { key: 'atk', label: '攻击力', fmt: (v) => formatNum(v, 0) },
   { key: 'def', label: '防御力', fmt: (v) => formatNum(v, 0) },
-  { key: 'atkSpeed', label: '行动速度', fmt: (v) => v.toFixed(2) },
+  { key: 'magicAtk', label: '法伤', fmt: (v) => formatNum(v, 0) },
+  { key: 'magicDef', label: '魔抗', fmt: (v) => formatNum(v, 0) },
   { key: 'cdr', label: '冷却缩减 (上限60%)', fmt: (v) => formatPercent(v) },
   { key: 'critRate', label: '暴击率', fmt: (v) => formatPercent(v) },
   { key: 'critDmg', label: '暴击伤害', fmt: (v) => formatPercent(v, 0) },
@@ -1143,7 +1144,7 @@ export class DebugUI {
       const mtEl = card.querySelector(`[data-b-meter="${hero.id}"]`);
       const shieldText = shield > 0 ? ` (+盾${formatNum(shield, 0)})` : '';
       if (hpEl) hpEl.textContent = `HP ${formatNum(hero.hp, 0)}/${formatNum(stats.maxHp, 0)}${shieldText}`;
-      if (thrEl) thrEl.textContent = `速 ${stats.atkSpeed.toFixed(2)} · CDR ${formatPercent(stats.cdr || 0, 0)}`;
+      if (thrEl) thrEl.textContent = `CDR ${formatPercent(stats.cdr || 0, 0)}`;
       if (barEl) barEl.style.width = `${Math.min(100, (hero.hp / stats.maxHp) * 100)}%`;
       if (skEl) {
         const statusTags = [];
@@ -1304,23 +1305,25 @@ export class DebugUI {
       `${hero.name} · ${cls.name} (${cls.roleLabel})${jobTitle} · Lv.${hero.level} | 有效DPS ${formatNum(stats.effectiveDps || 0, 1)} · 战力 ${formatNum(stats.powerScore || 0, 0)} · 仇恨 ${stats.threat || 0}`;
 
     // 关键属性可视化条（相对全队最大值）
-    const partyMax = { atk: 1, maxHp: 1, def: 1, atkSpeed: 1 };
+    const partyMax = { atk: 1, magicAtk: 1, maxHp: 1, def: 1, magicDef: 1 };
     for (const h of state.roster) {
       const s = heroStatsMap[h.id];
       if (!s) continue;
       partyMax.atk = Math.max(partyMax.atk, s.atk || 0);
+      partyMax.magicAtk = Math.max(partyMax.magicAtk, s.magicAtk || 0);
       partyMax.maxHp = Math.max(partyMax.maxHp, s.maxHp || 0);
       partyMax.def = Math.max(partyMax.def, s.def || 0);
-      partyMax.atkSpeed = Math.max(partyMax.atkSpeed, s.atkSpeed || 0);
+      partyMax.magicDef = Math.max(partyMax.magicDef, s.magicDef || 0);
     }
     const barsEl = document.getElementById('stats-bars');
     if (barsEl) {
       const barDefs = [
-        { key: 'atk', label: '攻击', ref: partyMax.atk, fmt: (v) => formatNum(v, 0) },
+        { key: 'atk', label: '物攻', ref: partyMax.atk, fmt: (v) => formatNum(v, 0) },
+        { key: 'magicAtk', label: '法伤', ref: partyMax.magicAtk, fmt: (v) => formatNum(v, 0) },
         { key: 'maxHp', label: '生命', ref: partyMax.maxHp, fmt: (v) => formatNum(v, 0) },
-        { key: 'def', label: '防御', ref: partyMax.def, fmt: (v) => formatNum(v, 0) },
+        { key: 'def', label: '物抗', ref: partyMax.def, fmt: (v) => formatNum(v, 0) },
+        { key: 'magicDef', label: '魔抗', ref: partyMax.magicDef, fmt: (v) => formatNum(v, 0) },
         { key: 'critRate', label: '暴击', ref: 1, fmt: (v) => formatPercent(v, 1) },
-        { key: 'atkSpeed', label: '攻速', ref: partyMax.atkSpeed, fmt: (v) => Number(v || 0).toFixed(2) },
         { key: 'cdr', label: '冷却', ref: 0.6, fmt: (v) => formatPercent(v, 1) },
       ];
       barsEl.innerHTML = barDefs

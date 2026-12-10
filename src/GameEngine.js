@@ -2,7 +2,7 @@ import { EventBus, Events } from './core/EventBus.js';
 import { GameLoop } from './core/GameLoop.js';
 import { RNG } from './core/RNG.js';
 import { SaveManager } from './core/SaveManager.js';
-import { createEmptyStatAlloc, FORMATION_SLOTS, GRID_SIZE } from './data/classes.js';
+import { createEmptyStatAlloc, FORMATION_SLOTS, GRID_SIZE, migrateStatAlloc } from './data/classes.js';
 import { createEmptyConsumables } from './data/consumables.js';
 import { GEMS } from './data/items.js';
 import { LIFE_ACTIVITIES, MATERIALS } from './data/lifeSkills.js';
@@ -1039,7 +1039,7 @@ export class GameEngine {
       roster: Array.isArray(loaded.roster)
         ? loaded.roster.map((h) => ({
             ...h,
-            statAlloc: { ...createEmptyStatAlloc(), ...(h.statAlloc || {}) },
+            statAlloc: migrateStatAlloc(h.statAlloc),
             skillRanks: { ...(h.skillRanks || {}) },
             equippedActiveIds: Array.isArray(h.equippedActiveIds) ? [...h.equippedActiveIds] : ['nov_slash'],
             equippedPassiveIds: Array.isArray(h.equippedPassiveIds) ? [...h.equippedPassiveIds] : ['nov_p_resolve'],

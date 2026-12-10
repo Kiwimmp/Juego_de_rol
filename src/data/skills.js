@@ -313,10 +313,10 @@ const ALL_SKILLS = [
     'self',
     [
       { stat: 'atk', mode: 'pct', value: 0.16 },
-      { stat: 'atkSpeed', mode: 'pct', value: 0.12 },
+      { stat: 'critDmg', mode: 'flat', value: 0.12 },
       { stat: 'lifesteal', mode: 'flat', value: 0.05 },
     ],
-    '自身攻击 +16%，攻速 +12%，吸血 +5%'
+    '自身攻击 +16%，爆伤 +12%，吸血 +5%'
   ),
   passive(
     'warrior',
@@ -376,9 +376,9 @@ const ALL_SKILLS = [
     'party',
     [
       { stat: 'atk', mode: 'pct', value: 0.08 },
-      { stat: 'atkSpeed', mode: 'pct', value: 0.06 },
+      { stat: 'critDmg', mode: 'flat', value: 0.06 },
     ],
-    '全队光环：攻击 +8%，攻速 +6%'
+    '全队光环：攻击 +8%，爆伤 +6%'
   ),
 
   // ==================== 3. 刺客 (assassin: 8 主动 + 4 被动) ====================
@@ -453,10 +453,10 @@ const ALL_SKILLS = [
     '影步疾行',
     'self',
     [
-      { stat: 'atkSpeed', mode: 'pct', value: 0.22 },
+      { stat: 'critDmg', mode: 'flat', value: 0.22 },
       { stat: 'atk', mode: 'pct', value: 0.14 },
     ],
-    '自身攻速 +22%，攻击 +14%'
+    '自身爆伤 +22%，攻击 +14%'
   ),
   passive(
     'assassin',
@@ -508,9 +508,9 @@ const ALL_SKILLS = [
     'self',
     [
       { stat: 'critRate', mode: 'flat', value: 0.05 },
-      { stat: 'atkSpeed', mode: 'pct', value: 0.06 },
+      { stat: 'critDmg', mode: 'flat', value: 0.06 },
     ],
-    '自身暴击 +5%，攻速 +6%'
+    '自身暴击 +5%，爆伤 +6%'
   ),
 
   // ==================== 4. 射手 (archer: 8 主动 + 4 被动) ====================
@@ -584,10 +584,10 @@ const ALL_SKILLS = [
     '迅捷拉弦',
     'self',
     [
-      { stat: 'atkSpeed', mode: 'pct', value: 0.28 },
+      { stat: 'critDmg', mode: 'flat', value: 0.28 },
       { stat: 'atk', mode: 'pct', value: 0.1 },
     ],
-    '自身攻速 +28%，攻击 +10%'
+    '自身爆伤 +28%，攻击 +10%'
   ),
   passive(
     'archer',
@@ -606,10 +606,10 @@ const ALL_SKILLS = [
     '疾风行军',
     'party',
     [
-      { stat: 'atkSpeed', mode: 'pct', value: 0.14 },
+      { stat: 'critDmg', mode: 'flat', value: 0.14 },
       { stat: 'goldBonus', mode: 'flat', value: 0.08 },
     ],
-    '全队光环：攻速 +14%，金币获取 +8%'
+    '全队光环：爆伤 +14%，金币获取 +8%'
   ),
 
   passive(
@@ -708,10 +708,10 @@ const ALL_SKILLS = [
     '法力涌动',
     'self',
     [
-      { stat: 'atkSpeed', mode: 'pct', value: 0.18 },
+      { stat: 'critDmg', mode: 'flat', value: 0.18 },
       { stat: 'critRate', mode: 'flat', value: 0.1 },
     ],
-    '自身攻速 +18%，暴击率 +10%'
+    '自身爆伤 +18%，暴击率 +10%'
   ),
   passive(
     'mage',
@@ -952,10 +952,10 @@ const ALL_SKILLS = [
     'party',
     [
       { stat: 'atk', mode: 'pct', value: 0.16 },
-      { stat: 'atkSpeed', mode: 'pct', value: 0.12 },
+      { stat: 'critDmg', mode: 'flat', value: 0.12 },
       { stat: 'critRate', mode: 'flat', value: 0.05 },
     ],
-    '全队光环：攻击 +16%，攻速 +12%，暴击率 +5%'
+    '全队光环：攻击 +16%，爆伤 +12%，暴击率 +5%'
   ),
   passive(
     'support',

@@ -139,10 +139,10 @@ export const ENEMY_SKILLS_MAP = {
     name: '战鼓光环',
     type: 'passive',
     scope: 'party',
-    desc: '敌方全队攻击 +14%，攻速 +10%',
+    desc: '敌方全队攻击 +14%，爆伤 +10%',
     modifiers: [
       { stat: 'atk', mode: 'pct', value: 0.14 },
-      { stat: 'atkSpeed', mode: 'pct', value: 0.1 },
+      { stat: 'critDmg', mode: 'flat', value: 0.1 },
     ],
   },
 };
@@ -296,9 +296,9 @@ export const ELITE_AFFIXES = [
   {
     id: 'swift',
     name: '疾行',
-    desc: '敌方全队攻速 +20%，攻击 +8%',
+    desc: '敌方全队爆伤 +20%，攻击 +8%',
     modifiers: [
-      { stat: 'atkSpeed', mode: 'pct', value: 0.2 },
+      { stat: 'critDmg', mode: 'flat', value: 0.2 },
       { stat: 'atk', mode: 'pct', value: 0.08 },
     ],
   },
@@ -337,13 +337,13 @@ export const ENEMY_SYNERGIES = [
   {
     id: 'enemy_ambush',
     name: '暗影合围',
-    desc: '敌方含刺客且输出 ≥ 2：敌方全队暴击率 +6%，攻速 +10%',
+    desc: '敌方含刺客且输出 ≥ 2：敌方全队暴击率 +6%，爆伤 +10%',
     check: (units) =>
       units.some((u) => u.classId === 'assassin') &&
       units.filter((u) => ENEMY_CLASSES[u.classId]?.role === 'dps').length >= 2,
     modifiers: [
       { stat: 'critRate', mode: 'flat', value: 0.06 },
-      { stat: 'atkSpeed', mode: 'pct', value: 0.1 },
+      { stat: 'critDmg', mode: 'flat', value: 0.1 },
     ],
   },
   {

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>属性图标预览</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 28px;
+      background: radial-gradient(circle at 50% 0%, #1b2440, #080b14 70%);
+      color: #e2e8f0;
+      font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: 1px; }
+    .sub { color: #94a3b8; font-size: 12px; margin-bottom: 22px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      max-width: 720px;
+    }
+    .card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px;
+      border-radius: 14px;
+      background: rgba(20, 28, 48, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+    }
+    .ico { width: 42px; height: 42px; flex-shrink: 0; display: grid; place-items: center; }
+    .ico svg { width: 38px; height: 38px; }
+    .name { font-size: 15px; font-weight: 800; }
+    .axis { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+    .stats { margin-top: 26px; display: flex; gap: 12px; }
+    .stat { flex: 1; display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 12px; background: rgba(20, 28, 48, 0.9); border: 1px solid rgba(148, 163, 184, 0.18); }
+    .stat svg { width: 30px; height: 30px; }
+    .stat b { font-size: 13px; }
+  </style>
+</head>
+<body>
+  <h1>六维属性图标</h1>
+  <div class="sub">沿用 Game-icons.net 技能图标风格 · CC BY 3.0</div>
+  <div class="grid" id="grid"></div>
+
+  <h1 style="margin-top:30px;font-size:18px">战斗属性图标</h1>
+  <div class="stats" id="stats"></div>
+
+  <script type="module">
+    import { ATTRIBUTE_ICON_MAP, renderGameIcon } from '../mobile-ui/gameIcons.js';
+    const grid = document.getElementById('grid');
+    const order = ['str', 'vit', 'end', 'agi', 'per', 'spi'];
+    const desc = {
+      str: '物攻 / 物攻%',
+      vit: '生命 / 回血',
+      end: '物抗 / 魔抗 / 减伤',
+      agi: '暴击 / 冷却 / 吸血',
+      per: '爆伤 / 穿甲',
+      spi: '法伤 / 治疗 / 回血',
+    };
+    for (const id of order) {
+      const m = ATTRIBUTE_ICON_MAP[id];
+      grid.insertAdjacentHTML('beforeend', `
+        <div class="card">
+          <span class="ico" style="color:${m.color}">${renderGameIcon(m.key, 'attr-ico')}</span>
+          <div><div class="name">${m.label}</div><div class="axis">${desc[id]}</div></div>
+        </div>`);
+    }
+    const stats = [
+      { key: 'sword', color: '#f87171', label: '物攻' },
+      { key: 'fire', color: '#c084fc', label: '法伤' },
+      { key: 'shield', color: '#60a5fa', label: '物抗' },
+      { key: 'shield_reflect', color: '#22d3ee', label: '魔抗' },
+    ];
+    const box = document.getElementById('stats');
+    for (const s of stats) {
+      box.insertAdjacentHTML('beforeend', `<div class="stat" style="color:${s.color}">${renderGameIcon(s.key)}<b style="color:#e2e8f0">${s.label}</b></div>`);
+    }
+  </script>
+</body>
+</html>

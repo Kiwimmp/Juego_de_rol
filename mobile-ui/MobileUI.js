@@ -76,6 +76,7 @@ import {
 } from './battleView.js';
 import {
   hydrateStaticGameIcons,
+  renderAttributeIcon,
   renderGameIcon,
   resolveSkillVisual,
   resolveTreeNodeVisual,
@@ -95,9 +96,10 @@ const OPTION_META = [
 
 const STAT_LABELS = {
   maxHp: '生命',
-  atk: '攻击',
-  def: '防御',
-  atkSpeed: '速度',
+  atk: '物攻',
+  def: '物抗',
+  magicAtk: '法伤',
+  magicDef: '魔抗',
   cdr: '冷却缩减',
   critRate: '暴击',
   critDmg: '爆伤',
@@ -2515,7 +2517,7 @@ export class MobileUI {
 
       document.getElementById('m-hero-showcase').innerHTML = `
         <div class="stage-main-row">
-          <div class="stage-gear-col">${['weapon', 'armor', 'helm'].map(gearSlot).join('')}</div>
+          <div class="stage-gear-col">${['weapon', 'armor', 'helm', 'pants'].map(gearSlot).join('')}</div>
           <div class="stage-center">
             <div class="stage-pedestal ${hero.jobId ? 'ssr' : ''}">
               <span class="stage-tier-badge mono">${tierLabel}</span>
@@ -2542,7 +2544,7 @@ export class MobileUI {
           <div class="stage-kpi-grid mono">
             <div class="stage-kpi-cell"><span>战力</span><strong>${formatNum(stats.powerScore || 0, 0)}</strong></div>
             <div class="stage-kpi-cell"><span>DPS</span><strong style="color:#fde68a">${formatNum(stats.effectiveDps || 0, 1)}</strong></div>
-            <div class="stage-kpi-cell"><span>速度</span><strong>${(stats.atkSpeed || 1).toFixed(2)}</strong></div>
+            <div class="stage-kpi-cell"><span>法伤</span><strong>${formatNum(stats.magicAtk || 0, 0)}</strong></div>
             <div class="stage-kpi-cell"><span>冷却</span><strong style="color:#67e8f9">${formatPercent(stats.cdr || 0, 0)}</strong></div>
           </div>
         </button>
@@ -2653,7 +2655,7 @@ export class MobileUI {
         const subLabel = this.allocStep === 'max' ? '清' : `-${Math.min(cur || this.allocStep, this.allocStep)}`;
         return `<div class="alloc-tile">
           <div class="alloc-tile-top">
-            <span class="alloc-name">${attr.name} <span class="alloc-axis">(${attr.axis})</span></span>
+            <span class="alloc-name">${renderAttributeIcon(attr.id)} ${attr.name} <span class="alloc-axis">(${attr.axis})</span></span>
             <span class="m-acc-meta mono">${cur}</span>
           </div>
           <div class="alloc-desc">${attr.desc.replace('每点：', '')}</div>
@@ -2692,8 +2694,10 @@ export class MobileUI {
       document.getElementById('m-visual-stats').innerHTML = `
         <div class="core-stat-grid mono">
           <div class="core-stat-tile"><small>最大生命</small><strong>${formatNum(stats.maxHp || 0, 0)}</strong></div>
-          <div class="core-stat-tile"><small>攻击力</small><strong>${formatNum(stats.atk || 0, 0)}</strong></div>
-          <div class="core-stat-tile"><small>防御力</small><strong>${formatNum(stats.def || 0, 0)}</strong></div>
+          <div class="core-stat-tile"><small>物攻</small><strong>${formatNum(stats.atk || 0, 0)}</strong></div>
+          <div class="core-stat-tile"><small>法伤</small><strong>${formatNum(stats.magicAtk || 0, 0)}</strong></div>
+          <div class="core-stat-tile"><small>物抗</small><strong>${formatNum(stats.def || 0, 0)}</strong></div>
+          <div class="core-stat-tile"><small>魔抗</small><strong>${formatNum(stats.magicDef || 0, 0)}</strong></div>
           <div class="core-stat-tile"><small>暴击伤害</small><strong>${formatPercent(stats.critDmg || 1.5, 0)}</strong></div>
           <div class="core-stat-tile"><small>治疗加成</small><strong>+${formatPercent(stats.healPower || 0, 0)}</strong></div>
           <div class="core-stat-tile"><small>每回合回血</small><strong>${formatNum((stats.hpRegen || 0) * 1.4, 1)}</strong></div>

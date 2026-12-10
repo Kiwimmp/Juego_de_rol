@@ -7056,3 +7056,57 @@ body.reduce-motion .to-avatar.current {
 .m-row-title .wpn-emblem {
   margin-right: 4px;
 }
+
+.eq-gear-zone {
+  grid-template-columns: repeat(6, 1fr);
+}
+
+.attr-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  vertical-align: -3px;
+}
+
+.attr-icon .attr-ico {
+  width: 16px;
+  height: 16px;
+}
+
+/* 六维属性面板：压缩到一屏 */
+#m-hov-pane-alloc {
+  overflow-y: auto;
+  padding-bottom: 4px;
+}
+
+.alloc-rows.compact-8 .alloc-tile {
+  padding: 4px 6px;
+  gap: 2px;
+}
+
+.alloc-rows.compact-8 .alloc-tile-top {
+  min-height: 18px;
+}
+
+.alloc-rows.compact-8 .alloc-desc {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  overflow: hidden;
+  line-height: 1.25;
+  max-height: 2.6em;
+}
+
+.alloc-rows.compact-8 .alloc-name {
+  font-size: 10.5px;
+}
+
+.alloc-rows.compact-8 .alloc-sub-btn,
+.alloc-rows.compact-8 .alloc-plus-btn {
+  padding: 2px 4px;
+  font-size: 9.5px;
+}

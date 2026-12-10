@@ -47,10 +47,10 @@ export const NOVICE_TREE_NODES = [
     maxRank: 3,
     unlockSkills: ['nov_first_aid'],
     perRankModifiers: [
-      { stat: 'atkSpeed', mode: 'pct', value: 0.04 },
+      { stat: 'critDmg', mode: 'flat', value: 0.04 },
       { stat: 'hpRegen', mode: 'pct', value: 0.1 },
     ],
-    desc: '每阶攻速 +4%、回血 +10%（1阶解锁主动【战地包扎】）',
+    desc: '每阶爆伤 +4%、回血 +10%（1阶解锁主动【战地包扎】）',
   },
 ];
 
@@ -102,12 +102,12 @@ export const SPEC_BRANCHES = {
   assassin: [
     { id: 'shadow', name: '影袭', icon: '🗡️', desc: '爆发与背刺：绕后一击，残局收割' },
     { id: 'venom', name: '剧毒', icon: '🧪', desc: '持续伤害与禁疗：让敌人慢慢烂掉' },
-    { id: 'swift', name: '疾影', icon: '💨', desc: '攻速与连击：快到看不清' },
+    { id: 'swift', name: '疾影', icon: '💨', desc: '爆伤与连击：快到看不清' },
   ],
   archer: [
     { id: 'snipe', name: '狙击', icon: '🎯', desc: '单体穿甲，专杀后排核心' },
     { id: 'rain', name: '箭雨', icon: '🌧️', desc: '群体覆盖，清场' },
-    { id: 'hunt', name: '游猎', icon: '🏹', desc: '攻速机动与多段连射' },
+    { id: 'hunt', name: '游猎', icon: '🏹', desc: '爆伤机动与多段连射' },
   ],
   mage: [
     { id: 'pyro', name: '烈焰', icon: '🔥', desc: '爆发与灼烧' },
@@ -120,7 +120,7 @@ export const SPEC_BRANCHES = {
     { id: 'judgement', name: '惩戒', icon: '⚖️', desc: '治疗转伤害，边打边奶' },
   ],
   support: [
-    { id: 'war', name: '战歌', icon: '🎺', desc: '攻击与攻速增益，全队提速' },
+    { id: 'war', name: '战歌', icon: '🎺', desc: '攻击与爆伤增益，全队增伤' },
     { id: 'guard', name: '守护', icon: '🛡️', desc: '减伤护盾与团队续航' },
     { id: 'harvest', name: '丰饶', icon: '🌾', desc: '金币经验与掉落增益' },
   ],
@@ -306,8 +306,8 @@ export const SPECIALIZATION_TREES = {
         {
           name: '狂热血统',
           skills: ['war_p_bloodlust'],
-          mods: [{ stat: 'atk', mode: 'pct', value: 0.03 }, { stat: 'atkSpeed', mode: 'pct', value: 0.02 }],
-          desc: '每阶攻击 +3%、攻速 +2%（解锁【狂热血统】）',
+          mods: [{ stat: 'atk', mode: 'pct', value: 0.03 }, { stat: 'critDmg', mode: 'flat', value: 0.02 }],
+          desc: '每阶攻击 +3%、爆伤 +2%（解锁【狂热血统】）',
         },
         {
           name: '狂血连斩',
@@ -355,8 +355,8 @@ export const SPECIALIZATION_TREES = {
         {
           name: '乘胜追击',
           skills: ['war_p_momentum'],
-          mods: [{ stat: 'atk', mode: 'pct', value: 0.03 }, { stat: 'atkSpeed', mode: 'pct', value: 0.02 }],
-          desc: '每阶攻击 +3%、攻速 +2%（解锁【乘胜追击】）',
+          mods: [{ stat: 'atk', mode: 'pct', value: 0.03 }, { stat: 'critDmg', mode: 'flat', value: 0.02 }],
+          desc: '每阶攻击 +3%、爆伤 +2%（解锁【乘胜追击】）',
         },
         {
           name: '崩阵践踏',
@@ -432,8 +432,8 @@ export const SPECIALIZATION_TREES = {
         {
           name: '慢性毒发',
           skills: ['asn_p_chronic'],
-          mods: [{ stat: 'critRate', mode: 'flat', value: 0.005 }, { stat: 'atkSpeed', mode: 'pct', value: 0.02 }],
-          desc: '每阶暴击 +0.5%、攻速 +2%（解锁【慢性毒发】）',
+          mods: [{ stat: 'critRate', mode: 'flat', value: 0.005 }, { stat: 'critDmg', mode: 'flat', value: 0.02 }],
+          desc: '每阶暴击 +0.5%、爆伤 +2%（解锁【慢性毒发】）',
         },
         {
           name: '瘟疫爆发',
@@ -446,31 +446,31 @@ export const SPECIALIZATION_TREES = {
     {
       id: 'swift',
       name: '疾影',
-      desc: '攻速与连击：快到看不清',
+      desc: '爆伤与连击：快到看不清',
       tiers: [
         {
           name: '双刃连刺',
           skills: ['asn_twin_fang'],
-          mods: [{ stat: 'atk', mode: 'pct', value: 0.03 }, { stat: 'atkSpeed', mode: 'pct', value: 0.02 }],
-          desc: '每阶攻击 +3%、攻速 +2%（解锁【双刃连刺】）',
+          mods: [{ stat: 'atk', mode: 'pct', value: 0.03 }, { stat: 'critDmg', mode: 'flat', value: 0.02 }],
+          desc: '每阶攻击 +3%、爆伤 +2%（解锁【双刃连刺】）',
         },
         {
           name: '影步疾行',
           skills: ['asn_p_shadow_haste'],
-          mods: [{ stat: 'atkSpeed', mode: 'pct', value: 0.025 }, { stat: 'critRate', mode: 'flat', value: 0.005 }],
-          desc: '每阶攻速 +2.5%、暴击 +0.5%（解锁【影步疾行】）',
+          mods: [{ stat: 'critDmg', mode: 'flat', value: 0.025 }, { stat: 'critRate', mode: 'flat', value: 0.005 }],
+          desc: '每阶爆伤 +2.5%、暴击 +0.5%（解锁【影步疾行】）',
         },
         {
           name: '暗刃风暴',
           skills: ['asn_blade_fan'],
-          mods: [{ stat: 'atk', mode: 'pct', value: 0.04 }, { stat: 'atkSpeed', mode: 'pct', value: 0.015 }],
-          desc: '每阶攻击 +4%、攻速 +1.5%（解锁【暗刃风暴】）',
+          mods: [{ stat: 'atk', mode: 'pct', value: 0.04 }, { stat: 'critDmg', mode: 'flat', value: 0.015 }],
+          desc: '每阶攻击 +4%、爆伤 +1.5%（解锁【暗刃风暴】）',
         },
         {
           name: '暗影汲取',
           skills: ['asn_p_leech'],
-          mods: [{ stat: 'lifesteal', mode: 'flat', value: 0.01 }, { stat: 'atkSpeed', mode: 'pct', value: 0.015 }],
-          desc: '每阶吸血 +1%、攻速 +1.5%（解锁【暗影汲取】）',
+          mods: [{ stat: 'lifesteal', mode: 'flat', value: 0.01 }, { stat: 'critDmg', mode: 'flat', value: 0.015 }],
+          desc: '每阶吸血 +1%、爆伤 +1.5%（解锁【暗影汲取】）',
         },
         {
           name: '幻影十字斩',
@@ -560,19 +560,19 @@ export const SPECIALIZATION_TREES = {
     {
       id: 'hunt',
       name: '游猎',
-      desc: '攻速机动与多段连射',
+      desc: '爆伤机动与多段连射',
       tiers: [
         {
           name: '疾风连射',
           skills: ['arc_rapid_volley'],
-          mods: [{ stat: 'atk', mode: 'pct', value: 0.03 }, { stat: 'atkSpeed', mode: 'pct', value: 0.02 }],
-          desc: '每阶攻击 +3%、攻速 +2%（解锁【疾风连射】）',
+          mods: [{ stat: 'atk', mode: 'pct', value: 0.03 }, { stat: 'critDmg', mode: 'flat', value: 0.02 }],
+          desc: '每阶攻击 +3%、爆伤 +2%（解锁【疾风连射】）',
         },
         {
           name: '迅捷拉弦',
           skills: ['arc_p_quickdraw'],
-          mods: [{ stat: 'atkSpeed', mode: 'pct', value: 0.025 }, { stat: 'critRate', mode: 'flat', value: 0.005 }],
-          desc: '每阶攻速 +2.5%、暴击 +0.5%（解锁【迅捷拉弦】）',
+          mods: [{ stat: 'critDmg', mode: 'flat', value: 0.025 }, { stat: 'critRate', mode: 'flat', value: 0.005 }],
+          desc: '每阶爆伤 +2.5%、暴击 +0.5%（解锁【迅捷拉弦】）',
         },
         {
           name: '苍穹齐射',
@@ -583,8 +583,8 @@ export const SPECIALIZATION_TREES = {
         {
           name: '疾风行军',
           skills: ['arc_p_wind_aura'],
-          mods: [{ stat: 'atkSpeed', mode: 'pct', value: 0.02 }, { stat: 'atk', mode: 'pct', value: 0.02 }],
-          desc: '每阶攻速 +2%、攻击 +2%（解锁【疾风行军】）',
+          mods: [{ stat: 'critDmg', mode: 'flat', value: 0.02 }, { stat: 'atk', mode: 'pct', value: 0.02 }],
+          desc: '每阶爆伤 +2%、攻击 +2%（解锁【疾风行军】）',
         },
         {
           name: '天降箭幕',
@@ -828,13 +828,13 @@ export const SPECIALIZATION_TREES = {
     {
       id: 'war',
       name: '战歌',
-      desc: '攻击与攻速增益，全队提速',
+      desc: '攻击与爆伤增益，全队增伤',
       tiers: [
         {
           name: '破阵乐章',
           skills: ['sup_war_hymn'],
-          mods: [{ stat: 'atk', mode: 'pct', value: 0.02 }, { stat: 'atkSpeed', mode: 'pct', value: 0.015 }],
-          desc: '每阶攻击 +2%、攻速 +1.5%（解锁【破阵乐章】）',
+          mods: [{ stat: 'atk', mode: 'pct', value: 0.02 }, { stat: 'critDmg', mode: 'flat', value: 0.015 }],
+          desc: '每阶攻击 +2%、爆伤 +1.5%（解锁【破阵乐章】）',
         },
         {
           name: '战神颂歌',
@@ -845,8 +845,8 @@ export const SPECIALIZATION_TREES = {
         {
           name: '鼓舞和弦',
           skills: ['sup_rally_chord'],
-          mods: [{ stat: 'atk', mode: 'pct', value: 0.03 }, { stat: 'atkSpeed', mode: 'pct', value: 0.015 }],
-          desc: '每阶攻击 +3%、攻速 +1.5%（解锁【鼓舞和弦】）',
+          mods: [{ stat: 'atk', mode: 'pct', value: 0.03 }, { stat: 'critDmg', mode: 'flat', value: 0.015 }],
+          desc: '每阶攻击 +3%、爆伤 +1.5%（解锁【鼓舞和弦】）',
         },
         {
           name: '狂澜协奏',

@@ -324,7 +324,7 @@ export const ZONES = [
       {
         id: 'frost_raiders',
         name: '极北狼骑突击队',
-        desc: '高攻速战鼓 + 刺客切后 + 狂斧扫前排',
+        desc: '高爆伤战鼓 + 刺客切后 + 狂斧扫前排',
         members: [
           { slotIndex: 0, classId: 'bruiser', name: '北境狼王', isCaptain: true },
           { slotIndex: 1, classId: 'vanguard', name: '冻土盾卫' },

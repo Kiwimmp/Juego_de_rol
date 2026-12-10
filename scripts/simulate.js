@@ -24,8 +24,8 @@ const SPEC_PRIMARY_ATTR = {
   tank: 'vit',
   warrior: 'str',
   assassin: 'agi',
-  archer: 'dex',
-  mage: 'per',
+  archer: 'agi',
+  mage: 'spi',
   priest: 'spi',
   support: 'spi',
 };
