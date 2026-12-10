@@ -191,6 +191,28 @@ export class SaveManager {
       payload.version = 6;
     }
 
+    // 兼容清理 v7.28 之前遗留的装备攻速词条（atkSpeed -> critDmg，避免旧档装备面板异常）
+    const sanitizeItem = (item) => {
+      if (!item || !Array.isArray(item.modifiers)) return;
+      for (const m of item.modifiers) {
+        if (m && m.stat === 'atkSpeed') {
+          m.stat = 'critDmg';
+          m.mode = 'flat';
+          if (m.label === '攻击速度') m.label = '暴击伤害';
+        }
+      }
+    };
+    if (Array.isArray(payload.data.inventory)) {
+      for (const item of payload.data.inventory) sanitizeItem(item);
+    }
+    if (Array.isArray(payload.data.roster)) {
+      for (const h of payload.data.roster) {
+        if (h?.equipment) {
+          for (const item of Object.values(h.equipment)) sanitizeItem(item);
+        }
+      }
+    }
+
     payload.version = SAVE_VERSION;
     return payload;
   }

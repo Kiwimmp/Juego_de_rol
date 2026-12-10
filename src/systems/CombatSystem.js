@@ -855,19 +855,20 @@ export class CombatSystem {
 
   /**
    * 推进所有存活单位的行动条，选出下一名率先达到 100 的行动者
+   * （v7.28+ 已移除攻速属性，统一采用等速 speed: 1 轮转，与 getTurnOrderPreview 严格一致，
+   * 确保每回合所有存活英雄与敌方各自行动 1 次、绝不会因旧存档残余 atkSpeed 词条被卡慢跳过回合）
    */
   _advanceToNextActor(state, activeMembers) {
     const units = [];
     for (const m of activeMembers) {
       if (!m.hero.alive) continue;
-      const st = this.statSystem.getHeroStats(m.hero.id);
       const rt = this._ensureRuntime(m.hero.id);
       units.push({
         side: 'hero',
         id: m.hero.id,
         name: m.hero.name,
         slotIndex: m.slotIndex,
-        speed: Math.max(0.2, st?.atkSpeed || 1),
+        speed: 1,
         ref: rt,
       });
     }
@@ -878,7 +879,7 @@ export class CombatSystem {
         id: e.uid,
         name: e.name,
         slotIndex: e.slotIndex,
-        speed: Math.max(0.2, e.atkSpeed || 1),
+        speed: 1,
         ref: e,
       });
     }

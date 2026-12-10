@@ -181,13 +181,17 @@ export class StatSystem {
     }
 
     const applyMod = (mod) => {
-      if (!breakdown[mod.stat]) {
-        breakdown[mod.stat] = { base: 0, flat: 0, pct: 0, mult: 1, final: 0 };
+      if (!mod) return;
+      // v7.28+ 已移除攻速属性：旧存档装备若残留 atkSpeed 词条，自动转为等价暴击伤害，避免 base=0 被钳制到 0.2
+      const stat = mod.stat === 'atkSpeed' ? 'critDmg' : mod.stat;
+      const mode = mod.stat === 'atkSpeed' ? 'flat' : mod.mode;
+      if (!breakdown[stat]) {
+        breakdown[stat] = { base: 0, flat: 0, pct: 0, mult: 1, final: 0 };
       }
-      const bucket = breakdown[mod.stat];
-      if (mod.mode === 'flat') bucket.flat += mod.value;
-      else if (mod.mode === 'pct') bucket.pct += mod.value;
-      else if (mod.mode === 'mult') bucket.mult *= mod.value;
+      const bucket = breakdown[stat];
+      if (mode === 'flat') bucket.flat += mod.value;
+      else if (mode === 'pct') bucket.pct += mod.value;
+      else if (mode === 'mult') bucket.mult *= mod.value;
     };
 
     // 1. 职业专精强化侧重

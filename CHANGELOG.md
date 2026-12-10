@@ -4,6 +4,15 @@
 
 ---
 
+## [v7.31.1] - 2026-12-10
+
+### 修复 (Fixed)
+- **修复部分英雄连续多回合无法行动 Bug** (`src/systems/CombatSystem.js`, `src/systems/StatSystem.js`, `src/core/SaveManager.js`)：
+  - 根因：`v7.28.0` 移除 `atkSpeed` 后，旧存档中装备了含 `atkSpeed` 词条的英雄在 `StatSystem._computeHero` 中因基础值缺失（`base = 0`）被钳制为 `atkSpeed = 0.2`；而 `CombatSystem._advanceToNextActor` 仍沿用 `st?.atkSpeed || 1`（未与 `getTurnOrderPreview` 同步改为 `speed: 1`），导致穿旧词条装备的英雄行动速度变为其余人的 **1/5**（每 5 回合才动 1 次）。
+  - 修复：`_advanceToNextActor` 统一改为 `speed: 1` 与行动条预览完全对齐，确保每回合所有存活单位严格各行动 1 次；同时 `StatSystem` 与 `SaveManager.migrate` 将旧存档残余 `atkSpeed` 词条平滑迁移为等价 `critDmg`（暴击伤害）。
+
+---
+
 ## [v7.31.0] - 2026-12-10
 
 ### 修复与升级 (Fixed & Upgraded — 11 项全量闭环)
