@@ -7,7 +7,7 @@
  * ============================================================================
  */
 
-import { resolveWeaponVisual } from './gameIcons.js';
+import { resolveEquipVisual } from './gameIcons.js';
 
 export const CLASS_PALETTES = {
   novice: { bg1: '#1e293b', bg2: '#0f172a', glow: '#38bdf8', accent: '#94a3b8', tier: 'N' },
@@ -121,18 +121,14 @@ export function renderEnemyEmblem(role = 'dps', isBoss = false, classId = null) 
 }
 
 /**
- * 渲染装备槽位图标：
- * - 武器槽位统一采用与技能图标完全一致的 Game-icons.net 暗黑幻想发光矢量徽章；
- * - 其余槽位沿用现有像素图标。
+ * 渲染全部 6 大装备槽位图标（武器/护甲/头盔/裤子/戒指/护符）：
+ * 全部统一采用与技能图标完全一致的 Game-icons.net 暗黑幻想发光矢量徽章体系。
  */
 export function renderItemIcon(slotId, item = null, heroClassId = null) {
   const safeSlot = VALID_ITEM_SPRITES.has(slotId) ? slotId : 'weapon';
-  if (safeSlot === 'weapon') {
-    const vis = resolveWeaponVisual(item, heroClassId, 'gi-wpn-svg');
-    const stateCls = item ? 'filled' : 'empty';
-    return `<span class="wpn-emblem ${stateCls}" style="--wpn-color:${vis.color}" data-wpn-type="${vis.typeId}">${vis.icon}</span>`;
-  }
-  return `<img class="pixel-item-ico" src="../assets/pixel/items/${safeSlot}.png" alt="${safeSlot}" loading="lazy" />`;
+  const vis = resolveEquipVisual(safeSlot, item, heroClassId, 'gi-wpn-svg');
+  const stateCls = item ? 'filled' : 'empty';
+  return `<span class="wpn-emblem eq-emblem ${stateCls}" style="--wpn-color:${vis.color}" data-wpn-type="${vis.typeId}">${vis.icon}</span>`;
 }
 
 /**

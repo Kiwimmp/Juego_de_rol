@@ -2517,7 +2517,7 @@ export class MobileUI {
         const sk = id ? SKILLS_MAP[id] : null;
         if (sk) {
           const vis = this._getSkillVisual(sk);
-          return `<button class="stage-skill-slot filled type-${typeKey}" style="--sk-color:${vis.color};border-color:${vis.color}88" data-hskill-id="${sk.id}" title="${this._escape(sk.name + ' · 点击查看详情/卸下')}">
+          return `<button class="stage-skill-slot filled type-${typeKey}" style="--sk-color:${vis.color}" data-hskill-id="${sk.id}" title="${this._escape(sk.name + ' · 点击查看详情/卸下')}">
             <span class="sss-ico">${vis.icon}</span>
             <span class="sss-name">${this._escape(sk.name)}</span>
           </button>`;

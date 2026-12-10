@@ -290,7 +290,7 @@ const WEAPON_BY_CLASS = {
   mage: 'arcane_staff',
   priest: 'holy_mace',
   support: 'crystal_wand',
-  tank: 'greatsword',
+  tank: 'iron_sword',
   novice: 'iron_sword',
 };
 
@@ -327,6 +327,73 @@ export function resolveWeaponVisual(item = null, heroClassId = null, svgClass = 
     color,
     label: meta.label,
     icon: renderGameIcon(meta.key, svgClass),
+  };
+}
+
+const EQUIP_SLOT_ICON_TIERS = {
+  armor: {
+    empty: 'eq_armor_empty',
+    common: 'eq_armor_leather',
+    uncommon: 'eq_armor_mail',
+    rare: 'eq_armor_plate',
+    epic: 'eq_armor_rune',
+    legendary: 'eq_armor_dragon',
+    defaultColor: '#60a5fa',
+  },
+  helm: {
+    empty: 'eq_helm_knight',
+    common: 'eq_helm_hood',
+    uncommon: 'eq_helm_iron',
+    rare: 'eq_helm_knight',
+    epic: 'eq_helm_crest',
+    legendary: 'eq_helm_abyss',
+    defaultColor: '#93c5fd',
+  },
+  pants: {
+    empty: 'eq_pants_cloth',
+    common: 'eq_pants_cloth',
+    uncommon: 'eq_pants_leather',
+    rare: 'eq_pants_steel',
+    epic: 'eq_pants_greaves',
+    legendary: 'eq_pants_greaves',
+    defaultColor: '#38bdf8',
+  },
+  ring: {
+    empty: 'eq_ring_plain',
+    common: 'eq_ring_plain',
+    uncommon: 'eq_ring_plain',
+    rare: 'eq_ring_gem',
+    epic: 'eq_ring_fire',
+    legendary: 'eq_ring_eternal',
+    defaultColor: '#f59e0b',
+  },
+  amulet: {
+    empty: 'eq_amulet_pendant',
+    common: 'eq_amulet_wood',
+    uncommon: 'eq_amulet_pendant',
+    rare: 'eq_amulet_necklace',
+    epic: 'eq_amulet_soul',
+    legendary: 'eq_amulet_oracle',
+    defaultColor: '#c084fc',
+  },
+};
+
+/**
+ * 统一解析全部 6 大装备槽位（武器/护甲/头盔/裤子/戒指/护符）的 Game-icons 矢量徽章
+ */
+export function resolveEquipVisual(slotId, item = null, heroClassId = null, svgClass = 'gi-wpn-svg') {
+  if (slotId === 'weapon') {
+    return resolveWeaponVisual(item, heroClassId, svgClass);
+  }
+  const tier = EQUIP_SLOT_ICON_TIERS[slotId] || EQUIP_SLOT_ICON_TIERS.armor;
+  const key = item?.rarity && tier[item.rarity] ? tier[item.rarity] : item ? tier.rare : tier.empty;
+  const color = item?.color || tier.defaultColor;
+  return {
+    typeId: `${slotId}_${item?.rarity || 'empty'}`,
+    key,
+    color,
+    label: slotId,
+    icon: renderGameIcon(key, svgClass),
   };
 }
 
