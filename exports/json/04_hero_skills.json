@@ -158,7 +158,7 @@
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "消耗 3 点守护值，恢复自身 15% 最大生命，并获得 15% 减伤 2 回合。"
+    "desc": "消耗 3 点守护值，自我驱散最多 2 个可驱散负面状态，恢复自身 15% 最大生命，并获得 15% 减伤 2 回合。"
   },
   {
     "id": "sk_u1",
@@ -434,7 +434,7 @@
     "shieldAtkMultiplier": "",
     "shieldMaxHpRatio": "",
     "hotMultiplier": "",
-    "desc": "【核心被动】每次主动攻击积累 1 点杀意（上限 3，耗资源技能不同步产杀意）；常驻暴击率 +6%。"
+    "desc": "【核心被动】攻击带有「猎杀标记」的目标伤害 +12% 且额外积累 1 点杀意；主动攻击积累杀意（上限 3）；常驻暴击率 +6%。"
   },
   {
     "id": "sa_a1",
@@ -457,7 +457,7 @@
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "单次造成 130% 物攻伤害，额外积累 1 点杀意（配合被动共 +2 杀意）。"
+    "desc": "单次造成 130% 物攻伤害，为目标施加【猎杀标记】（3 回合），并额外积累 1 点杀意。"
   },
   {
     "id": "sa_a2",
@@ -549,7 +549,7 @@
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "洞悉敌方弱点，单次造成 180% 物攻伤害（附带 30% 护甲穿透）。"
+    "desc": "洞悉敌方弱点，单次造成 180% 物攻伤害（30% 穿甲），并刷新目标的【猎杀标记】（3 回合）。"
   },
   {
     "id": "sa_a6",
@@ -830,7 +830,7 @@
   {
     "id": "fm_passive",
     "characterId": "frost_mage",
-    "name": "极寒积蓄",
+    "name": "极寒侵蚀",
     "type": "passive",
     "unlockLevel": 1,
     "damageType": "",
@@ -848,7 +848,7 @@
     "shieldAtkMultiplier": "",
     "shieldMaxHpRatio": "",
     "hotMultiplier": "",
-    "desc": "【核心被动】施放冰系伤害技能积累 1 点寒能（上限 3，消耗寒能技能不同步产寒能）；常驻魔抗 +8%。"
+    "desc": "【核心被动】冰系技能为敌方叠加【寒霜】（上限 3）并积累寒能；消耗寒霜可触发【冻结】或冰爆增伤；常驻魔抗 +8%、效命 +8%。"
   },
   {
     "id": "fm_a1",
@@ -863,7 +863,7 @@
     "epGain": 20,
     "resourceCost": "",
     "resourceGain": 0,
-    "damageMultiplier": 1.2,
+    "damageMultiplier": 1.4,
     "hits": 1,
     "armorPen": 0,
     "healAtkMultiplier": 0,
@@ -871,7 +871,7 @@
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "凝聚冰锥造成 120% 法伤，并积累 1 点寒能。"
+    "desc": "凝聚冰锥造成 140% 冰系法伤，为目标施加 1 层【寒霜】（3 回合）并积累 1 点寒能。"
   },
   {
     "id": "fm_a2",
@@ -886,7 +886,7 @@
     "epGain": 20,
     "resourceCost": "",
     "resourceGain": 0,
-    "damageMultiplier": 0.8,
+    "damageMultiplier": 0.85,
     "hits": 1,
     "armorPen": 0,
     "healAtkMultiplier": 0,
@@ -894,12 +894,12 @@
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "寒流席卷全体造成 80% 法伤，并降低敌方 16% 攻击力 2 回合。"
+    "desc": "寒流席卷全体造成 85% 冰系法伤，附加 1 层【寒霜】并降低敌方 16% 攻击力（2 回合）。"
   },
   {
     "id": "fm_a3",
     "characterId": "frost_mage",
-    "name": "冰晶穿刺",
+    "name": "冰封术",
     "type": "active",
     "unlockLevel": 10,
     "damageType": "magic",
@@ -909,15 +909,15 @@
     "epGain": 20,
     "resourceCost": "",
     "resourceGain": 0,
-    "damageMultiplier": 2.15,
+    "damageMultiplier": 1.85,
     "hits": 1,
-    "armorPen": 0.28,
+    "armorPen": 0,
     "healAtkMultiplier": 0,
     "healMaxHpRatio": 0,
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "尖锐冰晶造成 215% 法伤，附带 28% 魔抗穿透。"
+    "desc": "造成 185% 冰系法伤，并消耗目标【寒霜】层数尝试【冻结】目标 1 回合（基础 55%，每层寒霜 +15% 概率）。"
   },
   {
     "id": "fm_a4",
@@ -930,9 +930,9 @@
     "cooldownTurns": 2,
     "epCost": 0,
     "epGain": 20,
-    "resourceCost": "{\"consumeAll\":true,\"minAmount\":1}",
+    "resourceCost": "{\"consumeAll\":true,\"minAmount\":0}",
     "resourceGain": 0,
-    "damageMultiplier": 2.45,
+    "damageMultiplier": 2,
     "hits": 1,
     "armorPen": 0,
     "healAtkMultiplier": 0,
@@ -940,7 +940,7 @@
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "消耗当前全部寒能（至少 1 点），造成 245% + 每层寒能 55% 法伤。"
+    "desc": "引爆目标身上全部【寒霜】与自身寒能，造成 200% + 每层寒霜 55% + 每点寒能 35% 的冰晶爆发法伤。"
   },
   {
     "id": "fm_a5",
@@ -978,7 +978,7 @@
     "epGain": 20,
     "resourceCost": "",
     "resourceGain": 0,
-    "damageMultiplier": 1,
+    "damageMultiplier": 1.15,
     "hits": 1,
     "armorPen": 0,
     "healAtkMultiplier": 0,
@@ -986,7 +986,7 @@
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "造成 100% 法伤并套上寒冰锁链，使目标造成的伤害降低 20%，持续 2 回合。"
+    "desc": "造成 115% 冰系法伤，尝试施加【沉默】（限制目标法术/功能主动技能，2 回合）并降低其 16% 伤害。"
   },
   {
     "id": "fm_u1",
@@ -1001,7 +1001,7 @@
     "epGain": 0,
     "resourceCost": "",
     "resourceGain": 0,
-    "damageMultiplier": 1.8,
+    "damageMultiplier": 1.85,
     "hits": 1,
     "armorPen": 0,
     "healAtkMultiplier": 0,
@@ -1009,7 +1009,7 @@
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "【终极 100 EP】全体 180% 法伤，并降低敌方 18% 攻击与 22% 魔抗（3 回合）。"
+    "desc": "【终极 100 EP】全体 185% 冰系法伤，叠加 2 层【寒霜】并降低敌方 18% 攻击与 22% 魔抗（3 回合）。"
   },
   {
     "id": "fm_u2",
@@ -1024,15 +1024,15 @@
     "epGain": 0,
     "resourceCost": "",
     "resourceGain": 0,
-    "damageMultiplier": 3,
+    "damageMultiplier": 3.1,
     "hits": 1,
-    "armorPen": 0.45,
+    "armorPen": 0.4,
     "healAtkMultiplier": 0,
     "healMaxHpRatio": 0,
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "【终极 100 EP】单体 300% 法伤，附带 45% 高额魔抗穿透。"
+    "desc": "【终极 100 EP】单体 310% 冰系法伤（40% 魔抗穿透），并有 85% 基础概率【冻结】目标 1 回合。"
   },
   {
     "id": "flm_passive",
@@ -1055,7 +1055,7 @@
     "shieldAtkMultiplier": "",
     "shieldMaxHpRatio": "",
     "hotMultiplier": "",
-    "desc": "【核心被动】主动使用火系攻击获得 1 点热能（上限 5，消耗热能的技能不同步产热能）；常驻法伤 +6%。"
+    "desc": "【核心被动】火系主动技能为敌方叠加【灼烧】（上限 5 层，法术持续伤害）并积攒余烬；常驻法伤 +6%、DoT +10%。"
   },
   {
     "id": "flm_a1",
@@ -1070,7 +1070,7 @@
     "epGain": 20,
     "resourceCost": "",
     "resourceGain": 0,
-    "damageMultiplier": 1.4,
+    "damageMultiplier": 1.35,
     "hits": 1,
     "armorPen": 0,
     "healAtkMultiplier": 0,
@@ -1078,7 +1078,7 @@
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "掷出炽热火球造成 140% 法伤，并积累 1 点热能。"
+    "desc": "掷出炽热火球造成 135% 火系法伤，并对目标施加 1 层【灼烧】（3 回合）。"
   },
   {
     "id": "flm_a2",
@@ -1093,7 +1093,7 @@
     "epGain": 20,
     "resourceCost": "",
     "resourceGain": 1,
-    "damageMultiplier": 1.9,
+    "damageMultiplier": 1.75,
     "hits": 1,
     "armorPen": 0,
     "healAtkMultiplier": 0,
@@ -1101,7 +1101,7 @@
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "造成 190% 法伤并额外凝聚 1 点热能（配合被动共 +2 热能）。"
+    "desc": "造成 175% 火系法伤，对目标施加 2 层【灼烧】（3 回合），并凝聚 1 点余烬。"
   },
   {
     "id": "flm_a3",
@@ -1124,22 +1124,22 @@
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "烈焰风暴吞没敌方全体造成 100% 法伤，并积累 1 点热能。"
+    "desc": "烈焰风暴吞没敌方全体造成 100% 火系法伤，并为每个受击目标施加 1 层【灼烧】（3 回合）。"
   },
   {
     "id": "flm_a4",
     "characterId": "flame_mage",
-    "name": "烈焰蓄积",
+    "name": "燃烧蔓延",
     "type": "active",
     "unlockLevel": 20,
     "damageType": "magic",
-    "targetType": "self",
+    "targetType": "single_enemy",
     "cooldownTurns": 2,
     "epCost": 0,
     "epGain": 20,
     "resourceCost": "",
-    "resourceGain": 2,
-    "damageMultiplier": 0,
+    "resourceGain": 0,
+    "damageMultiplier": 0.9,
     "hits": 1,
     "armorPen": 0,
     "healAtkMultiplier": 0,
@@ -1147,7 +1147,7 @@
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "直接获得 2 点热能，并使下一次火系攻击伤害提高 25%。"
+    "desc": "造成 90% 火系法伤，并将主目标身上最多 2 层【灼烧】复制蔓延至其余敌方单位（单体时直接施加 2 层灼烧）。"
   },
   {
     "id": "flm_a5",
@@ -1160,9 +1160,9 @@
     "cooldownTurns": 2,
     "epCost": 0,
     "epGain": 20,
-    "resourceCost": "{\"consumeAll\":true,\"minAmount\":1}",
+    "resourceCost": "",
     "resourceGain": 0,
-    "damageMultiplier": 1.6,
+    "damageMultiplier": 1.55,
     "hits": 1,
     "armorPen": 0,
     "healAtkMultiplier": 0,
@@ -1170,7 +1170,7 @@
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "消耗全部热能（至少 1 点），造成 160% + 每层热能 65% 的毁灭法伤。"
+    "desc": "引爆目标身上全部【灼烧】层数，造成 155% + 每层灼烧 45%（受持续伤害加成）的高额火系法伤。"
   },
   {
     "id": "flm_a6",
@@ -1193,7 +1193,7 @@
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "焚烧敌方一整排目标造成 140% 法伤，并积累 1 点热能。"
+    "desc": "焚烧敌方一整排造成 140% 火系法伤，施加 1 层【灼烧】与【重伤】（受疗降低 40%，2 回合）。"
   },
   {
     "id": "flm_u1",
@@ -1208,7 +1208,7 @@
     "epGain": 0,
     "resourceCost": "",
     "resourceGain": 0,
-    "damageMultiplier": 2.2,
+    "damageMultiplier": 2.15,
     "hits": 1,
     "armorPen": 0,
     "healAtkMultiplier": 0,
@@ -1216,7 +1216,7 @@
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "【终极 100 EP】召唤流星火雨轰击敌方全体，造成 220% 范围法伤。"
+    "desc": "【终极 100 EP】召唤流星火雨轰击敌方全体造成 215% 火系法伤，并施加 2 层【灼烧】（3 回合）。"
   },
   {
     "id": "flm_u2",
@@ -1231,7 +1231,7 @@
     "epGain": 0,
     "resourceCost": "{\"consumeAll\":true,\"minAmount\":0}",
     "resourceGain": 0,
-    "damageMultiplier": 3,
+    "damageMultiplier": 2.75,
     "hits": 1,
     "armorPen": 0,
     "healAtkMultiplier": 0,
@@ -1239,7 +1239,7 @@
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "【终极 100 EP】单体 300% 法伤，消耗当前全部热能（每层额外 +45% 倍率）。"
+    "desc": "【终极 100 EP】单体 275% 火系法伤，引爆全部【灼烧】（每层 +45%）并消耗余烬（每点 +20%）。"
   },
   {
     "id": "tm_passive",
@@ -1285,7 +1285,7 @@
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "落雷劈击单体造成 130% 法伤，并积累 1 点电荷。"
+    "desc": "落雷劈击单体造成 130% 雷系法伤，并积累 1 点电荷。"
   },
   {
     "id": "tm_a2",
@@ -1308,7 +1308,7 @@
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "首个目标 150% 法伤，随后最多弹射 3 个目标（每次衰减 20%）。"
+    "desc": "首个目标 150% 雷系法伤，随后最多弹射 3 个目标（每次衰减 20%）。"
   },
   {
     "id": "tm_a3",
@@ -1323,7 +1323,7 @@
     "epGain": 20,
     "resourceCost": "",
     "resourceGain": 0,
-    "damageMultiplier": 2.35,
+    "damageMultiplier": 2.2,
     "hits": 1,
     "armorPen": 0,
     "healAtkMultiplier": 0,
@@ -1331,7 +1331,7 @@
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "高频电磁冲击单体造成 235% 法伤，并积累 1 点电荷。"
+    "desc": "高频电磁冲击造成 220% 雷系法伤，并尝试施加【麻痹】（目标直接伤害降低 20%，持续 2 回合）。"
   },
   {
     "id": "tm_a4",
@@ -1377,7 +1377,7 @@
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "消耗 3 点电荷，造成 260% 法伤，并对目标追加 1 次 80% 法伤落雷（不递归触发）。"
+    "desc": "消耗 3 点电荷，造成 260% 雷系法伤，并对目标追加 1 次 80% 雷系落雷（不递归触发）。"
   },
   {
     "id": "tm_a6",
@@ -1400,7 +1400,7 @@
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "全体造成 100% 法伤，并降低敌方全体 22% 魔抗 3 回合。"
+    "desc": "全体造成 100% 雷系法伤，并降低敌方全体 22% 魔抗 3 回合。"
   },
   {
     "id": "tm_u1",
@@ -1423,7 +1423,7 @@
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "【终极 100 EP】全体 200% 法伤，并对主目标追加 1 次 100% 法伤天雷。"
+    "desc": "【终极 100 EP】全体 200% 雷系法伤，并对主目标追加 1 次 100% 雷系天雷。"
   },
   {
     "id": "tm_u2",
@@ -1446,7 +1446,7 @@
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "【终极 100 EP】单体 420% 法伤，消耗全部电荷（每点电荷额外 +45% 倍率）。"
+    "desc": "【终极 100 EP】单体 420% 雷系法伤，消耗全部电荷（每点电荷额外 +45% 倍率）。"
   },
   {
     "id": "tdm_passive",
@@ -1469,7 +1469,7 @@
     "shieldAtkMultiplier": "",
     "shieldMaxHpRatio": "",
     "hotMultiplier": "",
-    "desc": "【核心被动】施放普通主动技能积累 1 点潮汐值（上限 3）；满层时下次技能伤害/护盾/治疗 +30% 并清零；常驻冷却缩减 +5%。"
+    "desc": "【核心被动】水系技能附加【潮湿】附着并积累潮汐值（上限 3）；满层时下次技能效果 +30% 并清零；常驻冷却缩减 +5%。"
   },
   {
     "id": "tdm_a1",
@@ -1484,7 +1484,7 @@
     "epGain": 20,
     "resourceCost": "",
     "resourceGain": 0,
-    "damageMultiplier": 1.1,
+    "damageMultiplier": 1.15,
     "hits": 1,
     "armorPen": 0,
     "healAtkMultiplier": 0,
@@ -1492,7 +1492,7 @@
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "发射高压水弹造成 110% 法伤，并推进 1 层潮汐循环。"
+    "desc": "发射高压水弹造成 115% 水系法伤，施加【潮湿】附着（3 回合）并推进潮汐循环。"
   },
   {
     "id": "tdm_a2",
@@ -1515,7 +1515,7 @@
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "掀起巨浪席卷敌方全体造成 100% 法伤。"
+    "desc": "掀起巨浪席卷敌方全体造成 100% 水系法伤，并附加【潮湿】附着（3 回合）。"
   },
   {
     "id": "tdm_a3",
@@ -1538,7 +1538,7 @@
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "激流洞穿同列所有敌人，各造成 200% 法伤。"
+    "desc": "激流洞穿同列所有敌人，各造成 200% 水系法伤并附加【潮湿】附着。"
   },
   {
     "id": "tdm_a4",
@@ -1561,7 +1561,7 @@
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "召唤清泉为全队提供轻度即时治疗（55% 法伤 + 4% 最大生命）。"
+    "desc": "召唤净化清泉为全队驱散 1 个可驱散负面状态，并提供轻度即时治疗（55% 法伤 + 4% 最大生命）。"
   },
   {
     "id": "tdm_a5",
@@ -1607,7 +1607,7 @@
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "对一排敌人造成 150% 法伤，并使其受到的伤害提高 14%（2 回合）。"
+    "desc": "对一排敌人造成 150% 水系法伤，附加【潮湿】与【易伤】（受到伤害 +15%，2 回合）。"
   },
   {
     "id": "tdm_u1",
@@ -1630,7 +1630,7 @@
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "【终极 100 EP】全体 200% 法伤，并使敌方全体受到的伤害提高 18%（3 回合）。"
+    "desc": "【终极 100 EP】全体 200% 水系法伤，附加【潮湿】并使敌方全体受到的伤害提高 18%（3 回合）。"
   },
   {
     "id": "tdm_u2",
@@ -1653,7 +1653,7 @@
     "shieldAtkMultiplier": 1.15,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "【终极 100 EP】对敌方全体造成 140% 法伤，同时为我方全队施加 115% 法伤护盾。"
+    "desc": "【终极 100 EP】对敌方全体造成 140% 水系法伤与【潮湿】，同时为我方全队施加 115% 法伤护盾。"
   },
   {
     "id": "lp_passive",
@@ -1676,7 +1676,7 @@
     "shieldAtkMultiplier": "",
     "shieldMaxHpRatio": "",
     "hotMultiplier": "",
-    "desc": "【核心被动】有效持续治疗结算时积累 1 点生机（每自身行动周期最多获 2 点，上限 5）；常驻治疗加成 +10%。"
+    "desc": "【核心被动】有效持续治疗结算时积累 1 点生机（每自身行动周期最多获 2 点，上限 5）；常驻治疗加成 +10%、HoT +10%。"
   },
   {
     "id": "lp_a1",
@@ -1957,11 +1957,11 @@
   {
     "id": "hb_a4",
     "characterId": "holy_bishop",
-    "name": "圣光守护",
+    "name": "圣光净化",
     "type": "active",
     "unlockLevel": 20,
     "damageType": "magic",
-    "targetType": "lowest_ally",
+    "targetType": "debuffed_ally",
     "cooldownTurns": 2,
     "epCost": 0,
     "epGain": 20,
@@ -1975,7 +1975,7 @@
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "为队友恢复 140% 法伤生命，并赋予 20% 短期减伤 2 回合。"
+    "desc": "净化队友最多 2 个可驱散异常状态，恢复 140% 法伤生命，并赋予 20% 短期减伤 2 回合。"
   },
   {
     "id": "hb_a5",
@@ -2044,7 +2044,7 @@
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "【终极 100 EP】神迹降临，为全队提供 230% 法伤 + 14% 最大生命的高额即时治疗。"
+    "desc": "【终极 100 EP】神迹降临：净化全队各 1 个负面状态，并提供 230% 法伤 + 14% 最大生命的高额即时治疗。"
   },
   {
     "id": "hb_u2",
@@ -2090,7 +2090,7 @@
     "shieldAtkMultiplier": "",
     "shieldMaxHpRatio": "",
     "hotMultiplier": "",
-    "desc": "【核心被动】成功对敌施加基础属性削弱时获得 1 点咒力（上限 5，诅咒扩散不同步产咒力）；常驻冷却缩减 +6%。"
+    "desc": "【核心被动】成功施加减益或驱散敌方增益时获得 1 点咒力（上限 5，诅咒扩散不同步产咒力）；常驻冷却缩减 +6%、效命 +10%。"
   },
   {
     "id": "cw_a1",
@@ -2159,7 +2159,7 @@
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "造成 100% 法伤，束缚目标使其造成的伤害降低 22%（3 回合）。"
+    "desc": "造成 100% 法伤，束缚目标使其伤害降低 22%（3 回合）并施加【重伤】（受疗降低 40%，2 回合）。"
   },
   {
     "id": "cw_a4",
@@ -2205,7 +2205,7 @@
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "造成 90% 法伤并削减目标 50% 现有护盾，同时附加 12% 降防。"
+    "desc": "造成 90% 法伤，削减目标 50% 护盾、驱散 1 个敌方增益，并附加 12% 降防（2 回合）。"
   },
   {
     "id": "cw_a6",
@@ -2297,7 +2297,7 @@
     "shieldAtkMultiplier": "",
     "shieldMaxHpRatio": "",
     "hotMultiplier": "",
-    "desc": "【核心被动】使用普通辅助技积累 1 枚音符（上限 3）；满层时下次辅助技增益强度 +25% 并清零；常驻冷却缩减 +6%。"
+    "desc": "【核心被动】使用普通辅助技积累 1 枚音符（上限 3）；满层时下次辅助技增益强度 +25% 并清零；常驻冷却缩减 +6%、增益强度 +8%。"
   },
   {
     "id": "wb_a1",
@@ -2343,7 +2343,7 @@
     "shieldAtkMultiplier": 0,
     "shieldMaxHpRatio": 0,
     "hotMultiplier": 0,
-    "desc": "奏响守护旋律：全体物抗与魔抗提高 20%，持续 3 回合。"
+    "desc": "奏响守护旋律：全体物抗与魔抗提高 20%、效果抵抗与控制抗性提高 15%，持续 3 回合。"
   },
   {
     "id": "wb_a3",

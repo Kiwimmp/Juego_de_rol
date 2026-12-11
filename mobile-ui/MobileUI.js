@@ -10,7 +10,9 @@ import {
   RECRUIT_CONFIG,
 } from '../src/data/classes.js';
 import { CHARACTERS, CHARACTER_LIST } from '../src/data/characters.js';
+import { COMBAT_STATS_REGISTRY } from '../src/data/combatStats.js';
 import { CONSUMABLE_LIST } from '../src/data/consumables.js';
+import { STATUS_EFFECTS } from '../src/data/statusEffects.js';
 import {
   calcCraftRecipe,
   calcEnhanceSpec,
@@ -3038,34 +3040,70 @@ export class MobileUI {
   _formatTalentEffect(eff, rank) {
     if (!eff) return '';
     const v = (eff.valuePerRank || 0) * rank;
-    const pct = (x) => `${Math.round(x * 100)}%`;
-    const skName = eff.skillId ? (SKILLS_MAP[eff.skillId]?.name || eff.skillId) : '';
+    const pct = (x) => `${(x * 100).toFixed(1).replace(/\.0$/, '')}%`;
+    const skId = eff.skillId || eff.skillIds?.[0] || null;
+    const skName = skId ? (SKILLS_MAP[skId]?.name || skId) : '';
     switch (eff.type) {
       case 'stat_modifier': {
-        const lbl = STAT_LABELS[eff.stat] || eff.stat;
-        const valStr = eff.mode === 'pct' || ['critRate', 'critDmg', 'dmgReduction', 'healPower', 'armorPen', 'lifesteal', 'cdr'].includes(eff.stat)
-          ? `+${(v * 100).toFixed(1).replace(/\.0$/, '')}%`
-          : `+${formatNum(v, 0)}`;
+        const regCfg = COMBAT_STATS_REGISTRY[eff.stat];
+        const lbl = STAT_LABELS[eff.stat] || regCfg?.name || eff.stat;
+        const isPct =
+          eff.mode === 'pct' ||
+          regCfg?.valueType === 'percent' ||
+          regCfg?.valueType === 'multiplier' ||
+          ['critRate', 'critDmg', 'dmgReduction', 'healPower', 'armorPen', 'lifesteal', 'cdr'].includes(eff.stat);
+        const valStr = isPct ? `+${pct(v)}` : `+${formatNum(v, 0)}`;
         return `${lbl} ${valStr}`;
       }
       case 'skill_multiplier':
         return `${skName || '指定技能'}倍率 +${pct(v)}`;
       case 'skill_cooldown':
-        return `${skName || '指定技能'}冷却 -${Math.floor(v)} 回合`;
+        return `${skName || '指定技能'}冷却 -${Math.floor(v + 1e-6)} 回合`;
       case 'resource_gain':
         return `职业资源获取 +${Number(v.toFixed(2))}`;
       case 'resource_cost':
-        return `${skName || '指定技能'}资源消耗 -${Number(v.toFixed(2))}`;
+        return `${skName || '指定技能'}资源消耗 ${v < 0 ? '-' : '+'}${Number(Math.abs(v).toFixed(2))}`;
       case 'extra_hits':
-        return `${skName || '指定技能'}额外攻击段数 +${Math.floor(v)}`;
+        return `${skName || '指定技能'}额外段数 +${Math.floor(v + 1e-6)}`;
       case 'heal_multiplier':
         return `治疗效果 +${pct(v)}`;
       case 'shield_multiplier':
         return `护盾效果 +${pct(v)}`;
       case 'buff_strength':
-        return `增益/削弱强度 +${pct(v)}`;
+        return `增益强度 +${pct(v)}`;
+      case 'debuff_strength':
+        return `减益强度 +${pct(v)}`;
       case 'buff_duration':
-        return `增益/削弱持续 +${Math.floor(v)} 回合`;
+        return `增益持续 +${Math.floor(v + 1e-6)} 回合`;
+      case 'status_apply_chance':
+        return `状态施加概率 +${pct(v)}`;
+      case 'status_duration':
+        return `状态持续 +${Math.floor(v + 1e-6)} 回合`;
+      case 'status_max_stacks':
+        return `状态上限 +${Math.floor(v + 1e-6)} 层`;
+      case 'status_stack_gain':
+        return `额外叠层 +${Math.floor(v + 1e-6)} 层`;
+      case 'status_damage':
+        return `持续伤害威力 +${pct(v)}`;
+      case 'status_consumption_bonus':
+        return `引爆/消耗每层倍率 +${pct(v)}`;
+      case 'status_dispel_count':
+        return `额外驱散 +${Math.floor(v + 1e-6)} 项`;
+      case 'status_spread_count':
+        return `扩散目标 +${Math.floor(v + 1e-6)}`;
+      case 'control_power':
+        return `控制强度 +${pct(v)}`;
+      case 'control_resist':
+        return `控制抗性 +${pct(v)}`;
+      case 'dot_multiplier':
+        return `持续伤害加成 +${pct(v)}`;
+      case 'hot_multiplier':
+        return `持续治疗加成 +${pct(v)}`;
+      case 'status_trigger_modifier': {
+        const stName = STATUS_EFFECTS[eff.statusId]?.name || eff.statusId;
+        const ch = (eff.baseChancePerRank || 0.15) * rank;
+        return `附加【${stName}】(${pct(ch)})`;
+      }
       case 'passive_modifier':
         return `核心机制强化 +${pct(v)}`;
       default:
@@ -4537,10 +4575,17 @@ export class MobileUI {
       : `${intent.label}`;
 
     const debuffs = [];
-    if ((enemy.dots || []).length > 0) debuffs.push(`☠️ 中毒/持续 ×${enemy.dots.length}`);
-    if ((enemy.defDownTimer || 0) > 0) debuffs.push(`🛡️ 破甲 -${Math.round((enemy.defDownPct || 0) * 100)}% (${enemy.defDownTimer}回)`);
-    if ((enemy.atkDownTimer || 0) > 0) debuffs.push(`⚔️ 降攻 -${Math.round((enemy.atkDownPct || 0) * 100)}% (${enemy.atkDownTimer}回)`);
-    if ((enemy.healBlockTimer || 0) > 0) debuffs.push(`🚫 禁疗 (${enemy.healBlockTimer}回)`);
+    for (const st of enemy.statuses || []) {
+      debuffs.push(`${st.icon || '✦'} ${st.name}${st.stacks > 1 ? ` ×${st.stacks}` : ''} (${st.remainingTurns}回)`);
+    }
+    if ((enemy.dots || []).length > 0 && !(enemy.statuses || []).some((s) => s.category === 'dot')) debuffs.push(`☠️ 持续伤害 ×${enemy.dots.length}`);
+    if ((enemy.defDownTimer || 0) > 0 && !(enemy.statuses || []).some((s) => s.statusId === 'def_down')) debuffs.push(`🛡️ 破甲 -${Math.round((enemy.defDownPct || 0) * 100)}% (${enemy.defDownTimer}回)`);
+    if ((enemy.atkDownTimer || 0) > 0 && !(enemy.statuses || []).some((s) => s.statusId === 'atk_down')) debuffs.push(`⚔️ 降攻 -${Math.round((enemy.atkDownPct || 0) * 100)}% (${enemy.atkDownTimer}回)`);
+    if ((enemy.healBlockTimer || 0) > 0 && !(enemy.statuses || []).some((s) => s.statusId === 'grievous_wound')) debuffs.push(`🚫 禁疗 (${enemy.healBlockTimer}回)`);
+    const resistInfo = [];
+    if ((enemy.effectResist || 0) > 0) resistInfo.push(`效抗 ${Math.round(enemy.effectResist * 100)}%`);
+    if ((enemy.controlResist || 0) > 0) resistInfo.push(`控抗 ${Math.round(enemy.controlResist * 100)}%`);
+    if ((enemy.statusImmunities || []).length > 0) resistInfo.push(`免疫: ${enemy.statusImmunities.join('/')}`);
 
     const skillsHtml = (enemy.activeSkills || []).length === 0
       ? '<div class="hint-txt">仅普通攻击</div>'
@@ -4595,6 +4640,7 @@ export class MobileUI {
             <div class="es-cell"><span>爆伤</span><strong>${formatPercent(enemy.critDmg || 1.5, 0)}</strong></div>
             <div class="es-cell"><span>阵位修正</span><strong>伤${dmgMulPct >= 0 ? `+${dmgMulPct}` : dmgMulPct}% / 承${takenMulPct >= 0 ? `+${takenMulPct}` : takenMulPct}%</strong></div>
           </div>
+          ${resistInfo.length > 0 ? `<div class="enemy-affix-note">🛡️ 抗性情报：${this._escape(resistInfo.join(' · '))}</div>` : ''}
           ${debuffs.length > 0 ? `<div class="enemy-debuff-bar">${debuffs.map((d) => `<span class="sk-mech-chip debuff">${this._escape(d)}</span>`).join('')}</div>` : ''}
           ${affix || synergies.length > 0 ? `<div class="enemy-affix-note">${affix ? `⚡ 精英词缀：<strong>${this._escape(affix.name)}</strong>（${this._escape(affix.desc || '')}）` : ''}${synergies.length ? ` · 羁绊：${synergies.map((s) => this._escape(s.name)).join(' / ')}` : ''}</div>` : ''}
           <div class="enemy-detail-skills-title">敌方技能情报</div>

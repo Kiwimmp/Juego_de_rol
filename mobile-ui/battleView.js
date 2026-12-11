@@ -349,9 +349,46 @@ function renderIntentBadgeHtml(intent) {
   return `<span class="enemy-intent-badge ${info.cls}" title="${escapeHtml(tip)}">${renderVectorIcon(info.icon, 'intent-svg')}</span>`;
 }
 
+const STATUS_ICON_MAP = {
+  freeze: { icon: 'snowflake', cls: 'st-freeze' },
+  stun: { icon: 'lightning', cls: 'st-stun' },
+  paralysis: { icon: 'lightning', cls: 'st-paralysis' },
+  silence: { icon: 'ban', cls: 'st-silence' },
+  disarm: { icon: 'ban', cls: 'st-disarm' },
+  taunt: { icon: 'taunt', cls: 'st-taunt' },
+  burn: { icon: 'fire', cls: 'st-burn' },
+  poison: { icon: 'poison', cls: 'st-poison' },
+  bleed: { icon: 'droplet', cls: 'st-bleed' },
+  grievous_wound: { icon: 'ban', cls: 'st-ban' },
+  atk_down: { icon: 'sword', cls: 'st-weak' },
+  def_down: { icon: 'broken_shield', cls: 'st-debuff' },
+  magic_def_down: { icon: 'broken_shield', cls: 'st-debuff' },
+  vulnerability: { icon: 'bullseye', cls: 'st-debuff' },
+  dmg_dealt_down: { icon: 'sword', cls: 'st-weak' },
+  frost: { icon: 'snowflake', cls: 'st-frost' },
+  wet: { icon: 'droplet', cls: 'st-wet' },
+  hunting_mark: { icon: 'bullseye', cls: 'st-mark' },
+  heal_over_time: { icon: 'heal', cls: 'st-hot' },
+  hard_control_protection: { icon: 'shield', cls: 'st-buff' },
+  atk_up: { icon: 'buff_up', cls: 'st-buff' },
+  def_up: { icon: 'shield', cls: 'st-buff' },
+  crit_up: { icon: 'sunbeams', cls: 'st-buff' },
+  dmg_reduction_up: { icon: 'shield_reflect', cls: 'st-defend' },
+  dmg_amp_up: { icon: 'fire', cls: 'st-focus' },
+  heal_received_up: { icon: 'heal', cls: 'st-hot' },
+  resist_up: { icon: 'shield', cls: 'st-buff' },
+};
+
 function renderStatusChip(iconKind, count, cls, tip) {
   const numHtml = count !== null && count !== undefined ? `<span class="st-num mono">${count}</span>` : '';
   return `<span class="status-ico-chip ${cls}" title="${escapeHtml(tip)}">${renderVectorIcon(iconKind, 'st-svg')}${numHtml}</span>`;
+}
+
+function renderStatusSnapshotChip(st) {
+  const meta = STATUS_ICON_MAP[st.statusId] || { icon: st.isBeneficial ? 'buff_up' : 'skull', cls: st.isBeneficial ? 'st-buff' : 'st-debuff' };
+  const num = st.stacks > 1 ? `×${st.stacks}` : st.remainingTurns;
+  const tip = `${st.name}${st.stacks > 1 ? ` ×${st.stacks}` : ''}（剩余 ${st.remainingTurns} 回合）`;
+  return renderStatusChip(meta.icon, num, meta.cls, tip);
 }
 
 export function renderBattlefieldArena(els, snap, helpers) {
@@ -441,10 +478,22 @@ export function renderBattlefieldArena(els, snap, helpers) {
     if (tagBox) {
       const tags = [];
       if (isTarget) tags.push(renderStatusChip('bullseye', null, 'st-target', '已锁定集火目标'));
-      if ((e.dots || []).length > 0) tags.push(renderStatusChip('poison', e.dots.length, 'st-poison', `中毒/持续伤害 ×${e.dots.length}`));
-      if ((e.defDownTimer || 0) > 0) tags.push(renderStatusChip('broken_shield', e.defDownTimer, 'st-debuff', `破甲 ${e.defDownTimer} 回合`));
-      if ((e.atkDownTimer || 0) > 0) tags.push(renderStatusChip('sword', e.atkDownTimer, 'st-weak', `降攻 ${e.atkDownTimer} 回合`));
-      if ((e.healBlockTimer || 0) > 0) tags.push(renderStatusChip('ban', e.healBlockTimer, 'st-ban', `禁疗 ${e.healBlockTimer} 回合`));
+      const statuses = Array.isArray(e.statuses) ? e.statuses : [];
+      for (const st of statuses.slice(0, 5)) {
+        tags.push(renderStatusSnapshotChip(st));
+      }
+      if ((e.dots || []).length > 0 && !statuses.some((s) => s.category === 'dot')) {
+        tags.push(renderStatusChip('poison', e.dots.length, 'st-poison', `持续伤害 ×${e.dots.length}`));
+      }
+      if ((e.defDownTimer || 0) > 0 && !statuses.some((s) => s.statusId === 'def_down')) {
+        tags.push(renderStatusChip('broken_shield', e.defDownTimer, 'st-debuff', `破甲 ${e.defDownTimer} 回合`));
+      }
+      if ((e.atkDownTimer || 0) > 0 && !statuses.some((s) => s.statusId === 'atk_down')) {
+        tags.push(renderStatusChip('sword', e.atkDownTimer, 'st-weak', `降攻 ${e.atkDownTimer} 回合`));
+      }
+      if ((e.healBlockTimer || 0) > 0 && !statuses.some((s) => s.statusId === 'grievous_wound')) {
+        tags.push(renderStatusChip('ban', e.healBlockTimer, 'st-ban', `禁疗 ${e.healBlockTimer} 回合`));
+      }
       const tSig = tags.join('');
       if (tagBox.dataset.tsig !== tSig) {
         tagBox.dataset.tsig = tSig;
@@ -547,7 +596,7 @@ export function renderBattlefieldArena(els, snap, helpers) {
       }
     }
 
-    // 图标化 Buff & HoT 展示
+    // 图标化状态（含 StatusSystem 异常/控制/HoT/Buff）展示
     const statusBox = card.querySelector(`[data-mcds="${hero.id}"]`);
     if (statusBox) {
       const chips = [];
@@ -556,8 +605,17 @@ export function renderBattlefieldArena(els, snap, helpers) {
       if (tauntTimer > 0) chips.push(renderStatusChip('taunt', tauntTimer, 'st-taunt', `嘲讽 ${tauntTimer} 回合`));
       if (counterCharges > 0) chips.push(renderStatusChip('crossed_swords', counterCharges, 'st-focus', `反击姿态 ×${counterCharges}`));
       if (deathPreventionTimer > 0) chips.push(renderStatusChip('sunbeams', deathPreventionTimer, 'st-ult', `免死保护 ${deathPreventionTimer} 回合`));
-      if (hots.length > 0) chips.push(renderStatusChip('heal', hots[0].duration, 'st-hot', `持续治疗 ${hots.map((h) => `${h.name}(${h.duration})`).join('、')}`));
-      if (buffs.length > 0) chips.push(renderStatusChip('buff_up', buffs.length, 'st-buff', `增益 ${buffs.map((b) => `${b.name}(${b.duration})`).join('、')}`));
+      const unitStatuses = Array.isArray(slot.statuses) ? slot.statuses : [];
+      const harmful = unitStatuses.filter((s) => !s.isBeneficial);
+      for (const hs of harmful.slice(0, 3)) {
+        chips.push(renderStatusSnapshotChip(hs));
+      }
+      if (hots.length > 0) {
+        chips.push(renderStatusChip('heal', hots[0].remainingTurns || hots[0].duration || 1, 'st-hot', `持续治疗 ${hots.map((h) => `${h.name}(${h.remainingTurns || h.duration || 1})`).join('、')}`));
+      }
+      if (buffs.length > 0) {
+        chips.push(renderStatusChip('buff_up', buffs.length, 'st-buff', `增益 ${buffs.map((b) => `${b.name}(${b.remainingTurns || b.duration || 1})`).join('、')}`));
+      }
       if (focusStacks > 0) chips.push(renderStatusChip('lightning', focusStacks, 'st-focus', '蓄力强化：下击+45%伤'));
       const sSig = chips.join('');
       if (statusBox.dataset.ssig !== sSig) {
@@ -846,8 +904,13 @@ export function renderActionConsole(els, snap, helpers) {
   const cdr = displayHeroSlot?.stats?.cdr || 0;
   const curEp = Math.round(displayHeroSlot?.ep || 0);
   const curRes = Math.round(displayHeroSlot?.resource || 0);
+  const sMods = displayHeroSlot?.statusMods || {};
+  const isSilenced = Boolean(sMods.isSilenced);
+  const isDisarmed = Boolean(sMods.isDisarmed);
   const skillSig = [
     isAwaiting ? 'cast' : 'view',
+    isSilenced ? 'sil' : '',
+    isDisarmed ? 'dis' : '',
     hero
       ? `${hero.id}:${Math.round(cdr * 100)}:${curEp >= 100 ? 1 : 0}:${curRes}:${activeSkills.map((sk) => `${sk.id}:${cooldowns[sk.id] || 0}`).join(',')}|${ultimateSkill?.id || ''}`
       : 'none',
@@ -856,6 +919,7 @@ export function renderActionConsole(els, snap, helpers) {
   renderIfChanged('mBattleSkillBar', skillSig, () => {
     const bar = els.skillBar;
     if (!bar) return;
+    const silenceTags = new Set(['heal', 'hot', 'burst_heal', 'team_heal', 'emergency_heal', 'buff', 'support', 'debuff', 'shield', 'team_shield', 'dispel', 'revive', 'ice', 'fire', 'lightning', 'tide', 'water']);
     const activeHtml = [0, 1, 2, 3]
       .map((idx) => {
         const sk = activeSkills[idx] || null;
@@ -866,11 +930,14 @@ export function renderActionConsole(els, snap, helpers) {
           : calcEffectiveCooldownTurns(sk, cdr);
         const resCost = sk.resourceCost;
         const hasRes = !resCost || (resCost.consumeAll ? curRes >= (resCost.minAmount || 0) : curRes >= (resCost.amount || 0));
+        const isPhysAtk = sk.damageType === 'physical' && ((sk.damageMultiplier || 0) > 0 || (sk.effects || []).some((e) => e.type === 'damage' || e.type === 'multi_hit_damage'));
+        const isSpellOrUtil = sk.damageType === 'magic' || (sk.tags || []).some((t) => silenceTags.has(t));
+        const blockedByControl = (isDisarmed && isPhysAtk) || (isSilenced && isSpellOrUtil);
         return renderSkillButton(sk, {
           cd,
           effCd,
-          castable: isAwaiting && cd <= 0 && hasRes,
-          hasMana: hasRes,
+          castable: isAwaiting && cd <= 0 && hasRes && !blockedByControl,
+          hasMana: hasRes && !blockedByControl,
           heroId: hero?.id || '',
           iconUrl: sk.iconUrl || null,
         });

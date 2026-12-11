@@ -11,14 +11,24 @@
  * ============================================================================
  */
 import { GameEngine } from '../src/GameEngine.js';
+import { Events } from '../src/core/EventBus.js';
 import { CHARACTERS, CHARACTER_LIST, INITIAL_CHARACTER_IDS } from '../src/data/characters.js';
+import { COMBAT_STATS_REGISTRY, EXTENDED_COMBAT_STAT_IDS } from '../src/data/combatStats.js';
+import { ELEMENT_CONFIG, ELEMENT_IDS, resolveElementReaction } from '../src/data/elements.js';
 import { SKILLS, SKILLS_MAP } from '../src/data/skills.js';
 import { getSpecBranches, getHeroSkillTreeNodes, getEffectiveSkillForHero } from '../src/data/skillTrees.js';
+import { STATUS_EFFECTS, CONTROL_CONFIG } from '../src/data/statusEffects.js';
 import { calcTotalTalentPoints } from '../src/data/classes.js';
 import { calcItemScore, SKILL_MAX_LEVEL, calcSkillLevelMultiplier } from '../src/data/formulas.js';
-import { EQUIPMENT_SLOTS } from '../src/data/items.js';
+import { AFFIX_POOL, EQUIPMENT_SLOTS } from '../src/data/items.js';
 import { SaveManager, SAVE_VERSION, V7_BACKUP_KEY } from '../src/core/SaveManager.js';
 import { GACHA_COST_SHARDS } from '../src/systems/GachaSystem.js';
+import {
+  calcControlDuration,
+  calcEffectiveBuffValue,
+  calcEffectiveDebuffValue,
+  calcStatusApplyChance,
+} from '../src/systems/StatusSystem.js';
 import {
   getResource,
   gainResource,
@@ -30,7 +40,7 @@ import {
   consumeEp,
   BATTLE_GUARDRAILS,
 } from '../src/systems/BattleEffects.js';
-import { canHeroCastSkill } from '../src/systems/BattleAI.js';
+import { canHeroCastSkill, selectHeroAutoAction } from '../src/systems/BattleAI.js';
 import { RNG } from '../src/core/RNG.js';
 
 let passed = 0;
@@ -176,7 +186,7 @@ console.log('\n[17.2] 108 技能配置、升级、资源、EP 与战斗机制护
     'single_enemy', 'all_enemies', 'front_row', 'back_row', 'back_row_single',
     'same_column', 'column_enemies', 'row_enemies', 'chain_enemies',
     'lowest_ally', 'single_ally', 'ally_single', 'all_allies', 'other_allies',
-    'self', 'dead_ally', 'self_heal',
+    'debuffed_ally', 'self', 'dead_ally', 'self_heal',
   ]);
   const allTargetsLegal = [...activeSkillsList, ...ultimateSkillsList].every((s) => validTargets.has(s.targetType));
   check('全部 96 个主动/终极技能目标类型合法', allTargetsLegal);
@@ -295,8 +305,8 @@ console.log('\n[17.2] 108 技能配置、升级、资源、EP 与战斗机制护
   const pRt = eng.combat._ensureRuntime(priest.id);
   pRt.skillCooldowns[blessSk.id] = 0;
   eng.combat._tryCastHeroSkill(eng.state, priestMember, pStats, blessSk, activeMembers3, null);
-  const kRt = eng.combat._ensureRuntime(knight.id);
-  check('同名持续治疗刷新而不无限叠加', (kRt.hots || []).length === 1, `hots=${(kRt.hots || []).length}`);
+  const kHots = eng.combat.statusSystem.getStatuses(knight.id, { category: 'hot' });
+  check('同名持续治疗刷新而不无限叠加', kHots.length === 1, `hots=${kHots.length}`);
 }
 
 // ============================================================================
@@ -572,6 +582,327 @@ console.log('\n[17.5] 战斗模式、Boss、团灭恢复、多波次、离线、
   eng.state.roster.push(merc);
   check('临时迷宫佣兵不计入永久角色库且不阻止招募冰霜法师', eng.party.getPermanentRoster(eng.state).length === permBeforeLab && !eng.party.hasCharacter(eng.state, 'frost_mage'));
   eng.exitTower();
+}
+
+// ============================================================================
+// 17.6 通用异常状态系统测试（命中/抗性/叠加策略/驱散/扩散/DoT/HoT/生命周期清理）
+// ============================================================================
+console.log('\n[17.6] 异常状态系统与 10 项状态事件测试...');
+{
+  const eng = makeEngine(701);
+  const stSys = eng.combat.statusSystem;
+  const enemy = eng.combat.enemies[0];
+  const hero = eng.state.roster[0];
+
+  // 1. 概率与抗性公式验证
+  const normalChance = calcStatusApplyChance(STATUS_EFFECTS.burn, { effectHit: 0.2 }, { effectResist: 0.25 });
+  check('普通状态命中公式精确计算', Math.abs(normalChance.finalChance - 0.85 * 1.2 * 0.75) < 1e-6, `got=${normalChance.finalChance}`);
+  const ctrlChance = calcStatusApplyChance(
+    STATUS_EFFECTS.freeze,
+    { effectHit: 0.2, controlPower: 0.25 },
+    { effectResist: 0.2, controlResist: 0.3 }
+  );
+  check(
+    '控制状态命中公式精确计算',
+    Math.abs(ctrlChance.finalChance - 0.7 * 1.2 * 1.25 * 0.8 * 0.7) < 1e-6,
+    `got=${ctrlChance.finalChance}`
+  );
+
+  // 2. 离散控制持续时间防翻倍验证
+  check('1 回合控场 +25% 控时加成不直接翻倍为 2 回合', calcControlDuration(1, { controlDurationBonus: 0.25 }, {}, true) === 1);
+  check('1 回合控场 +100% 控时加成跨阈值升至 2 回合且不超上限', calcControlDuration(1, { controlDurationBonus: 1.0 }, {}, true) === 2);
+  check('硬控时长不超过全局上限 2 回合', calcControlDuration(3, { controlDurationBonus: 1.0 }, {}, true) === CONTROL_CONFIG.MAX_HARD_CONTROL_DURATION);
+
+  // 3. 减益/增益强度公式验证
+  check('减益强度与抗性公式精确计算', Math.abs(calcEffectiveDebuffValue(0.2, { debuffPower: 0.5 }, { debuffResist: 0.2 }) - 0.24) < 1e-6);
+  check('增益强度公式精确计算', Math.abs(calcEffectiveBuffValue(0.2, { buffPower: 0.25 }) - 0.25) < 1e-6);
+
+  // 4. 5 种叠加策略（refresh / stack / replace / strongest / independent）
+  const eventsSeen = [];
+  for (const evName of [
+    Events.STATUS_APPLY,
+    Events.STATUS_RESIST,
+    Events.STATUS_REMOVE,
+    Events.STATUS_EXPIRE,
+    Events.STATUS_DISPEL,
+    Events.STATUS_TICK,
+    Events.CONTROL_APPLIED,
+    Events.CONTROL_RESISTED,
+    Events.SHIELD_APPLIED,
+    Events.SHIELD_BROKEN,
+  ]) {
+    eng.bus.on(evName, (p) => eventsSeen.push({ evName, p }));
+  }
+
+  // stack (burn)
+  stSys.applyStatus(enemy, 'burn', { sourceUnitId: hero.id, casterStats: { magicAtk: 100 }, stacks: 2, duration: 3, guaranteed: true });
+  stSys.applyStatus(enemy, 'burn', { sourceUnitId: hero.id, casterStats: { magicAtk: 100 }, stacks: 2, duration: 3, guaranteed: true });
+  stSys.applyStatus(enemy, 'burn', { sourceUnitId: hero.id, casterStats: { magicAtk: 100 }, stacks: 5, duration: 3, guaranteed: true });
+  check('stack 策略按 maxStacks 上限叠加 (burn=5)', stSys.getStatusStacks(enemy.uid, 'burn') === 5);
+
+  // strongest (atk_down)
+  stSys.applyStatus(enemy, 'atk_down', { sourceUnitId: hero.id, value: 0.3, duration: 2, guaranteed: true });
+  stSys.applyStatus(enemy, 'atk_down', { sourceUnitId: hero.id, value: 0.1, duration: 3, guaranteed: true });
+  const atkDownInst = stSys.getStatus(enemy.uid, 'atk_down');
+  check('strongest 策略保留最强强度并刷新时长', Math.abs(atkDownInst.snapshot.value - 0.3) < 1e-6 && atkDownInst.remainingTurns === 3);
+
+  // replace (hunting_mark)
+  stSys.applyStatus(enemy, 'hunting_mark', { sourceUnitId: 'hero_a', duration: 3, guaranteed: true });
+  stSys.applyStatus(enemy, 'hunting_mark', { sourceUnitId: 'hero_b', duration: 2, guaranteed: true });
+  check('replace 策略替换旧来源实例', stSys.getStatus(enemy.uid, 'hunting_mark')?.sourceUnitId === 'hero_b');
+
+  // refresh (wet)
+  stSys.applyStatus(enemy, 'wet', { sourceUnitId: hero.id, duration: 2, guaranteed: true });
+  stSys.applyStatus(enemy, 'wet', { sourceUnitId: hero.id, duration: 4, guaranteed: true });
+  check('refresh 策略保持单实例并刷新持续时间', stSys.getStatuses(enemy.uid, { statusId: 'wet' }).length === 1 && stSys.getStatus(enemy.uid, 'wet').remainingTurns === 4);
+
+  // independent 策略验证
+  stSys.applyStatus(enemy, 'poison', { sourceUnitId: 'src1', stackPolicy: 'independent', duration: 2, guaranteed: true });
+  stSys.applyStatus(enemy, 'poison', { sourceUnitId: 'src2', stackPolicy: 'independent', duration: 2, guaranteed: true });
+  check('independent 策略允许不同来源独立共存', stSys.getStatuses(enemy.uid, { statusId: 'poison' }).length === 2);
+
+  // 5. 不可驱散状态保护 + 驱散事件
+  stSys.applyStatus(hero, 'hard_control_protection', { sourceUnitId: hero.id, guaranteed: true });
+  stSys.applyStatus(hero, 'burn', { sourceUnitId: enemy.uid, casterStats: { magicAtk: 50 }, guaranteed: true });
+  const dispelled = stSys.dispelStatuses(hero.id, { maxCount: 5 });
+  check('驱散可移除 dispellable 状态但绝不移除不可驱散状态', dispelled.some((d) => d.statusId === 'burn') && stSys.hasStatus(hero.id, 'hard_control_protection'));
+
+  // 6. DoT 来源死亡后仍以快照正常结算
+  const dummyEnemy = eng.combat.enemies[0];
+  stSys.clearUnitStatuses(dummyEnemy.uid);
+  stSys.applyStatus(dummyEnemy, 'burn', { sourceUnitId: 'dead_caster_999', casterStats: { magicAtk: 120 }, stacks: 2, duration: 2, guaranteed: true });
+  const hpBeforeDot = dummyEnemy.hp;
+  const tickRes = stSys.processTurnStart(dummyEnemy, {
+    targetStats: dummyEnemy,
+    isAlive: () => dummyEnemy.alive,
+    onDotDamage: (rawDmg) => {
+      dummyEnemy.hp = Math.max(1, dummyEnemy.hp - rawDmg);
+      return rawDmg;
+    },
+  });
+  check('来源已阵亡时 DoT 仍凭快照正常造成伤害并广播 STATUS_TICK', tickRes.dotDamageTotal > 0 && dummyEnemy.hp < hpBeforeDot);
+
+  // 7. 刚施加给自身的状态在同回合结束不提前损失持续回合
+  stSys.clearUnitStatuses(hero.id);
+  stSys.setActionContext(10, hero.id);
+  stSys.applyStatus(hero, 'atk_up', { sourceUnitId: hero.id, duration: 2, guaranteed: true });
+  stSys.processTurnEnd(hero.id);
+  check('同回合刚施加给自身的状态不提前扣减持续回合', stSys.getStatus(hero.id, 'atk_up')?.remainingTurns === 2);
+  stSys.processTurnEnd(hero.id);
+  check('下一回合结束时正常递减剩余回合', stSys.getStatus(hero.id, 'atk_up')?.remainingTurns === 1);
+  stSys.processTurnEnd(hero.id);
+  check('状态到期自动清理并广播 STATUS_EXPIRE', !stSys.hasStatus(hero.id, 'atk_up') && eventsSeen.some((e) => e.evName === Events.STATUS_EXPIRE));
+
+  // 8. 单位死亡与战斗结束状态清理
+  stSys.applyStatus(dummyEnemy, 'frost', { sourceUnitId: hero.id, stacks: 2, guaranteed: true });
+  eng.combat._handleEnemyKilled(eng.state, dummyEnemy);
+  check('敌方死亡后自动清空该单位全部状态', stSys.getStatuses(dummyEnemy.uid).length === 0);
+
+  eng.combat.resetEncounter(eng.state, false, true);
+  check('战斗重置后清空所有战斗状态', stSys.getStatuses(hero.id).length === 0);
+}
+
+// ============================================================================
+// 17.7 控制效果与防无限控场测试
+// ============================================================================
+console.log('\n[17.7] 控制效果（冻结/眩晕/沉默/缴械/麻痹/嘲讽/硬控保护/Boss 免疫）测试...');
+{
+  const eng = makeEngine(702);
+  const stSys = eng.combat.statusSystem;
+  const enemy = eng.combat.enemies[0];
+  const hero = eng.state.roster.find((h) => h.characterId === 'flame_mage');
+  const knight = eng.state.roster.find((h) => h.characterId === 'shield_knight');
+
+  // 1. 冻结正确跳过敌人下一次行动（绝不在行动开始提前消失），并在跳过后赋予硬控保护防无限连控
+  enemy.isBoss = false;
+  enemy.statusImmunities = [];
+  stSys.clearUnitStatuses(enemy.uid);
+  stSys.setActionContext(1, hero.id); // 由英雄回合施加给敌人
+  const frRes = stSys.applyStatus(enemy, 'freeze', { sourceUnitId: hero.id, duration: 1, guaranteed: true });
+  check('冻结成功施加并保留 1 回合', frRes.ok && stSys.hasStatus(enemy.uid, 'freeze'));
+
+  let enemyTurnEvt = null;
+  const offTurn = eng.bus.on(Events.COMBAT_TURN, (p) => {
+    if (p.side === 'enemy' && p.actorId === enemy.uid) enemyTurnEvt = p;
+  });
+  eng.combat.activeTurnActor = { side: 'enemy', id: enemy.uid, name: enemy.name };
+  eng.combat._executeCurrentActorTurnAuto(eng.state, eng.party.getActiveMembers(eng.state));
+  offTurn();
+  check('冻结成功阻止敌方行动 (actionType=skipped)', enemyTurnEvt?.actionType === 'skipped', `got=${enemyTurnEvt?.actionType}`);
+  check('冻结在跳过 1 次行动后自动到期', !stSys.hasStatus(enemy.uid, 'freeze'));
+  check('跳过行动后普通敌人获得硬控保护防无限连控', stSys.hasStatus(enemy.uid, 'hard_control_protection'));
+  const secondFreeze = stSys.applyStatus(enemy, 'freeze', { sourceUnitId: hero.id, duration: 1, guaranteed: true });
+  check('硬控保护期间再次施加硬控被免疫拦截', !secondFreeze.ok && secondFreeze.outcome === 'immune');
+
+  // 2. 沉默限制法术主动技，缴械限制物理主动技
+  const flameMember = eng.party.getActiveMembers(eng.state).find((m) => m.hero.id === hero.id);
+  const knightMember = eng.party.getActiveMembers(eng.state).find((m) => m.hero.id === knight.id);
+  stSys.applyStatus(flameMember, 'silence', { sourceUnitId: enemy.uid, duration: 2, guaranteed: true });
+  const silencedCast = canHeroCastSkill(eng.combat, eng.state, flameMember, SKILLS_MAP.flm_a1);
+  check('沉默正确限制法术主动技能释放', !silencedCast.ok);
+  stSys.removeStatus(hero.id, 'silence');
+
+  stSys.applyStatus(knightMember, 'disarm', { sourceUnitId: enemy.uid, duration: 2, guaranteed: true });
+  const disarmedCast = canHeroCastSkill(eng.combat, eng.state, knightMember, SKILLS_MAP.sk_a1);
+  check('缴械正确限制物理攻击技能释放', !disarmedCast.ok);
+  stSys.removeStatus(knight.id, 'disarm');
+
+  // 3. 麻痹正确降低目标直接伤害且不修改速度
+  const paraEnemy = eng.combat.enemies[0];
+  stSys.clearUnitStatuses(paraEnemy.uid);
+  stSys.applyStatus(paraEnemy, 'paralysis', { sourceUnitId: hero.id, value: 0.25, duration: 2, guaranteed: true });
+  const paraMods = stSys.getEffectiveModifiers(paraEnemy.uid);
+  check('麻痹正确降低目标直接伤害输出 (dmgDealtDownPct=0.25)', Math.abs(paraMods.dmgDealtDownPct - 0.25) < 1e-6);
+
+  // 4. 嘲讽正确限制敌方目标选择
+  stSys.applyStatus(paraEnemy, 'taunt', { sourceUnitId: knight.id, duration: 2, guaranteed: true });
+  const forcedTarget = eng.combat._pickHeroTarget(
+    eng.party.getActiveMembers(eng.state),
+    true,
+    stSys.getEffectiveModifiers(paraEnemy.uid).tauntSourceId
+  );
+  check('嘲讽强制限制敌方锁定嘲讽施放者', forcedTarget?.hero?.id === knight.id);
+
+  // 5. Boss 免疫硬控但允许承受减益与持续伤害
+  eng.state.stage.maxUnlocked = 4;
+  eng.challengeBossNow();
+  const boss = eng.combat.enemies.find((e) => e.isBoss);
+  check('大关 Boss 默认具备 freeze/stun 硬控免疫配置', Boolean(boss && boss.statusImmunities.includes('freeze') && boss.statusImmunities.includes('stun')));
+  const bossFreeze = stSys.applyStatus(boss, 'freeze', { sourceUnitId: hero.id, guaranteed: true });
+  const bossDefDown = stSys.applyStatus(boss, 'def_down', { sourceUnitId: hero.id, value: 0.25, guaranteed: true });
+  const bossBurn = stSys.applyStatus(boss, 'burn', { sourceUnitId: hero.id, casterStats: { magicAtk: 100 }, stacks: 2, guaranteed: true });
+  check('Boss 免疫冻结但可正常承受减防与灼烧', !bossFreeze.ok && bossFreeze.outcome === 'immune' && bossDefDown.ok && bossBurn.ok);
+}
+
+// ============================================================================
+// 17.8 十二职业修订机制与元素底层接口测试
+// ============================================================================
+console.log('\n[17.8] 职业状态联动（寒霜/灼烧/猎杀/驱散/扩散）与元素接口测试...');
+{
+  const eng = makeEngine(703);
+  const stSys = eng.combat.statusSystem;
+
+  // 元素标签完整性与与伤害类型正交独立
+  const allValidElem = SKILLS.every((s) => ELEMENT_IDS.includes(s.element));
+  check('全部 108 技能均具备合法 element 标签', allValidElem);
+  check('四系法师技能元素标签与物理/法术伤害类型独立并存', SKILLS_MAP.fm_a1.element === 'ice' && SKILLS_MAP.fm_a1.damageType === 'magic' && SKILLS_MAP.flm_a1.element === 'fire' && SKILLS_MAP.tm_a1.element === 'lightning' && SKILLS_MAP.tdm_a1.element === 'water');
+
+  // ELEMENT_CONFIG.reactionsEnabled === false 零副作用测试
+  check('V8.0 默认关闭元素反应 (reactionsEnabled=false)', ELEMENT_CONFIG.reactionsEnabled === false);
+  const enemy = eng.combat.enemies[0];
+  stSys.applyStatus(enemy, 'wet', { sourceUnitId: 'h1', duration: 3, guaranteed: true });
+  stSys.applyStatus(enemy, 'frost', { sourceUnitId: 'h1', stacks: 2, duration: 3, guaranteed: true });
+  const reactRes = resolveElementReaction({ source: eng.state.roster[0], target: enemy, incomingElement: 'fire' });
+  check(
+    'reactionsEnabled=false 时不触发反应、无额外伤害、不消耗附着层数',
+    !reactRes.triggered &&
+      reactRes.bonusDamage === 0 &&
+      reactRes.consumedAuras.length === 0 &&
+      stSys.getStatusStacks(enemy.uid, 'wet') === 1 &&
+      stSys.getStatusStacks(enemy.uid, 'frost') === 2
+  );
+
+  // 烈焰法师：灼烧叠层 -> 燃烧蔓延 -> 爆炎引爆
+  const flame = eng.state.roster.find((h) => h.characterId === 'flame_mage');
+  flame.level = 45;
+  flame.equippedActiveIds = ['flm_a1', 'flm_a2', 'flm_a4', 'flm_a5'];
+  eng.stats.recalculateAll(eng.state);
+  eng.combat.spawnWave(eng.state);
+  const fEnemies = eng.combat.enemies.filter((e) => e.alive);
+  const fMember = eng.party.getActiveMembers(eng.state).find((m) => m.hero.id === flame.id);
+  const fStats = eng.stats.heroStatsMap[flame.id];
+  const activeMs = eng.party.getActiveMembers(eng.state);
+  // 对主目标叠加 3 层灼烧
+  stSys.applyStatus(fEnemies[0], 'burn', { sourceUnitId: flame.id, casterStats: fStats, stacks: 3, duration: 3, guaranteed: true });
+  // 施放燃烧蔓延 (flm_a4)
+  eng.combat._tryCastHeroSkill(eng.state, fMember, fStats, SKILLS_MAP.flm_a4, activeMs, fEnemies[0].uid);
+  const spreadWorked = fEnemies.length <= 1 || fEnemies.slice(1).some((e) => stSys.getStatusStacks(e.uid, 'burn') > 0);
+  check('烈焰法师【燃烧蔓延】成功扩散灼烧至其他敌人且不递归', spreadWorked);
+  // 施放爆炎术 (flm_a5) 引爆主目标灼烧
+  fEnemies[0].hp = fEnemies[0].maxHp;
+  const burnBefore = stSys.getStatusStacks(fEnemies[0].uid, 'burn');
+  eng.combat._tryCastHeroSkill(eng.state, fMember, fStats, SKILLS_MAP.flm_a5, activeMs, fEnemies[0].uid);
+  check('烈焰法师【爆炎术】消耗目标灼烧层数并引爆伤害', burnBefore >= 3 && stSys.getStatusStacks(fEnemies[0].uid, 'burn') === 0);
+
+  // 冰霜法师：AI 避免对免疫冻结的 Boss 优先放纯控冰封术
+  const frost = eng.party.createHero(eng.state, 'frost_mage', 45);
+  frost.equippedActiveIds = ['fm_a1', 'fm_a3', 'fm_a4', 'fm_a5'];
+  eng.state.roster.push(frost);
+  eng.state.party.slots[8] = frost.id;
+  eng.stats.recalculateAll(eng.state);
+  eng.state.stage.maxUnlocked = 4;
+  eng.challengeBossNow();
+  const bossOnly = eng.combat.enemies.find((e) => e.isBoss);
+  // 仅保留 Boss 存活且给 Boss 2 层寒霜
+  for (const e of eng.combat.enemies) {
+    if (e.uid !== bossOnly.uid) e.alive = false;
+  }
+  stSys.applyStatus(bossOnly, 'frost', { sourceUnitId: frost.id, stacks: 2, duration: 3, guaranteed: true });
+  const frMember = eng.party.getActiveMembers(eng.state).find((m) => m.hero.id === frost.id);
+  const aiPlanVsBoss = selectHeroAutoAction(eng.combat, eng.state, frMember, eng.stats.heroStatsMap[frost.id], eng.party.getActiveMembers(eng.state));
+  check('冰霜法师 AI 识别 Boss 冻结免疫并优先选择冰晶爆裂而非冰封术', aiPlanVsBoss?.skill?.id === 'fm_a4', `picked=${aiPlanVsBoss?.skill?.id}`);
+
+  // 影刃刺客：猎杀标记施加与增伤联动
+  const assassin = eng.state.roster.find((h) => h.characterId === 'shadow_assassin');
+  const aMember = eng.party.getActiveMembers(eng.state).find((m) => m.hero.id === assassin.id);
+  const aStats = eng.stats.heroStatsMap[assassin.id];
+  bossOnly.hp = bossOnly.maxHp;
+  eng.combat._tryCastHeroSkill(eng.state, aMember, aStats, SKILLS_MAP.sa_a1, eng.party.getActiveMembers(eng.state), bossOnly.uid);
+  check('影刃刺客【暗影突袭】通过 StatusSystem 施加【猎杀标记】', stSys.hasStatus(bossOnly.uid, 'hunting_mark'));
+
+  // 圣光主教：圣光净化驱散友方异常状态（遵守 dispellable）
+  const bishop = eng.state.roster.find((h) => h.characterId === 'holy_bishop');
+  bishop.level = 30;
+  bishop.equippedActiveIds = ['hb_a1', 'hb_a2', 'hb_a3', 'hb_a4'];
+  eng.stats.recalculateAll(eng.state);
+  const bMember = eng.party.getActiveMembers(eng.state).find((m) => m.hero.id === bishop.id);
+  const knightHero = eng.state.roster.find((h) => h.characterId === 'shield_knight');
+  stSys.applyStatus(knightHero, 'grievous_wound', { sourceUnitId: bossOnly.uid, guaranteed: true });
+  eng.combat._tryCastHeroSkill(eng.state, bMember, eng.stats.heroStatsMap[bishop.id], SKILLS_MAP.hb_a4, eng.party.getActiveMembers(eng.state), null);
+  check('圣光主教【圣光净化】正确驱散队友重伤异常状态', !stSys.hasStatus(knightHero.id, 'grievous_wound'));
+
+  // 诅咒术士：黑暗侵袭驱散敌方增益
+  const warlock = eng.party.createHero(eng.state, 'curse_warlock', 45);
+  warlock.equippedActiveIds = ['cw_a1', 'cw_a2', 'cw_a5', 'cw_a6'];
+  eng.state.roster.push(warlock);
+  eng.state.party.slots[5] = warlock.id;
+  eng.stats.recalculateAll(eng.state);
+  const wMember = eng.party.getActiveMembers(eng.state).find((m) => m.hero.id === warlock.id);
+  stSys.applyStatus(bossOnly, 'atk_up', { sourceUnitId: bossOnly.uid, value: 0.2, duration: 3, guaranteed: true });
+  eng.combat._tryCastHeroSkill(eng.state, wMember, eng.stats.heroStatsMap[warlock.id], SKILLS_MAP.cw_a5, eng.party.getActiveMembers(eng.state), bossOnly.uid);
+  check('诅咒术士【黑暗侵袭】正确驱散敌方增益状态', !stSys.hasStatus(bossOnly.uid, 'atk_up'));
+}
+
+// ============================================================================
+// 17.9 战斗属性注册表、装备词条隔离、V10.0 战斗上下文预留兼容测试
+// ============================================================================
+console.log('\n[17.9] 战斗属性注册表、装备词条隔离与战斗上下文预留测试...');
+{
+  check('统一战斗属性注册表包含全部 14 项扩展战斗属性', EXTENDED_COMBAT_STAT_IDS.length === 14);
+  check('14 项扩展战斗属性默认值均为 0', EXTENDED_COMBAT_STAT_IDS.every((id) => COMBAT_STATS_REGISTRY[id].defaultValue === 0));
+
+  const affixStatIds = new Set(AFFIX_POOL.map((a) => a.stat));
+  const leakedIntoAffix = EXTENDED_COMBAT_STAT_IDS.filter((id) => affixStatIds.has(id));
+  check('14 项扩展战斗属性未加入当前 V8.0 装备随机词条池', leakedIntoAffix.length === 0, `leaked=${leakedIntoAffix.join(',')}`);
+
+  const eng = makeEngine(704);
+  const knight = eng.state.roster.find((h) => h.characterId === 'shield_knight');
+  const knightStats = eng.stats.getHeroStats(knight.id);
+  check('角色初始状态下 14 项扩展战斗属性均存在且为合法有限值', EXTENDED_COMBAT_STAT_IDS.every((id) => Number.isFinite(knightStats[id])));
+
+  // 技能树新增状态/控制效果类型生效验证（圣盾骑士重甲精通 -> effectResist & controlResist）
+  knight.level = 50;
+  eng.upgradeTalentNode(knight.id, 'sk_ironwall_01');
+  const afterTreeStats = eng.stats.getHeroStats(knight.id);
+  check('技能树节点正确通过统一属性注册表提供 effectResist 与 controlResist', afterTreeStats.effectResist > 0 && afterTreeStats.controlResist > 0);
+
+  // V10.0 战斗运行时上下文接口预留验证
+  const bCtx = eng.startBattle({ mode: 'adventure', stageId: 1 });
+  check('V10.0 预留 startBattle 生成有效 battleContext', Boolean(bCtx?.battleId && bCtx.mode === 'adventure' && bCtx.participants.length > 0));
+  const bRes = eng.finishBattle('victory', { test: true });
+  check('V10.0 预留 finishBattle / getBattleResult 正常返回结构化结果', bRes.outcome === 'victory' && eng.getBattleResult()?.battleId === bCtx.battleId);
+  const rwPreview = eng.calculateBattleRewards();
+  check('V10.0 预留 calculateBattleRewards 明确标注预留且不影响现有实时掉落', rwPreview.reservedForV10 === true);
 }
 
 // ============================================================================

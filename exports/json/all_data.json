@@ -1,6 +1,6 @@
 {
-  "exportedAt": "2026-12-11T00:24:41.475Z",
-  "tableCount": 29,
+  "exportedAt": "2026-12-11T01:22:37.934Z",
+  "tableCount": 31,
   "tables": {
     "01_balance_constants": [
       {
@@ -446,7 +446,7 @@
         "ultimateSkillCount": 2,
         "passiveSkillCount": 1,
         "skillIds": "sa_passive | sa_a1 | sa_a2 | sa_a3 | sa_a4 | sa_a5 | sa_a6 | sa_u1 | sa_u2",
-        "desc": "擅长切入后排、单次高额爆发与残血斩杀的物理刺客。"
+        "desc": "擅长切入后排、猎杀标记联动、单次高额爆发与残血斩杀的物理刺客。"
       },
       {
         "id": "combo_fighter",
@@ -516,7 +516,7 @@
         "ultimateSkillCount": 2,
         "passiveSkillCount": 1,
         "skillIds": "fm_passive | fm_a1 | fm_a2 | fm_a3 | fm_a4 | fm_a5 | fm_a6 | fm_u1 | fm_u2",
-        "desc": "兼顾稳定法伤、魔抗穿透、降攻削弱与队友冰盾防护的控场型法师。"
+        "desc": "擅长叠加寒霜、精准冻结控场、沉默压制与队友冰盾防护的控场型法师。"
       },
       {
         "id": "flame_mage",
@@ -528,7 +528,7 @@
         "damageType": "magic",
         "preferredRow": "back",
         "threatWeight": 1.15,
-        "resourceName": "热能",
+        "resourceName": "余烬",
         "resourceMax": 5,
         "baseMaxHp": 115,
         "baseAtk": 8,
@@ -551,7 +551,7 @@
         "ultimateSkillCount": 2,
         "passiveSkillCount": 1,
         "skillIds": "flm_passive | flm_a1 | flm_a2 | flm_a3 | flm_a4 | flm_a5 | flm_a6 | flm_u1 | flm_u2",
-        "desc": "极致法伤与范围清场核心，积攒热能后释放毁天灭地的爆炎与焚天爆发。"
+        "desc": "以灼烧叠层、燃烧蔓延与爆炎引爆为核心的高爆发范围火系法师。"
       },
       {
         "id": "thunder_mage",
@@ -586,7 +586,7 @@
         "ultimateSkillCount": 2,
         "passiveSkillCount": 1,
         "skillIds": "tm_passive | tm_a1 | tm_a2 | tm_a3 | tm_a4 | tm_a5 | tm_a6 | tm_u1 | tm_u2",
-        "desc": "高节奏连锁闪电与追加雷击法师，擅长破魔抗与即时超载爆发。"
+        "desc": "高节奏连锁闪电、电磁麻痹与追加雷击法师，擅长破魔抗与超载爆发。"
       },
       {
         "id": "tide_mage",
@@ -621,7 +621,7 @@
         "ultimateSkillCount": 2,
         "passiveSkillCount": 1,
         "skillIds": "tdm_passive | tdm_a1 | tdm_a2 | tdm_a3 | tdm_a4 | tdm_a5 | tdm_a6 | tdm_u1 | tdm_u2",
-        "desc": "攻防一体的功能型法师，集同列法伤、全队护盾、轻度治疗与易伤增幅于一身。"
+        "desc": "攻防一体的功能型法师，集潮湿附着、全队净化驱散、水幕护盾与易伤增幅于一身。"
       },
       {
         "id": "life_priest",
@@ -924,7 +924,7 @@
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "消耗 3 点守护值，恢复自身 15% 最大生命，并获得 15% 减伤 2 回合。"
+        "desc": "消耗 3 点守护值，自我驱散最多 2 个可驱散负面状态，恢复自身 15% 最大生命，并获得 15% 减伤 2 回合。"
       },
       {
         "id": "sk_u1",
@@ -1200,7 +1200,7 @@
         "shieldAtkMultiplier": "",
         "shieldMaxHpRatio": "",
         "hotMultiplier": "",
-        "desc": "【核心被动】每次主动攻击积累 1 点杀意（上限 3，耗资源技能不同步产杀意）；常驻暴击率 +6%。"
+        "desc": "【核心被动】攻击带有「猎杀标记」的目标伤害 +12% 且额外积累 1 点杀意；主动攻击积累杀意（上限 3）；常驻暴击率 +6%。"
       },
       {
         "id": "sa_a1",
@@ -1223,7 +1223,7 @@
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "单次造成 130% 物攻伤害，额外积累 1 点杀意（配合被动共 +2 杀意）。"
+        "desc": "单次造成 130% 物攻伤害，为目标施加【猎杀标记】（3 回合），并额外积累 1 点杀意。"
       },
       {
         "id": "sa_a2",
@@ -1315,7 +1315,7 @@
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "洞悉敌方弱点，单次造成 180% 物攻伤害（附带 30% 护甲穿透）。"
+        "desc": "洞悉敌方弱点，单次造成 180% 物攻伤害（30% 穿甲），并刷新目标的【猎杀标记】（3 回合）。"
       },
       {
         "id": "sa_a6",
@@ -1596,7 +1596,7 @@
       {
         "id": "fm_passive",
         "characterId": "frost_mage",
-        "name": "极寒积蓄",
+        "name": "极寒侵蚀",
         "type": "passive",
         "unlockLevel": 1,
         "damageType": "",
@@ -1614,7 +1614,7 @@
         "shieldAtkMultiplier": "",
         "shieldMaxHpRatio": "",
         "hotMultiplier": "",
-        "desc": "【核心被动】施放冰系伤害技能积累 1 点寒能（上限 3，消耗寒能技能不同步产寒能）；常驻魔抗 +8%。"
+        "desc": "【核心被动】冰系技能为敌方叠加【寒霜】（上限 3）并积累寒能；消耗寒霜可触发【冻结】或冰爆增伤；常驻魔抗 +8%、效命 +8%。"
       },
       {
         "id": "fm_a1",
@@ -1629,7 +1629,7 @@
         "epGain": 20,
         "resourceCost": "",
         "resourceGain": 0,
-        "damageMultiplier": 1.2,
+        "damageMultiplier": 1.4,
         "hits": 1,
         "armorPen": 0,
         "healAtkMultiplier": 0,
@@ -1637,7 +1637,7 @@
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "凝聚冰锥造成 120% 法伤，并积累 1 点寒能。"
+        "desc": "凝聚冰锥造成 140% 冰系法伤，为目标施加 1 层【寒霜】（3 回合）并积累 1 点寒能。"
       },
       {
         "id": "fm_a2",
@@ -1652,7 +1652,7 @@
         "epGain": 20,
         "resourceCost": "",
         "resourceGain": 0,
-        "damageMultiplier": 0.8,
+        "damageMultiplier": 0.85,
         "hits": 1,
         "armorPen": 0,
         "healAtkMultiplier": 0,
@@ -1660,12 +1660,12 @@
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "寒流席卷全体造成 80% 法伤，并降低敌方 16% 攻击力 2 回合。"
+        "desc": "寒流席卷全体造成 85% 冰系法伤，附加 1 层【寒霜】并降低敌方 16% 攻击力（2 回合）。"
       },
       {
         "id": "fm_a3",
         "characterId": "frost_mage",
-        "name": "冰晶穿刺",
+        "name": "冰封术",
         "type": "active",
         "unlockLevel": 10,
         "damageType": "magic",
@@ -1675,15 +1675,15 @@
         "epGain": 20,
         "resourceCost": "",
         "resourceGain": 0,
-        "damageMultiplier": 2.15,
+        "damageMultiplier": 1.85,
         "hits": 1,
-        "armorPen": 0.28,
+        "armorPen": 0,
         "healAtkMultiplier": 0,
         "healMaxHpRatio": 0,
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "尖锐冰晶造成 215% 法伤，附带 28% 魔抗穿透。"
+        "desc": "造成 185% 冰系法伤，并消耗目标【寒霜】层数尝试【冻结】目标 1 回合（基础 55%，每层寒霜 +15% 概率）。"
       },
       {
         "id": "fm_a4",
@@ -1696,9 +1696,9 @@
         "cooldownTurns": 2,
         "epCost": 0,
         "epGain": 20,
-        "resourceCost": "{\"consumeAll\":true,\"minAmount\":1}",
+        "resourceCost": "{\"consumeAll\":true,\"minAmount\":0}",
         "resourceGain": 0,
-        "damageMultiplier": 2.45,
+        "damageMultiplier": 2,
         "hits": 1,
         "armorPen": 0,
         "healAtkMultiplier": 0,
@@ -1706,7 +1706,7 @@
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "消耗当前全部寒能（至少 1 点），造成 245% + 每层寒能 55% 法伤。"
+        "desc": "引爆目标身上全部【寒霜】与自身寒能，造成 200% + 每层寒霜 55% + 每点寒能 35% 的冰晶爆发法伤。"
       },
       {
         "id": "fm_a5",
@@ -1744,7 +1744,7 @@
         "epGain": 20,
         "resourceCost": "",
         "resourceGain": 0,
-        "damageMultiplier": 1,
+        "damageMultiplier": 1.15,
         "hits": 1,
         "armorPen": 0,
         "healAtkMultiplier": 0,
@@ -1752,7 +1752,7 @@
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "造成 100% 法伤并套上寒冰锁链，使目标造成的伤害降低 20%，持续 2 回合。"
+        "desc": "造成 115% 冰系法伤，尝试施加【沉默】（限制目标法术/功能主动技能，2 回合）并降低其 16% 伤害。"
       },
       {
         "id": "fm_u1",
@@ -1767,7 +1767,7 @@
         "epGain": 0,
         "resourceCost": "",
         "resourceGain": 0,
-        "damageMultiplier": 1.8,
+        "damageMultiplier": 1.85,
         "hits": 1,
         "armorPen": 0,
         "healAtkMultiplier": 0,
@@ -1775,7 +1775,7 @@
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "【终极 100 EP】全体 180% 法伤，并降低敌方 18% 攻击与 22% 魔抗（3 回合）。"
+        "desc": "【终极 100 EP】全体 185% 冰系法伤，叠加 2 层【寒霜】并降低敌方 18% 攻击与 22% 魔抗（3 回合）。"
       },
       {
         "id": "fm_u2",
@@ -1790,15 +1790,15 @@
         "epGain": 0,
         "resourceCost": "",
         "resourceGain": 0,
-        "damageMultiplier": 3,
+        "damageMultiplier": 3.1,
         "hits": 1,
-        "armorPen": 0.45,
+        "armorPen": 0.4,
         "healAtkMultiplier": 0,
         "healMaxHpRatio": 0,
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "【终极 100 EP】单体 300% 法伤，附带 45% 高额魔抗穿透。"
+        "desc": "【终极 100 EP】单体 310% 冰系法伤（40% 魔抗穿透），并有 85% 基础概率【冻结】目标 1 回合。"
       },
       {
         "id": "flm_passive",
@@ -1821,7 +1821,7 @@
         "shieldAtkMultiplier": "",
         "shieldMaxHpRatio": "",
         "hotMultiplier": "",
-        "desc": "【核心被动】主动使用火系攻击获得 1 点热能（上限 5，消耗热能的技能不同步产热能）；常驻法伤 +6%。"
+        "desc": "【核心被动】火系主动技能为敌方叠加【灼烧】（上限 5 层，法术持续伤害）并积攒余烬；常驻法伤 +6%、DoT +10%。"
       },
       {
         "id": "flm_a1",
@@ -1836,7 +1836,7 @@
         "epGain": 20,
         "resourceCost": "",
         "resourceGain": 0,
-        "damageMultiplier": 1.4,
+        "damageMultiplier": 1.35,
         "hits": 1,
         "armorPen": 0,
         "healAtkMultiplier": 0,
@@ -1844,7 +1844,7 @@
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "掷出炽热火球造成 140% 法伤，并积累 1 点热能。"
+        "desc": "掷出炽热火球造成 135% 火系法伤，并对目标施加 1 层【灼烧】（3 回合）。"
       },
       {
         "id": "flm_a2",
@@ -1859,7 +1859,7 @@
         "epGain": 20,
         "resourceCost": "",
         "resourceGain": 1,
-        "damageMultiplier": 1.9,
+        "damageMultiplier": 1.75,
         "hits": 1,
         "armorPen": 0,
         "healAtkMultiplier": 0,
@@ -1867,7 +1867,7 @@
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "造成 190% 法伤并额外凝聚 1 点热能（配合被动共 +2 热能）。"
+        "desc": "造成 175% 火系法伤，对目标施加 2 层【灼烧】（3 回合），并凝聚 1 点余烬。"
       },
       {
         "id": "flm_a3",
@@ -1890,22 +1890,22 @@
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "烈焰风暴吞没敌方全体造成 100% 法伤，并积累 1 点热能。"
+        "desc": "烈焰风暴吞没敌方全体造成 100% 火系法伤，并为每个受击目标施加 1 层【灼烧】（3 回合）。"
       },
       {
         "id": "flm_a4",
         "characterId": "flame_mage",
-        "name": "烈焰蓄积",
+        "name": "燃烧蔓延",
         "type": "active",
         "unlockLevel": 20,
         "damageType": "magic",
-        "targetType": "self",
+        "targetType": "single_enemy",
         "cooldownTurns": 2,
         "epCost": 0,
         "epGain": 20,
         "resourceCost": "",
-        "resourceGain": 2,
-        "damageMultiplier": 0,
+        "resourceGain": 0,
+        "damageMultiplier": 0.9,
         "hits": 1,
         "armorPen": 0,
         "healAtkMultiplier": 0,
@@ -1913,7 +1913,7 @@
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "直接获得 2 点热能，并使下一次火系攻击伤害提高 25%。"
+        "desc": "造成 90% 火系法伤，并将主目标身上最多 2 层【灼烧】复制蔓延至其余敌方单位（单体时直接施加 2 层灼烧）。"
       },
       {
         "id": "flm_a5",
@@ -1926,9 +1926,9 @@
         "cooldownTurns": 2,
         "epCost": 0,
         "epGain": 20,
-        "resourceCost": "{\"consumeAll\":true,\"minAmount\":1}",
+        "resourceCost": "",
         "resourceGain": 0,
-        "damageMultiplier": 1.6,
+        "damageMultiplier": 1.55,
         "hits": 1,
         "armorPen": 0,
         "healAtkMultiplier": 0,
@@ -1936,7 +1936,7 @@
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "消耗全部热能（至少 1 点），造成 160% + 每层热能 65% 的毁灭法伤。"
+        "desc": "引爆目标身上全部【灼烧】层数，造成 155% + 每层灼烧 45%（受持续伤害加成）的高额火系法伤。"
       },
       {
         "id": "flm_a6",
@@ -1959,7 +1959,7 @@
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "焚烧敌方一整排目标造成 140% 法伤，并积累 1 点热能。"
+        "desc": "焚烧敌方一整排造成 140% 火系法伤，施加 1 层【灼烧】与【重伤】（受疗降低 40%，2 回合）。"
       },
       {
         "id": "flm_u1",
@@ -1974,7 +1974,7 @@
         "epGain": 0,
         "resourceCost": "",
         "resourceGain": 0,
-        "damageMultiplier": 2.2,
+        "damageMultiplier": 2.15,
         "hits": 1,
         "armorPen": 0,
         "healAtkMultiplier": 0,
@@ -1982,7 +1982,7 @@
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "【终极 100 EP】召唤流星火雨轰击敌方全体，造成 220% 范围法伤。"
+        "desc": "【终极 100 EP】召唤流星火雨轰击敌方全体造成 215% 火系法伤，并施加 2 层【灼烧】（3 回合）。"
       },
       {
         "id": "flm_u2",
@@ -1997,7 +1997,7 @@
         "epGain": 0,
         "resourceCost": "{\"consumeAll\":true,\"minAmount\":0}",
         "resourceGain": 0,
-        "damageMultiplier": 3,
+        "damageMultiplier": 2.75,
         "hits": 1,
         "armorPen": 0,
         "healAtkMultiplier": 0,
@@ -2005,7 +2005,7 @@
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "【终极 100 EP】单体 300% 法伤，消耗当前全部热能（每层额外 +45% 倍率）。"
+        "desc": "【终极 100 EP】单体 275% 火系法伤，引爆全部【灼烧】（每层 +45%）并消耗余烬（每点 +20%）。"
       },
       {
         "id": "tm_passive",
@@ -2051,7 +2051,7 @@
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "落雷劈击单体造成 130% 法伤，并积累 1 点电荷。"
+        "desc": "落雷劈击单体造成 130% 雷系法伤，并积累 1 点电荷。"
       },
       {
         "id": "tm_a2",
@@ -2074,7 +2074,7 @@
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "首个目标 150% 法伤，随后最多弹射 3 个目标（每次衰减 20%）。"
+        "desc": "首个目标 150% 雷系法伤，随后最多弹射 3 个目标（每次衰减 20%）。"
       },
       {
         "id": "tm_a3",
@@ -2089,7 +2089,7 @@
         "epGain": 20,
         "resourceCost": "",
         "resourceGain": 0,
-        "damageMultiplier": 2.35,
+        "damageMultiplier": 2.2,
         "hits": 1,
         "armorPen": 0,
         "healAtkMultiplier": 0,
@@ -2097,7 +2097,7 @@
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "高频电磁冲击单体造成 235% 法伤，并积累 1 点电荷。"
+        "desc": "高频电磁冲击造成 220% 雷系法伤，并尝试施加【麻痹】（目标直接伤害降低 20%，持续 2 回合）。"
       },
       {
         "id": "tm_a4",
@@ -2143,7 +2143,7 @@
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "消耗 3 点电荷，造成 260% 法伤，并对目标追加 1 次 80% 法伤落雷（不递归触发）。"
+        "desc": "消耗 3 点电荷，造成 260% 雷系法伤，并对目标追加 1 次 80% 雷系落雷（不递归触发）。"
       },
       {
         "id": "tm_a6",
@@ -2166,7 +2166,7 @@
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "全体造成 100% 法伤，并降低敌方全体 22% 魔抗 3 回合。"
+        "desc": "全体造成 100% 雷系法伤，并降低敌方全体 22% 魔抗 3 回合。"
       },
       {
         "id": "tm_u1",
@@ -2189,7 +2189,7 @@
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "【终极 100 EP】全体 200% 法伤，并对主目标追加 1 次 100% 法伤天雷。"
+        "desc": "【终极 100 EP】全体 200% 雷系法伤，并对主目标追加 1 次 100% 雷系天雷。"
       },
       {
         "id": "tm_u2",
@@ -2212,7 +2212,7 @@
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "【终极 100 EP】单体 420% 法伤，消耗全部电荷（每点电荷额外 +45% 倍率）。"
+        "desc": "【终极 100 EP】单体 420% 雷系法伤，消耗全部电荷（每点电荷额外 +45% 倍率）。"
       },
       {
         "id": "tdm_passive",
@@ -2235,7 +2235,7 @@
         "shieldAtkMultiplier": "",
         "shieldMaxHpRatio": "",
         "hotMultiplier": "",
-        "desc": "【核心被动】施放普通主动技能积累 1 点潮汐值（上限 3）；满层时下次技能伤害/护盾/治疗 +30% 并清零；常驻冷却缩减 +5%。"
+        "desc": "【核心被动】水系技能附加【潮湿】附着并积累潮汐值（上限 3）；满层时下次技能效果 +30% 并清零；常驻冷却缩减 +5%。"
       },
       {
         "id": "tdm_a1",
@@ -2250,7 +2250,7 @@
         "epGain": 20,
         "resourceCost": "",
         "resourceGain": 0,
-        "damageMultiplier": 1.1,
+        "damageMultiplier": 1.15,
         "hits": 1,
         "armorPen": 0,
         "healAtkMultiplier": 0,
@@ -2258,7 +2258,7 @@
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "发射高压水弹造成 110% 法伤，并推进 1 层潮汐循环。"
+        "desc": "发射高压水弹造成 115% 水系法伤，施加【潮湿】附着（3 回合）并推进潮汐循环。"
       },
       {
         "id": "tdm_a2",
@@ -2281,7 +2281,7 @@
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "掀起巨浪席卷敌方全体造成 100% 法伤。"
+        "desc": "掀起巨浪席卷敌方全体造成 100% 水系法伤，并附加【潮湿】附着（3 回合）。"
       },
       {
         "id": "tdm_a3",
@@ -2304,7 +2304,7 @@
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "激流洞穿同列所有敌人，各造成 200% 法伤。"
+        "desc": "激流洞穿同列所有敌人，各造成 200% 水系法伤并附加【潮湿】附着。"
       },
       {
         "id": "tdm_a4",
@@ -2327,7 +2327,7 @@
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "召唤清泉为全队提供轻度即时治疗（55% 法伤 + 4% 最大生命）。"
+        "desc": "召唤净化清泉为全队驱散 1 个可驱散负面状态，并提供轻度即时治疗（55% 法伤 + 4% 最大生命）。"
       },
       {
         "id": "tdm_a5",
@@ -2373,7 +2373,7 @@
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "对一排敌人造成 150% 法伤，并使其受到的伤害提高 14%（2 回合）。"
+        "desc": "对一排敌人造成 150% 水系法伤，附加【潮湿】与【易伤】（受到伤害 +15%，2 回合）。"
       },
       {
         "id": "tdm_u1",
@@ -2396,7 +2396,7 @@
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "【终极 100 EP】全体 200% 法伤，并使敌方全体受到的伤害提高 18%（3 回合）。"
+        "desc": "【终极 100 EP】全体 200% 水系法伤，附加【潮湿】并使敌方全体受到的伤害提高 18%（3 回合）。"
       },
       {
         "id": "tdm_u2",
@@ -2419,7 +2419,7 @@
         "shieldAtkMultiplier": 1.15,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "【终极 100 EP】对敌方全体造成 140% 法伤，同时为我方全队施加 115% 法伤护盾。"
+        "desc": "【终极 100 EP】对敌方全体造成 140% 水系法伤与【潮湿】，同时为我方全队施加 115% 法伤护盾。"
       },
       {
         "id": "lp_passive",
@@ -2442,7 +2442,7 @@
         "shieldAtkMultiplier": "",
         "shieldMaxHpRatio": "",
         "hotMultiplier": "",
-        "desc": "【核心被动】有效持续治疗结算时积累 1 点生机（每自身行动周期最多获 2 点，上限 5）；常驻治疗加成 +10%。"
+        "desc": "【核心被动】有效持续治疗结算时积累 1 点生机（每自身行动周期最多获 2 点，上限 5）；常驻治疗加成 +10%、HoT +10%。"
       },
       {
         "id": "lp_a1",
@@ -2723,11 +2723,11 @@
       {
         "id": "hb_a4",
         "characterId": "holy_bishop",
-        "name": "圣光守护",
+        "name": "圣光净化",
         "type": "active",
         "unlockLevel": 20,
         "damageType": "magic",
-        "targetType": "lowest_ally",
+        "targetType": "debuffed_ally",
         "cooldownTurns": 2,
         "epCost": 0,
         "epGain": 20,
@@ -2741,7 +2741,7 @@
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "为队友恢复 140% 法伤生命，并赋予 20% 短期减伤 2 回合。"
+        "desc": "净化队友最多 2 个可驱散异常状态，恢复 140% 法伤生命，并赋予 20% 短期减伤 2 回合。"
       },
       {
         "id": "hb_a5",
@@ -2810,7 +2810,7 @@
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "【终极 100 EP】神迹降临，为全队提供 230% 法伤 + 14% 最大生命的高额即时治疗。"
+        "desc": "【终极 100 EP】神迹降临：净化全队各 1 个负面状态，并提供 230% 法伤 + 14% 最大生命的高额即时治疗。"
       },
       {
         "id": "hb_u2",
@@ -2856,7 +2856,7 @@
         "shieldAtkMultiplier": "",
         "shieldMaxHpRatio": "",
         "hotMultiplier": "",
-        "desc": "【核心被动】成功对敌施加基础属性削弱时获得 1 点咒力（上限 5，诅咒扩散不同步产咒力）；常驻冷却缩减 +6%。"
+        "desc": "【核心被动】成功施加减益或驱散敌方增益时获得 1 点咒力（上限 5，诅咒扩散不同步产咒力）；常驻冷却缩减 +6%、效命 +10%。"
       },
       {
         "id": "cw_a1",
@@ -2925,7 +2925,7 @@
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "造成 100% 法伤，束缚目标使其造成的伤害降低 22%（3 回合）。"
+        "desc": "造成 100% 法伤，束缚目标使其伤害降低 22%（3 回合）并施加【重伤】（受疗降低 40%，2 回合）。"
       },
       {
         "id": "cw_a4",
@@ -2971,7 +2971,7 @@
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "造成 90% 法伤并削减目标 50% 现有护盾，同时附加 12% 降防。"
+        "desc": "造成 90% 法伤，削减目标 50% 护盾、驱散 1 个敌方增益，并附加 12% 降防（2 回合）。"
       },
       {
         "id": "cw_a6",
@@ -3063,7 +3063,7 @@
         "shieldAtkMultiplier": "",
         "shieldMaxHpRatio": "",
         "hotMultiplier": "",
-        "desc": "【核心被动】使用普通辅助技积累 1 枚音符（上限 3）；满层时下次辅助技增益强度 +25% 并清零；常驻冷却缩减 +6%。"
+        "desc": "【核心被动】使用普通辅助技积累 1 枚音符（上限 3）；满层时下次辅助技增益强度 +25% 并清零；常驻冷却缩减 +6%、增益强度 +8%。"
       },
       {
         "id": "wb_a1",
@@ -3109,7 +3109,7 @@
         "shieldAtkMultiplier": 0,
         "shieldMaxHpRatio": 0,
         "hotMultiplier": 0,
-        "desc": "奏响守护旋律：全体物抗与魔抗提高 20%，持续 3 回合。"
+        "desc": "奏响守护旋律：全体物抗与魔抗提高 20%、效果抵抗与控制抗性提高 15%，持续 3 回合。"
       },
       {
         "id": "wb_a3",
@@ -7651,8 +7651,8 @@
         "costPerRank": 1,
         "requiredLevel": 10,
         "prerequisites": "",
-        "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"def\",\"mode\":\"pct\",\"valuePerRank\":0.04},{\"type\":\"stat_modifier\",\"stat\":\"magicDef\",\"mode\":\"pct\",\"valuePerRank\":0.03}]",
-        "desc": "每阶物抗 +4%、魔抗 +3%"
+        "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"def\",\"mode\":\"pct\",\"valuePerRank\":0.04},{\"type\":\"stat_modifier\",\"stat\":\"magicDef\",\"mode\":\"pct\",\"valuePerRank\":0.03},{\"type\":\"stat_modifier\",\"stat\":\"effectResist\",\"mode\":\"flat\",\"valuePerRank\":0.04},{\"type\":\"control_resist\",\"valuePerRank\":0.04}]",
+        "desc": "每阶物抗 +4%、魔抗 +3%、效抗/控抗 +4%"
       },
       {
         "characterId": "shield_knight",
@@ -7756,8 +7756,8 @@
         "costPerRank": 1,
         "requiredLevel": 30,
         "prerequisites": "sk_guardian_02",
-        "effects": "[{\"type\":\"resource_cost\",\"skillIds\":[\"sk_a6\"],\"valuePerRank\":-0.34},{\"type\":\"heal_multiplier\",\"skillIds\":[\"sk_a6\"],\"valuePerRank\":0.1}]",
-        "desc": "每阶【坚毅意志】守护值消耗降低（满阶 -1 守护值），且回血倍率 +10%"
+        "effects": "[{\"type\":\"resource_cost\",\"skillIds\":[\"sk_a6\"],\"valuePerRank\":-0.34},{\"type\":\"heal_multiplier\",\"skillIds\":[\"sk_a6\"],\"valuePerRank\":0.1},{\"type\":\"status_dispel_count\",\"skillIds\":[\"sk_a6\"],\"valuePerRank\":0.34}]",
+        "desc": "每阶【坚毅意志】守护值消耗降低（满阶 -1），回血 +10%，满阶额外驱散 +1 负面状态"
       },
       {
         "characterId": "shield_knight",
@@ -7801,8 +7801,8 @@
         "costPerRank": 1,
         "requiredLevel": 10,
         "prerequisites": "",
-        "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"maxHp\",\"mode\":\"pct\",\"valuePerRank\":0.03},{\"type\":\"stat_modifier\",\"stat\":\"cdr\",\"mode\":\"flat\",\"valuePerRank\":0.02}]",
-        "desc": "每阶最大生命 +3%、冷却缩减 +2%"
+        "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"maxHp\",\"mode\":\"pct\",\"valuePerRank\":0.03},{\"type\":\"stat_modifier\",\"stat\":\"shieldPower\",\"mode\":\"flat\",\"valuePerRank\":0.05},{\"type\":\"stat_modifier\",\"stat\":\"cdr\",\"mode\":\"flat\",\"valuePerRank\":0.02}]",
+        "desc": "每阶最大生命 +3%、护盾强度 +5%、冷却缩减 +2%"
       },
       {
         "characterId": "shield_knight",
@@ -7891,8 +7891,8 @@
         "costPerRank": 1,
         "requiredLevel": 20,
         "prerequisites": "bg_bloodfury_01",
-        "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"bg_a1\",\"bg_a2\"],\"valuePerRank\":0.12}]",
-        "desc": "每阶【重斩】与【战吼】伤害倍率 +12%"
+        "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"bg_a1\",\"bg_a2\"],\"valuePerRank\":0.12},{\"type\":\"status_trigger_modifier\",\"skillIds\":[\"bg_a1\"],\"statusId\":\"bleed\",\"baseChancePerRank\":0.2,\"duration\":2,\"stacks\":1}]",
+        "desc": "每阶【重斩】【战吼】伤害 +12%，【重斩】每阶附加 20% 概率施加【流血】（2 回合）"
       },
       {
         "characterId": "berserker_guard",
@@ -8056,8 +8056,8 @@
         "costPerRank": 1,
         "requiredLevel": 30,
         "prerequisites": "bg_vengeance_02",
-        "effects": "[{\"type\":\"skill_cooldown\",\"skillIds\":[\"bg_a2\"],\"valuePerRank\":0.34},{\"type\":\"passive_modifier\",\"passiveId\":\"bg_passive\",\"key\":\"minRageBonus\",\"valuePerRank\":2}]",
-        "desc": "每阶【战吼】冷却降低（满阶 -1 回合），每阶受击产怒保底 +2"
+        "effects": "[{\"type\":\"skill_cooldown\",\"skillIds\":[\"bg_a2\"],\"valuePerRank\":0.34},{\"type\":\"status_trigger_modifier\",\"skillIds\":[\"bg_a2\"],\"statusId\":\"stun\",\"baseChancePerRank\":0.12,\"duration\":1},{\"type\":\"passive_modifier\",\"passiveId\":\"bg_passive\",\"key\":\"minRageBonus\",\"valuePerRank\":2}]",
+        "desc": "每阶【战吼】满阶冷却 -1、附加 12%/阶低概率【眩晕】（1 回合），受击产怒保底 +2"
       },
       {
         "characterId": "berserker_guard",
@@ -8266,8 +8266,8 @@
         "costPerRank": 1,
         "requiredLevel": 20,
         "prerequisites": "sa_hunt_01",
-        "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"sa_a1\"],\"valuePerRank\":0.14}]",
-        "desc": "每阶【暗影突袭】伤害倍率 +14%"
+        "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"sa_a1\"],\"valuePerRank\":0.14},{\"type\":\"passive_modifier\",\"passiveId\":\"sa_passive\",\"key\":\"markDamageBonus\",\"valuePerRank\":0.04},{\"type\":\"status_duration\",\"skillIds\":[\"sa_a1\",\"sa_a5\"],\"valuePerRank\":0.34}]",
+        "desc": "每阶【暗影突袭】伤害 +14%，对【猎杀标记】目标增伤 +4%，满阶标记持续 +1 回合"
       },
       {
         "characterId": "shadow_assassin",
@@ -8446,8 +8446,8 @@
         "costPerRank": 1,
         "requiredLevel": 40,
         "prerequisites": "cf_hundred_strikes_03",
-        "effects": "[{\"type\":\"passive_modifier\",\"passiveId\":\"cf_passive\",\"key\":\"rampPerHit\",\"valuePerRank\":0.04},{\"type\":\"extra_hits\",\"skillIds\":[\"cf_a4\"],\"valuePerRank\":0.34}]",
-        "desc": "每阶多段技能后续攻击段伤害递增加成 +4%（满阶【疾风连打】+1 段）"
+        "effects": "[{\"type\":\"passive_modifier\",\"passiveId\":\"cf_passive\",\"key\":\"rampPerHit\",\"valuePerRank\":0.04},{\"type\":\"extra_hits\",\"skillIds\":[\"cf_a4\"],\"valuePerRank\":0.34},{\"type\":\"status_trigger_modifier\",\"skillIds\":[\"cf_a4\"],\"statusId\":\"stun\",\"baseChancePerRank\":0.1,\"duration\":1}]",
+        "desc": "每阶后续段增伤 +4%（满阶【疾风连打】+1 段），【疾风连打】每次行动附加 10%/阶低概率【眩晕】"
       },
       {
         "characterId": "combo_fighter",
@@ -8491,8 +8491,8 @@
         "costPerRank": 1,
         "requiredLevel": 20,
         "prerequisites": "cf_breaker_01",
-        "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"cf_a3\"],\"valuePerRank\":0.12},{\"type\":\"buff_strength\",\"skillIds\":[\"cf_a3\"],\"valuePerRank\":0.04}]",
-        "desc": "每阶【破甲拳】伤害倍率 +12%、破防强度 +4%"
+        "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"cf_a3\"],\"valuePerRank\":0.12},{\"type\":\"debuff_strength\",\"skillIds\":[\"cf_a3\"],\"valuePerRank\":0.04},{\"type\":\"status_trigger_modifier\",\"skillIds\":[\"cf_a3\"],\"statusId\":\"disarm\",\"baseChancePerRank\":0.18,\"duration\":2}]",
+        "desc": "每阶【破甲拳】伤害 +12%、破防强度 +4%，每次行动附加 18%/阶概率【缴械】（2 回合）"
       },
       {
         "characterId": "combo_fighter",
@@ -8551,8 +8551,8 @@
         "costPerRank": 1,
         "requiredLevel": 10,
         "prerequisites": "",
-        "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"magicAtk\",\"mode\":\"pct\",\"valuePerRank\":0.035},{\"type\":\"stat_modifier\",\"stat\":\"magicDef\",\"mode\":\"pct\",\"valuePerRank\":0.04}]",
-        "desc": "每阶法伤 +3.5%、魔抗 +4%"
+        "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"magicAtk\",\"mode\":\"pct\",\"valuePerRank\":0.035},{\"type\":\"stat_modifier\",\"stat\":\"effectHit\",\"mode\":\"flat\",\"valuePerRank\":0.04},{\"type\":\"control_power\",\"valuePerRank\":0.06}]",
+        "desc": "每阶法伤 +3.5%、效果命中 +4%、控制强度 +6%"
       },
       {
         "characterId": "frost_mage",
@@ -8566,8 +8566,8 @@
         "costPerRank": 1,
         "requiredLevel": 20,
         "prerequisites": "fm_bitter_cold_01",
-        "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"fm_a2\"],\"valuePerRank\":0.12},{\"type\":\"buff_strength\",\"skillIds\":[\"fm_a2\"],\"valuePerRank\":0.03}]",
-        "desc": "每阶【寒霜领域】伤害 +12%、降攻效果 +3%"
+        "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"fm_a2\"],\"valuePerRank\":0.12},{\"type\":\"debuff_strength\",\"skillIds\":[\"fm_a2\"],\"valuePerRank\":0.03},{\"type\":\"status_stack_gain\",\"skillIds\":[\"fm_a2\"],\"valuePerRank\":0.34}]",
+        "desc": "每阶【寒霜领域】伤害 +12%、降攻 +3%，满阶额外 +1 层【寒霜】"
       },
       {
         "characterId": "frost_mage",
@@ -8581,8 +8581,8 @@
         "costPerRank": 1,
         "requiredLevel": 30,
         "prerequisites": "fm_bitter_cold_02",
-        "effects": "[{\"type\":\"buff_duration\",\"skillIds\":[\"fm_a2\",\"fm_a6\"],\"valuePerRank\":0.34}]",
-        "desc": "每阶【寒霜领域】【极寒锁链】持续 +0.34 回合（满阶 +1）"
+        "effects": "[{\"type\":\"status_duration\",\"skillIds\":[\"fm_a2\",\"fm_a6\"],\"valuePerRank\":0.34}]",
+        "desc": "每阶【寒霜领域】【极寒锁链】状态持续 +0.34 回合（满阶 +1）"
       },
       {
         "characterId": "frost_mage",
@@ -8596,8 +8596,8 @@
         "costPerRank": 1,
         "requiredLevel": 40,
         "prerequisites": "fm_bitter_cold_03",
-        "effects": "[{\"type\":\"buff_strength\",\"skillIds\":[\"fm_a6\"],\"valuePerRank\":0.05},{\"type\":\"skill_cooldown\",\"skillIds\":[\"fm_a6\"],\"valuePerRank\":0.34}]",
-        "desc": "每阶【极寒锁链】压制增幅 +5%，满阶冷却 -1 回合"
+        "effects": "[{\"type\":\"status_apply_chance\",\"skillIds\":[\"fm_a6\"],\"valuePerRank\":0.08},{\"type\":\"debuff_strength\",\"skillIds\":[\"fm_a6\"],\"valuePerRank\":0.05},{\"type\":\"skill_cooldown\",\"skillIds\":[\"fm_a6\"],\"valuePerRank\":0.34}]",
+        "desc": "每阶【极寒锁链】【沉默】施加概率 +8%、压制 +5%，满阶冷却 -1"
       },
       {
         "characterId": "frost_mage",
@@ -8611,8 +8611,8 @@
         "costPerRank": 1,
         "requiredLevel": 50,
         "prerequisites": "fm_bitter_cold_04",
-        "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"fm_u1\"],\"valuePerRank\":0.15},{\"type\":\"buff_strength\",\"skillIds\":[\"fm_u1\"],\"valuePerRank\":0.05}]",
-        "desc": "每阶【终极·绝对零度】伤害 +15%、双减益强度 +5%"
+        "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"fm_u1\"],\"valuePerRank\":0.15},{\"type\":\"debuff_strength\",\"skillIds\":[\"fm_u1\"],\"valuePerRank\":0.05},{\"type\":\"stat_modifier\",\"stat\":\"controlDurationBonus\",\"mode\":\"flat\",\"valuePerRank\":0.08}]",
+        "desc": "每阶【终极·绝对零度】伤害 +15%、双减益 +5%、控制时间加成 +8%"
       },
       {
         "characterId": "frost_mage",
@@ -8641,8 +8641,8 @@
         "costPerRank": 1,
         "requiredLevel": 20,
         "prerequisites": "fm_ice_shatter_01",
-        "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"fm_a1\"],\"valuePerRank\":0.14}]",
-        "desc": "每阶【冰刺】伤害倍率 +14%"
+        "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"fm_a1\"],\"valuePerRank\":0.14},{\"type\":\"status_stack_gain\",\"skillIds\":[\"fm_a1\"],\"valuePerRank\":0.34}]",
+        "desc": "每阶【冰刺】伤害倍率 +14%，满阶额外叠加 +1 层【寒霜】"
       },
       {
         "characterId": "frost_mage",
@@ -8656,8 +8656,8 @@
         "costPerRank": 1,
         "requiredLevel": 30,
         "prerequisites": "fm_ice_shatter_02",
-        "effects": "[{\"type\":\"resource_gain\",\"skillIds\":[\"fm_a1\"],\"valuePerRank\":0.34},{\"type\":\"passive_modifier\",\"passiveId\":\"fm_passive\",\"key\":\"frostBurstBonus\",\"valuePerRank\":0.1}]",
-        "desc": "每阶【冰刺】满阶额外 +1 寒能，寒能爆发每层额外 +10% 倍率"
+        "effects": "[{\"type\":\"status_consumption_bonus\",\"skillIds\":[\"fm_a4\"],\"valuePerRank\":0.12},{\"type\":\"status_max_stacks\",\"skillIds\":[\"fm_a1\",\"fm_a2\",\"fm_u1\"],\"valuePerRank\":0.34}]",
+        "desc": "每阶【冰晶爆裂】消耗每层【寒霜】额外 +12% 倍率，满阶【寒霜】上限 +1 层"
       },
       {
         "characterId": "frost_mage",
@@ -8701,8 +8701,8 @@
         "costPerRank": 1,
         "requiredLevel": 10,
         "prerequisites": "",
-        "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"armorPen\",\"mode\":\"flat\",\"valuePerRank\":0.03},{\"type\":\"stat_modifier\",\"stat\":\"cdr\",\"mode\":\"flat\",\"valuePerRank\":0.02}]",
-        "desc": "每阶穿甲(魔穿) +3%、冷却缩减 +2%"
+        "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"shieldPower\",\"mode\":\"flat\",\"valuePerRank\":0.06},{\"type\":\"stat_modifier\",\"stat\":\"cdr\",\"mode\":\"flat\",\"valuePerRank\":0.02}]",
+        "desc": "每阶护盾强度 +6%、冷却缩减 +2%"
       },
       {
         "characterId": "frost_mage",
@@ -8711,13 +8711,13 @@
         "tier": 2,
         "isCapstone": "",
         "nodeId": "fm_crystal_02",
-        "name": "穿心冰棱",
+        "name": "深寒冰封",
         "maxRank": 3,
         "costPerRank": 1,
         "requiredLevel": 20,
         "prerequisites": "fm_crystal_01",
-        "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"fm_a3\"],\"valuePerRank\":0.14}]",
-        "desc": "每阶【冰晶穿刺】伤害倍率 +14%"
+        "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"fm_a3\"],\"valuePerRank\":0.12},{\"type\":\"status_apply_chance\",\"skillIds\":[\"fm_a3\"],\"valuePerRank\":0.08}]",
+        "desc": "每阶【冰封术】伤害 +12%、【冻结】施加概率 +8%"
       },
       {
         "characterId": "frost_mage",
@@ -8747,7 +8747,7 @@
         "requiredLevel": 40,
         "prerequisites": "fm_crystal_03",
         "effects": "[{\"type\":\"skill_cooldown\",\"skillIds\":[\"fm_a5\",\"fm_a3\"],\"valuePerRank\":0.34}]",
-        "desc": "每阶【冰墙】与【冰晶穿刺】冷却降低（满阶 -1 回合）"
+        "desc": "每阶【冰墙】与【冰封术】冷却降低（满阶 -1 回合）"
       },
       {
         "characterId": "frost_mage",
@@ -8761,8 +8761,8 @@
         "costPerRank": 1,
         "requiredLevel": 50,
         "prerequisites": "fm_crystal_04",
-        "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"fm_u2\"],\"valuePerRank\":0.16},{\"type\":\"stat_modifier\",\"stat\":\"armorPen\",\"mode\":\"flat\",\"valuePerRank\":0.035}]",
-        "desc": "每阶【终极·永恒冰棺】倍率 +16%，全局穿透 +3.5%"
+        "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"fm_u2\"],\"valuePerRank\":0.16},{\"type\":\"status_apply_chance\",\"skillIds\":[\"fm_u2\"],\"valuePerRank\":0.08},{\"type\":\"control_power\",\"valuePerRank\":0.06}]",
+        "desc": "每阶【终极·永恒冰棺】倍率 +16%、【冻结】概率 +8%、控制强度 +6%"
       },
       {
         "characterId": "flame_mage",
@@ -8776,8 +8776,8 @@
         "costPerRank": 1,
         "requiredLevel": 10,
         "prerequisites": "",
-        "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"magicAtk\",\"mode\":\"pct\",\"valuePerRank\":0.04}]",
-        "desc": "每阶法伤 +4%"
+        "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"magicAtk\",\"mode\":\"pct\",\"valuePerRank\":0.035},{\"type\":\"dot_multiplier\",\"valuePerRank\":0.08}]",
+        "desc": "每阶法伤 +3.5%、持续伤害加成 +8%"
       },
       {
         "characterId": "flame_mage",
@@ -8791,8 +8791,8 @@
         "costPerRank": 1,
         "requiredLevel": 20,
         "prerequisites": "flm_heat_store_01",
-        "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"flm_a1\",\"flm_a2\"],\"valuePerRank\":0.12}]",
-        "desc": "每阶【火球术】【烈焰冲击】伤害 +12%"
+        "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"flm_a1\",\"flm_a2\"],\"valuePerRank\":0.12},{\"type\":\"status_damage\",\"skillIds\":[\"flm_a1\",\"flm_a2\"],\"valuePerRank\":0.08}]",
+        "desc": "每阶【火球术】【烈焰冲击】伤害 +12%、【灼烧】威力 +8%"
       },
       {
         "characterId": "flame_mage",
@@ -8801,13 +8801,13 @@
         "tier": 3,
         "isCapstone": "",
         "nodeId": "flm_heat_store_03",
-        "name": "高效蓄热",
+        "name": "燎原蔓延",
         "maxRank": 3,
         "costPerRank": 1,
         "requiredLevel": 30,
         "prerequisites": "flm_heat_store_02",
-        "effects": "[{\"type\":\"buff_strength\",\"skillIds\":[\"flm_a4\"],\"valuePerRank\":0.08},{\"type\":\"resource_gain\",\"skillIds\":[\"flm_a4\"],\"valuePerRank\":0.34}]",
-        "desc": "每阶【烈焰蓄积】增伤 +8%，满阶额外 +1 热能"
+        "effects": "[{\"type\":\"status_spread_count\",\"skillIds\":[\"flm_a4\"],\"valuePerRank\":0.5},{\"type\":\"status_stack_gain\",\"skillIds\":[\"flm_a4\"],\"valuePerRank\":0.34}]",
+        "desc": "每阶【燃烧蔓延】扩散目标/层数提高，满阶额外叠加 +1 层【灼烧】"
       },
       {
         "characterId": "flame_mage",
@@ -8821,8 +8821,8 @@
         "costPerRank": 1,
         "requiredLevel": 40,
         "prerequisites": "flm_heat_store_03",
-        "effects": "[{\"type\":\"skill_cooldown\",\"skillIds\":[\"flm_a4\",\"flm_a2\"],\"valuePerRank\":0.34}]",
-        "desc": "每阶【烈焰蓄积】【烈焰冲击】冷却降低（满阶 -1 回合）"
+        "effects": "[{\"type\":\"skill_cooldown\",\"skillIds\":[\"flm_a4\",\"flm_a2\"],\"valuePerRank\":0.34},{\"type\":\"status_duration\",\"skillIds\":[\"flm_a1\",\"flm_a2\",\"flm_a4\"],\"valuePerRank\":0.34}]",
+        "desc": "每阶【燃烧蔓延】【烈焰冲击】冷却降低且满阶【灼烧】持续 +1 回合"
       },
       {
         "characterId": "flame_mage",
@@ -8836,8 +8836,8 @@
         "costPerRank": 1,
         "requiredLevel": 50,
         "prerequisites": "flm_heat_store_04",
-        "effects": "[{\"type\":\"passive_modifier\",\"passiveId\":\"flm_passive\",\"key\":\"dmgPerHeat\",\"valuePerRank\":0.025}]",
-        "desc": "每阶每持有 1 层热能法伤伤害 +2.5%（最高 5 层）"
+        "effects": "[{\"type\":\"passive_modifier\",\"passiveId\":\"flm_passive\",\"key\":\"dmgPerHeat\",\"valuePerRank\":0.03},{\"type\":\"status_max_stacks\",\"skillIds\":[\"flm_a1\",\"flm_a2\",\"flm_a3\",\"flm_a4\",\"flm_u1\"],\"valuePerRank\":0.34}]",
+        "desc": "每阶目标每层【灼烧】使烈焰法师伤害 +3%，满阶【灼烧】上限 +1 层"
       },
       {
         "characterId": "flame_mage",
@@ -8866,8 +8866,8 @@
         "costPerRank": 1,
         "requiredLevel": 20,
         "prerequisites": "flm_pyroblast_01",
-        "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"flm_a5\"],\"valuePerRank\":0.14}]",
-        "desc": "每阶【爆炎术】基础倍率 +14%"
+        "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"flm_a5\"],\"valuePerRank\":0.12},{\"type\":\"status_consumption_bonus\",\"skillIds\":[\"flm_a5\"],\"valuePerRank\":0.14}]",
+        "desc": "每阶【爆炎术】基础倍率 +12%、引爆每层【灼烧】额外 +14% 倍率"
       },
       {
         "characterId": "flame_mage",
@@ -8882,7 +8882,7 @@
         "requiredLevel": 30,
         "prerequisites": "flm_pyroblast_02",
         "effects": "[{\"type\":\"passive_modifier\",\"passiveId\":\"flm_passive\",\"key\":\"heatRefundChance\",\"valuePerRank\":0.33}]",
-        "desc": "每阶消耗 ≥3 热能后保留 1 点余热（每阶概率 +33%）"
+        "desc": "每阶引爆 ≥2 层灼烧后保留 1 点余烬（每阶概率 +33%）"
       },
       {
         "characterId": "flame_mage",
@@ -8896,8 +8896,8 @@
         "costPerRank": 1,
         "requiredLevel": 40,
         "prerequisites": "flm_pyroblast_03",
-        "effects": "[{\"type\":\"skill_cooldown\",\"skillIds\":[\"flm_a5\"],\"valuePerRank\":0.34},{\"type\":\"passive_modifier\",\"passiveId\":\"flm_passive\",\"key\":\"heatBurstBonus\",\"valuePerRank\":0.1}]",
-        "desc": "每阶【爆炎术】冷却降低（满阶 -1 回合），消耗每层热能额外 +10%"
+        "effects": "[{\"type\":\"skill_cooldown\",\"skillIds\":[\"flm_a5\"],\"valuePerRank\":0.34},{\"type\":\"dot_multiplier\",\"valuePerRank\":0.06}]",
+        "desc": "每阶【爆炎术】冷却降低（满阶 -1 回合），每阶持续伤害加成 +6%"
       },
       {
         "characterId": "flame_mage",
@@ -8911,8 +8911,8 @@
         "costPerRank": 1,
         "requiredLevel": 50,
         "prerequisites": "flm_pyroblast_04",
-        "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"flm_u2\"],\"valuePerRank\":0.16},{\"type\":\"stat_modifier\",\"stat\":\"critDmg\",\"mode\":\"flat\",\"valuePerRank\":0.1}]",
-        "desc": "每阶【终极·焚天爆裂】倍率 +16%，爆伤 +10%"
+        "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"flm_u2\"],\"valuePerRank\":0.16},{\"type\":\"status_consumption_bonus\",\"skillIds\":[\"flm_u2\"],\"valuePerRank\":0.12},{\"type\":\"stat_modifier\",\"stat\":\"critDmg\",\"mode\":\"flat\",\"valuePerRank\":0.08}]",
+        "desc": "每阶【终极·焚天爆裂】倍率 +16%、引爆每层【灼烧】额外 +12%、爆伤 +8%"
       },
       {
         "characterId": "flame_mage",
@@ -8926,8 +8926,8 @@
         "costPerRank": 1,
         "requiredLevel": 10,
         "prerequisites": "",
-        "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"magicAtk\",\"mode\":\"pct\",\"valuePerRank\":0.035},{\"type\":\"stat_modifier\",\"stat\":\"cdr\",\"mode\":\"flat\",\"valuePerRank\":0.02}]",
-        "desc": "每阶法伤 +3.5%、冷却缩减 +2%"
+        "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"magicAtk\",\"mode\":\"pct\",\"valuePerRank\":0.035},{\"type\":\"stat_modifier\",\"stat\":\"effectHit\",\"mode\":\"flat\",\"valuePerRank\":0.04}]",
+        "desc": "每阶法伤 +3.5%、效果命中 +4%"
       },
       {
         "characterId": "flame_mage",
@@ -8941,8 +8941,8 @@
         "costPerRank": 1,
         "requiredLevel": 20,
         "prerequisites": "flm_skyburn_01",
-        "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"flm_a3\"],\"valuePerRank\":0.14}]",
-        "desc": "每阶【火焰风暴】伤害倍率 +14%"
+        "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"flm_a3\"],\"valuePerRank\":0.14},{\"type\":\"status_apply_chance\",\"skillIds\":[\"flm_a3\"],\"valuePerRank\":0.06}]",
+        "desc": "每阶【火焰风暴】伤害 +14%、【灼烧】施加概率 +6%"
       },
       {
         "characterId": "flame_mage",
@@ -8956,8 +8956,8 @@
         "costPerRank": 1,
         "requiredLevel": 30,
         "prerequisites": "flm_skyburn_02",
-        "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"flm_a6\"],\"valuePerRank\":0.14}]",
-        "desc": "每阶【地狱之火】伤害倍率 +14%"
+        "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"flm_a6\"],\"valuePerRank\":0.14},{\"type\":\"status_apply_chance\",\"skillIds\":[\"flm_a6\"],\"valuePerRank\":0.08}]",
+        "desc": "每阶【地狱之火】伤害 +14%、【重伤】施加概率 +8%"
       },
       {
         "characterId": "flame_mage",
@@ -8986,8 +8986,8 @@
         "costPerRank": 1,
         "requiredLevel": 50,
         "prerequisites": "flm_skyburn_04",
-        "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"flm_u1\"],\"valuePerRank\":0.16},{\"type\":\"stat_modifier\",\"stat\":\"armorPen\",\"mode\":\"flat\",\"valuePerRank\":0.035}]",
-        "desc": "每阶【终极·流星火雨】全体倍率 +16%，魔抗穿透 +3.5%"
+        "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"flm_u1\"],\"valuePerRank\":0.16},{\"type\":\"status_damage\",\"skillIds\":[\"flm_u1\"],\"valuePerRank\":0.1}]",
+        "desc": "每阶【终极·流星火雨】全体倍率 +16%、【灼烧】威力 +10%"
       },
       {
         "characterId": "thunder_mage",
@@ -9161,13 +9161,13 @@
         "tier": 2,
         "isCapstone": "",
         "nodeId": "tm_wrath_02",
-        "name": "电磁穿透",
+        "name": "电磁麻痹",
         "maxRank": 3,
         "costPerRank": 1,
         "requiredLevel": 20,
         "prerequisites": "tm_wrath_01",
-        "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"tm_a3\"],\"valuePerRank\":0.12},{\"type\":\"skill_cooldown\",\"skillIds\":[\"tm_a3\"],\"valuePerRank\":0.34}]",
-        "desc": "每阶【电磁冲击】倍率 +12%，满阶冷却 -1 回合"
+        "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"tm_a3\"],\"valuePerRank\":0.12},{\"type\":\"status_apply_chance\",\"skillIds\":[\"tm_a3\"],\"valuePerRank\":0.08},{\"type\":\"control_power\",\"valuePerRank\":0.05}]",
+        "desc": "每阶【电磁冲击】倍率 +12%、【麻痹】概率 +8%、控制强度 +5%"
       },
       {
         "characterId": "thunder_mage",
@@ -9256,8 +9256,8 @@
         "costPerRank": 1,
         "requiredLevel": 30,
         "prerequisites": "tdm_abyss_02",
-        "effects": "[{\"type\":\"buff_strength\",\"skillIds\":[\"tdm_a6\"],\"valuePerRank\":0.04},{\"type\":\"buff_duration\",\"skillIds\":[\"tdm_a6\"],\"valuePerRank\":0.34}]",
-        "desc": "每阶【深海漩涡】易伤强度 +4%，满阶持续 +1 回合"
+        "effects": "[{\"type\":\"debuff_strength\",\"skillIds\":[\"tdm_a6\"],\"valuePerRank\":0.04},{\"type\":\"status_duration\",\"skillIds\":[\"tdm_a6\"],\"valuePerRank\":0.34}]",
+        "desc": "每阶【深海漩涡】易伤强度 +4%，满阶状态持续 +1 回合"
       },
       {
         "characterId": "tide_mage",
@@ -9406,8 +9406,8 @@
         "costPerRank": 1,
         "requiredLevel": 30,
         "prerequisites": "tdm_spring_02",
-        "effects": "[{\"type\":\"heal_multiplier\",\"skillIds\":[\"tdm_a4\"],\"valuePerRank\":0.16}]",
-        "desc": "每阶【净化之泉】全队治疗量 +16%"
+        "effects": "[{\"type\":\"heal_multiplier\",\"skillIds\":[\"tdm_a4\"],\"valuePerRank\":0.16},{\"type\":\"status_dispel_count\",\"skillIds\":[\"tdm_a4\"],\"valuePerRank\":0.34}]",
+        "desc": "每阶【净化之泉】全队治疗量 +16%，满阶额外驱散 +1 负面状态"
       },
       {
         "characterId": "tide_mage",
@@ -9451,8 +9451,8 @@
         "costPerRank": 1,
         "requiredLevel": 10,
         "prerequisites": "",
-        "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"healPower\",\"mode\":\"flat\",\"valuePerRank\":0.06}]",
-        "desc": "每阶治疗效果 +6%"
+        "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"healPower\",\"mode\":\"flat\",\"valuePerRank\":0.05},{\"type\":\"hot_multiplier\",\"valuePerRank\":0.07}]",
+        "desc": "每阶治疗效果 +5%、持续治疗加成 +7%"
       },
       {
         "characterId": "life_priest",
@@ -9571,8 +9571,8 @@
         "costPerRank": 1,
         "requiredLevel": 40,
         "prerequisites": "lp_bloom_03",
-        "effects": "[{\"type\":\"skill_cooldown\",\"skillIds\":[\"lp_a3\"],\"valuePerRank\":0.34},{\"type\":\"stat_modifier\",\"stat\":\"healPower\",\"mode\":\"flat\",\"valuePerRank\":0.04}]",
-        "desc": "每阶【生机扩散】冷却降低（满阶 -1 回合），治疗加成 +4%"
+        "effects": "[{\"type\":\"skill_cooldown\",\"skillIds\":[\"lp_a3\"],\"valuePerRank\":0.34},{\"type\":\"status_spread_count\",\"skillIds\":[\"lp_a3\"],\"valuePerRank\":0.34},{\"type\":\"stat_modifier\",\"stat\":\"healPower\",\"mode\":\"flat\",\"valuePerRank\":0.04}]",
+        "desc": "每阶【生机扩散】满阶冷却 -1、满阶额外多扩散给 +1 名队友，治疗加成 +4%"
       },
       {
         "characterId": "life_priest",
@@ -9776,13 +9776,13 @@
         "tier": 3,
         "isCapstone": "",
         "nodeId": "hb_prayer_03",
-        "name": "光盾守护",
+        "name": "圣光净护",
         "maxRank": 3,
         "costPerRank": 1,
         "requiredLevel": 30,
         "prerequisites": "hb_prayer_02",
-        "effects": "[{\"type\":\"heal_multiplier\",\"skillIds\":[\"hb_a4\"],\"valuePerRank\":0.12},{\"type\":\"buff_strength\",\"skillIds\":[\"hb_a4\"],\"valuePerRank\":0.04}]",
-        "desc": "每阶【圣光守护】治疗 +12%、减伤强度 +4%"
+        "effects": "[{\"type\":\"heal_multiplier\",\"skillIds\":[\"hb_a4\"],\"valuePerRank\":0.12},{\"type\":\"buff_strength\",\"skillIds\":[\"hb_a4\"],\"valuePerRank\":0.04},{\"type\":\"status_dispel_count\",\"skillIds\":[\"hb_a4\"],\"valuePerRank\":0.34}]",
+        "desc": "每阶【圣光净化】治疗 +12%、减伤 +4%，满阶额外驱散 +1 负面状态"
       },
       {
         "characterId": "holy_bishop",
@@ -9901,8 +9901,8 @@
         "costPerRank": 1,
         "requiredLevel": 10,
         "prerequisites": "",
-        "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"cdr\",\"mode\":\"flat\",\"valuePerRank\":0.025},{\"type\":\"stat_modifier\",\"stat\":\"magicAtk\",\"mode\":\"pct\",\"valuePerRank\":0.03}]",
-        "desc": "每阶冷却缩减 +2.5%、法伤 +3%"
+        "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"effectHit\",\"mode\":\"flat\",\"valuePerRank\":0.05},{\"type\":\"debuff_strength\",\"valuePerRank\":0.05},{\"type\":\"stat_modifier\",\"stat\":\"cdr\",\"mode\":\"flat\",\"valuePerRank\":0.02}]",
+        "desc": "每阶效果命中 +5%、减益强度 +5%、冷却缩减 +2%"
       },
       {
         "characterId": "curse_warlock",
@@ -9916,8 +9916,8 @@
         "costPerRank": 1,
         "requiredLevel": 20,
         "prerequisites": "cw_weakness_01",
-        "effects": "[{\"type\":\"buff_strength\",\"skillIds\":[\"cw_a1\"],\"valuePerRank\":0.04}]",
-        "desc": "每阶【虚弱诅咒】降攻强度 +4%"
+        "effects": "[{\"type\":\"debuff_strength\",\"skillIds\":[\"cw_a1\"],\"valuePerRank\":0.04},{\"type\":\"status_apply_chance\",\"skillIds\":[\"cw_a1\"],\"valuePerRank\":0.06}]",
+        "desc": "每阶【虚弱诅咒】降攻 +4%、施加概率 +6%"
       },
       {
         "characterId": "curse_warlock",
@@ -9931,8 +9931,8 @@
         "costPerRank": 1,
         "requiredLevel": 30,
         "prerequisites": "cw_weakness_02",
-        "effects": "[{\"type\":\"buff_strength\",\"skillIds\":[\"cw_a3\"],\"valuePerRank\":0.04},{\"type\":\"skill_cooldown\",\"skillIds\":[\"cw_a3\"],\"valuePerRank\":0.34}]",
-        "desc": "每阶【灵魂枷锁】降伤强度 +4%，满阶冷却 -1 回合"
+        "effects": "[{\"type\":\"debuff_strength\",\"skillIds\":[\"cw_a3\"],\"valuePerRank\":0.04},{\"type\":\"status_apply_chance\",\"skillIds\":[\"cw_a3\"],\"valuePerRank\":0.06},{\"type\":\"skill_cooldown\",\"skillIds\":[\"cw_a3\"],\"valuePerRank\":0.34}]",
+        "desc": "每阶【灵魂枷锁】降伤 +4%、【重伤】概率 +6%，满阶冷却 -1"
       },
       {
         "characterId": "curse_warlock",
@@ -9946,8 +9946,8 @@
         "costPerRank": 1,
         "requiredLevel": 40,
         "prerequisites": "cw_weakness_03",
-        "effects": "[{\"type\":\"buff_duration\",\"skillIds\":[\"cw_a1\",\"cw_a3\"],\"valuePerRank\":0.34}]",
-        "desc": "每阶【虚弱诅咒】【灵魂枷锁】持续 +0.34 回合（满阶 +1）"
+        "effects": "[{\"type\":\"status_duration\",\"skillIds\":[\"cw_a1\",\"cw_a3\"],\"valuePerRank\":0.34}]",
+        "desc": "每阶【虚弱诅咒】【灵魂枷锁】状态持续 +0.34 回合（满阶 +1）"
       },
       {
         "characterId": "curse_warlock",
@@ -10021,8 +10021,8 @@
         "costPerRank": 1,
         "requiredLevel": 40,
         "prerequisites": "cw_corrosion_03",
-        "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"cw_a5\"],\"valuePerRank\":0.16},{\"type\":\"buff_strength\",\"skillIds\":[\"cw_a5\"],\"valuePerRank\":0.1}]",
-        "desc": "每阶【黑暗侵袭】伤害 +16%、削盾效果 +10%"
+        "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"cw_a5\"],\"valuePerRank\":0.16},{\"type\":\"status_dispel_count\",\"skillIds\":[\"cw_a5\"],\"valuePerRank\":0.34}]",
+        "desc": "每阶【黑暗侵袭】伤害 +16%，满阶额外驱散 +1 敌方增益"
       },
       {
         "characterId": "curse_warlock",
@@ -10081,8 +10081,8 @@
         "costPerRank": 1,
         "requiredLevel": 30,
         "prerequisites": "cw_abyssal_02",
-        "effects": "[{\"type\":\"resource_cost\",\"skillIds\":[\"cw_a6\"],\"valuePerRank\":-0.34},{\"type\":\"skill_multiplier\",\"skillIds\":[\"cw_a6\"],\"valuePerRank\":0.12}]",
-        "desc": "每阶【诅咒扩散】满阶咒力消耗 -1（3→2），伤害 +12%"
+        "effects": "[{\"type\":\"resource_cost\",\"skillIds\":[\"cw_a6\"],\"valuePerRank\":-0.34},{\"type\":\"status_spread_count\",\"skillIds\":[\"cw_a6\"],\"valuePerRank\":0.5},{\"type\":\"skill_multiplier\",\"skillIds\":[\"cw_a6\"],\"valuePerRank\":0.12}]",
+        "desc": "每阶【诅咒扩散】满阶咒力消耗 -1、扩散减益上限提升，伤害 +12%"
       },
       {
         "characterId": "curse_warlock",
@@ -10126,8 +10126,8 @@
         "costPerRank": 1,
         "requiredLevel": 10,
         "prerequisites": "",
-        "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"magicAtk\",\"mode\":\"pct\",\"valuePerRank\":0.035},{\"type\":\"stat_modifier\",\"stat\":\"cdr\",\"mode\":\"flat\",\"valuePerRank\":0.02}]",
-        "desc": "每阶法伤 +3.5%、冷却缩减 +2%"
+        "effects": "[{\"type\":\"buff_strength\",\"valuePerRank\":0.05},{\"type\":\"stat_modifier\",\"stat\":\"cdr\",\"mode\":\"flat\",\"valuePerRank\":0.02}]",
+        "desc": "每阶增益强度 +5%、冷却缩减 +2%"
       },
       {
         "characterId": "war_bard",
@@ -10171,8 +10171,8 @@
         "costPerRank": 1,
         "requiredLevel": 40,
         "prerequisites": "wb_warsong_03",
-        "effects": "[{\"type\":\"buff_duration\",\"skillIds\":[\"wb_a1\",\"wb_a3\"],\"valuePerRank\":0.34}]",
-        "desc": "每阶【激昂战歌】【英勇乐章】持续 +0.34 回合（满阶 +1）"
+        "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"buffDurationBonus\",\"mode\":\"flat\",\"valuePerRank\":0.1},{\"type\":\"buff_duration\",\"skillIds\":[\"wb_a1\",\"wb_a3\"],\"valuePerRank\":0.34}]",
+        "desc": "每阶增益时间加成 +10%，【激昂战歌】【英勇乐章】持续 +0.34 回合"
       },
       {
         "characterId": "war_bard",
@@ -10201,8 +10201,8 @@
         "costPerRank": 1,
         "requiredLevel": 10,
         "prerequisites": "",
-        "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"maxHp\",\"mode\":\"pct\",\"valuePerRank\":0.04},{\"type\":\"stat_modifier\",\"stat\":\"def\",\"mode\":\"pct\",\"valuePerRank\":0.03},{\"type\":\"stat_modifier\",\"stat\":\"magicDef\",\"mode\":\"pct\",\"valuePerRank\":0.03}]",
-        "desc": "每阶最大生命 +4%、双抗 +3%"
+        "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"maxHp\",\"mode\":\"pct\",\"valuePerRank\":0.04},{\"type\":\"stat_modifier\",\"stat\":\"effectResist\",\"mode\":\"flat\",\"valuePerRank\":0.04},{\"type\":\"control_resist\",\"valuePerRank\":0.04}]",
+        "desc": "每阶最大生命 +4%、效果抵抗 +4%、控制抗性 +4%"
       },
       {
         "characterId": "war_bard",
@@ -10788,6 +10788,900 @@
         "floorsPerArtifact": 3,
         "boardRows": 6,
         "boardNodes": 13
+      }
+    ],
+    "31_combat_stats": [
+      {
+        "id": "maxHp",
+        "name": "最大生命",
+        "category": "defense",
+        "isExtended": false,
+        "defaultValue": 1,
+        "valueType": "integer",
+        "min": 1,
+        "max": "Infinity",
+        "stackMode": "additive",
+        "displayFormat": "int",
+        "desc": ""
+      },
+      {
+        "id": "atk",
+        "name": "物理攻击",
+        "category": "offense",
+        "isExtended": false,
+        "defaultValue": 1,
+        "valueType": "integer",
+        "min": 1,
+        "max": "Infinity",
+        "stackMode": "additive",
+        "displayFormat": "int",
+        "desc": ""
+      },
+      {
+        "id": "magicAtk",
+        "name": "魔法攻击",
+        "category": "offense",
+        "isExtended": false,
+        "defaultValue": 1,
+        "valueType": "integer",
+        "min": 1,
+        "max": "Infinity",
+        "stackMode": "additive",
+        "displayFormat": "int",
+        "desc": ""
+      },
+      {
+        "id": "def",
+        "name": "物理防御",
+        "category": "defense",
+        "isExtended": false,
+        "defaultValue": 1,
+        "valueType": "integer",
+        "min": 1,
+        "max": "Infinity",
+        "stackMode": "additive",
+        "displayFormat": "int",
+        "desc": ""
+      },
+      {
+        "id": "magicDef",
+        "name": "魔法防御",
+        "category": "defense",
+        "isExtended": false,
+        "defaultValue": 1,
+        "valueType": "integer",
+        "min": 1,
+        "max": "Infinity",
+        "stackMode": "additive",
+        "displayFormat": "int",
+        "desc": ""
+      },
+      {
+        "id": "critRate",
+        "name": "暴击率",
+        "category": "offense",
+        "isExtended": false,
+        "defaultValue": 0.05,
+        "valueType": "percent",
+        "min": 0,
+        "max": 0.95,
+        "stackMode": "additive",
+        "displayFormat": "pct1",
+        "desc": ""
+      },
+      {
+        "id": "critDmg",
+        "name": "暴击伤害",
+        "category": "offense",
+        "isExtended": false,
+        "defaultValue": 1.5,
+        "valueType": "multiplier",
+        "min": 1.1,
+        "max": 5,
+        "stackMode": "additive",
+        "displayFormat": "pct",
+        "desc": ""
+      },
+      {
+        "id": "armorPen",
+        "name": "护甲穿透",
+        "category": "offense",
+        "isExtended": false,
+        "defaultValue": 0,
+        "valueType": "percent",
+        "min": 0,
+        "max": 0.85,
+        "stackMode": "additive",
+        "displayFormat": "pct1",
+        "desc": ""
+      },
+      {
+        "id": "lifesteal",
+        "name": "吸血",
+        "category": "sustain",
+        "isExtended": false,
+        "defaultValue": 0,
+        "valueType": "percent",
+        "min": 0,
+        "max": 0.4,
+        "stackMode": "additive",
+        "displayFormat": "pct1",
+        "desc": ""
+      },
+      {
+        "id": "dmgReduction",
+        "name": "伤害减免",
+        "category": "defense",
+        "isExtended": false,
+        "defaultValue": 0,
+        "valueType": "percent",
+        "min": 0,
+        "max": 0.55,
+        "stackMode": "additive",
+        "displayFormat": "pct1",
+        "desc": ""
+      },
+      {
+        "id": "cdr",
+        "name": "冷却缩减",
+        "category": "offense",
+        "isExtended": false,
+        "defaultValue": 0,
+        "valueType": "percent",
+        "min": 0,
+        "max": 0.6,
+        "stackMode": "additive",
+        "displayFormat": "pct1",
+        "desc": ""
+      },
+      {
+        "id": "hpRegen",
+        "name": "生命回复",
+        "category": "sustain",
+        "isExtended": false,
+        "defaultValue": 0,
+        "valueType": "flat",
+        "min": 0,
+        "max": "Infinity",
+        "stackMode": "additive",
+        "displayFormat": "float1",
+        "desc": ""
+      },
+      {
+        "id": "healPower",
+        "name": "治疗强度",
+        "category": "sustain",
+        "isExtended": false,
+        "defaultValue": 0,
+        "valueType": "percent",
+        "min": 0,
+        "max": 3,
+        "stackMode": "additive",
+        "displayFormat": "pct1",
+        "desc": ""
+      },
+      {
+        "id": "goldBonus",
+        "name": "金币加成",
+        "category": "economy",
+        "isExtended": false,
+        "defaultValue": 0,
+        "valueType": "percent",
+        "min": 0,
+        "max": 5,
+        "stackMode": "additive",
+        "displayFormat": "pct",
+        "desc": ""
+      },
+      {
+        "id": "expBonus",
+        "name": "经验加成",
+        "category": "economy",
+        "isExtended": false,
+        "defaultValue": 0,
+        "valueType": "percent",
+        "min": 0,
+        "max": 5,
+        "stackMode": "additive",
+        "displayFormat": "pct",
+        "desc": ""
+      },
+      {
+        "id": "effectHit",
+        "name": "效果命中",
+        "category": "status",
+        "isExtended": true,
+        "defaultValue": 0,
+        "valueType": "percent",
+        "min": 0,
+        "max": 1.5,
+        "stackMode": "additive",
+        "displayFormat": "pct1",
+        "desc": "提高对敌方施加异常状态与减益的最终命中率"
+      },
+      {
+        "id": "effectResist",
+        "name": "效果抵抗",
+        "category": "status",
+        "isExtended": true,
+        "defaultValue": 0,
+        "valueType": "percent",
+        "min": 0,
+        "max": 0.85,
+        "stackMode": "additive",
+        "displayFormat": "pct1",
+        "desc": "降低受到敌方异常状态、控制与减益的命中率"
+      },
+      {
+        "id": "controlPower",
+        "name": "控制强度",
+        "category": "control",
+        "isExtended": true,
+        "defaultValue": 0,
+        "valueType": "percent",
+        "min": 0,
+        "max": 1.5,
+        "stackMode": "additive",
+        "displayFormat": "pct1",
+        "desc": "额外提高冻结、眩晕、麻痹、沉默、缴械等控制类状态的施加概率"
+      },
+      {
+        "id": "controlResist",
+        "name": "控制抗性",
+        "category": "control",
+        "isExtended": true,
+        "defaultValue": 0,
+        "valueType": "percent",
+        "min": 0,
+        "max": 0.85,
+        "stackMode": "additive",
+        "displayFormat": "pct1",
+        "desc": "额外降低受到硬控制与软控制状态的命中概率"
+      },
+      {
+        "id": "controlDurationBonus",
+        "name": "控制时间加成",
+        "category": "control",
+        "isExtended": true,
+        "defaultValue": 0,
+        "valueType": "percent",
+        "min": 0,
+        "max": 1,
+        "stackMode": "additive",
+        "displayFormat": "pct1",
+        "desc": "延长施加控制状态的持续时间（按离散整数回合阈值规则结算）"
+      },
+      {
+        "id": "controlDurationReduction",
+        "name": "控制时间减免",
+        "category": "control",
+        "isExtended": true,
+        "defaultValue": 0,
+        "valueType": "percent",
+        "min": 0,
+        "max": 0.75,
+        "stackMode": "additive",
+        "displayFormat": "pct1",
+        "desc": "缩短自身承受控制状态的持续时间"
+      },
+      {
+        "id": "dotDamageBonus",
+        "name": "持续伤害加成",
+        "category": "status",
+        "isExtended": true,
+        "defaultValue": 0,
+        "valueType": "percent",
+        "min": 0,
+        "max": 2,
+        "stackMode": "additive",
+        "displayFormat": "pct1",
+        "desc": "提高自身施加的灼烧、中毒、流血等持续伤害的结算威力"
+      },
+      {
+        "id": "dotDamageReduction",
+        "name": "持续伤害减免",
+        "category": "status",
+        "isExtended": true,
+        "defaultValue": 0,
+        "valueType": "percent",
+        "min": 0,
+        "max": 0.75,
+        "stackMode": "additive",
+        "displayFormat": "pct1",
+        "desc": "降低自身承受的持续伤害结算威力"
+      },
+      {
+        "id": "debuffPower",
+        "name": "减益强度",
+        "category": "buff_debuff",
+        "isExtended": true,
+        "defaultValue": 0,
+        "valueType": "percent",
+        "min": 0,
+        "max": 1,
+        "stackMode": "additive",
+        "displayFormat": "pct1",
+        "desc": "放大施加的减攻、减防、易伤、重伤等属性削弱幅度"
+      },
+      {
+        "id": "debuffResist",
+        "name": "减益抗性",
+        "category": "buff_debuff",
+        "isExtended": true,
+        "defaultValue": 0,
+        "valueType": "percent",
+        "min": 0,
+        "max": 0.75,
+        "stackMode": "additive",
+        "displayFormat": "pct1",
+        "desc": "削弱敌方施加在自身上的属性削弱幅度"
+      },
+      {
+        "id": "buffPower",
+        "name": "增益强度",
+        "category": "buff_debuff",
+        "isExtended": true,
+        "defaultValue": 0,
+        "valueType": "percent",
+        "min": 0,
+        "max": 1,
+        "stackMode": "additive",
+        "displayFormat": "pct1",
+        "desc": "放大施加给己方的攻击/防御/暴击/减伤等属性增益幅度"
+      },
+      {
+        "id": "buffDurationBonus",
+        "name": "增益时间加成",
+        "category": "buff_debuff",
+        "isExtended": true,
+        "defaultValue": 0,
+        "valueType": "percent",
+        "min": 0,
+        "max": 1,
+        "stackMode": "additive",
+        "displayFormat": "pct1",
+        "desc": "按离散回合阈值延长施加给己方的增益持续回合"
+      },
+      {
+        "id": "shieldPower",
+        "name": "护盾强度",
+        "category": "sustain",
+        "isExtended": true,
+        "defaultValue": 0,
+        "valueType": "percent",
+        "min": 0,
+        "max": 1.5,
+        "stackMode": "additive",
+        "displayFormat": "pct1",
+        "desc": "提高自身提供的护盾吸收量"
+      },
+      {
+        "id": "hotPower",
+        "name": "持续治疗加成",
+        "category": "sustain",
+        "isExtended": true,
+        "defaultValue": 0,
+        "valueType": "percent",
+        "min": 0,
+        "max": 1.5,
+        "stackMode": "additive",
+        "displayFormat": "pct1",
+        "desc": "提高自身施加的持续治疗（HoT）每跳恢复量与提前绽放结算量"
+      }
+    ],
+    "32_status_effects": [
+      {
+        "id": "freeze",
+        "name": "冻结",
+        "category": "hard_control",
+        "element": "ice",
+        "tags": "control|hard_control|ice",
+        "isBeneficial": false,
+        "baseChance": 0.7,
+        "duration": 1,
+        "durationUnit": "target_turn",
+        "maxStacks": 1,
+        "stackPolicy": "refresh",
+        "dispellable": true,
+        "affectedByEffectHit": true,
+        "affectedByEffectResist": true,
+        "affectedByControlPower": true,
+        "affectedByControlResist": true,
+        "desc": "冰封目标，使其跳过下一次正常行动。"
+      },
+      {
+        "id": "stun",
+        "name": "眩晕",
+        "category": "hard_control",
+        "element": "none",
+        "tags": "control|hard_control",
+        "isBeneficial": false,
+        "baseChance": 0.65,
+        "duration": 1,
+        "durationUnit": "target_turn",
+        "maxStacks": 1,
+        "stackPolicy": "refresh",
+        "dispellable": true,
+        "affectedByEffectHit": true,
+        "affectedByEffectResist": true,
+        "affectedByControlPower": true,
+        "affectedByControlResist": true,
+        "desc": "震晕目标，使其跳过下一次正常行动。"
+      },
+      {
+        "id": "paralysis",
+        "name": "麻痹",
+        "category": "soft_control",
+        "element": "lightning",
+        "tags": "control|soft_control|lightning",
+        "isBeneficial": false,
+        "baseChance": 0.75,
+        "duration": 2,
+        "durationUnit": "target_turn",
+        "maxStacks": 1,
+        "stackPolicy": "refresh",
+        "dispellable": true,
+        "affectedByEffectHit": true,
+        "affectedByEffectResist": true,
+        "affectedByControlPower": true,
+        "affectedByControlResist": true,
+        "desc": "电流麻痹神经，降低目标造成的直接伤害（不改变行动速度）。"
+      },
+      {
+        "id": "silence",
+        "name": "沉默",
+        "category": "soft_control",
+        "element": "none",
+        "tags": "control|soft_control",
+        "isBeneficial": false,
+        "baseChance": 0.75,
+        "duration": 2,
+        "durationUnit": "target_turn",
+        "maxStacks": 1,
+        "stackPolicy": "refresh",
+        "dispellable": true,
+        "affectedByEffectHit": true,
+        "affectedByEffectResist": true,
+        "affectedByControlPower": true,
+        "affectedByControlResist": true,
+        "desc": "封锁施法，限制目标释放法术/功能类主动技能。"
+      },
+      {
+        "id": "disarm",
+        "name": "缴械",
+        "category": "soft_control",
+        "element": "none",
+        "tags": "control|soft_control",
+        "isBeneficial": false,
+        "baseChance": 0.75,
+        "duration": 2,
+        "durationUnit": "target_turn",
+        "maxStacks": 1,
+        "stackPolicy": "refresh",
+        "dispellable": true,
+        "affectedByEffectHit": true,
+        "affectedByEffectResist": true,
+        "affectedByControlPower": true,
+        "affectedByControlResist": true,
+        "desc": "打落武器，限制目标释放物理攻击类主动技能。"
+      },
+      {
+        "id": "taunt",
+        "name": "嘲讽",
+        "category": "soft_control",
+        "element": "none",
+        "tags": "control|soft_control|taunt",
+        "isBeneficial": false,
+        "baseChance": 0.9,
+        "duration": 2,
+        "durationUnit": "target_turn",
+        "maxStacks": 1,
+        "stackPolicy": "replace",
+        "dispellable": true,
+        "affectedByEffectHit": true,
+        "affectedByEffectResist": true,
+        "affectedByControlPower": true,
+        "affectedByControlResist": true,
+        "desc": "强制目标在单体攻击时锁定嘲讽施放者。"
+      },
+      {
+        "id": "burn",
+        "name": "灼烧",
+        "category": "dot",
+        "element": "fire",
+        "tags": "dot|fire|elemental_aura",
+        "isBeneficial": false,
+        "baseChance": 0.85,
+        "duration": 3,
+        "durationUnit": "target_turn",
+        "maxStacks": 5,
+        "stackPolicy": "stack",
+        "dispellable": true,
+        "affectedByEffectHit": true,
+        "affectedByEffectResist": true,
+        "affectedByControlPower": false,
+        "affectedByControlResist": false,
+        "desc": "每回合开始时按层数造成火焰法术持续伤害，可叠加并被火系技能引爆。"
+      },
+      {
+        "id": "poison",
+        "name": "中毒",
+        "category": "dot",
+        "element": "none",
+        "tags": "dot",
+        "isBeneficial": false,
+        "baseChance": 0.85,
+        "duration": 3,
+        "durationUnit": "target_turn",
+        "maxStacks": 5,
+        "stackPolicy": "stack",
+        "dispellable": true,
+        "affectedByEffectHit": true,
+        "affectedByEffectResist": true,
+        "affectedByControlPower": false,
+        "affectedByControlResist": false,
+        "desc": "每回合开始时按层数造成毒素持续伤害。"
+      },
+      {
+        "id": "bleed",
+        "name": "流血",
+        "category": "dot",
+        "element": "none",
+        "tags": "dot|physical",
+        "isBeneficial": false,
+        "baseChance": 0.8,
+        "duration": 3,
+        "durationUnit": "target_turn",
+        "maxStacks": 5,
+        "stackPolicy": "stack",
+        "dispellable": true,
+        "affectedByEffectHit": true,
+        "affectedByEffectResist": true,
+        "affectedByControlPower": false,
+        "affectedByControlResist": false,
+        "desc": "每回合开始时按层数造成物理持续伤害。"
+      },
+      {
+        "id": "grievous_wound",
+        "name": "重伤",
+        "category": "debuff",
+        "element": "none",
+        "tags": "debuff|anti_heal",
+        "isBeneficial": false,
+        "baseChance": 0.85,
+        "duration": 2,
+        "durationUnit": "target_turn",
+        "maxStacks": 1,
+        "stackPolicy": "strongest",
+        "dispellable": true,
+        "affectedByEffectHit": true,
+        "affectedByEffectResist": true,
+        "affectedByControlPower": false,
+        "affectedByControlResist": false,
+        "desc": "大幅降低目标受到的治疗效果。"
+      },
+      {
+        "id": "atk_down",
+        "name": "攻击削弱",
+        "category": "debuff",
+        "element": "none",
+        "tags": "debuff|stat_debuff",
+        "isBeneficial": false,
+        "baseChance": 0.9,
+        "duration": 2,
+        "durationUnit": "target_turn",
+        "maxStacks": 1,
+        "stackPolicy": "strongest",
+        "dispellable": true,
+        "affectedByEffectHit": true,
+        "affectedByEffectResist": true,
+        "affectedByControlPower": false,
+        "affectedByControlResist": false,
+        "desc": "降低目标的物理攻击与魔法攻击。"
+      },
+      {
+        "id": "def_down",
+        "name": "防御削弱",
+        "category": "debuff",
+        "element": "none",
+        "tags": "debuff|stat_debuff",
+        "isBeneficial": false,
+        "baseChance": 0.9,
+        "duration": 2,
+        "durationUnit": "target_turn",
+        "maxStacks": 1,
+        "stackPolicy": "strongest",
+        "dispellable": true,
+        "affectedByEffectHit": true,
+        "affectedByEffectResist": true,
+        "affectedByControlPower": false,
+        "affectedByControlResist": false,
+        "desc": "降低目标物理防御（或双防）。"
+      },
+      {
+        "id": "magic_def_down",
+        "name": "魔抗削弱",
+        "category": "debuff",
+        "element": "none",
+        "tags": "debuff|stat_debuff",
+        "isBeneficial": false,
+        "baseChance": 0.9,
+        "duration": 2,
+        "durationUnit": "target_turn",
+        "maxStacks": 1,
+        "stackPolicy": "strongest",
+        "dispellable": true,
+        "affectedByEffectHit": true,
+        "affectedByEffectResist": true,
+        "affectedByControlPower": false,
+        "affectedByControlResist": false,
+        "desc": "降低目标魔法防御。"
+      },
+      {
+        "id": "vulnerability",
+        "name": "易伤",
+        "category": "debuff",
+        "element": "none",
+        "tags": "debuff",
+        "isBeneficial": false,
+        "baseChance": 0.9,
+        "duration": 2,
+        "durationUnit": "target_turn",
+        "maxStacks": 1,
+        "stackPolicy": "strongest",
+        "dispellable": true,
+        "affectedByEffectHit": true,
+        "affectedByEffectResist": true,
+        "affectedByControlPower": false,
+        "affectedByControlResist": false,
+        "desc": "提高目标受到的所有伤害。"
+      },
+      {
+        "id": "dmg_dealt_down",
+        "name": "伤害削弱",
+        "category": "debuff",
+        "element": "none",
+        "tags": "debuff",
+        "isBeneficial": false,
+        "baseChance": 0.9,
+        "duration": 2,
+        "durationUnit": "target_turn",
+        "maxStacks": 1,
+        "stackPolicy": "strongest",
+        "dispellable": true,
+        "affectedByEffectHit": true,
+        "affectedByEffectResist": true,
+        "affectedByControlPower": false,
+        "affectedByControlResist": false,
+        "desc": "降低目标造成的伤害。"
+      },
+      {
+        "id": "wet",
+        "name": "潮湿",
+        "category": "elemental_aura",
+        "element": "water",
+        "tags": "elemental_aura|water",
+        "isBeneficial": false,
+        "baseChance": 1,
+        "duration": 3,
+        "durationUnit": "target_turn",
+        "maxStacks": 1,
+        "stackPolicy": "refresh",
+        "dispellable": true,
+        "affectedByEffectHit": false,
+        "affectedByEffectResist": false,
+        "affectedByControlPower": false,
+        "affectedByControlResist": false,
+        "desc": "水元素附着标记（V8.0 预留元素反应接口，暂不触发反应伤害）。"
+      },
+      {
+        "id": "frost",
+        "name": "寒霜",
+        "category": "elemental_aura",
+        "element": "ice",
+        "tags": "elemental_aura|ice",
+        "isBeneficial": false,
+        "baseChance": 1,
+        "duration": 3,
+        "durationUnit": "target_turn",
+        "maxStacks": 3,
+        "stackPolicy": "stack",
+        "dispellable": true,
+        "affectedByEffectHit": false,
+        "affectedByEffectResist": false,
+        "affectedByControlPower": false,
+        "affectedByControlResist": false,
+        "desc": "冰元素附着层数（上限 3），可供冰封术与冰晶爆裂消耗增幅。"
+      },
+      {
+        "id": "heal_over_time",
+        "name": "持续治疗",
+        "category": "hot",
+        "element": "none",
+        "tags": "hot|heal",
+        "isBeneficial": true,
+        "baseChance": 1,
+        "duration": 3,
+        "durationUnit": "target_turn",
+        "maxStacks": 1,
+        "stackPolicy": "refresh",
+        "dispellable": false,
+        "affectedByEffectHit": false,
+        "affectedByEffectResist": false,
+        "affectedByControlPower": false,
+        "affectedByControlResist": false,
+        "desc": "每回合开始时持续恢复生命值（同来源同名默认刷新）。"
+      },
+      {
+        "id": "hunting_mark",
+        "name": "猎杀标记",
+        "category": "special",
+        "element": "none",
+        "tags": "special|mark|assassin",
+        "isBeneficial": false,
+        "baseChance": 1,
+        "duration": 3,
+        "durationUnit": "target_turn",
+        "maxStacks": 1,
+        "stackPolicy": "replace",
+        "dispellable": true,
+        "affectedByEffectHit": false,
+        "affectedByEffectResist": false,
+        "affectedByControlPower": false,
+        "affectedByControlResist": false,
+        "desc": "影刃刺客的猎杀标记：攻击被标记目标时触发杀意积累与精准爆发加成。"
+      },
+      {
+        "id": "hard_control_protection",
+        "name": "控场保护",
+        "category": "special",
+        "element": "none",
+        "tags": "special|control_protection",
+        "isBeneficial": true,
+        "baseChance": 1,
+        "duration": 1,
+        "durationUnit": "target_turn",
+        "maxStacks": 1,
+        "stackPolicy": "refresh",
+        "dispellable": false,
+        "affectedByEffectHit": false,
+        "affectedByEffectResist": false,
+        "affectedByControlPower": false,
+        "affectedByControlResist": false,
+        "desc": "承受硬控制跳过行动后的短暂保护，期间免疫硬控制，防止无限控场。"
+      },
+      {
+        "id": "atk_up",
+        "name": "攻击提升",
+        "category": "buff",
+        "element": "none",
+        "tags": "buff|stat_buff",
+        "isBeneficial": true,
+        "baseChance": 1,
+        "duration": 3,
+        "durationUnit": "target_turn",
+        "maxStacks": 1,
+        "stackPolicy": "strongest",
+        "dispellable": true,
+        "affectedByEffectHit": false,
+        "affectedByEffectResist": false,
+        "affectedByControlPower": false,
+        "affectedByControlResist": false,
+        "desc": "提高目标物理攻击与魔法攻击。"
+      },
+      {
+        "id": "def_up",
+        "name": "防御提升",
+        "category": "buff",
+        "element": "none",
+        "tags": "buff|stat_buff",
+        "isBeneficial": true,
+        "baseChance": 1,
+        "duration": 3,
+        "durationUnit": "target_turn",
+        "maxStacks": 1,
+        "stackPolicy": "strongest",
+        "dispellable": true,
+        "affectedByEffectHit": false,
+        "affectedByEffectResist": false,
+        "affectedByControlPower": false,
+        "affectedByControlResist": false,
+        "desc": "提高目标物理防御与魔法防御。"
+      },
+      {
+        "id": "crit_up",
+        "name": "暴击提升",
+        "category": "buff",
+        "element": "none",
+        "tags": "buff|stat_buff",
+        "isBeneficial": true,
+        "baseChance": 1,
+        "duration": 3,
+        "durationUnit": "target_turn",
+        "maxStacks": 1,
+        "stackPolicy": "strongest",
+        "dispellable": true,
+        "affectedByEffectHit": false,
+        "affectedByEffectResist": false,
+        "affectedByControlPower": false,
+        "affectedByControlResist": false,
+        "desc": "提高目标暴击率。"
+      },
+      {
+        "id": "dmg_reduction_up",
+        "name": "伤害减免",
+        "category": "buff",
+        "element": "none",
+        "tags": "buff",
+        "isBeneficial": true,
+        "baseChance": 1,
+        "duration": 2,
+        "durationUnit": "target_turn",
+        "maxStacks": 1,
+        "stackPolicy": "strongest",
+        "dispellable": true,
+        "affectedByEffectHit": false,
+        "affectedByEffectResist": false,
+        "affectedByControlPower": false,
+        "affectedByControlResist": false,
+        "desc": "降低目标受到的伤害。"
+      },
+      {
+        "id": "dmg_amp_up",
+        "name": "伤害增幅",
+        "category": "buff",
+        "element": "none",
+        "tags": "buff",
+        "isBeneficial": true,
+        "baseChance": 1,
+        "duration": 2,
+        "durationUnit": "target_turn",
+        "maxStacks": 1,
+        "stackPolicy": "strongest",
+        "dispellable": true,
+        "affectedByEffectHit": false,
+        "affectedByEffectResist": false,
+        "affectedByControlPower": false,
+        "affectedByControlResist": false,
+        "desc": "提高目标造成的伤害。"
+      },
+      {
+        "id": "heal_received_up",
+        "name": "受疗提升",
+        "category": "buff",
+        "element": "none",
+        "tags": "buff",
+        "isBeneficial": true,
+        "baseChance": 1,
+        "duration": 3,
+        "durationUnit": "target_turn",
+        "maxStacks": 1,
+        "stackPolicy": "strongest",
+        "dispellable": true,
+        "affectedByEffectHit": false,
+        "affectedByEffectResist": false,
+        "affectedByControlPower": false,
+        "affectedByControlResist": false,
+        "desc": "提高目标受到的治疗效果。"
+      },
+      {
+        "id": "resist_up",
+        "name": "抗性守护",
+        "category": "buff",
+        "element": "none",
+        "tags": "buff",
+        "isBeneficial": true,
+        "baseChance": 1,
+        "duration": 3,
+        "durationUnit": "target_turn",
+        "maxStacks": 1,
+        "stackPolicy": "strongest",
+        "dispellable": true,
+        "affectedByEffectHit": false,
+        "affectedByEffectResist": false,
+        "affectedByControlPower": false,
+        "affectedByControlResist": false,
+        "desc": "提高目标的效果抵抗与控制抗性。"
       }
     ]
   }

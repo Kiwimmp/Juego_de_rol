@@ -11,8 +11,8 @@
     "costPerRank": 1,
     "requiredLevel": 10,
     "prerequisites": "",
-    "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"def\",\"mode\":\"pct\",\"valuePerRank\":0.04},{\"type\":\"stat_modifier\",\"stat\":\"magicDef\",\"mode\":\"pct\",\"valuePerRank\":0.03}]",
-    "desc": "每阶物抗 +4%、魔抗 +3%"
+    "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"def\",\"mode\":\"pct\",\"valuePerRank\":0.04},{\"type\":\"stat_modifier\",\"stat\":\"magicDef\",\"mode\":\"pct\",\"valuePerRank\":0.03},{\"type\":\"stat_modifier\",\"stat\":\"effectResist\",\"mode\":\"flat\",\"valuePerRank\":0.04},{\"type\":\"control_resist\",\"valuePerRank\":0.04}]",
+    "desc": "每阶物抗 +4%、魔抗 +3%、效抗/控抗 +4%"
   },
   {
     "characterId": "shield_knight",
@@ -116,8 +116,8 @@
     "costPerRank": 1,
     "requiredLevel": 30,
     "prerequisites": "sk_guardian_02",
-    "effects": "[{\"type\":\"resource_cost\",\"skillIds\":[\"sk_a6\"],\"valuePerRank\":-0.34},{\"type\":\"heal_multiplier\",\"skillIds\":[\"sk_a6\"],\"valuePerRank\":0.1}]",
-    "desc": "每阶【坚毅意志】守护值消耗降低（满阶 -1 守护值），且回血倍率 +10%"
+    "effects": "[{\"type\":\"resource_cost\",\"skillIds\":[\"sk_a6\"],\"valuePerRank\":-0.34},{\"type\":\"heal_multiplier\",\"skillIds\":[\"sk_a6\"],\"valuePerRank\":0.1},{\"type\":\"status_dispel_count\",\"skillIds\":[\"sk_a6\"],\"valuePerRank\":0.34}]",
+    "desc": "每阶【坚毅意志】守护值消耗降低（满阶 -1），回血 +10%，满阶额外驱散 +1 负面状态"
   },
   {
     "characterId": "shield_knight",
@@ -161,8 +161,8 @@
     "costPerRank": 1,
     "requiredLevel": 10,
     "prerequisites": "",
-    "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"maxHp\",\"mode\":\"pct\",\"valuePerRank\":0.03},{\"type\":\"stat_modifier\",\"stat\":\"cdr\",\"mode\":\"flat\",\"valuePerRank\":0.02}]",
-    "desc": "每阶最大生命 +3%、冷却缩减 +2%"
+    "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"maxHp\",\"mode\":\"pct\",\"valuePerRank\":0.03},{\"type\":\"stat_modifier\",\"stat\":\"shieldPower\",\"mode\":\"flat\",\"valuePerRank\":0.05},{\"type\":\"stat_modifier\",\"stat\":\"cdr\",\"mode\":\"flat\",\"valuePerRank\":0.02}]",
+    "desc": "每阶最大生命 +3%、护盾强度 +5%、冷却缩减 +2%"
   },
   {
     "characterId": "shield_knight",
@@ -251,8 +251,8 @@
     "costPerRank": 1,
     "requiredLevel": 20,
     "prerequisites": "bg_bloodfury_01",
-    "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"bg_a1\",\"bg_a2\"],\"valuePerRank\":0.12}]",
-    "desc": "每阶【重斩】与【战吼】伤害倍率 +12%"
+    "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"bg_a1\",\"bg_a2\"],\"valuePerRank\":0.12},{\"type\":\"status_trigger_modifier\",\"skillIds\":[\"bg_a1\"],\"statusId\":\"bleed\",\"baseChancePerRank\":0.2,\"duration\":2,\"stacks\":1}]",
+    "desc": "每阶【重斩】【战吼】伤害 +12%，【重斩】每阶附加 20% 概率施加【流血】（2 回合）"
   },
   {
     "characterId": "berserker_guard",
@@ -416,8 +416,8 @@
     "costPerRank": 1,
     "requiredLevel": 30,
     "prerequisites": "bg_vengeance_02",
-    "effects": "[{\"type\":\"skill_cooldown\",\"skillIds\":[\"bg_a2\"],\"valuePerRank\":0.34},{\"type\":\"passive_modifier\",\"passiveId\":\"bg_passive\",\"key\":\"minRageBonus\",\"valuePerRank\":2}]",
-    "desc": "每阶【战吼】冷却降低（满阶 -1 回合），每阶受击产怒保底 +2"
+    "effects": "[{\"type\":\"skill_cooldown\",\"skillIds\":[\"bg_a2\"],\"valuePerRank\":0.34},{\"type\":\"status_trigger_modifier\",\"skillIds\":[\"bg_a2\"],\"statusId\":\"stun\",\"baseChancePerRank\":0.12,\"duration\":1},{\"type\":\"passive_modifier\",\"passiveId\":\"bg_passive\",\"key\":\"minRageBonus\",\"valuePerRank\":2}]",
+    "desc": "每阶【战吼】满阶冷却 -1、附加 12%/阶低概率【眩晕】（1 回合），受击产怒保底 +2"
   },
   {
     "characterId": "berserker_guard",
@@ -626,8 +626,8 @@
     "costPerRank": 1,
     "requiredLevel": 20,
     "prerequisites": "sa_hunt_01",
-    "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"sa_a1\"],\"valuePerRank\":0.14}]",
-    "desc": "每阶【暗影突袭】伤害倍率 +14%"
+    "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"sa_a1\"],\"valuePerRank\":0.14},{\"type\":\"passive_modifier\",\"passiveId\":\"sa_passive\",\"key\":\"markDamageBonus\",\"valuePerRank\":0.04},{\"type\":\"status_duration\",\"skillIds\":[\"sa_a1\",\"sa_a5\"],\"valuePerRank\":0.34}]",
+    "desc": "每阶【暗影突袭】伤害 +14%，对【猎杀标记】目标增伤 +4%，满阶标记持续 +1 回合"
   },
   {
     "characterId": "shadow_assassin",
@@ -806,8 +806,8 @@
     "costPerRank": 1,
     "requiredLevel": 40,
     "prerequisites": "cf_hundred_strikes_03",
-    "effects": "[{\"type\":\"passive_modifier\",\"passiveId\":\"cf_passive\",\"key\":\"rampPerHit\",\"valuePerRank\":0.04},{\"type\":\"extra_hits\",\"skillIds\":[\"cf_a4\"],\"valuePerRank\":0.34}]",
-    "desc": "每阶多段技能后续攻击段伤害递增加成 +4%（满阶【疾风连打】+1 段）"
+    "effects": "[{\"type\":\"passive_modifier\",\"passiveId\":\"cf_passive\",\"key\":\"rampPerHit\",\"valuePerRank\":0.04},{\"type\":\"extra_hits\",\"skillIds\":[\"cf_a4\"],\"valuePerRank\":0.34},{\"type\":\"status_trigger_modifier\",\"skillIds\":[\"cf_a4\"],\"statusId\":\"stun\",\"baseChancePerRank\":0.1,\"duration\":1}]",
+    "desc": "每阶后续段增伤 +4%（满阶【疾风连打】+1 段），【疾风连打】每次行动附加 10%/阶低概率【眩晕】"
   },
   {
     "characterId": "combo_fighter",
@@ -851,8 +851,8 @@
     "costPerRank": 1,
     "requiredLevel": 20,
     "prerequisites": "cf_breaker_01",
-    "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"cf_a3\"],\"valuePerRank\":0.12},{\"type\":\"buff_strength\",\"skillIds\":[\"cf_a3\"],\"valuePerRank\":0.04}]",
-    "desc": "每阶【破甲拳】伤害倍率 +12%、破防强度 +4%"
+    "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"cf_a3\"],\"valuePerRank\":0.12},{\"type\":\"debuff_strength\",\"skillIds\":[\"cf_a3\"],\"valuePerRank\":0.04},{\"type\":\"status_trigger_modifier\",\"skillIds\":[\"cf_a3\"],\"statusId\":\"disarm\",\"baseChancePerRank\":0.18,\"duration\":2}]",
+    "desc": "每阶【破甲拳】伤害 +12%、破防强度 +4%，每次行动附加 18%/阶概率【缴械】（2 回合）"
   },
   {
     "characterId": "combo_fighter",
@@ -911,8 +911,8 @@
     "costPerRank": 1,
     "requiredLevel": 10,
     "prerequisites": "",
-    "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"magicAtk\",\"mode\":\"pct\",\"valuePerRank\":0.035},{\"type\":\"stat_modifier\",\"stat\":\"magicDef\",\"mode\":\"pct\",\"valuePerRank\":0.04}]",
-    "desc": "每阶法伤 +3.5%、魔抗 +4%"
+    "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"magicAtk\",\"mode\":\"pct\",\"valuePerRank\":0.035},{\"type\":\"stat_modifier\",\"stat\":\"effectHit\",\"mode\":\"flat\",\"valuePerRank\":0.04},{\"type\":\"control_power\",\"valuePerRank\":0.06}]",
+    "desc": "每阶法伤 +3.5%、效果命中 +4%、控制强度 +6%"
   },
   {
     "characterId": "frost_mage",
@@ -926,8 +926,8 @@
     "costPerRank": 1,
     "requiredLevel": 20,
     "prerequisites": "fm_bitter_cold_01",
-    "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"fm_a2\"],\"valuePerRank\":0.12},{\"type\":\"buff_strength\",\"skillIds\":[\"fm_a2\"],\"valuePerRank\":0.03}]",
-    "desc": "每阶【寒霜领域】伤害 +12%、降攻效果 +3%"
+    "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"fm_a2\"],\"valuePerRank\":0.12},{\"type\":\"debuff_strength\",\"skillIds\":[\"fm_a2\"],\"valuePerRank\":0.03},{\"type\":\"status_stack_gain\",\"skillIds\":[\"fm_a2\"],\"valuePerRank\":0.34}]",
+    "desc": "每阶【寒霜领域】伤害 +12%、降攻 +3%，满阶额外 +1 层【寒霜】"
   },
   {
     "characterId": "frost_mage",
@@ -941,8 +941,8 @@
     "costPerRank": 1,
     "requiredLevel": 30,
     "prerequisites": "fm_bitter_cold_02",
-    "effects": "[{\"type\":\"buff_duration\",\"skillIds\":[\"fm_a2\",\"fm_a6\"],\"valuePerRank\":0.34}]",
-    "desc": "每阶【寒霜领域】【极寒锁链】持续 +0.34 回合（满阶 +1）"
+    "effects": "[{\"type\":\"status_duration\",\"skillIds\":[\"fm_a2\",\"fm_a6\"],\"valuePerRank\":0.34}]",
+    "desc": "每阶【寒霜领域】【极寒锁链】状态持续 +0.34 回合（满阶 +1）"
   },
   {
     "characterId": "frost_mage",
@@ -956,8 +956,8 @@
     "costPerRank": 1,
     "requiredLevel": 40,
     "prerequisites": "fm_bitter_cold_03",
-    "effects": "[{\"type\":\"buff_strength\",\"skillIds\":[\"fm_a6\"],\"valuePerRank\":0.05},{\"type\":\"skill_cooldown\",\"skillIds\":[\"fm_a6\"],\"valuePerRank\":0.34}]",
-    "desc": "每阶【极寒锁链】压制增幅 +5%，满阶冷却 -1 回合"
+    "effects": "[{\"type\":\"status_apply_chance\",\"skillIds\":[\"fm_a6\"],\"valuePerRank\":0.08},{\"type\":\"debuff_strength\",\"skillIds\":[\"fm_a6\"],\"valuePerRank\":0.05},{\"type\":\"skill_cooldown\",\"skillIds\":[\"fm_a6\"],\"valuePerRank\":0.34}]",
+    "desc": "每阶【极寒锁链】【沉默】施加概率 +8%、压制 +5%，满阶冷却 -1"
   },
   {
     "characterId": "frost_mage",
@@ -971,8 +971,8 @@
     "costPerRank": 1,
     "requiredLevel": 50,
     "prerequisites": "fm_bitter_cold_04",
-    "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"fm_u1\"],\"valuePerRank\":0.15},{\"type\":\"buff_strength\",\"skillIds\":[\"fm_u1\"],\"valuePerRank\":0.05}]",
-    "desc": "每阶【终极·绝对零度】伤害 +15%、双减益强度 +5%"
+    "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"fm_u1\"],\"valuePerRank\":0.15},{\"type\":\"debuff_strength\",\"skillIds\":[\"fm_u1\"],\"valuePerRank\":0.05},{\"type\":\"stat_modifier\",\"stat\":\"controlDurationBonus\",\"mode\":\"flat\",\"valuePerRank\":0.08}]",
+    "desc": "每阶【终极·绝对零度】伤害 +15%、双减益 +5%、控制时间加成 +8%"
   },
   {
     "characterId": "frost_mage",
@@ -1001,8 +1001,8 @@
     "costPerRank": 1,
     "requiredLevel": 20,
     "prerequisites": "fm_ice_shatter_01",
-    "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"fm_a1\"],\"valuePerRank\":0.14}]",
-    "desc": "每阶【冰刺】伤害倍率 +14%"
+    "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"fm_a1\"],\"valuePerRank\":0.14},{\"type\":\"status_stack_gain\",\"skillIds\":[\"fm_a1\"],\"valuePerRank\":0.34}]",
+    "desc": "每阶【冰刺】伤害倍率 +14%，满阶额外叠加 +1 层【寒霜】"
   },
   {
     "characterId": "frost_mage",
@@ -1016,8 +1016,8 @@
     "costPerRank": 1,
     "requiredLevel": 30,
     "prerequisites": "fm_ice_shatter_02",
-    "effects": "[{\"type\":\"resource_gain\",\"skillIds\":[\"fm_a1\"],\"valuePerRank\":0.34},{\"type\":\"passive_modifier\",\"passiveId\":\"fm_passive\",\"key\":\"frostBurstBonus\",\"valuePerRank\":0.1}]",
-    "desc": "每阶【冰刺】满阶额外 +1 寒能，寒能爆发每层额外 +10% 倍率"
+    "effects": "[{\"type\":\"status_consumption_bonus\",\"skillIds\":[\"fm_a4\"],\"valuePerRank\":0.12},{\"type\":\"status_max_stacks\",\"skillIds\":[\"fm_a1\",\"fm_a2\",\"fm_u1\"],\"valuePerRank\":0.34}]",
+    "desc": "每阶【冰晶爆裂】消耗每层【寒霜】额外 +12% 倍率，满阶【寒霜】上限 +1 层"
   },
   {
     "characterId": "frost_mage",
@@ -1061,8 +1061,8 @@
     "costPerRank": 1,
     "requiredLevel": 10,
     "prerequisites": "",
-    "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"armorPen\",\"mode\":\"flat\",\"valuePerRank\":0.03},{\"type\":\"stat_modifier\",\"stat\":\"cdr\",\"mode\":\"flat\",\"valuePerRank\":0.02}]",
-    "desc": "每阶穿甲(魔穿) +3%、冷却缩减 +2%"
+    "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"shieldPower\",\"mode\":\"flat\",\"valuePerRank\":0.06},{\"type\":\"stat_modifier\",\"stat\":\"cdr\",\"mode\":\"flat\",\"valuePerRank\":0.02}]",
+    "desc": "每阶护盾强度 +6%、冷却缩减 +2%"
   },
   {
     "characterId": "frost_mage",
@@ -1071,13 +1071,13 @@
     "tier": 2,
     "isCapstone": "",
     "nodeId": "fm_crystal_02",
-    "name": "穿心冰棱",
+    "name": "深寒冰封",
     "maxRank": 3,
     "costPerRank": 1,
     "requiredLevel": 20,
     "prerequisites": "fm_crystal_01",
-    "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"fm_a3\"],\"valuePerRank\":0.14}]",
-    "desc": "每阶【冰晶穿刺】伤害倍率 +14%"
+    "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"fm_a3\"],\"valuePerRank\":0.12},{\"type\":\"status_apply_chance\",\"skillIds\":[\"fm_a3\"],\"valuePerRank\":0.08}]",
+    "desc": "每阶【冰封术】伤害 +12%、【冻结】施加概率 +8%"
   },
   {
     "characterId": "frost_mage",
@@ -1107,7 +1107,7 @@
     "requiredLevel": 40,
     "prerequisites": "fm_crystal_03",
     "effects": "[{\"type\":\"skill_cooldown\",\"skillIds\":[\"fm_a5\",\"fm_a3\"],\"valuePerRank\":0.34}]",
-    "desc": "每阶【冰墙】与【冰晶穿刺】冷却降低（满阶 -1 回合）"
+    "desc": "每阶【冰墙】与【冰封术】冷却降低（满阶 -1 回合）"
   },
   {
     "characterId": "frost_mage",
@@ -1121,8 +1121,8 @@
     "costPerRank": 1,
     "requiredLevel": 50,
     "prerequisites": "fm_crystal_04",
-    "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"fm_u2\"],\"valuePerRank\":0.16},{\"type\":\"stat_modifier\",\"stat\":\"armorPen\",\"mode\":\"flat\",\"valuePerRank\":0.035}]",
-    "desc": "每阶【终极·永恒冰棺】倍率 +16%，全局穿透 +3.5%"
+    "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"fm_u2\"],\"valuePerRank\":0.16},{\"type\":\"status_apply_chance\",\"skillIds\":[\"fm_u2\"],\"valuePerRank\":0.08},{\"type\":\"control_power\",\"valuePerRank\":0.06}]",
+    "desc": "每阶【终极·永恒冰棺】倍率 +16%、【冻结】概率 +8%、控制强度 +6%"
   },
   {
     "characterId": "flame_mage",
@@ -1136,8 +1136,8 @@
     "costPerRank": 1,
     "requiredLevel": 10,
     "prerequisites": "",
-    "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"magicAtk\",\"mode\":\"pct\",\"valuePerRank\":0.04}]",
-    "desc": "每阶法伤 +4%"
+    "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"magicAtk\",\"mode\":\"pct\",\"valuePerRank\":0.035},{\"type\":\"dot_multiplier\",\"valuePerRank\":0.08}]",
+    "desc": "每阶法伤 +3.5%、持续伤害加成 +8%"
   },
   {
     "characterId": "flame_mage",
@@ -1151,8 +1151,8 @@
     "costPerRank": 1,
     "requiredLevel": 20,
     "prerequisites": "flm_heat_store_01",
-    "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"flm_a1\",\"flm_a2\"],\"valuePerRank\":0.12}]",
-    "desc": "每阶【火球术】【烈焰冲击】伤害 +12%"
+    "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"flm_a1\",\"flm_a2\"],\"valuePerRank\":0.12},{\"type\":\"status_damage\",\"skillIds\":[\"flm_a1\",\"flm_a2\"],\"valuePerRank\":0.08}]",
+    "desc": "每阶【火球术】【烈焰冲击】伤害 +12%、【灼烧】威力 +8%"
   },
   {
     "characterId": "flame_mage",
@@ -1161,13 +1161,13 @@
     "tier": 3,
     "isCapstone": "",
     "nodeId": "flm_heat_store_03",
-    "name": "高效蓄热",
+    "name": "燎原蔓延",
     "maxRank": 3,
     "costPerRank": 1,
     "requiredLevel": 30,
     "prerequisites": "flm_heat_store_02",
-    "effects": "[{\"type\":\"buff_strength\",\"skillIds\":[\"flm_a4\"],\"valuePerRank\":0.08},{\"type\":\"resource_gain\",\"skillIds\":[\"flm_a4\"],\"valuePerRank\":0.34}]",
-    "desc": "每阶【烈焰蓄积】增伤 +8%，满阶额外 +1 热能"
+    "effects": "[{\"type\":\"status_spread_count\",\"skillIds\":[\"flm_a4\"],\"valuePerRank\":0.5},{\"type\":\"status_stack_gain\",\"skillIds\":[\"flm_a4\"],\"valuePerRank\":0.34}]",
+    "desc": "每阶【燃烧蔓延】扩散目标/层数提高，满阶额外叠加 +1 层【灼烧】"
   },
   {
     "characterId": "flame_mage",
@@ -1181,8 +1181,8 @@
     "costPerRank": 1,
     "requiredLevel": 40,
     "prerequisites": "flm_heat_store_03",
-    "effects": "[{\"type\":\"skill_cooldown\",\"skillIds\":[\"flm_a4\",\"flm_a2\"],\"valuePerRank\":0.34}]",
-    "desc": "每阶【烈焰蓄积】【烈焰冲击】冷却降低（满阶 -1 回合）"
+    "effects": "[{\"type\":\"skill_cooldown\",\"skillIds\":[\"flm_a4\",\"flm_a2\"],\"valuePerRank\":0.34},{\"type\":\"status_duration\",\"skillIds\":[\"flm_a1\",\"flm_a2\",\"flm_a4\"],\"valuePerRank\":0.34}]",
+    "desc": "每阶【燃烧蔓延】【烈焰冲击】冷却降低且满阶【灼烧】持续 +1 回合"
   },
   {
     "characterId": "flame_mage",
@@ -1196,8 +1196,8 @@
     "costPerRank": 1,
     "requiredLevel": 50,
     "prerequisites": "flm_heat_store_04",
-    "effects": "[{\"type\":\"passive_modifier\",\"passiveId\":\"flm_passive\",\"key\":\"dmgPerHeat\",\"valuePerRank\":0.025}]",
-    "desc": "每阶每持有 1 层热能法伤伤害 +2.5%（最高 5 层）"
+    "effects": "[{\"type\":\"passive_modifier\",\"passiveId\":\"flm_passive\",\"key\":\"dmgPerHeat\",\"valuePerRank\":0.03},{\"type\":\"status_max_stacks\",\"skillIds\":[\"flm_a1\",\"flm_a2\",\"flm_a3\",\"flm_a4\",\"flm_u1\"],\"valuePerRank\":0.34}]",
+    "desc": "每阶目标每层【灼烧】使烈焰法师伤害 +3%，满阶【灼烧】上限 +1 层"
   },
   {
     "characterId": "flame_mage",
@@ -1226,8 +1226,8 @@
     "costPerRank": 1,
     "requiredLevel": 20,
     "prerequisites": "flm_pyroblast_01",
-    "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"flm_a5\"],\"valuePerRank\":0.14}]",
-    "desc": "每阶【爆炎术】基础倍率 +14%"
+    "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"flm_a5\"],\"valuePerRank\":0.12},{\"type\":\"status_consumption_bonus\",\"skillIds\":[\"flm_a5\"],\"valuePerRank\":0.14}]",
+    "desc": "每阶【爆炎术】基础倍率 +12%、引爆每层【灼烧】额外 +14% 倍率"
   },
   {
     "characterId": "flame_mage",
@@ -1242,7 +1242,7 @@
     "requiredLevel": 30,
     "prerequisites": "flm_pyroblast_02",
     "effects": "[{\"type\":\"passive_modifier\",\"passiveId\":\"flm_passive\",\"key\":\"heatRefundChance\",\"valuePerRank\":0.33}]",
-    "desc": "每阶消耗 ≥3 热能后保留 1 点余热（每阶概率 +33%）"
+    "desc": "每阶引爆 ≥2 层灼烧后保留 1 点余烬（每阶概率 +33%）"
   },
   {
     "characterId": "flame_mage",
@@ -1256,8 +1256,8 @@
     "costPerRank": 1,
     "requiredLevel": 40,
     "prerequisites": "flm_pyroblast_03",
-    "effects": "[{\"type\":\"skill_cooldown\",\"skillIds\":[\"flm_a5\"],\"valuePerRank\":0.34},{\"type\":\"passive_modifier\",\"passiveId\":\"flm_passive\",\"key\":\"heatBurstBonus\",\"valuePerRank\":0.1}]",
-    "desc": "每阶【爆炎术】冷却降低（满阶 -1 回合），消耗每层热能额外 +10%"
+    "effects": "[{\"type\":\"skill_cooldown\",\"skillIds\":[\"flm_a5\"],\"valuePerRank\":0.34},{\"type\":\"dot_multiplier\",\"valuePerRank\":0.06}]",
+    "desc": "每阶【爆炎术】冷却降低（满阶 -1 回合），每阶持续伤害加成 +6%"
   },
   {
     "characterId": "flame_mage",
@@ -1271,8 +1271,8 @@
     "costPerRank": 1,
     "requiredLevel": 50,
     "prerequisites": "flm_pyroblast_04",
-    "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"flm_u2\"],\"valuePerRank\":0.16},{\"type\":\"stat_modifier\",\"stat\":\"critDmg\",\"mode\":\"flat\",\"valuePerRank\":0.1}]",
-    "desc": "每阶【终极·焚天爆裂】倍率 +16%，爆伤 +10%"
+    "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"flm_u2\"],\"valuePerRank\":0.16},{\"type\":\"status_consumption_bonus\",\"skillIds\":[\"flm_u2\"],\"valuePerRank\":0.12},{\"type\":\"stat_modifier\",\"stat\":\"critDmg\",\"mode\":\"flat\",\"valuePerRank\":0.08}]",
+    "desc": "每阶【终极·焚天爆裂】倍率 +16%、引爆每层【灼烧】额外 +12%、爆伤 +8%"
   },
   {
     "characterId": "flame_mage",
@@ -1286,8 +1286,8 @@
     "costPerRank": 1,
     "requiredLevel": 10,
     "prerequisites": "",
-    "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"magicAtk\",\"mode\":\"pct\",\"valuePerRank\":0.035},{\"type\":\"stat_modifier\",\"stat\":\"cdr\",\"mode\":\"flat\",\"valuePerRank\":0.02}]",
-    "desc": "每阶法伤 +3.5%、冷却缩减 +2%"
+    "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"magicAtk\",\"mode\":\"pct\",\"valuePerRank\":0.035},{\"type\":\"stat_modifier\",\"stat\":\"effectHit\",\"mode\":\"flat\",\"valuePerRank\":0.04}]",
+    "desc": "每阶法伤 +3.5%、效果命中 +4%"
   },
   {
     "characterId": "flame_mage",
@@ -1301,8 +1301,8 @@
     "costPerRank": 1,
     "requiredLevel": 20,
     "prerequisites": "flm_skyburn_01",
-    "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"flm_a3\"],\"valuePerRank\":0.14}]",
-    "desc": "每阶【火焰风暴】伤害倍率 +14%"
+    "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"flm_a3\"],\"valuePerRank\":0.14},{\"type\":\"status_apply_chance\",\"skillIds\":[\"flm_a3\"],\"valuePerRank\":0.06}]",
+    "desc": "每阶【火焰风暴】伤害 +14%、【灼烧】施加概率 +6%"
   },
   {
     "characterId": "flame_mage",
@@ -1316,8 +1316,8 @@
     "costPerRank": 1,
     "requiredLevel": 30,
     "prerequisites": "flm_skyburn_02",
-    "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"flm_a6\"],\"valuePerRank\":0.14}]",
-    "desc": "每阶【地狱之火】伤害倍率 +14%"
+    "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"flm_a6\"],\"valuePerRank\":0.14},{\"type\":\"status_apply_chance\",\"skillIds\":[\"flm_a6\"],\"valuePerRank\":0.08}]",
+    "desc": "每阶【地狱之火】伤害 +14%、【重伤】施加概率 +8%"
   },
   {
     "characterId": "flame_mage",
@@ -1346,8 +1346,8 @@
     "costPerRank": 1,
     "requiredLevel": 50,
     "prerequisites": "flm_skyburn_04",
-    "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"flm_u1\"],\"valuePerRank\":0.16},{\"type\":\"stat_modifier\",\"stat\":\"armorPen\",\"mode\":\"flat\",\"valuePerRank\":0.035}]",
-    "desc": "每阶【终极·流星火雨】全体倍率 +16%，魔抗穿透 +3.5%"
+    "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"flm_u1\"],\"valuePerRank\":0.16},{\"type\":\"status_damage\",\"skillIds\":[\"flm_u1\"],\"valuePerRank\":0.1}]",
+    "desc": "每阶【终极·流星火雨】全体倍率 +16%、【灼烧】威力 +10%"
   },
   {
     "characterId": "thunder_mage",
@@ -1521,13 +1521,13 @@
     "tier": 2,
     "isCapstone": "",
     "nodeId": "tm_wrath_02",
-    "name": "电磁穿透",
+    "name": "电磁麻痹",
     "maxRank": 3,
     "costPerRank": 1,
     "requiredLevel": 20,
     "prerequisites": "tm_wrath_01",
-    "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"tm_a3\"],\"valuePerRank\":0.12},{\"type\":\"skill_cooldown\",\"skillIds\":[\"tm_a3\"],\"valuePerRank\":0.34}]",
-    "desc": "每阶【电磁冲击】倍率 +12%，满阶冷却 -1 回合"
+    "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"tm_a3\"],\"valuePerRank\":0.12},{\"type\":\"status_apply_chance\",\"skillIds\":[\"tm_a3\"],\"valuePerRank\":0.08},{\"type\":\"control_power\",\"valuePerRank\":0.05}]",
+    "desc": "每阶【电磁冲击】倍率 +12%、【麻痹】概率 +8%、控制强度 +5%"
   },
   {
     "characterId": "thunder_mage",
@@ -1616,8 +1616,8 @@
     "costPerRank": 1,
     "requiredLevel": 30,
     "prerequisites": "tdm_abyss_02",
-    "effects": "[{\"type\":\"buff_strength\",\"skillIds\":[\"tdm_a6\"],\"valuePerRank\":0.04},{\"type\":\"buff_duration\",\"skillIds\":[\"tdm_a6\"],\"valuePerRank\":0.34}]",
-    "desc": "每阶【深海漩涡】易伤强度 +4%，满阶持续 +1 回合"
+    "effects": "[{\"type\":\"debuff_strength\",\"skillIds\":[\"tdm_a6\"],\"valuePerRank\":0.04},{\"type\":\"status_duration\",\"skillIds\":[\"tdm_a6\"],\"valuePerRank\":0.34}]",
+    "desc": "每阶【深海漩涡】易伤强度 +4%，满阶状态持续 +1 回合"
   },
   {
     "characterId": "tide_mage",
@@ -1766,8 +1766,8 @@
     "costPerRank": 1,
     "requiredLevel": 30,
     "prerequisites": "tdm_spring_02",
-    "effects": "[{\"type\":\"heal_multiplier\",\"skillIds\":[\"tdm_a4\"],\"valuePerRank\":0.16}]",
-    "desc": "每阶【净化之泉】全队治疗量 +16%"
+    "effects": "[{\"type\":\"heal_multiplier\",\"skillIds\":[\"tdm_a4\"],\"valuePerRank\":0.16},{\"type\":\"status_dispel_count\",\"skillIds\":[\"tdm_a4\"],\"valuePerRank\":0.34}]",
+    "desc": "每阶【净化之泉】全队治疗量 +16%，满阶额外驱散 +1 负面状态"
   },
   {
     "characterId": "tide_mage",
@@ -1811,8 +1811,8 @@
     "costPerRank": 1,
     "requiredLevel": 10,
     "prerequisites": "",
-    "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"healPower\",\"mode\":\"flat\",\"valuePerRank\":0.06}]",
-    "desc": "每阶治疗效果 +6%"
+    "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"healPower\",\"mode\":\"flat\",\"valuePerRank\":0.05},{\"type\":\"hot_multiplier\",\"valuePerRank\":0.07}]",
+    "desc": "每阶治疗效果 +5%、持续治疗加成 +7%"
   },
   {
     "characterId": "life_priest",
@@ -1931,8 +1931,8 @@
     "costPerRank": 1,
     "requiredLevel": 40,
     "prerequisites": "lp_bloom_03",
-    "effects": "[{\"type\":\"skill_cooldown\",\"skillIds\":[\"lp_a3\"],\"valuePerRank\":0.34},{\"type\":\"stat_modifier\",\"stat\":\"healPower\",\"mode\":\"flat\",\"valuePerRank\":0.04}]",
-    "desc": "每阶【生机扩散】冷却降低（满阶 -1 回合），治疗加成 +4%"
+    "effects": "[{\"type\":\"skill_cooldown\",\"skillIds\":[\"lp_a3\"],\"valuePerRank\":0.34},{\"type\":\"status_spread_count\",\"skillIds\":[\"lp_a3\"],\"valuePerRank\":0.34},{\"type\":\"stat_modifier\",\"stat\":\"healPower\",\"mode\":\"flat\",\"valuePerRank\":0.04}]",
+    "desc": "每阶【生机扩散】满阶冷却 -1、满阶额外多扩散给 +1 名队友，治疗加成 +4%"
   },
   {
     "characterId": "life_priest",
@@ -2136,13 +2136,13 @@
     "tier": 3,
     "isCapstone": "",
     "nodeId": "hb_prayer_03",
-    "name": "光盾守护",
+    "name": "圣光净护",
     "maxRank": 3,
     "costPerRank": 1,
     "requiredLevel": 30,
     "prerequisites": "hb_prayer_02",
-    "effects": "[{\"type\":\"heal_multiplier\",\"skillIds\":[\"hb_a4\"],\"valuePerRank\":0.12},{\"type\":\"buff_strength\",\"skillIds\":[\"hb_a4\"],\"valuePerRank\":0.04}]",
-    "desc": "每阶【圣光守护】治疗 +12%、减伤强度 +4%"
+    "effects": "[{\"type\":\"heal_multiplier\",\"skillIds\":[\"hb_a4\"],\"valuePerRank\":0.12},{\"type\":\"buff_strength\",\"skillIds\":[\"hb_a4\"],\"valuePerRank\":0.04},{\"type\":\"status_dispel_count\",\"skillIds\":[\"hb_a4\"],\"valuePerRank\":0.34}]",
+    "desc": "每阶【圣光净化】治疗 +12%、减伤 +4%，满阶额外驱散 +1 负面状态"
   },
   {
     "characterId": "holy_bishop",
@@ -2261,8 +2261,8 @@
     "costPerRank": 1,
     "requiredLevel": 10,
     "prerequisites": "",
-    "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"cdr\",\"mode\":\"flat\",\"valuePerRank\":0.025},{\"type\":\"stat_modifier\",\"stat\":\"magicAtk\",\"mode\":\"pct\",\"valuePerRank\":0.03}]",
-    "desc": "每阶冷却缩减 +2.5%、法伤 +3%"
+    "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"effectHit\",\"mode\":\"flat\",\"valuePerRank\":0.05},{\"type\":\"debuff_strength\",\"valuePerRank\":0.05},{\"type\":\"stat_modifier\",\"stat\":\"cdr\",\"mode\":\"flat\",\"valuePerRank\":0.02}]",
+    "desc": "每阶效果命中 +5%、减益强度 +5%、冷却缩减 +2%"
   },
   {
     "characterId": "curse_warlock",
@@ -2276,8 +2276,8 @@
     "costPerRank": 1,
     "requiredLevel": 20,
     "prerequisites": "cw_weakness_01",
-    "effects": "[{\"type\":\"buff_strength\",\"skillIds\":[\"cw_a1\"],\"valuePerRank\":0.04}]",
-    "desc": "每阶【虚弱诅咒】降攻强度 +4%"
+    "effects": "[{\"type\":\"debuff_strength\",\"skillIds\":[\"cw_a1\"],\"valuePerRank\":0.04},{\"type\":\"status_apply_chance\",\"skillIds\":[\"cw_a1\"],\"valuePerRank\":0.06}]",
+    "desc": "每阶【虚弱诅咒】降攻 +4%、施加概率 +6%"
   },
   {
     "characterId": "curse_warlock",
@@ -2291,8 +2291,8 @@
     "costPerRank": 1,
     "requiredLevel": 30,
     "prerequisites": "cw_weakness_02",
-    "effects": "[{\"type\":\"buff_strength\",\"skillIds\":[\"cw_a3\"],\"valuePerRank\":0.04},{\"type\":\"skill_cooldown\",\"skillIds\":[\"cw_a3\"],\"valuePerRank\":0.34}]",
-    "desc": "每阶【灵魂枷锁】降伤强度 +4%，满阶冷却 -1 回合"
+    "effects": "[{\"type\":\"debuff_strength\",\"skillIds\":[\"cw_a3\"],\"valuePerRank\":0.04},{\"type\":\"status_apply_chance\",\"skillIds\":[\"cw_a3\"],\"valuePerRank\":0.06},{\"type\":\"skill_cooldown\",\"skillIds\":[\"cw_a3\"],\"valuePerRank\":0.34}]",
+    "desc": "每阶【灵魂枷锁】降伤 +4%、【重伤】概率 +6%，满阶冷却 -1"
   },
   {
     "characterId": "curse_warlock",
@@ -2306,8 +2306,8 @@
     "costPerRank": 1,
     "requiredLevel": 40,
     "prerequisites": "cw_weakness_03",
-    "effects": "[{\"type\":\"buff_duration\",\"skillIds\":[\"cw_a1\",\"cw_a3\"],\"valuePerRank\":0.34}]",
-    "desc": "每阶【虚弱诅咒】【灵魂枷锁】持续 +0.34 回合（满阶 +1）"
+    "effects": "[{\"type\":\"status_duration\",\"skillIds\":[\"cw_a1\",\"cw_a3\"],\"valuePerRank\":0.34}]",
+    "desc": "每阶【虚弱诅咒】【灵魂枷锁】状态持续 +0.34 回合（满阶 +1）"
   },
   {
     "characterId": "curse_warlock",
@@ -2381,8 +2381,8 @@
     "costPerRank": 1,
     "requiredLevel": 40,
     "prerequisites": "cw_corrosion_03",
-    "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"cw_a5\"],\"valuePerRank\":0.16},{\"type\":\"buff_strength\",\"skillIds\":[\"cw_a5\"],\"valuePerRank\":0.1}]",
-    "desc": "每阶【黑暗侵袭】伤害 +16%、削盾效果 +10%"
+    "effects": "[{\"type\":\"skill_multiplier\",\"skillIds\":[\"cw_a5\"],\"valuePerRank\":0.16},{\"type\":\"status_dispel_count\",\"skillIds\":[\"cw_a5\"],\"valuePerRank\":0.34}]",
+    "desc": "每阶【黑暗侵袭】伤害 +16%，满阶额外驱散 +1 敌方增益"
   },
   {
     "characterId": "curse_warlock",
@@ -2441,8 +2441,8 @@
     "costPerRank": 1,
     "requiredLevel": 30,
     "prerequisites": "cw_abyssal_02",
-    "effects": "[{\"type\":\"resource_cost\",\"skillIds\":[\"cw_a6\"],\"valuePerRank\":-0.34},{\"type\":\"skill_multiplier\",\"skillIds\":[\"cw_a6\"],\"valuePerRank\":0.12}]",
-    "desc": "每阶【诅咒扩散】满阶咒力消耗 -1（3→2），伤害 +12%"
+    "effects": "[{\"type\":\"resource_cost\",\"skillIds\":[\"cw_a6\"],\"valuePerRank\":-0.34},{\"type\":\"status_spread_count\",\"skillIds\":[\"cw_a6\"],\"valuePerRank\":0.5},{\"type\":\"skill_multiplier\",\"skillIds\":[\"cw_a6\"],\"valuePerRank\":0.12}]",
+    "desc": "每阶【诅咒扩散】满阶咒力消耗 -1、扩散减益上限提升，伤害 +12%"
   },
   {
     "characterId": "curse_warlock",
@@ -2486,8 +2486,8 @@
     "costPerRank": 1,
     "requiredLevel": 10,
     "prerequisites": "",
-    "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"magicAtk\",\"mode\":\"pct\",\"valuePerRank\":0.035},{\"type\":\"stat_modifier\",\"stat\":\"cdr\",\"mode\":\"flat\",\"valuePerRank\":0.02}]",
-    "desc": "每阶法伤 +3.5%、冷却缩减 +2%"
+    "effects": "[{\"type\":\"buff_strength\",\"valuePerRank\":0.05},{\"type\":\"stat_modifier\",\"stat\":\"cdr\",\"mode\":\"flat\",\"valuePerRank\":0.02}]",
+    "desc": "每阶增益强度 +5%、冷却缩减 +2%"
   },
   {
     "characterId": "war_bard",
@@ -2531,8 +2531,8 @@
     "costPerRank": 1,
     "requiredLevel": 40,
     "prerequisites": "wb_warsong_03",
-    "effects": "[{\"type\":\"buff_duration\",\"skillIds\":[\"wb_a1\",\"wb_a3\"],\"valuePerRank\":0.34}]",
-    "desc": "每阶【激昂战歌】【英勇乐章】持续 +0.34 回合（满阶 +1）"
+    "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"buffDurationBonus\",\"mode\":\"flat\",\"valuePerRank\":0.1},{\"type\":\"buff_duration\",\"skillIds\":[\"wb_a1\",\"wb_a3\"],\"valuePerRank\":0.34}]",
+    "desc": "每阶增益时间加成 +10%，【激昂战歌】【英勇乐章】持续 +0.34 回合"
   },
   {
     "characterId": "war_bard",
@@ -2561,8 +2561,8 @@
     "costPerRank": 1,
     "requiredLevel": 10,
     "prerequisites": "",
-    "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"maxHp\",\"mode\":\"pct\",\"valuePerRank\":0.04},{\"type\":\"stat_modifier\",\"stat\":\"def\",\"mode\":\"pct\",\"valuePerRank\":0.03},{\"type\":\"stat_modifier\",\"stat\":\"magicDef\",\"mode\":\"pct\",\"valuePerRank\":0.03}]",
-    "desc": "每阶最大生命 +4%、双抗 +3%"
+    "effects": "[{\"type\":\"stat_modifier\",\"stat\":\"maxHp\",\"mode\":\"pct\",\"valuePerRank\":0.04},{\"type\":\"stat_modifier\",\"stat\":\"effectResist\",\"mode\":\"flat\",\"valuePerRank\":0.04},{\"type\":\"control_resist\",\"valuePerRank\":0.04}]",
+    "desc": "每阶最大生命 +4%、效果抵抗 +4%、控制抗性 +4%"
   },
   {
     "characterId": "war_bard",

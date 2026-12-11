@@ -1,6 +1,11 @@
 import { clamp } from '../core/NumberUtils.js';
 import { getCharacterById } from '../data/characters.js';
 import { ATTRIBUTE_ALLOCATIONS, CLASSES, FORMATION_SLOTS } from '../data/classes.js';
+import {
+  clampCombatStat,
+  COMBAT_STATS_REGISTRY,
+  EXTENDED_COMBAT_STAT_IDS,
+} from '../data/combatStats.js';
 import { ENHANCE_CONFIG } from '../data/forge.js';
 import { GEMS } from '../data/items.js';
 import { ARTIFACTS, RELICS } from '../data/relics.js';
@@ -193,6 +198,21 @@ export class StatSystem {
     for (const [stat, value] of Object.entries(base)) {
       breakdown[stat] = { base: value, flat: 0, pct: 0, mult: 1, final: value };
     }
+    // V8.0 统一战斗属性注册表：初始化 14 项扩展战斗属性（默认值 0），供角色模板/核心被动/技能树/未来装备统一汇总
+    for (const statId of EXTENDED_COMBAT_STAT_IDS) {
+      if (!breakdown[statId]) {
+        const defVal = COMBAT_STATS_REGISTRY[statId].defaultValue;
+        breakdown[statId] = { base: defVal, flat: 0, pct: 0, mult: 1, final: defVal };
+      }
+    }
+    // 角色静态模板可选预设扩展战斗属性（如有）
+    if (classCfg.extendedStats) {
+      for (const [statId, val] of Object.entries(classCfg.extendedStats)) {
+        if (breakdown[statId] && Number.isFinite(val)) {
+          breakdown[statId].base += val;
+        }
+      }
+    }
 
     const applyMod = (mod) => {
       if (!mod) return;
@@ -221,10 +241,20 @@ export class StatSystem {
       }
     }
 
-    // 3. V8.0 独立技能树节点属性加成（talentRanks，数据驱动 stat_modifier）
+    // 3. V8.0 独立技能树节点属性加成（talentRanks，数据驱动 stat_modifier 与扩展状态/控制属性类型）
+    const TREE_STAT_TYPE_MAP = {
+      control_power: 'controlPower',
+      control_resist: 'controlResist',
+      dot_multiplier: 'dotDamageBonus',
+      hot_multiplier: 'hotPower',
+      debuff_strength: 'debuffPower',
+      buff_strength: 'buffPower',
+    };
     for (const eff of getHeroTalentEffects(hero)) {
       if (eff.type === 'stat_modifier') {
         applyMod({ stat: eff.stat, mode: eff.mode, value: eff.totalValue });
+      } else if (!eff.skillIds && TREE_STAT_TYPE_MAP[eff.type]) {
+        applyMod({ stat: TREE_STAT_TYPE_MAP[eff.type], mode: 'flat', value: eff.totalValue });
       }
     }
 
@@ -267,26 +297,10 @@ export class StatSystem {
     const finalStats = {};
     for (const [stat, b] of Object.entries(breakdown)) {
       let val = (b.base + b.flat) * (1 + b.pct) * b.mult;
-      if (stat === 'maxHp' || stat === 'atk' || stat === 'def' || stat === 'magicAtk' || stat === 'magicDef') {
-        val = Math.max(1, Math.round(val));
+      if (COMBAT_STATS_REGISTRY[stat]) {
+        val = clampCombatStat(stat, val);
       } else if (stat === 'atkSpeed') {
         val = clamp(val, 0.2, BALANCE_CONSTANTS.MAX_ATTACK_SPEED);
-      } else if (stat === 'critRate') {
-        val = clamp(val, 0, BALANCE_CONSTANTS.MAX_CRIT_RATE);
-      } else if (stat === 'lifesteal') {
-        val = clamp(val, 0, BALANCE_CONSTANTS.MAX_LIFESTEAL);
-      } else if (stat === 'dmgReduction') {
-        val = clamp(val, 0, BALANCE_CONSTANTS.MAX_DMG_REDUCTION);
-      } else if (stat === 'cdr') {
-        val = clamp(val, 0, BALANCE_CONSTANTS.MAX_CDR);
-      } else if (stat === 'critDmg') {
-        val = Math.max(1.1, val);
-      } else if (stat === 'armorPen') {
-        val = clamp(val, 0, 0.85);
-      } else if (stat === 'hpRegen') {
-        val = Math.max(0, val);
-      } else if (stat === 'healPower') {
-        val = Math.max(0, val);
       }
       b.final = val;
       finalStats[stat] = val;

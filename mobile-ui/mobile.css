@@ -8454,3 +8454,15 @@ body.reduce-motion .vfx-hit-flash .unit-avatar-stage::after,
 body.reduce-motion .vfx-hit-crit .unit-avatar-stage::after {
   animation: none !important;
 }
+
+/* V8.0 异常状态/元素附着图标徽章扩展配色 */
+.status-ico-chip.st-freeze { background: rgba(56, 189, 248, 0.25); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.55); }
+.status-ico-chip.st-frost { background: rgba(125, 211, 252, 0.18); color: #bae6fd; border-color: rgba(125, 211, 252, 0.45); }
+.status-ico-chip.st-stun { background: rgba(251, 191, 36, 0.24); color: #fde047; border-color: rgba(251, 191, 36, 0.55); }
+.status-ico-chip.st-paralysis { background: rgba(250, 204, 21, 0.2); color: #fef08a; border-color: rgba(250, 204, 21, 0.5); }
+.status-ico-chip.st-silence { background: rgba(167, 139, 250, 0.24); color: #ddd6fe; border-color: rgba(167, 139, 250, 0.55); }
+.status-ico-chip.st-disarm { background: rgba(249, 115, 22, 0.24); color: #fed7aa; border-color: rgba(249, 115, 22, 0.55); }
+.status-ico-chip.st-burn { background: rgba(251, 146, 60, 0.26); color: #fdba74; border-color: rgba(251, 146, 60, 0.6); }
+.status-ico-chip.st-bleed { background: rgba(244, 63, 94, 0.24); color: #fda4af; border-color: rgba(244, 63, 94, 0.55); }
+.status-ico-chip.st-wet { background: rgba(45, 212, 191, 0.2); color: #99f6e4; border-color: rgba(45, 212, 191, 0.48); }
+.status-ico-chip.st-mark { background: rgba(239, 68, 68, 0.26); color: #fca5a5; border-color: rgba(239, 68, 68, 0.6); }

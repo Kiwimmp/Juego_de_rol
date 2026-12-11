@@ -62,6 +62,15 @@ const STAT_META = [
   { key: 'hpRegen', label: '每秒回血', fmt: (v) => formatNum(v, 1) },
   { key: 'dmgReduction', label: '固定减伤', fmt: (v) => formatPercent(v) },
   { key: 'healPower', label: '治疗加成', fmt: (v) => `+${formatPercent(v, 0)}` },
+  { key: 'effectHit', label: '效果命中', fmt: (v) => `+${formatPercent(v, 1)}` },
+  { key: 'effectResist', label: '效果抵抗', fmt: (v) => `+${formatPercent(v, 1)}` },
+  { key: 'controlPower', label: '控制强度', fmt: (v) => `+${formatPercent(v, 1)}` },
+  { key: 'controlResist', label: '控制抗性', fmt: (v) => `+${formatPercent(v, 1)}` },
+  { key: 'dotDamageBonus', label: '持续伤害+', fmt: (v) => `+${formatPercent(v, 1)}` },
+  { key: 'hotPower', label: '持续治疗+', fmt: (v) => `+${formatPercent(v, 1)}` },
+  { key: 'shieldPower', label: '护盾强度', fmt: (v) => `+${formatPercent(v, 1)}` },
+  { key: 'buffPower', label: '增益强度', fmt: (v) => `+${formatPercent(v, 1)}` },
+  { key: 'debuffPower', label: '减益强度', fmt: (v) => `+${formatPercent(v, 1)}` },
   { key: 'goldBonus', label: '金币加成', fmt: (v) => `+${formatPercent(v, 0)}` },
   { key: 'expBonus', label: '经验加成', fmt: (v) => `+${formatPercent(v, 0)}` },
 ];
@@ -1107,10 +1116,15 @@ export class DebugUI {
         const isTurn = turnState.activeTurnActor?.side === 'enemy' && turnState.activeTurnActor.id === e.uid;
         const isTarget = turnState.selectedTargetEnemyUid === e.uid;
         const statuses = [];
-        if ((e.defDownTimer || 0) > 0) statuses.push(`<span class="status-tag debuff">破甲${e.defDownTimer}</span>`);
-        if ((e.atkDownTimer || 0) > 0) statuses.push(`<span class="status-tag debuff">减攻${e.atkDownTimer}</span>`);
-        if ((e.healBlockTimer || 0) > 0) statuses.push(`<span class="status-tag debuff">禁疗${e.healBlockTimer}</span>`);
-        if ((e.dots || []).length > 0) statuses.push(`<span class="status-tag dot">毒×${e.dots.length}</span>`);
+        for (const st of (e.statuses || []).slice(0, 5)) {
+          const cls = st.isBeneficial ? 'buff' : st.category === 'dot' ? 'dot' : 'debuff';
+          const lbl = `${st.shortLabel || st.name}${st.stacks > 1 ? `×${st.stacks}` : st.remainingTurns}`;
+          statuses.push(`<span class="status-tag ${cls}" title="${this._escape(`${st.name} (${st.remainingTurns}回)`)}">${this._escape(lbl)}</span>`);
+        }
+        if ((e.defDownTimer || 0) > 0 && !(e.statuses || []).some((s) => s.statusId === 'def_down')) statuses.push(`<span class="status-tag debuff">破甲${e.defDownTimer}</span>`);
+        if ((e.atkDownTimer || 0) > 0 && !(e.statuses || []).some((s) => s.statusId === 'atk_down')) statuses.push(`<span class="status-tag debuff">减攻${e.atkDownTimer}</span>`);
+        if ((e.healBlockTimer || 0) > 0 && !(e.statuses || []).some((s) => s.statusId === 'grievous_wound')) statuses.push(`<span class="status-tag debuff">禁疗${e.healBlockTimer}</span>`);
+        if ((e.dots || []).length > 0 && !(e.statuses || []).some((s) => s.category === 'dot')) statuses.push(`<span class="status-tag dot">毒×${e.dots.length}</span>`);
         return `<div class="unit-block clickable ${e.alive ? '' : 'dead'} ${isTurn ? 'active-turn' : ''} ${isTarget ? 'targeted' : ''}" data-enemy-uid="${e.uid}">
           <div class="unit-art">${enemySpriteImg(e.classId, 40)}</div>
           <div class="unit-head">

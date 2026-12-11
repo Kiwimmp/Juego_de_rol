@@ -31,7 +31,9 @@ import {
   ENEMY_SYNERGIES,
 } from '../src/data/enemyClasses.js';
 import { CRAFT_TIERS, ENHANCE_CONFIG, MERGE_CONFIG, SLOT_CRAFT_MATERIALS } from '../src/data/forge.js';
+import { COMBAT_STAT_LIST } from '../src/data/combatStats.js';
 import { CONSUMABLE_LIST } from '../src/data/consumables.js';
+import { STATUS_EFFECT_LIST } from '../src/data/statusEffects.js';
 import { GEM_LIST } from '../src/data/items.js';
 import { ARTIFACT_LIST, RELIC_LIST, TOWER_CURSE_PER_STACK } from '../src/data/relics.js';
 import { UNLOCK_LIST } from '../src/data/unlocks.js';
@@ -636,6 +638,46 @@ const tables = [
   {
     file: '30_tower_config',
     rows: [{ cursePerStack: TOWER_CURSE_PER_STACK, floorsPerRelic: 1, floorsPerCurse: 1, floorsPerArtifact: 3, boardRows: 6, boardNodes: 13 }],
+  },
+
+  {
+    file: '31_combat_stats',
+    rows: COMBAT_STAT_LIST.map((s) => ({
+      id: s.id,
+      name: s.name,
+      category: s.category,
+      isExtended: s.isExtended,
+      defaultValue: s.defaultValue,
+      valueType: s.valueType,
+      min: s.min,
+      max: Number.isFinite(s.max) ? s.max : 'Infinity',
+      stackMode: s.stackMode,
+      displayFormat: s.displayFormat,
+      desc: s.desc,
+    })),
+  },
+
+  {
+    file: '32_status_effects',
+    rows: STATUS_EFFECT_LIST.map((s) => ({
+      id: s.id,
+      name: s.name,
+      category: s.category,
+      element: s.element,
+      tags: (s.tags || []).join('|'),
+      isBeneficial: s.isBeneficial,
+      baseChance: s.baseChance,
+      duration: s.duration,
+      durationUnit: s.durationUnit,
+      maxStacks: s.maxStacks,
+      stackPolicy: s.stackPolicy,
+      dispellable: s.dispellable,
+      affectedByEffectHit: s.affectedByEffectHit,
+      affectedByEffectResist: s.affectedByEffectResist,
+      affectedByControlPower: s.affectedByControlPower,
+      affectedByControlResist: s.affectedByControlResist,
+      desc: s.desc,
+    })),
   },
 ];
 

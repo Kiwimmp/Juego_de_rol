@@ -1,6 +1,6 @@
 # 放置 RPG · 系统设计文档
 
-> **适用版本**：v8.0.0（`gem-test`，2026-12-11）
+> **适用版本**：v8.0.2（`gem-test`，2026-12-11）
 > **文档定位**：面向开发/维护者的系统级说明，覆盖数据模型、核心循环、战斗、养成、经济、UI 与工具链。
 > **维护约定**：数值以 `src/data/*.js` 与 `src/data/formulas.js` 为准；改数值/公式时请同步本文档与 `CHANGELOG.md`。
 
@@ -35,20 +35,20 @@
 |---|---|
 | 语言 | 原生 JavaScript（ES Modules），零运行时依赖 |
 | 渲染 | 原生 DOM + CSS；SVG（Game-icons.net）+ 像素 PNG（LibreSprite） |
-| 引擎 | 无框架，`GameEngine` + 13 个系统类（含 `BattleEffects` / `BattleAI`） |
+| 引擎 | 无框架，`GameEngine` + 14 个系统类（含 `StatusSystem` / `BattleEffects` / `BattleAI`） |
 | 存储 | `localStorage`（键 `idle_rpg_party_save_v8`，自动备份 V7 至 `idle_rpg_party_save_v7_backup`），支持 base64 导入导出 |
 | UI | 桌面 `index.html` + `src/ui/DebugUI.js`；竖屏 `mobile-ui/`（402×874 单屏无滚动） |
-| 测试 | `scripts/verify-v8.js`（69 项验收断言）、`scripts/verify-v7.js`（历史基线）、`scripts/simulate.js`（12h 仿真 + 12 职业基准） |
+| 测试 | `scripts/verify-v8.js`（117 项验收断言）、`scripts/verify-v7.js`（历史基线）、`scripts/simulate.js`（12h 仿真 + 12 职业基准） |
 | 美术 | `assets/pixel/*` 像素资源、`mobile-ui/gameIconsData.js` SVG 图标库 |
 
 ### 1.2 启动方式
 
 ```bash
 npm run dev            # 静态服务 http://127.0.0.1:3000
-npm run verify:v8      # V8.0 全量回归测试（69 项断言）
+npm run verify:v8      # V8.0 全量回归测试（117 项断言）
 npm run sim            # 12h 数值仿真（含在线 vs 离线 1h 对比）
 npm run sim:benchmark  # 12 固定角色单目标 + 多目标基准对比
-npm run export         # 导出 29 张 CSV/JSON 到 exports/
+npm run export         # 导出 31 张 CSV/JSON 到 exports/
 ```
 
 - 桌面入口：`index.html` → `src/main.js` → `GameEngine` + `DebugUI`
@@ -64,6 +64,7 @@ npm run export         # 导出 29 张 CSV/JSON 到 exports/
 - 伤害分为 **物理/法术** 两套：物攻→物抗，法伤→魔抗。
 - 仓库初始 120 格，可扩容至 240；满仓进入 `overflow` 待处理区。
 - 英雄主界面为单屏无滚动（402×874），属性与加点合并为一个弹窗。
+- **V8.0 需求修订底座**：新增统一战斗属性注册表（14 项扩展战斗属性，见 `COMBAT_STATS.md`）、通用数据驱动异常状态系统（27 项状态配置与 10 步回合生命周期，见 `STATUS_SYSTEM.md`）、元素标签与反应预留接口（`reactionsEnabled=false`，见 `ELEMENT_SYSTEM.md`）、以及面向 V10.0 的 `battleContext` 预留接口；长期规划见 `ROADMAP.md`。
 
 ---
 

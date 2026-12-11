@@ -4,6 +4,24 @@
 
 ---
 
+## [v8.0.2] - 2026-12-11
+
+### V8.0 需求修订与长期架构底座 (Revision & Architecture Foundation)
+- **统一战斗属性注册表** (`src/data/combatStats.js`, `src/systems/StatSystem.js`, `COMBAT_STATS.md`)：
+  - 注册全部基础属性与 **14 项扩展战斗属性**（`effectHit`、`effectResist`、`controlPower`、`controlResist`、`controlDurationBonus`、`controlDurationReduction`、`dotDamageBonus`、`dotDamageReduction`、`debuffPower`、`debuffResist`、`buffPower`、`buffDurationBonus`、`shieldPower`、`hotPower`），默认值均为 `0`；`StatSystem` 统一读取注册表汇总与钳制，**不加入当前 V8.0 装备随机词条池**（为 V9.0 预留）。
+- **数据驱动通用异常状态系统** (`src/data/statusEffects.js`, `src/systems/StatusSystem.js`, `src/core/EventBus.js`, `STATUS_SYSTEM.md`)：
+  - 实现 8 大分类、27 项静态配置（冻结、眩晕、麻痹、沉默、缴械、嘲讽、灼烧、中毒、流血、重伤、减攻、减防、破魔、易伤、弱伤、潮湿、寒霜、持续治疗、猎杀标记、控场保护及 7 项标准友方增益）与 5 种叠加策略（`refresh` / `stack` / `replace` / `strongest` / `independent`）。
+  - 在 `CombatSystem` 落地等速 CTB 10 步目标回合生命周期、离散整数控制时长公式（防少量加成直接翻倍）、普通敌硬控保护、精英高抗性与 Boss 硬控免疫配置；`EventBus` 新增并广播 10 项状态/控制/护盾事件（面向 V9.0 装备钩子）。
+- **元素系统底层接口** (`src/data/elements.js`, `ELEMENT_SYSTEM.md`)：
+  - 108 技能全量补充 `element`（`none` / `ice` / `fire` / `lightning` / `water`），与 `damageType` 正交独立；`ELEMENT_CONFIG.reactionsEnabled = false` 预留 `resolveElementReaction()` 零副作用接口。
+- **十二角色技能修订与 180 节点技能树扩展** (`src/data/skills.js`, `src/data/characters.js`, `src/data/skillTrees.js`, `src/systems/BattleEffects.js`)：
+  - 恢复并落地圣盾自驱散、影刃猎杀标记、连击破甲与单行动单次控制判定护栏、冰霜寒霜/冻结/沉默、烈焰灼烧/燃烧蔓延/爆炎引爆/重伤、雷霆电磁麻痹、潮汐潮湿附着/净化驱散、生命祭司统一 `StatusSystem` HoT、圣光净化、诅咒术士完整减益与敌方增益驱散、战歌团队抗性守护；技能树新增并实装全部 15 种状态/控制/DoT/HoT 效果类型。
+- **状态感知 AI、V10.0 战斗上下文预留与双端 UI** (`src/systems/BattleAI.js`, `src/systems/CombatSystem.js`, `src/GameEngine.js`, `mobile-ui/*`, `src/ui/DebugUI.js`)：
+  - `canHeroCastSkill` 统一校验沉默/缴械/硬控；AI 识别 Boss 冻结免疫、灼烧蔓延/引爆、异常驱散与重伤减疗；新增 `battleContext` 与 `startBattle`/`finishBattle`/`getBattleResult` 预留接口；双端 UI 完整展示只读状态徽章、敌方抗性/状态与扩展战斗属性。
+- **文档、导出与回归验收**：新增 `ROADMAP.md`、`STATUS_SYSTEM.md`、`COMBAT_STATS.md`、`ELEMENT_SYSTEM.md`；`scripts/export-data.js` 扩展至 31 张表（新增 `31_combat_stats` 与 `32_status_effects`）；`scripts/verify-v8.js` 扩充至 **117/117 全部通过**，108/108 PixelFX 审计零缺陷，12h 模拟 0 团灭，双端浏览器 0 报错。
+
+---
+
 ## [v8.0.1] - 2026-12-11
 
 ### 修复与增强 (Fixed & Enhanced)

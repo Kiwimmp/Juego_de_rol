@@ -68,7 +68,7 @@ const TREE_DEFINITIONS = [
       name: '铁壁',
       desc: '强化双抗、嘲讽承伤与钢铁壁垒覆盖率，化作坚不可摧的钢铁防线。',
       nodes: [
-        { name: '重甲精通', desc: '每阶物抗 +4%、魔抗 +3%', effects: [{ type: 'stat_modifier', stat: 'def', mode: 'pct', valuePerRank: 0.04 }, { type: 'stat_modifier', stat: 'magicDef', mode: 'pct', valuePerRank: 0.03 }] },
+        { name: '重甲精通', desc: '每阶物抗 +4%、魔抗 +3%、效抗/控抗 +4%', effects: [{ type: 'stat_modifier', stat: 'def', mode: 'pct', valuePerRank: 0.04 }, { type: 'stat_modifier', stat: 'magicDef', mode: 'pct', valuePerRank: 0.03 }, { type: 'stat_modifier', stat: 'effectResist', mode: 'flat', valuePerRank: 0.04 }, { type: 'control_resist', valuePerRank: 0.04 }] },
         { name: '壁垒深化', desc: '每阶【钢铁壁垒】双防增益强度 +8%', effects: [{ type: 'buff_strength', skillIds: ['sk_a3'], valuePerRank: 0.08 }] },
         { name: '坚定誓约', desc: '每阶受击/保护每周期守护值获取上限 +1（3阶额外 +1 基础获取）', effects: [{ type: 'passive_modifier', passiveId: 'sk_passive', key: 'maxPerCycle', valuePerRank: 1 }] },
         { name: '铁壁回响', desc: '每阶【钢铁壁垒】【强制挑衅】增益持续 +0.34 回合（满阶 +1 回合），3阶【强制挑衅】冷却 -1', effects: [{ type: 'buff_duration', skillIds: ['sk_a3'], valuePerRank: 0.34 }, { type: 'skill_cooldown', skillIds: ['sk_a2'], valuePerRank: 0.34 }] },
@@ -82,7 +82,7 @@ const TREE_DEFINITIONS = [
       nodes: [
         { name: '骑士体魄', desc: '每阶最大生命 +4.5%', effects: [{ type: 'stat_modifier', stat: 'maxHp', mode: 'pct', valuePerRank: 0.045 }] },
         { name: '援护技艺', desc: '每阶【骑士庇护】与【终极·绝对守护】分担期间自身额外减伤 +4%', effects: [{ type: 'buff_strength', skillIds: ['sk_a4', 'sk_u2'], valuePerRank: 0.04 }] },
-        { name: '守护流转', desc: '每阶【坚毅意志】守护值消耗降低（满阶 -1 守护值），且回血倍率 +10%', effects: [{ type: 'resource_cost', skillIds: ['sk_a6'], valuePerRank: -0.34 }, { type: 'heal_multiplier', skillIds: ['sk_a6'], valuePerRank: 0.1 }] },
+        { name: '守护流转', desc: '每阶【坚毅意志】守护值消耗降低（满阶 -1），回血 +10%，满阶额外驱散 +1 负面状态', effects: [{ type: 'resource_cost', skillIds: ['sk_a6'], valuePerRank: -0.34 }, { type: 'heal_multiplier', skillIds: ['sk_a6'], valuePerRank: 0.1 }, { type: 'status_dispel_count', skillIds: ['sk_a6'], valuePerRank: 0.34 }] },
         { name: '长效庇护', desc: '每阶【骑士庇护】冷却降低（满阶 -1 回合），每阶受疗与回血 +8%', effects: [{ type: 'skill_cooldown', skillIds: ['sk_a4'], valuePerRank: 0.34 }, { type: 'stat_modifier', stat: 'hpRegen', mode: 'pct', valuePerRank: 0.08 }] },
         { name: '绝对壁垒', desc: '每阶【终极·绝对守护】护盾量 +18%，自身减伤上限内额外 +3%', effects: [{ type: 'shield_multiplier', skillIds: ['sk_u2'], valuePerRank: 0.18 }, { type: 'stat_modifier', stat: 'dmgReduction', mode: 'flat', valuePerRank: 0.02 }] },
       ],
@@ -92,7 +92,7 @@ const TREE_DEFINITIONS = [
       name: '圣盾',
       desc: '放大单体与全队护盾厚度，构筑不落之城护盾体系。',
       nodes: [
-        { name: '圣盾亲和', desc: '每阶最大生命 +3%、冷却缩减 +2%', effects: [{ type: 'stat_modifier', stat: 'maxHp', mode: 'pct', valuePerRank: 0.03 }, { type: 'stat_modifier', stat: 'cdr', mode: 'flat', valuePerRank: 0.02 }] },
+        { name: '圣盾亲和', desc: '每阶最大生命 +3%、护盾强度 +5%、冷却缩减 +2%', effects: [{ type: 'stat_modifier', stat: 'maxHp', mode: 'pct', valuePerRank: 0.03 }, { type: 'stat_modifier', stat: 'shieldPower', mode: 'flat', valuePerRank: 0.05 }, { type: 'stat_modifier', stat: 'cdr', mode: 'flat', valuePerRank: 0.02 }] },
         { name: '圣光护膜', desc: '每阶【圣盾祝福】护盾量 +12%', effects: [{ type: 'shield_multiplier', skillIds: ['sk_a5'], valuePerRank: 0.12 }] },
         { name: '盾击充能', desc: '每阶【盾牌打击】伤害 +10%，满阶额外 +1 守护值获取', effects: [{ type: 'skill_multiplier', skillIds: ['sk_a1'], valuePerRank: 0.1 }, { type: 'resource_gain', skillIds: ['sk_a1'], valuePerRank: 0.34 }] },
         { name: '圣盾连护', desc: '每阶【圣盾祝福】护盾持续 +0.34 回合（满阶 +1），冷却 -0.34 回合', effects: [{ type: 'buff_duration', skillIds: ['sk_a5'], valuePerRank: 0.34 }, { type: 'skill_cooldown', skillIds: ['sk_a5'], valuePerRank: 0.34 }] },
@@ -109,7 +109,7 @@ const TREE_DEFINITIONS = [
       desc: '加速怒气积攒并放大狂暴姿态与战神降临的范围破坏力。',
       nodes: [
         { name: '狂战体格', desc: '每阶物攻 +4%、暴击率 +2%', effects: [{ type: 'stat_modifier', stat: 'atk', mode: 'pct', valuePerRank: 0.04 }, { type: 'stat_modifier', stat: 'critRate', mode: 'flat', valuePerRank: 0.02 }] },
-        { name: '猛裂重斩', desc: '每阶【重斩】与【战吼】伤害倍率 +12%', effects: [{ type: 'skill_multiplier', skillIds: ['bg_a1', 'bg_a2'], valuePerRank: 0.12 }] },
+        { name: '猛裂重斩', desc: '每阶【重斩】【战吼】伤害 +12%，【重斩】每阶附加 20% 概率施加【流血】（2 回合）', effects: [{ type: 'skill_multiplier', skillIds: ['bg_a1', 'bg_a2'], valuePerRank: 0.12 }, { type: 'status_trigger_modifier', skillIds: ['bg_a1'], statusId: 'bleed', baseChancePerRank: 0.2, duration: 2, stacks: 1 }] },
         { name: '沸腾怒血', desc: '每阶主动技能额外获取 +4 怒气，损血产怒效率 +12%', effects: [{ type: 'resource_gain', skillIds: ['bg_a1', 'bg_a2', 'bg_a3'], valuePerRank: 4 }, { type: 'passive_modifier', passiveId: 'bg_passive', key: 'rageMul', valuePerRank: 0.12 }] },
         { name: '狂暴延长', desc: '每阶【狂暴姿态】攻击增益 +8%，满阶持续 +1 回合', effects: [{ type: 'buff_strength', skillIds: ['bg_a5'], valuePerRank: 0.08 }, { type: 'buff_duration', skillIds: ['bg_a5'], valuePerRank: 0.34 }] },
         { name: '战神之怒', desc: '每阶【终极·战神降临】伤害倍率 +16%，暴击伤害 +8%', effects: [{ type: 'skill_multiplier', skillIds: ['bg_u1'], valuePerRank: 0.16 }, { type: 'stat_modifier', stat: 'critDmg', mode: 'flat', valuePerRank: 0.08 }] },
@@ -134,7 +134,7 @@ const TREE_DEFINITIONS = [
       nodes: [
         { name: '荆棘护甲', desc: '每阶物抗 +4%、最大生命 +3%', effects: [{ type: 'stat_modifier', stat: 'def', mode: 'pct', valuePerRank: 0.04 }, { type: 'stat_modifier', stat: 'maxHp', mode: 'pct', valuePerRank: 0.03 }] },
         { name: '反击精通', desc: '每阶【血怒反击】与【浴血重生】反击倍率 +14%', effects: [{ type: 'skill_multiplier', skillIds: ['bg_a3', 'bg_u2'], valuePerRank: 0.14 }] },
-        { name: '挑衅压迫', desc: '每阶【战吼】冷却降低（满阶 -1 回合），每阶受击产怒保底 +2', effects: [{ type: 'skill_cooldown', skillIds: ['bg_a2'], valuePerRank: 0.34 }, { type: 'passive_modifier', passiveId: 'bg_passive', key: 'minRageBonus', valuePerRank: 2 }] },
+        { name: '挑衅压迫', desc: '每阶【战吼】满阶冷却 -1、附加 12%/阶低概率【眩晕】（1 回合），受击产怒保底 +2', effects: [{ type: 'skill_cooldown', skillIds: ['bg_a2'], valuePerRank: 0.34 }, { type: 'status_trigger_modifier', skillIds: ['bg_a2'], statusId: 'stun', baseChancePerRank: 0.12, duration: 1 }, { type: 'passive_modifier', passiveId: 'bg_passive', key: 'minRageBonus', valuePerRank: 2 }] },
         { name: '连环反制', desc: '每阶【血怒反击】冷却降低（满阶 -1 回合），持续时间 +0.34 回合', effects: [{ type: 'skill_cooldown', skillIds: ['bg_a3'], valuePerRank: 0.34 }, { type: 'buff_duration', skillIds: ['bg_a3'], valuePerRank: 0.34 }] },
         { name: '复仇风暴', desc: '每阶所有反击伤害 +16%，自身物攻 +4%', effects: [{ type: 'passive_modifier', passiveId: 'bg_passive', key: 'counterBonus', valuePerRank: 0.16 }, { type: 'stat_modifier', stat: 'atk', mode: 'pct', valuePerRank: 0.04 }] },
       ],
@@ -173,7 +173,7 @@ const TREE_DEFINITIONS = [
       desc: '优化杀意循环与瞬狱杀频率，加快残血收割节奏。',
       nodes: [
         { name: '猎手直觉', desc: '每阶冷却缩减 +2.5%、物攻 +2.5%', effects: [{ type: 'stat_modifier', stat: 'cdr', mode: 'flat', valuePerRank: 0.025 }, { type: 'stat_modifier', stat: 'atk', mode: 'pct', valuePerRank: 0.025 }] },
-        { name: '迅影突袭', desc: '每阶【暗影突袭】伤害倍率 +14%', effects: [{ type: 'skill_multiplier', skillIds: ['sa_a1'], valuePerRank: 0.14 }] },
+        { name: '迅影突袭', desc: '每阶【暗影突袭】伤害 +14%，对【猎杀标记】目标增伤 +4%，满阶标记持续 +1 回合', effects: [{ type: 'skill_multiplier', skillIds: ['sa_a1'], valuePerRank: 0.14 }, { type: 'passive_modifier', passiveId: 'sa_passive', key: 'markDamageBonus', valuePerRank: 0.04 }, { type: 'status_duration', skillIds: ['sa_a1', 'sa_a5'], valuePerRank: 0.34 }] },
         { name: '杀意盈满', desc: '每阶击杀目标额外返还杀意与 EP，【瞬狱杀】伤害 +10%', effects: [{ type: 'passive_modifier', passiveId: 'sa_passive', key: 'killRefund', valuePerRank: 1 }, { type: 'skill_multiplier', skillIds: ['sa_a6'], valuePerRank: 0.1 }] },
         { name: '瞬狱精进', desc: '每阶【瞬狱杀】满阶消耗 -1 杀意（3→2），冷却降低（满阶 -1）', effects: [{ type: 'resource_cost', skillIds: ['sa_a6'], valuePerRank: -0.34 }, { type: 'skill_cooldown', skillIds: ['sa_a6'], valuePerRank: 0.34 }] },
         { name: '收割宣判', desc: '每阶对生命低于 35% 目标伤害额外 +8%，【终极·死亡宣判】+12%', effects: [{ type: 'passive_modifier', passiveId: 'sa_passive', key: 'executeBonus', valuePerRank: 0.08 }, { type: 'skill_multiplier', skillIds: ['sa_u1'], valuePerRank: 0.12 }] },
@@ -203,7 +203,7 @@ const TREE_DEFINITIONS = [
         { name: '连击精通', desc: '每阶暴击率 +2%、暴击伤害 +6%', effects: [{ type: 'stat_modifier', stat: 'critRate', mode: 'flat', valuePerRank: 0.02 }, { type: 'stat_modifier', stat: 'critDmg', mode: 'flat', valuePerRank: 0.06 }] },
         { name: '连环拳法', desc: '每阶【三连击】【疾风连打】每段倍率 +12%', effects: [{ type: 'skill_multiplier', skillIds: ['cf_a2', 'cf_a4'], valuePerRank: 0.12 }] },
         { name: '节奏掌控', desc: '每阶施放 ≥3 蓄势连击时有条件返还 1 蓄势（每阶概率 +33%）', effects: [{ type: 'passive_modifier', passiveId: 'cf_passive', key: 'comboRefundChance', valuePerRank: 0.33 }] },
-        { name: '百裂之势', desc: '每阶多段技能后续攻击段伤害递增加成 +4%（满阶【疾风连打】+1 段）', effects: [{ type: 'passive_modifier', passiveId: 'cf_passive', key: 'rampPerHit', valuePerRank: 0.04 }, { type: 'extra_hits', skillIds: ['cf_a4'], valuePerRank: 0.34 }] },
+        { name: '百裂之势', desc: '每阶后续段增伤 +4%（满阶【疾风连打】+1 段），【疾风连打】每次行动附加 10%/阶低概率【眩晕】', effects: [{ type: 'passive_modifier', passiveId: 'cf_passive', key: 'rampPerHit', valuePerRank: 0.04 }, { type: 'extra_hits', skillIds: ['cf_a4'], valuePerRank: 0.34 }, { type: 'status_trigger_modifier', skillIds: ['cf_a4'], statusId: 'stun', baseChancePerRank: 0.1, duration: 1 }] },
         { name: '武神意志', desc: '每阶【终极·武神乱舞】倍率 +12%，满阶攻击段数 +1 段（9 段）', effects: [{ type: 'skill_multiplier', skillIds: ['cf_u2'], valuePerRank: 0.12 }, { type: 'extra_hits', skillIds: ['cf_u2'], valuePerRank: 0.34 }] },
       ],
     },
@@ -213,7 +213,7 @@ const TREE_DEFINITIONS = [
       desc: '专精破甲拳与贯穿连击，针对前中后排纵列进行穿甲瓦解。',
       nodes: [
         { name: '破军劲力', desc: '每阶护甲穿透 +3%、物攻 +2.5%', effects: [{ type: 'stat_modifier', stat: 'armorPen', mode: 'flat', valuePerRank: 0.03 }, { type: 'stat_modifier', stat: 'atk', mode: 'pct', valuePerRank: 0.025 }] },
-        { name: '碎甲铁拳', desc: '每阶【破甲拳】伤害倍率 +12%、破防强度 +4%', effects: [{ type: 'skill_multiplier', skillIds: ['cf_a3'], valuePerRank: 0.12 }, { type: 'buff_strength', skillIds: ['cf_a3'], valuePerRank: 0.04 }] },
+        { name: '碎甲铁拳', desc: '每阶【破甲拳】伤害 +12%、破防强度 +4%，每次行动附加 18%/阶概率【缴械】（2 回合）', effects: [{ type: 'skill_multiplier', skillIds: ['cf_a3'], valuePerRank: 0.12 }, { type: 'debuff_strength', skillIds: ['cf_a3'], valuePerRank: 0.04 }, { type: 'status_trigger_modifier', skillIds: ['cf_a3'], statusId: 'disarm', baseChancePerRank: 0.18, duration: 2 }] },
         { name: '贯通气脉', desc: '每阶【贯穿连击】伤害倍率 +13%', effects: [{ type: 'skill_multiplier', skillIds: ['cf_a5'], valuePerRank: 0.13 }] },
         { name: '省劲连贯', desc: '每阶【贯穿连击】满阶蓄势消耗 -1（3→2），冷却 -0.34 回合', effects: [{ type: 'resource_cost', skillIds: ['cf_a5'], valuePerRank: -0.34 }, { type: 'skill_cooldown', skillIds: ['cf_a5'], valuePerRank: 0.34 }] },
         { name: '破阵武魂', desc: '每阶对已降防目标伤害 +8%，全局穿甲 +3%', effects: [{ type: 'passive_modifier', passiveId: 'cf_passive', key: 'vsDefDownBonus', valuePerRank: 0.08 }, { type: 'stat_modifier', stat: 'armorPen', mode: 'flat', valuePerRank: 0.03 }] },
@@ -228,21 +228,21 @@ const TREE_DEFINITIONS = [
       name: '极寒',
       desc: '扩大寒霜领域与极寒锁链的降攻压制，全面削弱敌方火力。',
       nodes: [
-        { name: '严寒体质', desc: '每阶法伤 +3.5%、魔抗 +4%', effects: [{ type: 'stat_modifier', stat: 'magicAtk', mode: 'pct', valuePerRank: 0.035 }, { type: 'stat_modifier', stat: 'magicDef', mode: 'pct', valuePerRank: 0.04 }] },
-        { name: '凛冬扩散', desc: '每阶【寒霜领域】伤害 +12%、降攻效果 +3%', effects: [{ type: 'skill_multiplier', skillIds: ['fm_a2'], valuePerRank: 0.12 }, { type: 'buff_strength', skillIds: ['fm_a2'], valuePerRank: 0.03 }] },
-        { name: '寒意绵延', desc: '每阶【寒霜领域】【极寒锁链】持续 +0.34 回合（满阶 +1）', effects: [{ type: 'buff_duration', skillIds: ['fm_a2', 'fm_a6'], valuePerRank: 0.34 }] },
-        { name: '冰链深锁', desc: '每阶【极寒锁链】压制增幅 +5%，满阶冷却 -1 回合', effects: [{ type: 'buff_strength', skillIds: ['fm_a6'], valuePerRank: 0.05 }, { type: 'skill_cooldown', skillIds: ['fm_a6'], valuePerRank: 0.34 }] },
-        { name: '零度统治', desc: '每阶【终极·绝对零度】伤害 +15%、双减益强度 +5%', effects: [{ type: 'skill_multiplier', skillIds: ['fm_u1'], valuePerRank: 0.15 }, { type: 'buff_strength', skillIds: ['fm_u1'], valuePerRank: 0.05 }] },
+        { name: '严寒体质', desc: '每阶法伤 +3.5%、效果命中 +4%、控制强度 +6%', effects: [{ type: 'stat_modifier', stat: 'magicAtk', mode: 'pct', valuePerRank: 0.035 }, { type: 'stat_modifier', stat: 'effectHit', mode: 'flat', valuePerRank: 0.04 }, { type: 'control_power', valuePerRank: 0.06 }] },
+        { name: '凛冬扩散', desc: '每阶【寒霜领域】伤害 +12%、降攻 +3%，满阶额外 +1 层【寒霜】', effects: [{ type: 'skill_multiplier', skillIds: ['fm_a2'], valuePerRank: 0.12 }, { type: 'debuff_strength', skillIds: ['fm_a2'], valuePerRank: 0.03 }, { type: 'status_stack_gain', skillIds: ['fm_a2'], valuePerRank: 0.34 }] },
+        { name: '寒意绵延', desc: '每阶【寒霜领域】【极寒锁链】状态持续 +0.34 回合（满阶 +1）', effects: [{ type: 'status_duration', skillIds: ['fm_a2', 'fm_a6'], valuePerRank: 0.34 }] },
+        { name: '冰链深锁', desc: '每阶【极寒锁链】【沉默】施加概率 +8%、压制 +5%，满阶冷却 -1', effects: [{ type: 'status_apply_chance', skillIds: ['fm_a6'], valuePerRank: 0.08 }, { type: 'debuff_strength', skillIds: ['fm_a6'], valuePerRank: 0.05 }, { type: 'skill_cooldown', skillIds: ['fm_a6'], valuePerRank: 0.34 }] },
+        { name: '零度统治', desc: '每阶【终极·绝对零度】伤害 +15%、双减益 +5%、控制时间加成 +8%', effects: [{ type: 'skill_multiplier', skillIds: ['fm_u1'], valuePerRank: 0.15 }, { type: 'debuff_strength', skillIds: ['fm_u1'], valuePerRank: 0.05 }, { type: 'stat_modifier', stat: 'controlDurationBonus', mode: 'flat', valuePerRank: 0.08 }] },
       ],
     },
     {
       id: 'ice_shatter',
       name: '冰爆',
-      desc: '加快寒能积累并最大化冰晶爆裂与冰刺的爆发伤害。',
+      desc: '加快寒霜叠层并最大化冰晶爆裂与冰刺的爆发伤害。',
       nodes: [
         { name: '凝冰魔力', desc: '每阶法伤 +4%、暴击率 +2%', effects: [{ type: 'stat_modifier', stat: 'magicAtk', mode: 'pct', valuePerRank: 0.04 }, { type: 'stat_modifier', stat: 'critRate', mode: 'flat', valuePerRank: 0.02 }] },
-        { name: '锐利冰刺', desc: '每阶【冰刺】伤害倍率 +14%', effects: [{ type: 'skill_multiplier', skillIds: ['fm_a1'], valuePerRank: 0.14 }] },
-        { name: '极寒蓄能', desc: '每阶【冰刺】满阶额外 +1 寒能，寒能爆发每层额外 +10% 倍率', effects: [{ type: 'resource_gain', skillIds: ['fm_a1'], valuePerRank: 0.34 }, { type: 'passive_modifier', passiveId: 'fm_passive', key: 'frostBurstBonus', valuePerRank: 0.1 }] },
+        { name: '锐利冰刺', desc: '每阶【冰刺】伤害倍率 +14%，满阶额外叠加 +1 层【寒霜】', effects: [{ type: 'skill_multiplier', skillIds: ['fm_a1'], valuePerRank: 0.14 }, { type: 'status_stack_gain', skillIds: ['fm_a1'], valuePerRank: 0.34 }] },
+        { name: '极寒蓄能', desc: '每阶【冰晶爆裂】消耗每层【寒霜】额外 +12% 倍率，满阶【寒霜】上限 +1 层', effects: [{ type: 'status_consumption_bonus', skillIds: ['fm_a4'], valuePerRank: 0.12 }, { type: 'status_max_stacks', skillIds: ['fm_a1', 'fm_a2', 'fm_u1'], valuePerRank: 0.34 }] },
         { name: '爆裂回响', desc: '每阶【冰晶爆裂】倍率 +14%，满阶冷却 -1 回合', effects: [{ type: 'skill_multiplier', skillIds: ['fm_a4'], valuePerRank: 0.14 }, { type: 'skill_cooldown', skillIds: ['fm_a4'], valuePerRank: 0.34 }] },
         { name: '冰陨裂空', desc: '每阶爆伤 +10%，冰系暴击伤害额外增幅 +6%', effects: [{ type: 'stat_modifier', stat: 'critDmg', mode: 'flat', valuePerRank: 0.1 }, { type: 'passive_modifier', passiveId: 'fm_passive', key: 'critBonus', valuePerRank: 0.06 }] },
       ],
@@ -250,13 +250,13 @@ const TREE_DEFINITIONS = [
     {
       id: 'crystal',
       name: '冰晶',
-      desc: '专攻魔抗穿透、永恒冰棺与冰墙护盾，攻守兼备。',
+      desc: '专攻冰封冻结控场、永恒冰棺与冰墙护盾，攻守兼备。',
       nodes: [
-        { name: '晶化法阵', desc: '每阶穿甲(魔穿) +3%、冷却缩减 +2%', effects: [{ type: 'stat_modifier', stat: 'armorPen', mode: 'flat', valuePerRank: 0.03 }, { type: 'stat_modifier', stat: 'cdr', mode: 'flat', valuePerRank: 0.02 }] },
-        { name: '穿心冰棱', desc: '每阶【冰晶穿刺】伤害倍率 +14%', effects: [{ type: 'skill_multiplier', skillIds: ['fm_a3'], valuePerRank: 0.14 }] },
+        { name: '晶化法阵', desc: '每阶护盾强度 +6%、冷却缩减 +2%', effects: [{ type: 'stat_modifier', stat: 'shieldPower', mode: 'flat', valuePerRank: 0.06 }, { type: 'stat_modifier', stat: 'cdr', mode: 'flat', valuePerRank: 0.02 }] },
+        { name: '深寒冰封', desc: '每阶【冰封术】伤害 +12%、【冻结】施加概率 +8%', effects: [{ type: 'skill_multiplier', skillIds: ['fm_a3'], valuePerRank: 0.12 }, { type: 'status_apply_chance', skillIds: ['fm_a3'], valuePerRank: 0.08 }] },
         { name: '厚重冰墙', desc: '每阶【冰墙】护盾量 +16%，满阶持续 +1 回合', effects: [{ type: 'shield_multiplier', skillIds: ['fm_a5'], valuePerRank: 0.16 }, { type: 'buff_duration', skillIds: ['fm_a5'], valuePerRank: 0.34 }] },
-        { name: '晶盾速筑', desc: '每阶【冰墙】与【冰晶穿刺】冷却降低（满阶 -1 回合）', effects: [{ type: 'skill_cooldown', skillIds: ['fm_a5', 'fm_a3'], valuePerRank: 0.34 }] },
-        { name: '永恒晶棺', desc: '每阶【终极·永恒冰棺】倍率 +16%，全局穿透 +3.5%', effects: [{ type: 'skill_multiplier', skillIds: ['fm_u2'], valuePerRank: 0.16 }, { type: 'stat_modifier', stat: 'armorPen', mode: 'flat', valuePerRank: 0.035 }] },
+        { name: '晶盾速筑', desc: '每阶【冰墙】与【冰封术】冷却降低（满阶 -1 回合）', effects: [{ type: 'skill_cooldown', skillIds: ['fm_a5', 'fm_a3'], valuePerRank: 0.34 }] },
+        { name: '永恒晶棺', desc: '每阶【终极·永恒冰棺】倍率 +16%、【冻结】概率 +8%、控制强度 +6%', effects: [{ type: 'skill_multiplier', skillIds: ['fm_u2'], valuePerRank: 0.16 }, { type: 'status_apply_chance', skillIds: ['fm_u2'], valuePerRank: 0.08 }, { type: 'control_power', valuePerRank: 0.06 }] },
       ],
     },
   ]),
@@ -266,37 +266,37 @@ const TREE_DEFINITIONS = [
     {
       id: 'heat_store',
       name: '蓄热',
-      desc: '加快热能积攒效率并强化烈焰蓄积的增伤铺垫。',
+      desc: '强化灼烧持续伤害、灼烧叠层上限与燃烧蔓延扩散。',
       nodes: [
-        { name: '火灵共鸣', desc: '每阶法伤 +4%', effects: [{ type: 'stat_modifier', stat: 'magicAtk', mode: 'pct', valuePerRank: 0.04 }] },
-        { name: '炽焰冲击', desc: '每阶【火球术】【烈焰冲击】伤害 +12%', effects: [{ type: 'skill_multiplier', skillIds: ['flm_a1', 'flm_a2'], valuePerRank: 0.12 }] },
-        { name: '高效蓄热', desc: '每阶【烈焰蓄积】增伤 +8%，满阶额外 +1 热能', effects: [{ type: 'buff_strength', skillIds: ['flm_a4'], valuePerRank: 0.08 }, { type: 'resource_gain', skillIds: ['flm_a4'], valuePerRank: 0.34 }] },
-        { name: '烈火循环', desc: '每阶【烈焰蓄积】【烈焰冲击】冷却降低（满阶 -1 回合）', effects: [{ type: 'skill_cooldown', skillIds: ['flm_a4', 'flm_a2'], valuePerRank: 0.34 }] },
-        { name: '永燃炽心', desc: '每阶每持有 1 层热能法伤伤害 +2.5%（最高 5 层）', effects: [{ type: 'passive_modifier', passiveId: 'flm_passive', key: 'dmgPerHeat', valuePerRank: 0.025 }] },
+        { name: '火灵共鸣', desc: '每阶法伤 +3.5%、持续伤害加成 +8%', effects: [{ type: 'stat_modifier', stat: 'magicAtk', mode: 'pct', valuePerRank: 0.035 }, { type: 'dot_multiplier', valuePerRank: 0.08 }] },
+        { name: '炽焰冲击', desc: '每阶【火球术】【烈焰冲击】伤害 +12%、【灼烧】威力 +8%', effects: [{ type: 'skill_multiplier', skillIds: ['flm_a1', 'flm_a2'], valuePerRank: 0.12 }, { type: 'status_damage', skillIds: ['flm_a1', 'flm_a2'], valuePerRank: 0.08 }] },
+        { name: '燎原蔓延', desc: '每阶【燃烧蔓延】扩散目标/层数提高，满阶额外叠加 +1 层【灼烧】', effects: [{ type: 'status_spread_count', skillIds: ['flm_a4'], valuePerRank: 0.5 }, { type: 'status_stack_gain', skillIds: ['flm_a4'], valuePerRank: 0.34 }] },
+        { name: '烈火循环', desc: '每阶【燃烧蔓延】【烈焰冲击】冷却降低且满阶【灼烧】持续 +1 回合', effects: [{ type: 'skill_cooldown', skillIds: ['flm_a4', 'flm_a2'], valuePerRank: 0.34 }, { type: 'status_duration', skillIds: ['flm_a1', 'flm_a2', 'flm_a4'], valuePerRank: 0.34 }] },
+        { name: '永燃炽心', desc: '每阶目标每层【灼烧】使烈焰法师伤害 +3%，满阶【灼烧】上限 +1 层', effects: [{ type: 'passive_modifier', passiveId: 'flm_passive', key: 'dmgPerHeat', valuePerRank: 0.03 }, { type: 'status_max_stacks', skillIds: ['flm_a1', 'flm_a2', 'flm_a3', 'flm_a4', 'flm_u1'], valuePerRank: 0.34 }] },
       ],
     },
     {
       id: 'pyroblast',
       name: '爆炎',
-      desc: '极致增幅爆炎术与焚天爆裂的单体蓄热核爆伤害。',
+      desc: '极致增幅爆炎术与焚天爆裂的灼烧引爆核爆伤害。',
       nodes: [
         { name: '爆燃魔核', desc: '每阶暴击率 +2.5%、暴击伤害 +6%', effects: [{ type: 'stat_modifier', stat: 'critRate', mode: 'flat', valuePerRank: 0.025 }, { type: 'stat_modifier', stat: 'critDmg', mode: 'flat', valuePerRank: 0.06 }] },
-        { name: '压缩炎核', desc: '每阶【爆炎术】基础倍率 +14%', effects: [{ type: 'skill_multiplier', skillIds: ['flm_a5'], valuePerRank: 0.14 }] },
-        { name: '余烬回燃', desc: '每阶消耗 ≥3 热能后保留 1 点余热（每阶概率 +33%）', effects: [{ type: 'passive_modifier', passiveId: 'flm_passive', key: 'heatRefundChance', valuePerRank: 0.33 }] },
-        { name: '连环爆炎', desc: '每阶【爆炎术】冷却降低（满阶 -1 回合），消耗每层热能额外 +10%', effects: [{ type: 'skill_cooldown', skillIds: ['flm_a5'], valuePerRank: 0.34 }, { type: 'passive_modifier', passiveId: 'flm_passive', key: 'heatBurstBonus', valuePerRank: 0.1 }] },
-        { name: '焚天灭世', desc: '每阶【终极·焚天爆裂】倍率 +16%，爆伤 +10%', effects: [{ type: 'skill_multiplier', skillIds: ['flm_u2'], valuePerRank: 0.16 }, { type: 'stat_modifier', stat: 'critDmg', mode: 'flat', valuePerRank: 0.1 }] },
+        { name: '压缩炎核', desc: '每阶【爆炎术】基础倍率 +12%、引爆每层【灼烧】额外 +14% 倍率', effects: [{ type: 'skill_multiplier', skillIds: ['flm_a5'], valuePerRank: 0.12 }, { type: 'status_consumption_bonus', skillIds: ['flm_a5'], valuePerRank: 0.14 }] },
+        { name: '余烬回燃', desc: '每阶引爆 ≥2 层灼烧后保留 1 点余烬（每阶概率 +33%）', effects: [{ type: 'passive_modifier', passiveId: 'flm_passive', key: 'heatRefundChance', valuePerRank: 0.33 }] },
+        { name: '连环爆炎', desc: '每阶【爆炎术】冷却降低（满阶 -1 回合），每阶持续伤害加成 +6%', effects: [{ type: 'skill_cooldown', skillIds: ['flm_a5'], valuePerRank: 0.34 }, { type: 'dot_multiplier', valuePerRank: 0.06 }] },
+        { name: '焚天灭世', desc: '每阶【终极·焚天爆裂】倍率 +16%、引爆每层【灼烧】额外 +12%、爆伤 +8%', effects: [{ type: 'skill_multiplier', skillIds: ['flm_u2'], valuePerRank: 0.16 }, { type: 'status_consumption_bonus', skillIds: ['flm_u2'], valuePerRank: 0.12 }, { type: 'stat_modifier', stat: 'critDmg', mode: 'flat', valuePerRank: 0.08 }] },
       ],
     },
     {
       id: 'skyburn',
       name: '焚天',
-      desc: '强化火焰风暴、地狱之火与流星火雨的范围清场压制力。',
+      desc: '强化火焰风暴、地狱之火重伤与流星火雨的范围焦土压制。',
       nodes: [
-        { name: '炎域扩张', desc: '每阶法伤 +3.5%、冷却缩减 +2%', effects: [{ type: 'stat_modifier', stat: 'magicAtk', mode: 'pct', valuePerRank: 0.035 }, { type: 'stat_modifier', stat: 'cdr', mode: 'flat', valuePerRank: 0.02 }] },
-        { name: '烈焰飓风', desc: '每阶【火焰风暴】伤害倍率 +14%', effects: [{ type: 'skill_multiplier', skillIds: ['flm_a3'], valuePerRank: 0.14 }] },
-        { name: '狱火横扫', desc: '每阶【地狱之火】伤害倍率 +14%', effects: [{ type: 'skill_multiplier', skillIds: ['flm_a6'], valuePerRank: 0.14 }] },
+        { name: '炎域扩张', desc: '每阶法伤 +3.5%、效果命中 +4%', effects: [{ type: 'stat_modifier', stat: 'magicAtk', mode: 'pct', valuePerRank: 0.035 }, { type: 'stat_modifier', stat: 'effectHit', mode: 'flat', valuePerRank: 0.04 }] },
+        { name: '烈焰飓风', desc: '每阶【火焰风暴】伤害 +14%、【灼烧】施加概率 +6%', effects: [{ type: 'skill_multiplier', skillIds: ['flm_a3'], valuePerRank: 0.14 }, { type: 'status_apply_chance', skillIds: ['flm_a3'], valuePerRank: 0.06 }] },
+        { name: '狱火横扫', desc: '每阶【地狱之火】伤害 +14%、【重伤】施加概率 +8%', effects: [{ type: 'skill_multiplier', skillIds: ['flm_a6'], valuePerRank: 0.14 }, { type: 'status_apply_chance', skillIds: ['flm_a6'], valuePerRank: 0.08 }] },
         { name: '焦土节奏', desc: '每阶【火焰风暴】【地狱之火】冷却降低（满阶 -1 回合）', effects: [{ type: 'skill_cooldown', skillIds: ['flm_a3', 'flm_a6'], valuePerRank: 0.34 }] },
-        { name: '天坠星火', desc: '每阶【终极·流星火雨】全体倍率 +16%，魔抗穿透 +3.5%', effects: [{ type: 'skill_multiplier', skillIds: ['flm_u1'], valuePerRank: 0.16 }, { type: 'stat_modifier', stat: 'armorPen', mode: 'flat', valuePerRank: 0.035 }] },
+        { name: '天坠星火', desc: '每阶【终极·流星火雨】全体倍率 +16%、【灼烧】威力 +10%', effects: [{ type: 'skill_multiplier', skillIds: ['flm_u1'], valuePerRank: 0.16 }, { type: 'status_damage', skillIds: ['flm_u1'], valuePerRank: 0.1 }] },
       ],
     },
   ]),
@@ -333,7 +333,7 @@ const TREE_DEFINITIONS = [
       desc: '主打极限单体审判之雷与高爆伤穿魔终结技。',
       nodes: [
         { name: '天威雷法', desc: '每阶暴击伤害 +8%、穿魔 +2.5%', effects: [{ type: 'stat_modifier', stat: 'critDmg', mode: 'flat', valuePerRank: 0.08 }, { type: 'stat_modifier', stat: 'armorPen', mode: 'flat', valuePerRank: 0.025 }] },
-        { name: '电磁穿透', desc: '每阶【电磁冲击】倍率 +12%，满阶冷却 -1 回合', effects: [{ type: 'skill_multiplier', skillIds: ['tm_a3'], valuePerRank: 0.12 }, { type: 'skill_cooldown', skillIds: ['tm_a3'], valuePerRank: 0.34 }] },
+        { name: '电磁麻痹', desc: '每阶【电磁冲击】倍率 +12%、【麻痹】概率 +8%、控制强度 +5%', effects: [{ type: 'skill_multiplier', skillIds: ['tm_a3'], valuePerRank: 0.12 }, { type: 'status_apply_chance', skillIds: ['tm_a3'], valuePerRank: 0.08 }, { type: 'control_power', valuePerRank: 0.05 }] },
         { name: '雷神蓄势', desc: '每阶满电荷（3 层）时普攻与雷系技能暴击率额外 +6%', effects: [{ type: 'passive_modifier', passiveId: 'tm_passive', key: 'fullChargeCrit', valuePerRank: 0.06 }] },
         { name: '蓄电导引', desc: '每阶【终极·审判之雷】消耗每点电荷额外 +15% 倍率', effects: [{ type: 'passive_modifier', passiveId: 'tm_passive', key: 'ultChargeBonus', valuePerRank: 0.15 }] },
         { name: '雷霆审判', desc: '每阶【终极·审判之雷】基础倍率 +16%，法伤 +4%', effects: [{ type: 'skill_multiplier', skillIds: ['tm_u2'], valuePerRank: 0.16 }, { type: 'stat_modifier', stat: 'magicAtk', mode: 'pct', valuePerRank: 0.04 }] },
@@ -350,7 +350,7 @@ const TREE_DEFINITIONS = [
       nodes: [
         { name: '深海魔流', desc: '每阶法伤 +4%', effects: [{ type: 'stat_modifier', stat: 'magicAtk', mode: 'pct', valuePerRank: 0.04 }] },
         { name: '激流贯通', desc: '每阶【水流贯穿】【巨浪】伤害倍率 +13%', effects: [{ type: 'skill_multiplier', skillIds: ['tdm_a3', 'tdm_a2'], valuePerRank: 0.13 }] },
-        { name: '深渊重压', desc: '每阶【深海漩涡】易伤强度 +4%，满阶持续 +1 回合', effects: [{ type: 'buff_strength', skillIds: ['tdm_a6'], valuePerRank: 0.04 }, { type: 'buff_duration', skillIds: ['tdm_a6'], valuePerRank: 0.34 }] },
+        { name: '深渊重压', desc: '每阶【深海漩涡】易伤强度 +4%，满阶状态持续 +1 回合', effects: [{ type: 'debuff_strength', skillIds: ['tdm_a6'], valuePerRank: 0.04 }, { type: 'status_duration', skillIds: ['tdm_a6'], valuePerRank: 0.34 }] },
         { name: '漩涡节律', desc: '每阶【水流贯穿】【深海漩涡】冷却降低（满阶 -1 回合）', effects: [{ type: 'skill_cooldown', skillIds: ['tdm_a3', 'tdm_a6'], valuePerRank: 0.34 }] },
         { name: '海神震怒', desc: '每阶【终极·海神之怒】伤害 +16%、易伤 +4%', effects: [{ type: 'skill_multiplier', skillIds: ['tdm_u1'], valuePerRank: 0.16 }, { type: 'buff_strength', skillIds: ['tdm_u1'], valuePerRank: 0.04 }] },
       ],
@@ -374,7 +374,7 @@ const TREE_DEFINITIONS = [
       nodes: [
         { name: '清泉滋润', desc: '每阶治疗加成 +6%、最大生命 +3%', effects: [{ type: 'stat_modifier', stat: 'healPower', mode: 'flat', valuePerRank: 0.06 }, { type: 'stat_modifier', stat: 'maxHp', mode: 'pct', valuePerRank: 0.03 }] },
         { name: '水幕坚盾', desc: '每阶【潮汐护盾】护盾量 +16%', effects: [{ type: 'shield_multiplier', skillIds: ['tdm_a5'], valuePerRank: 0.16 }] },
-        { name: '净泉涌流', desc: '每阶【净化之泉】全队治疗量 +16%', effects: [{ type: 'heal_multiplier', skillIds: ['tdm_a4'], valuePerRank: 0.16 }] },
+        { name: '净泉涌流', desc: '每阶【净化之泉】全队治疗量 +16%，满阶额外驱散 +1 负面状态', effects: [{ type: 'heal_multiplier', skillIds: ['tdm_a4'], valuePerRank: 0.16 }, { type: 'status_dispel_count', skillIds: ['tdm_a4'], valuePerRank: 0.34 }] },
         { name: '源源不绝', desc: '每阶【净化之泉】【潮汐护盾】冷却降低（满阶 -1 回合）', effects: [{ type: 'skill_cooldown', skillIds: ['tdm_a4', 'tdm_a5'], valuePerRank: 0.34 }] },
         { name: '沧海庇佑', desc: '每阶全队护盾持续 +0.34 回合，法伤 +4%、魔抗 +5%', effects: [{ type: 'buff_duration', skillIds: ['tdm_a5', 'tdm_u2'], valuePerRank: 0.34 }, { type: 'stat_modifier', stat: 'magicAtk', mode: 'pct', valuePerRank: 0.04 }, { type: 'stat_modifier', stat: 'magicDef', mode: 'pct', valuePerRank: 0.05 }] },
       ],
@@ -388,7 +388,7 @@ const TREE_DEFINITIONS = [
       name: '生长',
       desc: '专精持续治疗数值、持续回合与生命之树长期团队续航。',
       nodes: [
-        { name: '生命亲和', desc: '每阶治疗效果 +6%', effects: [{ type: 'stat_modifier', stat: 'healPower', mode: 'flat', valuePerRank: 0.06 }] },
+        { name: '生命亲和', desc: '每阶治疗效果 +5%、持续治疗加成 +7%', effects: [{ type: 'stat_modifier', stat: 'healPower', mode: 'flat', valuePerRank: 0.05 }, { type: 'hot_multiplier', valuePerRank: 0.07 }] },
         { name: '自然滋养', desc: '每阶【自然祝福】【生机扩散】持续治疗量 +14%', effects: [{ type: 'heal_multiplier', skillIds: ['lp_a2', 'lp_a3'], valuePerRank: 0.14 }] },
         { name: '生机循环', desc: '每阶每周期生机获取上限 +1，【生生不息】满阶消耗 -1 生机', effects: [{ type: 'passive_modifier', passiveId: 'lp_passive', key: 'maxPerCycle', valuePerRank: 1 }, { type: 'resource_cost', skillIds: ['lp_a6'], valuePerRank: -0.34 }] },
         { name: '茂盛生长', desc: '每阶【自然祝福】持续回合 +0.34（满阶 4 回合）', effects: [{ type: 'buff_duration', skillIds: ['lp_a2'], valuePerRank: 0.34 }] },
@@ -403,7 +403,7 @@ const TREE_DEFINITIONS = [
         { name: '花蕾魔力', desc: '每阶法伤 +4%、冷却缩减 +2%', effects: [{ type: 'stat_modifier', stat: 'magicAtk', mode: 'pct', valuePerRank: 0.04 }, { type: 'stat_modifier', stat: 'cdr', mode: 'flat', valuePerRank: 0.02 }] },
         { name: '生命之触精进', desc: '每阶【生命之触】即时治疗 +15%', effects: [{ type: 'heal_multiplier', skillIds: ['lp_a1'], valuePerRank: 0.15 }] },
         { name: '绚丽绽放', desc: '每阶【生命绽放】提前结算比例 +8%（70%→94%），满阶冷却 -1', effects: [{ type: 'buff_strength', skillIds: ['lp_a4'], valuePerRank: 0.08 }, { type: 'skill_cooldown', skillIds: ['lp_a4'], valuePerRank: 0.34 }] },
-        { name: '繁茂扩散', desc: '每阶【生机扩散】冷却降低（满阶 -1 回合），治疗加成 +4%', effects: [{ type: 'skill_cooldown', skillIds: ['lp_a3'], valuePerRank: 0.34 }, { type: 'stat_modifier', stat: 'healPower', mode: 'flat', valuePerRank: 0.04 }] },
+        { name: '繁茂扩散', desc: '每阶【生机扩散】满阶冷却 -1、满阶额外多扩散给 +1 名队友，治疗加成 +4%', effects: [{ type: 'skill_cooldown', skillIds: ['lp_a3'], valuePerRank: 0.34 }, { type: 'status_spread_count', skillIds: ['lp_a3'], valuePerRank: 0.34 }, { type: 'stat_modifier', stat: 'healPower', mode: 'flat', valuePerRank: 0.04 }] },
         { name: '万物欣荣', desc: '每阶【终极·万物复苏】群疗倍率 +18%，每点生机增幅额外 +4%', effects: [{ type: 'heal_multiplier', skillIds: ['lp_u2'], valuePerRank: 0.18 }, { type: 'passive_modifier', passiveId: 'lp_passive', key: 'ultVitalityBonus', valuePerRank: 0.04 }] },
       ],
     },
@@ -442,7 +442,7 @@ const TREE_DEFINITIONS = [
       nodes: [
         { name: '虔诚祝祷', desc: '每阶冷却缩减 +2.5%、治疗加成 +4%', effects: [{ type: 'stat_modifier', stat: 'cdr', mode: 'flat', valuePerRank: 0.025 }, { type: 'stat_modifier', stat: 'healPower', mode: 'flat', valuePerRank: 0.04 }] },
         { name: '圣歌齐鸣', desc: '每阶【群体祷言】治疗倍率 +15%', effects: [{ type: 'heal_multiplier', skillIds: ['hb_a3'], valuePerRank: 0.15 }] },
-        { name: '光盾守护', desc: '每阶【圣光守护】治疗 +12%、减伤强度 +4%', effects: [{ type: 'heal_multiplier', skillIds: ['hb_a4'], valuePerRank: 0.12 }, { type: 'buff_strength', skillIds: ['hb_a4'], valuePerRank: 0.04 }] },
+        { name: '圣光净护', desc: '每阶【圣光净化】治疗 +12%、减伤 +4%，满阶额外驱散 +1 负面状态', effects: [{ type: 'heal_multiplier', skillIds: ['hb_a4'], valuePerRank: 0.12 }, { type: 'buff_strength', skillIds: ['hb_a4'], valuePerRank: 0.04 }, { type: 'status_dispel_count', skillIds: ['hb_a4'], valuePerRank: 0.34 }] },
         { name: '虔诚回响', desc: '每阶【群体祷言】【圣光守护】冷却降低（满阶 -1 回合）', effects: [{ type: 'skill_cooldown', skillIds: ['hb_a3', 'hb_a4'], valuePerRank: 0.34 }] },
         { name: '神迹普照', desc: '每阶【终极·神迹降临】全队治疗量 +18%', effects: [{ type: 'heal_multiplier', skillIds: ['hb_u1'], valuePerRank: 0.18 }] },
       ],
@@ -468,10 +468,10 @@ const TREE_DEFINITIONS = [
       name: '虚弱',
       desc: '强化虚弱诅咒与灵魂枷锁的降攻压制，大幅削减敌方输出。',
       nodes: [
-        { name: '暗影洞察', desc: '每阶冷却缩减 +2.5%、法伤 +3%', effects: [{ type: 'stat_modifier', stat: 'cdr', mode: 'flat', valuePerRank: 0.025 }, { type: 'stat_modifier', stat: 'magicAtk', mode: 'pct', valuePerRank: 0.03 }] },
-        { name: '衰竭加深', desc: '每阶【虚弱诅咒】降攻强度 +4%', effects: [{ type: 'buff_strength', skillIds: ['cw_a1'], valuePerRank: 0.04 }] },
-        { name: '枷锁缠身', desc: '每阶【灵魂枷锁】降伤强度 +4%，满阶冷却 -1 回合', effects: [{ type: 'buff_strength', skillIds: ['cw_a3'], valuePerRank: 0.04 }, { type: 'skill_cooldown', skillIds: ['cw_a3'], valuePerRank: 0.34 }] },
-        { name: '长效虚弱', desc: '每阶【虚弱诅咒】【灵魂枷锁】持续 +0.34 回合（满阶 +1）', effects: [{ type: 'buff_duration', skillIds: ['cw_a1', 'cw_a3'], valuePerRank: 0.34 }] },
+        { name: '暗影洞察', desc: '每阶效果命中 +5%、减益强度 +5%、冷却缩减 +2%', effects: [{ type: 'stat_modifier', stat: 'effectHit', mode: 'flat', valuePerRank: 0.05 }, { type: 'debuff_strength', valuePerRank: 0.05 }, { type: 'stat_modifier', stat: 'cdr', mode: 'flat', valuePerRank: 0.02 }] },
+        { name: '衰竭加深', desc: '每阶【虚弱诅咒】降攻 +4%、施加概率 +6%', effects: [{ type: 'debuff_strength', skillIds: ['cw_a1'], valuePerRank: 0.04 }, { type: 'status_apply_chance', skillIds: ['cw_a1'], valuePerRank: 0.06 }] },
+        { name: '枷锁缠身', desc: '每阶【灵魂枷锁】降伤 +4%、【重伤】概率 +6%，满阶冷却 -1', effects: [{ type: 'debuff_strength', skillIds: ['cw_a3'], valuePerRank: 0.04 }, { type: 'status_apply_chance', skillIds: ['cw_a3'], valuePerRank: 0.06 }, { type: 'skill_cooldown', skillIds: ['cw_a3'], valuePerRank: 0.34 }] },
+        { name: '长效虚弱', desc: '每阶【虚弱诅咒】【灵魂枷锁】状态持续 +0.34 回合（满阶 +1）', effects: [{ type: 'status_duration', skillIds: ['cw_a1', 'cw_a3'], valuePerRank: 0.34 }] },
         { name: '绝望深域', desc: '每阶【终极·深渊降临】全体减益强度 +5%、伤害 +14%', effects: [{ type: 'buff_strength', skillIds: ['cw_u1'], valuePerRank: 0.05 }, { type: 'skill_multiplier', skillIds: ['cw_u1'], valuePerRank: 0.14 }] },
       ],
     },
@@ -483,7 +483,7 @@ const TREE_DEFINITIONS = [
         { name: '蚀骨魔纹', desc: '每阶法伤 +3.5%、魔抗穿透 +3%', effects: [{ type: 'stat_modifier', stat: 'magicAtk', mode: 'pct', valuePerRank: 0.035 }, { type: 'stat_modifier', stat: 'armorPen', mode: 'flat', valuePerRank: 0.03 }] },
         { name: '双抗崩解', desc: '每阶【防御侵蚀】双抗削弱 +4%', effects: [{ type: 'buff_strength', skillIds: ['cw_a2'], valuePerRank: 0.04 }] },
         { name: '破灭深印', desc: '每阶【破灭印记】易伤效果 +4%，满阶持续 +1 回合', effects: [{ type: 'buff_strength', skillIds: ['cw_a4'], valuePerRank: 0.04 }, { type: 'buff_duration', skillIds: ['cw_a4'], valuePerRank: 0.34 }] },
-        { name: '蚀盾暗潮', desc: '每阶【黑暗侵袭】伤害 +16%、削盾效果 +10%', effects: [{ type: 'skill_multiplier', skillIds: ['cw_a5'], valuePerRank: 0.16 }, { type: 'buff_strength', skillIds: ['cw_a5'], valuePerRank: 0.1 }] },
+        { name: '蚀盾暗潮', desc: '每阶【黑暗侵袭】伤害 +16%，满阶额外驱散 +1 敌方增益', effects: [{ type: 'skill_multiplier', skillIds: ['cw_a5'], valuePerRank: 0.16 }, { type: 'status_dispel_count', skillIds: ['cw_a5'], valuePerRank: 0.34 }] },
         { name: '灵魂彻底崩解', desc: '每阶【终极·灵魂崩解】易伤 +5%、法伤倍率 +16%', effects: [{ type: 'buff_strength', skillIds: ['cw_u2'], valuePerRank: 0.05 }, { type: 'skill_multiplier', skillIds: ['cw_u2'], valuePerRank: 0.16 }] },
       ],
     },
@@ -494,7 +494,7 @@ const TREE_DEFINITIONS = [
       nodes: [
         { name: '深渊冥想', desc: '每阶最大生命 +3.5%、魔抗 +4%', effects: [{ type: 'stat_modifier', stat: 'maxHp', mode: 'pct', valuePerRank: 0.035 }, { type: 'stat_modifier', stat: 'magicDef', mode: 'pct', valuePerRank: 0.04 }] },
         { name: '咒力涌流', desc: '每阶【虚弱诅咒】【防御侵蚀】满阶额外 +1 咒力', effects: [{ type: 'resource_gain', skillIds: ['cw_a1', 'cw_a2'], valuePerRank: 0.34 }] },
-        { name: '广域扩散', desc: '每阶【诅咒扩散】满阶咒力消耗 -1（3→2），伤害 +12%', effects: [{ type: 'resource_cost', skillIds: ['cw_a6'], valuePerRank: -0.34 }, { type: 'skill_multiplier', skillIds: ['cw_a6'], valuePerRank: 0.12 }] },
+        { name: '广域扩散', desc: '每阶【诅咒扩散】满阶咒力消耗 -1、扩散减益上限提升，伤害 +12%', effects: [{ type: 'resource_cost', skillIds: ['cw_a6'], valuePerRank: -0.34 }, { type: 'status_spread_count', skillIds: ['cw_a6'], valuePerRank: 0.5 }, { type: 'skill_multiplier', skillIds: ['cw_a6'], valuePerRank: 0.12 }] },
         { name: '深渊回响', desc: '每阶【诅咒扩散】【破灭印记】冷却降低（满阶 -1 回合）', effects: [{ type: 'skill_cooldown', skillIds: ['cw_a6', 'cw_a4'], valuePerRank: 0.34 }] },
         { name: '灾厄共鸣', desc: '每阶目标每身负 1 个减益，术士对其伤害 +8%（最多计 4 个），自身 CDR +3%', effects: [{ type: 'passive_modifier', passiveId: 'cw_passive', key: 'dmgPerDebuff', valuePerRank: 0.08 }, { type: 'stat_modifier', stat: 'cdr', mode: 'flat', valuePerRank: 0.03 }] },
       ],
@@ -508,10 +508,10 @@ const TREE_DEFINITIONS = [
       name: '战歌',
       desc: '最大化激昂战歌、胜利序曲与英雄交响曲的团队输出增幅。',
       nodes: [
-        { name: '激昂嗓音', desc: '每阶法伤 +3.5%、冷却缩减 +2%', effects: [{ type: 'stat_modifier', stat: 'magicAtk', mode: 'pct', valuePerRank: 0.035 }, { type: 'stat_modifier', stat: 'cdr', mode: 'flat', valuePerRank: 0.02 }] },
+        { name: '激昂嗓音', desc: '每阶增益强度 +5%、冷却缩减 +2%', effects: [{ type: 'buff_strength', valuePerRank: 0.05 }, { type: 'stat_modifier', stat: 'cdr', mode: 'flat', valuePerRank: 0.02 }] },
         { name: '高亢战歌', desc: '每阶【激昂战歌】双攻增幅 +4%', effects: [{ type: 'buff_strength', skillIds: ['wb_a1'], valuePerRank: 0.04 }] },
         { name: '序曲高潮', desc: '每阶【胜利序曲】下击增伤 +6%，满阶冷却 -1 回合', effects: [{ type: 'buff_strength', skillIds: ['wb_a6'], valuePerRank: 0.06 }, { type: 'skill_cooldown', skillIds: ['wb_a6'], valuePerRank: 0.34 }] },
-        { name: '余音绕梁', desc: '每阶【激昂战歌】【英勇乐章】持续 +0.34 回合（满阶 +1）', effects: [{ type: 'buff_duration', skillIds: ['wb_a1', 'wb_a3'], valuePerRank: 0.34 }] },
+        { name: '余音绕梁', desc: '每阶增益时间加成 +10%，【激昂战歌】【英勇乐章】持续 +0.34 回合', effects: [{ type: 'stat_modifier', stat: 'buffDurationBonus', mode: 'flat', valuePerRank: 0.1 }, { type: 'buff_duration', skillIds: ['wb_a1', 'wb_a3'], valuePerRank: 0.34 }] },
         { name: '史诗交响', desc: '每阶【终极·英雄交响曲】攻击与暴击增益强度 +6%', effects: [{ type: 'buff_strength', skillIds: ['wb_u1'], valuePerRank: 0.06 }] },
       ],
     },
@@ -520,7 +520,7 @@ const TREE_DEFINITIONS = [
       name: '颂歌',
       desc: '强化守护旋律防御增益与旋律共鸣的音符爆发增幅。',
       nodes: [
-        { name: '和谐韵律', desc: '每阶最大生命 +4%、双抗 +3%', effects: [{ type: 'stat_modifier', stat: 'maxHp', mode: 'pct', valuePerRank: 0.04 }, { type: 'stat_modifier', stat: 'def', mode: 'pct', valuePerRank: 0.03 }, { type: 'stat_modifier', stat: 'magicDef', mode: 'pct', valuePerRank: 0.03 }] },
+        { name: '和谐韵律', desc: '每阶最大生命 +4%、效果抵抗 +4%、控制抗性 +4%', effects: [{ type: 'stat_modifier', stat: 'maxHp', mode: 'pct', valuePerRank: 0.04 }, { type: 'stat_modifier', stat: 'effectResist', mode: 'flat', valuePerRank: 0.04 }, { type: 'control_resist', valuePerRank: 0.04 }] },
         { name: '铁壁颂歌', desc: '每阶【守护旋律】双抗增幅 +5%', effects: [{ type: 'buff_strength', skillIds: ['wb_a2'], valuePerRank: 0.05 }] },
         { name: '共鸣升华', desc: '每阶【旋律共鸣】满音符增幅额外 +8%（25%→49%）', effects: [{ type: 'passive_modifier', passiveId: 'wb_passive', key: 'empowerBonusAdd', valuePerRank: 0.08 }] },
         { name: '守护绵延', desc: '每阶【守护旋律】持续 +0.34 回合，满阶冷却 -1 回合', effects: [{ type: 'buff_duration', skillIds: ['wb_a2'], valuePerRank: 0.34 }, { type: 'skill_cooldown', skillIds: ['wb_a2'], valuePerRank: 0.34 }] },
@@ -626,19 +626,49 @@ export function getEffectiveSkillForHero(hero, baseSkill) {
   let resCostDelta = 0;
   let extraHitsAdd = 0;
   let buffStrengthAdd = 0;
+  let debuffStrengthAdd = 0;
   let buffDurationAdd = 0;
+  // V8.0 修订：新增 15 种状态/控制/DoT/HoT 技能树效果汇总
+  let statusChanceAdd = 0;
+  let statusDurationAdd = 0;
+  let statusMaxStacksAdd = 0;
+  let statusStackGainAdd = 0;
+  let statusDamageAdd = 0;
+  let statusConsumptionBonusAdd = 0;
+  let statusDispelCountAdd = 0;
+  let statusSpreadCountAdd = 0;
+  const extraEffects = [];
 
   for (const eff of talentEffects) {
     if (eff.skillIds && !eff.skillIds.includes(baseSkill.id)) continue;
     if (eff.type === 'skill_multiplier') dmgTalentBonus += eff.totalValue;
-    else if (eff.type === 'heal_multiplier') healTalentBonus += eff.totalValue;
+    else if (eff.type === 'heal_multiplier' || (eff.type === 'hot_multiplier' && eff.skillIds)) healTalentBonus += eff.totalValue;
     else if (eff.type === 'shield_multiplier') shieldTalentBonus += eff.totalValue;
     else if (eff.type === 'skill_cooldown') cdReduce += eff.totalValue;
     else if (eff.type === 'resource_gain') resGainAdd += eff.totalValue;
     else if (eff.type === 'resource_cost') resCostDelta += eff.totalValue;
     else if (eff.type === 'extra_hits') extraHitsAdd += eff.totalValue;
-    else if (eff.type === 'buff_strength') buffStrengthAdd += eff.totalValue;
+    else if (eff.type === 'buff_strength' && eff.skillIds) buffStrengthAdd += eff.totalValue;
+    else if (eff.type === 'debuff_strength' && eff.skillIds) debuffStrengthAdd += eff.totalValue;
     else if (eff.type === 'buff_duration') buffDurationAdd += eff.totalValue;
+    else if (eff.type === 'status_apply_chance') statusChanceAdd += eff.totalValue;
+    else if (eff.type === 'status_duration') statusDurationAdd += eff.totalValue;
+    else if (eff.type === 'status_max_stacks') statusMaxStacksAdd += eff.totalValue;
+    else if (eff.type === 'status_stack_gain') statusStackGainAdd += eff.totalValue;
+    else if (eff.type === 'status_damage' || (eff.type === 'dot_multiplier' && eff.skillIds)) statusDamageAdd += eff.totalValue;
+    else if (eff.type === 'status_consumption_bonus') statusConsumptionBonusAdd += eff.totalValue;
+    else if (eff.type === 'status_dispel_count') statusDispelCountAdd += eff.totalValue;
+    else if (eff.type === 'status_spread_count') statusSpreadCountAdd += eff.totalValue;
+    else if (eff.type === 'status_trigger_modifier' && eff.statusId) {
+      extraEffects.push({
+        type: 'apply_status',
+        statusId: eff.statusId,
+        baseChance: (eff.baseChancePerRank || 0.15) * (eff.rank || 1),
+        duration: eff.duration || 1,
+        stacks: eff.stacks || 1,
+        fromTalentNode: eff.nodeId,
+      });
+    }
   }
 
   const dmgScale = levelMul * (1 + dmgTalentBonus);
@@ -649,6 +679,8 @@ export function getEffectiveSkillForHero(hero, baseSkill) {
   const resCostFloor = resCostDelta < 0 ? -Math.floor(-resCostDelta + 1e-6) : Math.floor(resCostDelta + 1e-6);
   const extraHits = Math.floor(extraHitsAdd + 1e-6);
   const durDelta = Math.floor(buffDurationAdd + 1e-6);
+  const statusDurDelta = Math.floor(statusDurationAdd + 1e-6);
+  const totalStrengthAdd = buffStrengthAdd + debuffStrengthAdd;
 
   const round2 = (v) => Math.round(v * 100) / 100;
   const round3 = (v) => Math.round(v * 1000) / 1000;
@@ -674,6 +706,7 @@ export function getEffectiveSkillForHero(hero, baseSkill) {
       if (copy.multiplier) copy.multiplier = round3(copy.multiplier * dmgScale);
       if (copy.defScaling) copy.defScaling = round3(copy.defScaling * dmgScale);
       if (copy.bonusPerResource) copy.bonusPerResource = round3(copy.bonusPerResource * levelMul);
+      if (copy.bonusPerStatusStack) copy.bonusPerStatusStack = round3(copy.bonusPerStatusStack * levelMul);
       if (ef.type === 'multi_hit_damage' && extraHits > 0) {
         copy.hits = (copy.hits || 1) + extraHits;
       }
@@ -685,16 +718,20 @@ export function getEffectiveSkillForHero(hero, baseSkill) {
       if (copy.targetMaxHpRatio) copy.targetMaxHpRatio = round3(copy.targetMaxHpRatio * healScale);
       if (copy.fallbackMagicAtkMultiplier) copy.fallbackMagicAtkMultiplier = round3(copy.fallbackMagicAtkMultiplier * healScale);
       if (copy.bloomRatio && buffStrengthAdd > 0) copy.bloomRatio = Math.min(1.0, round3(copy.bloomRatio + buffStrengthAdd));
-      if (copy.duration && durDelta > 0) copy.duration += durDelta;
+      if (copy.duration && (durDelta + statusDurDelta) > 0) copy.duration += durDelta + statusDurDelta;
     } else if (ef.type === 'shield') {
       if (copy.casterMagicAtkMultiplier) copy.casterMagicAtkMultiplier = round3(copy.casterMagicAtkMultiplier * shieldScale);
       if (copy.casterMaxHpRatio) copy.casterMaxHpRatio = round3(copy.casterMaxHpRatio * shieldScale);
       if (copy.duration && durDelta > 0) copy.duration += durDelta;
-    } else if (ef.type === 'stat_buff' || ef.type === 'stat_debuff') {
+    } else if (ef.type === 'stat_buff') {
       if (copy.pct && buffStrengthAdd > 0) copy.pct = round3(copy.pct + buffStrengthAdd);
       if (copy.flat && buffStrengthAdd > 0) copy.flat = round3(copy.flat + buffStrengthAdd);
       if (copy.duration && durDelta > 0) copy.duration += durDelta;
       if (copy.mode === 'extend_all' && durDelta > 0) copy.extraTurns = (copy.extraTurns || 1) + durDelta;
+    } else if (ef.type === 'stat_debuff') {
+      if (copy.pct && totalStrengthAdd > 0) copy.pct = round3(copy.pct + totalStrengthAdd);
+      if (copy.flat && totalStrengthAdd > 0) copy.flat = round3(copy.flat + totalStrengthAdd);
+      if (copy.duration && (durDelta + statusDurDelta) > 0) copy.duration += durDelta + statusDurDelta;
     } else if (ef.type === 'damage_reduction' || ef.type === 'damage_amplification') {
       if (copy.value && buffStrengthAdd > 0) copy.value = round3(copy.value + buffStrengthAdd);
       if (copy.duration && durDelta > 0) copy.duration += durDelta;
@@ -731,6 +768,17 @@ export function getEffectiveSkillForHero(hero, baseSkill) {
     hotMultiplier: baseSkill.hotMultiplier ? round2(baseSkill.hotMultiplier * healScale) : 0,
     hotMaxHpRatio: baseSkill.hotMaxHpRatio ? round3(baseSkill.hotMaxHpRatio * healScale) : 0,
     effects: effectiveEffects,
+    _extraEffects: extraEffects,
+    _treeStatusMods: {
+      chanceAdd: round3(statusChanceAdd),
+      durationAdd: statusDurDelta,
+      maxStacksAdd: Math.floor(statusMaxStacksAdd + 1e-6),
+      stackGainAdd: Math.floor(statusStackGainAdd + 1e-6),
+      statusDamageAdd: round3(statusDamageAdd),
+      consumptionBonusAdd: round3(statusConsumptionBonusAdd),
+      dispelCountAdd: Math.floor(statusDispelCountAdd + 1e-6),
+      spreadCountAdd: Math.floor(statusSpreadCountAdd + 1e-6),
+    },
   };
 }
 

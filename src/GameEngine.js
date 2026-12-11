@@ -913,6 +913,32 @@ export class GameEngine {
     this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
   }
 
+  // ==================== V10.0 预留：独立战斗生命周期接口 ====================
+
+  startBattle(opts = {}) {
+    const ctx = this.combat.startBattle(this.state, opts);
+    this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
+    return { ...ctx };
+  }
+
+  finishBattle(outcome = 'victory', details = {}) {
+    const res = this.combat.finishBattle(this.state, outcome, details);
+    this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
+    return res;
+  }
+
+  getBattleResult() {
+    return this.combat.getBattleResult();
+  }
+
+  calculateBattleRewards(context = null) {
+    return this.combat.calculateBattleRewards(this.state, context || this.combat.battleContext);
+  }
+
+  claimBattleRewards(rewardBundle = null) {
+    return this.combat.claimBattleRewards(this.state, rewardBundle);
+  }
+
   simulateOffline(seconds) {
     const report = this.offline.applyOfflineProgress(this.state, seconds);
     this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
@@ -991,6 +1017,8 @@ export class GameEngine {
       const ch = CHARACTERS[hero.characterId || hero.classId];
       const resCfg = ch?.resourceConfig || null;
       const meter = this.combat.heroMeters[hero.id] || { damage: 0, healing: 0, taken: 0 };
+      const unitStatuses = this.combat.statusSystem.getUnitStatusSnapshots(hero.id);
+      const statusMods = this.combat.statusSystem.getEffectiveModifiers(hero.id);
       return {
         formation,
         hero,
@@ -1013,8 +1041,10 @@ export class GameEngine {
         resourceMax: resCfg?.max || 0,
         resourceName: resCfg?.name || '',
         resourceColor: resCfg?.color || '#38bdf8',
-        buffs: Array.isArray(rt.buffs) ? rt.buffs.map((b) => ({ ...b })) : [],
-        hots: Array.isArray(rt.hots) ? rt.hots.map((h) => ({ ...h })) : [],
+        statuses: unitStatuses,
+        statusMods,
+        buffs: unitStatuses.filter((s) => s.category === 'buff'),
+        hots: unitStatuses.filter((s) => s.category === 'hot'),
         counterCharges: rt.counterState?.charges || 0,
         deathPreventionTimer: rt.deathPreventionTimer || 0,
         meter: { ...meter },
@@ -1033,8 +1063,10 @@ export class GameEngine {
       partySummary: this.stats.partySummary,
       enemies: this.combat.enemies.map((e) => {
         e.nextIntent = this.combat.predictEnemyIntent(e);
+        e.statuses = this.combat.statusSystem.getUnitStatusSnapshots(e.uid);
         return e;
       }),
+      battleContext: this.combat.battleContext ? { ...this.combat.battleContext } : null,
       enemySquadInfo: this.combat.enemySquadInfo,
       isBossEncounter: this.combat.isBossEncounter,
       bossTimer: this.combat.bossTimer,

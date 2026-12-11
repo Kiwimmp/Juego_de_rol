@@ -102,7 +102,7 @@
     "ultimateSkillCount": 2,
     "passiveSkillCount": 1,
     "skillIds": "sa_passive | sa_a1 | sa_a2 | sa_a3 | sa_a4 | sa_a5 | sa_a6 | sa_u1 | sa_u2",
-    "desc": "擅长切入后排、单次高额爆发与残血斩杀的物理刺客。"
+    "desc": "擅长切入后排、猎杀标记联动、单次高额爆发与残血斩杀的物理刺客。"
   },
   {
     "id": "combo_fighter",
@@ -172,7 +172,7 @@
     "ultimateSkillCount": 2,
     "passiveSkillCount": 1,
     "skillIds": "fm_passive | fm_a1 | fm_a2 | fm_a3 | fm_a4 | fm_a5 | fm_a6 | fm_u1 | fm_u2",
-    "desc": "兼顾稳定法伤、魔抗穿透、降攻削弱与队友冰盾防护的控场型法师。"
+    "desc": "擅长叠加寒霜、精准冻结控场、沉默压制与队友冰盾防护的控场型法师。"
   },
   {
     "id": "flame_mage",
@@ -184,7 +184,7 @@
     "damageType": "magic",
     "preferredRow": "back",
     "threatWeight": 1.15,
-    "resourceName": "热能",
+    "resourceName": "余烬",
     "resourceMax": 5,
     "baseMaxHp": 115,
     "baseAtk": 8,
@@ -207,7 +207,7 @@
     "ultimateSkillCount": 2,
     "passiveSkillCount": 1,
     "skillIds": "flm_passive | flm_a1 | flm_a2 | flm_a3 | flm_a4 | flm_a5 | flm_a6 | flm_u1 | flm_u2",
-    "desc": "极致法伤与范围清场核心，积攒热能后释放毁天灭地的爆炎与焚天爆发。"
+    "desc": "以灼烧叠层、燃烧蔓延与爆炎引爆为核心的高爆发范围火系法师。"
   },
   {
     "id": "thunder_mage",
@@ -242,7 +242,7 @@
     "ultimateSkillCount": 2,
     "passiveSkillCount": 1,
     "skillIds": "tm_passive | tm_a1 | tm_a2 | tm_a3 | tm_a4 | tm_a5 | tm_a6 | tm_u1 | tm_u2",
-    "desc": "高节奏连锁闪电与追加雷击法师，擅长破魔抗与即时超载爆发。"
+    "desc": "高节奏连锁闪电、电磁麻痹与追加雷击法师，擅长破魔抗与超载爆发。"
   },
   {
     "id": "tide_mage",
@@ -277,7 +277,7 @@
     "ultimateSkillCount": 2,
     "passiveSkillCount": 1,
     "skillIds": "tdm_passive | tdm_a1 | tdm_a2 | tdm_a3 | tdm_a4 | tdm_a5 | tdm_a6 | tdm_u1 | tdm_u2",
-    "desc": "攻防一体的功能型法师，集同列法伤、全队护盾、轻度治疗与易伤增幅于一身。"
+    "desc": "攻防一体的功能型法师，集潮湿附着、全队净化驱散、水幕护盾与易伤增幅于一身。"
   },
   {
     "id": "life_priest",

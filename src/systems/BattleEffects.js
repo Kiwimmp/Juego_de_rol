@@ -4,31 +4,32 @@
  * ----------------------------------------------------------------------------
  * - 统一管理 12 角色的职业专属资源 (get/gain/consume/canConsume/reset)；
  * - 统一管理终极能量 EP (0..100，集中常量 EP_CONSTANTS)；
- * - 统一提供 19 种轻量级战斗效果处理器注册表，全部经由 calcDamage / calcHeal 结算；
+ * - 统一接入 StatusSystem 执行全部增益/减益/控制/DoT/HoT/元素附着/驱散/扩散/引爆；
  * - 严格事件粒度与防递归护栏：
  *   * 每自身行动周期反击最多 2 次，反击绝不触发反击；
  *   * 每次主动行动追击最多 1 次，追击绝不触发追击；
  *   * 伤害分担绝不递归；
  *   * 每名角色每场战斗最多被复活 1 次、触发免死 1 次；
- *   * 同名增益/减益/持续治疗默认刷新而非无限叠加；
- *   * 多段/AOE/反击/追击/HoT 绝不重复产生行动级 EP。
+ *   * 多段/AOE/反击/追击/HoT 绝不重复产生行动级 EP；
+ *   * 多段技能控制状态默认每次技能行动仅判定 1 次。
  * ============================================================================
  */
 
 import { clamp } from '../core/NumberUtils.js';
 import { CHARACTERS, getCharacterById } from '../data/characters.js';
-import { BALANCE_CONSTANTS, DAMAGE_SCALE, EP_CONSTANTS } from '../data/formulas.js';
+import { DAMAGE_SCALE, EP_CONSTANTS } from '../data/formulas.js';
 import { getPassiveSkillByCharacter } from '../data/skills.js';
 import { getPassiveTalentModifiers } from '../data/skillTrees.js';
+import { CONTROL_CONFIG, STATUS_CATEGORIES } from '../data/statusEffects.js';
 
 export const BATTLE_GUARDRAILS = Object.freeze({
   MAX_COUNTERS_PER_CYCLE: 2,
   MAX_FOLLOW_UPS_PER_ACTION: 1,
   MAX_REVIVES_PER_BATTLE: 1,
   MAX_DEATH_PREV_PER_BATTLE: 1,
-  MAX_STAT_BUFF_PCT: 0.6,
-  MAX_STAT_DEBUFF_PCT: 0.45,
-  MAX_DMG_AMP: 0.55,
+  MAX_STAT_BUFF_PCT: CONTROL_CONFIG.MAX_STAT_BUFF_PCT,
+  MAX_STAT_DEBUFF_PCT: CONTROL_CONFIG.MAX_ATK_DOWN_PCT,
+  MAX_DMG_AMP: CONTROL_CONFIG.MAX_DMG_AMP_BUFF,
   MAX_EXTERNAL_CD_REDUCE_PER_CYCLE: 1,
 });
 
@@ -146,7 +147,7 @@ export function gainEp(rt, amount, sourceType = 'action') {
   return Math.max(0, next - before);
 }
 
-// ==================== Buff / Debuff / HoT 刷新与汇总工具 ====================
+// ==================== 兼容旧 Buff/HoT 读写与 StatusSystem 联合汇总 ====================
 
 export function upsertBuff(list, buff) {
   if (!Array.isArray(list) || !buff) return;
@@ -179,81 +180,110 @@ export function upsertHot(list, hot) {
 }
 
 /**
- * 汇总英雄当前生效的战斗临时增益（受硬上限保护）
+ * 汇总英雄当前生效的战斗临时修正（合并 StatusSystem + 旧 rt.buffs 兼容，受硬上限保护）
  */
-export function computeHeroRuntimeModifiers(rt) {
+export function computeHeroRuntimeModifiers(rt, statusSystem = null, heroId = null) {
+  const sMods = statusSystem && (heroId || rt?.heroId)
+    ? statusSystem.getEffectiveModifiers(heroId || rt.heroId)
+    : null;
+
   const res = {
-    atkPct: 0,
-    magicAtkPct: 0,
-    defPct: 0,
-    magicDefPct: 0,
-    critRateFlat: 0,
-    dmgReductionFlat: 0,
-    dmgAmp: 0,
-    healingReceivedPct: 0,
+    atkPct: sMods?.atkPct || 0,
+    magicAtkPct: sMods?.magicAtkPct || 0,
+    defPct: sMods?.defPct || 0,
+    magicDefPct: sMods?.magicDefPct || 0,
+    critRateFlat: sMods?.critRateFlat || 0,
+    dmgReductionFlat: sMods?.dmgReductionFlat || 0,
+    dmgAmp: sMods?.dmgAmp || 0,
+    healingReceivedPct: sMods?.healingReceivedPct || 0,
+    atkDownPct: sMods?.atkDownPct || 0,
+    defDownPct: sMods?.defDownPct || 0,
+    magicDefDownPct: sMods?.magicDefDownPct || 0,
+    dmgDealtDownPct: sMods?.dmgDealtDownPct || 0,
+    dmgTakenUpPct: sMods?.dmgTakenUpPct || 0,
+    healingReceivedDownPct: sMods?.healingReceivedDownPct || 0,
+    effectResistAdd: sMods?.effectResistAdd || 0,
+    controlResistAdd: sMods?.controlResistAdd || 0,
   };
-  if (!rt) return res;
-  for (const b of rt.buffs || []) {
-    if ((b.duration || 0) <= 0) continue;
-    if (b.kind === 'stat_buff') {
-      if (b.stat === 'atk') res.atkPct += b.pct || 0;
-      else if (b.stat === 'magicAtk') res.magicAtkPct += b.pct || 0;
-      else if (b.stat === 'def') res.defPct += b.pct || 0;
-      else if (b.stat === 'magicDef') res.magicDefPct += b.pct || 0;
-      else if (b.stat === 'critRate') res.critRateFlat += b.flat || 0;
-      else if (b.stat === 'healingReceived') res.healingReceivedPct += b.pct || 0;
-    } else if (b.kind === 'damage_reduction') {
-      res.dmgReductionFlat += b.value || 0;
-    } else if (b.kind === 'damage_amplification') {
-      res.dmgAmp += b.value || 0;
+
+  if (rt) {
+    for (const b of rt.buffs || []) {
+      if ((b.duration || 0) <= 0) continue;
+      if (b.kind === 'stat_buff') {
+        if (b.stat === 'atk') res.atkPct += b.pct || 0;
+        else if (b.stat === 'magicAtk') res.magicAtkPct += b.pct || 0;
+        else if (b.stat === 'def') res.defPct += b.pct || 0;
+        else if (b.stat === 'magicDef') res.magicDefPct += b.pct || 0;
+        else if (b.stat === 'critRate') res.critRateFlat += b.flat || 0;
+        else if (b.stat === 'healingReceived') res.healingReceivedPct += b.pct || 0;
+      } else if (b.kind === 'damage_reduction') {
+        res.dmgReductionFlat += b.value || 0;
+      } else if (b.kind === 'damage_amplification') {
+        res.dmgAmp += b.value || 0;
+      }
     }
   }
+
   res.atkPct = clamp(res.atkPct, 0, BATTLE_GUARDRAILS.MAX_STAT_BUFF_PCT);
   res.magicAtkPct = clamp(res.magicAtkPct, 0, BATTLE_GUARDRAILS.MAX_STAT_BUFF_PCT);
   res.defPct = clamp(res.defPct, 0, BATTLE_GUARDRAILS.MAX_STAT_BUFF_PCT);
   res.magicDefPct = clamp(res.magicDefPct, 0, BATTLE_GUARDRAILS.MAX_STAT_BUFF_PCT);
-  res.dmgReductionFlat = clamp(res.dmgReductionFlat, 0, 0.55);
+  res.dmgReductionFlat = clamp(res.dmgReductionFlat, 0, CONTROL_CONFIG.MAX_DMG_REDUCTION_BUFF);
   res.dmgAmp = clamp(res.dmgAmp, 0, BATTLE_GUARDRAILS.MAX_DMG_AMP);
-  res.healingReceivedPct = clamp(res.healingReceivedPct, 0, 0.6);
+  res.healingReceivedPct = clamp(res.healingReceivedPct, 0, CONTROL_CONFIG.MAX_HEAL_RECEIVED_BUFF);
   return res;
 }
 
 /**
- * 汇总敌方当前生效的战斗临时削弱（受硬上限保护）
+ * 汇总敌方当前生效的战斗临时削弱（合并 StatusSystem + 旧 enemy.debuffs/defDownPct 兼容）
  */
-export function computeEnemyDebuffModifiers(enemy) {
+export function computeEnemyDebuffModifiers(enemy, statusSystem = null) {
+  const sMods = statusSystem && enemy?.uid
+    ? statusSystem.getEffectiveModifiers(enemy.uid)
+    : null;
+
   const res = {
-    atkDownPct: enemy?.atkDownPct || 0,
-    defDownPct: enemy?.defDownPct || 0,
-    magicDefDownPct: 0,
-    dmgDealtDownPct: 0,
-    dmgTakenUpPct: 0,
-    activeDebuffCount: 0,
+    atkDownPct: (enemy?.atkDownPct || 0) + (sMods?.atkDownPct || 0),
+    defDownPct: (enemy?.defDownPct || 0) + (sMods?.defDownPct || 0),
+    magicDefDownPct: sMods?.magicDefDownPct || 0,
+    dmgDealtDownPct: sMods?.dmgDealtDownPct || 0,
+    dmgTakenUpPct: sMods?.dmgTakenUpPct || 0,
+    healingReceivedDownPct: sMods?.healingReceivedDownPct || 0,
+    activeDebuffCount: sMods?.activeDebuffCount || 0,
+    frostStacks: sMods?.frostStacks || 0,
+    burnStacks: sMods?.burnStacks || 0,
+    wetStacks: sMods?.wetStacks || 0,
+    hasHuntingMark: Boolean(sMods?.hasHuntingMark),
   };
-  if (!enemy) return res;
-  for (const d of enemy.debuffs || []) {
-    if ((d.duration || 0) <= 0) continue;
-    res.activeDebuffCount += 1;
-    if (d.stat === 'atk') res.atkDownPct += d.pct || 0;
-    else if (d.stat === 'def') res.defDownPct += d.pct || 0;
-    else if (d.stat === 'magicDef') res.magicDefDownPct += d.pct || 0;
-    else if (d.stat === 'dmgDealt') res.dmgDealtDownPct += d.pct || 0;
-    else if (d.stat === 'dmgTaken') res.dmgTakenUpPct += d.pct || 0;
+
+  if (enemy) {
+    for (const d of enemy.debuffs || []) {
+      if ((d.duration || 0) <= 0) continue;
+      res.activeDebuffCount += 1;
+      if (d.stat === 'atk') res.atkDownPct += d.pct || 0;
+      else if (d.stat === 'def') res.defDownPct += d.pct || 0;
+      else if (d.stat === 'magicDef') res.magicDefDownPct += d.pct || 0;
+      else if (d.stat === 'dmgDealt') res.dmgDealtDownPct += d.pct || 0;
+      else if (d.stat === 'dmgTaken') res.dmgTakenUpPct += d.pct || 0;
+    }
   }
-  res.atkDownPct = clamp(res.atkDownPct, 0, BATTLE_GUARDRAILS.MAX_STAT_DEBUFF_PCT);
-  res.defDownPct = clamp(res.defDownPct, 0, BATTLE_GUARDRAILS.MAX_STAT_DEBUFF_PCT);
-  res.magicDefDownPct = clamp(res.magicDefDownPct, 0, BATTLE_GUARDRAILS.MAX_STAT_DEBUFF_PCT);
-  res.dmgDealtDownPct = clamp(res.dmgDealtDownPct, 0, 0.4);
-  res.dmgTakenUpPct = clamp(res.dmgTakenUpPct, 0, BATTLE_GUARDRAILS.MAX_DMG_AMP);
+
+  res.atkDownPct = clamp(res.atkDownPct, 0, CONTROL_CONFIG.MAX_ATK_DOWN_PCT);
+  res.defDownPct = clamp(res.defDownPct, 0, CONTROL_CONFIG.MAX_DEF_DOWN_PCT);
+  res.magicDefDownPct = clamp(res.magicDefDownPct, 0, CONTROL_CONFIG.MAX_MAGIC_DEF_DOWN_PCT);
+  res.dmgDealtDownPct = clamp(res.dmgDealtDownPct, 0, CONTROL_CONFIG.MAX_DMG_DEALT_DOWN_PCT);
+  res.dmgTakenUpPct = clamp(res.dmgTakenUpPct, 0, CONTROL_CONFIG.MAX_DMG_TAKEN_UP_PCT);
+  res.healingReceivedDownPct = clamp(res.healingReceivedDownPct, 0, CONTROL_CONFIG.MAX_HEAL_REDUCTION_PCT);
   return res;
 }
 
-/**
- * 消耗掉标记了 consumeOnAttack 的单次攻击增益（如致命准备、暗影隐匿、极限蓄力、烈焰蓄积、胜利序曲）
- */
-export function consumeAttackTriggeredBuffs(rt) {
-  if (!rt || !Array.isArray(rt.buffs)) return;
-  rt.buffs = rt.buffs.filter((b) => !b.consumeOnAttack);
+export function consumeAttackTriggeredBuffs(rt, statusSystem = null, heroId = null) {
+  if (rt && Array.isArray(rt.buffs)) {
+    rt.buffs = rt.buffs.filter((b) => !b.consumeOnAttack);
+  }
+  if (statusSystem && (heroId || rt?.heroId)) {
+    statusSystem.consumeAttackTriggeredStatuses(heroId || rt.heroId);
+  }
 }
 
 // ==================== 12 角色核心被动统一事件分发 ====================
@@ -267,7 +297,7 @@ export function getHeroPassiveMeta(hero) {
 }
 
 /**
- * 事件驱动职业被动分发（替代 CombatSystem 中的硬编码 if/else）
+ * 事件驱动职业被动分发
  */
 export function dispatchHeroPassive(combat, state, eventType, ctx) {
   const { member, rt } = ctx;
@@ -297,9 +327,13 @@ export function dispatchHeroPassive(combat, state, eventType, ctx) {
       }
       break;
     }
-    // 3. 影刃刺客：主动攻击积累 1 杀意；击杀按天赋返还
+    // 3. 影刃刺客：猎杀本能 — 主动攻击（特别是攻击被猎杀标记的目标）积累杀意；击杀按天赋返还
     case 'hunting_instinct': {
-      if (eventType === 'OnActionEnd' && ctx.didAttack && !ctx.consumedResource && ctx.skill?.type !== 'ultimate') {
+      if (eventType === 'OnHitMarked' && ctx.skill?.type !== 'ultimate') {
+        // 攻击已标记目标时额外产 1 点杀意（每行动周期至多触发 1 次）
+        const cap = 1 + Math.floor(mods.markIntentCapAdd || 0);
+        gainResource(rt, charId, 1, { maxPerCycle: cap, countCycle: true });
+      } else if (eventType === 'OnActionEnd' && ctx.didAttack && !ctx.consumedResource && ctx.skill?.type !== 'ultimate') {
         gainResource(rt, charId, 1);
       } else if (eventType === 'OnKill' && (mods.killRefund || 0) > 0) {
         gainResource(rt, charId, 1);
@@ -321,30 +355,30 @@ export function dispatchHeroPassive(combat, state, eventType, ctx) {
       }
       break;
     }
-    // 5. 冰霜法师：冰系伤害技能积累寒能
+    // 5. 冰霜法师：极寒侵蚀 — 冰系伤害技能积累寒能（并由技能在目标上叠加寒霜附着）
     case 'frost_accum': {
       if (
         eventType === 'OnActionEnd' &&
         ctx.didAttack &&
         !ctx.consumedResource &&
         ctx.skill?.type === 'active' &&
-        ctx.skill.tags?.includes('ice')
+        (ctx.skill.element === 'ice' || ctx.skill.tags?.includes('ice'))
       ) {
         gainResource(rt, charId, 1);
       }
       break;
     }
-    // 6. 烈焰法师：主动火系攻击积累热能；消耗 ≥3 热能按天赋概率保留 1 余热
+    // 6. 烈焰法师：永燃之火 — 火系主动技能施加灼烧并积攒余烬；引爆后按天赋概率返还
     case 'eternal_flame': {
       if (eventType === 'OnActionEnd') {
         if (
           ctx.didAttack &&
           !ctx.consumedResource &&
           ctx.skill?.type === 'active' &&
-          ctx.skill.tags?.includes('fire')
+          (ctx.skill.element === 'fire' || ctx.skill.tags?.includes('fire'))
         ) {
           gainResource(rt, charId, 1);
-        } else if ((ctx.consumedAmount || 0) >= 3 && (mods.heatRefundChance || 0) > 0) {
+        } else if ((ctx.consumedAmount || 0) >= 2 && (mods.heatRefundChance || 0) > 0) {
           if (combat.rng.chance(Math.min(1, mods.heatRefundChance))) {
             gainResource(rt, charId, 1);
           }
@@ -352,27 +386,27 @@ export function dispatchHeroPassive(combat, state, eventType, ctx) {
       }
       break;
     }
-    // 7. 雷霆法师：雷系主动攻击积累电荷
+    // 7. 雷霆法师：超载电荷 — 雷系主动攻击积累电荷
     case 'overload_charge': {
       if (
         eventType === 'OnActionEnd' &&
         ctx.didAttack &&
         !ctx.consumedResource &&
         ctx.skill?.type === 'active' &&
-        ctx.skill.tags?.includes('lightning')
+        (ctx.skill.element === 'lightning' || ctx.skill.tags?.includes('lightning'))
       ) {
         gainResource(rt, charId, 1);
       }
       break;
     }
-    // 8. 潮汐法师：普通主动技积累潮汐值（满层在施放前消耗增幅）
+    // 8. 潮汐法师：潮汐循环 — 普通主动技积累潮汐值（满层在施放前消耗增幅）
     case 'tide_cycle': {
       if (eventType === 'OnActionEnd' && ctx.skill?.type === 'active' && !ctx.tideEmpowered) {
         gainResource(rt, charId, 1);
       }
       break;
     }
-    // 9. 生命祭司：有效持续治疗积累生机（每周期上限受限）
+    // 9. 生命祭司：生命循环 — 有效持续治疗积累生机（每周期上限受限）
     case 'life_cycle': {
       if (eventType === 'OnHotTick' && (ctx.actualHeal || 0) > 0) {
         const cap = (passive.params.maxPerCycle || 2) + Math.floor(mods.maxPerCycle || 0);
@@ -380,7 +414,7 @@ export function dispatchHeroPassive(combat, state, eventType, ctx) {
       }
       break;
     }
-    // 10. 圣光主教：主动治疗低于 35%（+天赋）生命队友获圣辉
+    // 10. 圣光主教：神圣庇护 — 主动治疗低于阈值生命队友获圣辉
     case 'divine_grace': {
       if (eventType === 'OnHeal' && ctx.isActiveSkill) {
         const thresh = (passive.params.lowHpThreshold || 0.35) + (mods.thresholdAdd || 0);
@@ -394,14 +428,14 @@ export function dispatchHeroPassive(combat, state, eventType, ctx) {
       }
       break;
     }
-    // 11. 诅咒术士：成功施加属性削弱积累咒力
+    // 11. 诅咒术士：诅咒共鸣 — 成功施加减益或驱散敌方增益积累咒力
     case 'curse_resonance': {
       if (eventType === 'OnActionEnd' && ctx.appliedDebuff && !ctx.consumedResource) {
         gainResource(rt, charId, 1);
       }
       break;
     }
-    // 12. 战歌吟游者：普通辅助技积累音符（满层在施放前消耗增幅）
+    // 12. 战歌吟游者：旋律共鸣 — 普通辅助技积累音符（满层在施放前消耗增幅）
     case 'melody_resonance': {
       if (eventType === 'OnActionEnd' && ctx.skill?.type === 'active' && ctx.skill.tags?.includes('support')) {
         if (!ctx.melodyEmpowered) {
@@ -415,11 +449,8 @@ export function dispatchHeroPassive(combat, state, eventType, ctx) {
   }
 }
 
-// ==================== 19 种标准战斗效果注册表执行器 ====================
+// ==================== 目标解析 ====================
 
-/**
- * 解析技能目标集合（敌人 / 存活队友 / 阵亡队友 / 同列 / 一排 / 连锁）
- */
 export function resolveSkillTargets(combat, member, skill, activeMembers, preferredEnemyUid = null) {
   const aliveEnemies = combat.enemies.filter((e) => e.alive);
   const aliveAllies = activeMembers.filter((m) => m.hero.alive);
@@ -447,8 +478,27 @@ export function resolveSkillTargets(combat, member, skill, activeMembers, prefer
       });
       return { side: 'hero', targets: [sorted[0]] };
     }
+    case 'debuffed_ally': {
+      // 优先选择带有可驱散异常状态的存活队友，否则退回血量最低队友
+      const withDebuff = aliveAllies
+        .map((m) => ({
+          m,
+          cnt: combat.statusSystem
+            ? combat.statusSystem.getStatuses(m.hero.id, { harmfulOnly: true, dispellableOnly: true }).length
+            : 0,
+        }))
+        .sort((a, b) => b.cnt - a.cnt);
+      if (withDebuff.length > 0 && withDebuff[0].cnt > 0) {
+        return { side: 'hero', targets: [withDebuff[0].m] };
+      }
+      const byHp = [...aliveAllies].sort((a, b) => {
+        const sa = combat.statSystem.getHeroStats(a.hero.id);
+        const sb = combat.statSystem.getHeroStats(b.hero.id);
+        return (a.hero.hp / Math.max(1, sa?.maxHp || 1)) - (b.hero.hp / Math.max(1, sb?.maxHp || 1));
+      });
+      return { side: 'hero', targets: byHp.length > 0 ? [byHp[0]] : [] };
+    }
     case 'single_ally': {
-      // 辅助单体增益优先选择高输出队友（排除自己优先；若无则选自己）
       const others = aliveAllies.filter((m) => m.hero.id !== member.hero.id);
       const pool = others.length > 0 ? others : aliveAllies;
       const sorted = [...pool].sort((a, b) => {
@@ -494,13 +544,51 @@ export function resolveSkillTargets(combat, member, skill, activeMembers, prefer
   }
 }
 
-/**
- * 按 12 步标准流程执行技能全部效果（调用方已完成合法性检查、资源扣除与 EP 扣除）
- */
+function mapBuffStatToStatusId(stat) {
+  switch (stat) {
+    case 'atk':
+    case 'magicAtk':
+    case 'atk_both':
+      return 'atk_up';
+    case 'def':
+    case 'magicDef':
+    case 'def_both':
+      return 'def_up';
+    case 'critRate':
+      return 'crit_up';
+    case 'healingReceived':
+      return 'heal_received_up';
+    default:
+      return 'atk_up';
+  }
+}
+
+function mapDebuffStatToStatusId(stat) {
+  switch (stat) {
+    case 'atk':
+      return 'atk_down';
+    case 'def':
+    case 'def_both':
+      return 'def_down';
+    case 'magicDef':
+      return 'magic_def_down';
+    case 'dmgDealt':
+      return 'dmg_dealt_down';
+    case 'dmgTaken':
+      return 'vulnerability';
+    default:
+      return 'atk_down';
+  }
+}
+
+// ==================== 统一战斗效果注册表执行器 ====================
+
 export function executeSkillEffects(combat, state, ctx) {
   const { member, heroStats, rt, skill, activeMembers, preferredEnemyUid, consumedResourceAmount } = ctx;
   const charId = member.hero.characterId || member.hero.classId;
   const { passive, mods: passiveMods } = getHeroPassiveMeta(member.hero);
+  const statusSys = combat.statusSystem;
+  const skMeta = skill._treeStatusMods || {};
 
   // 检查潮汐循环 / 旋律共鸣 满层增幅（施放前消费满层资源）
   let tideEmpowerMul = 1.0;
@@ -531,12 +619,17 @@ export function executeSkillEffects(combat, state, ctx) {
   const resolved = resolveSkillTargets(combat, member, skill, activeMembers, preferredEnemyUid);
   let didAttack = false;
   let appliedDebuff = false;
+  let totalStatusConsumed = 0;
   let followUpsUsed = 0;
-  let primaryEnemyTarget = resolved.side === 'enemy' ? resolved.targets[0] || null : null;
+  const primaryEnemyTarget = resolved.side === 'enemy' ? resolved.targets[0] || null : null;
+  const skillElement = skill.element || 'none';
 
-  for (const ef of skill.effects || []) {
+  // 合并技能本体效果 + 技能树注入的附加状态触发效果 (status_trigger_modifier)
+  const effectList = [...(skill.effects || []), ...(skill._extraEffects || [])];
+
+  for (const ef of effectList) {
     switch (ef.type) {
-      // 1. 单段 / 范围 / 连锁伤害
+      // 1. 单段 / 范围 / 连锁伤害（支持消耗/按目标状态层数增伤，如寒霜冰爆 / 灼烧引爆）
       case 'damage': {
         const enemies = resolved.side === 'enemy' ? resolved.targets : combat.enemies.filter((e) => e.alive).slice(0, 1);
         if (enemies.length === 0) break;
@@ -555,9 +648,20 @@ export function executeSkillEffects(combat, state, ctx) {
           if (ef.shieldBreakRatio && (enemy.shield || 0) > 0) {
             enemy.shield = Math.max(0, Math.round(enemy.shield * (1 - ef.shieldBreakRatio)));
           }
+          // 若技能与目标上的特定状态层数联动（如寒霜/灼烧）
+          let statusBonusMul = 0;
+          if (ef.scaleByStatusId && statusSys) {
+            const stacks = ef.consumeStatusOnHit
+              ? statusSys.consumeStatusStacks(enemy.uid, ef.scaleByStatusId, ef.maxConsumeStacks ?? Infinity, { reason: 'skill_detonate' }).consumed
+              : statusSys.getStatusStacks(enemy.uid, ef.scaleByStatusId);
+            totalStatusConsumed += ef.consumeStatusOnHit ? stacks : 0;
+            const perStack = (ef.bonusPerStatusStack || 0) + (skMeta.consumptionBonusAdd || 0);
+            const dotScale = ef.scaleWithDotBonus ? 1 + (heroStats.dotDamageBonus || 0) : 1;
+            statusBonusMul = stacks * perStack * dotScale;
+          }
+
           const chainFactor = ef.chainTargets ? Math.max(0.35, 1 - idx * chainDecay) : 1.0;
           let extraMul = tideEmpowerMul * chainFactor;
-          // 斩杀条件增伤（如死亡宣判 <30% 血）
           if (ef.executeThreshold && enemy.hp / Math.max(1, enemy.maxHp) < ef.executeThreshold) {
             extraMul *= 1 + (ef.executeExtraMul || 0);
           }
@@ -567,10 +671,11 @@ export function executeSkillEffects(combat, state, ctx) {
             heroStats,
             enemy,
             {
-              skillMultiplier: baseMul * extraMul,
+              skillMultiplier: (baseMul + statusBonusMul) * extraMul,
               defScaling: (ef.defScaling || 0) * tideEmpowerMul,
               armorPen: ef.armorPen || 0,
               damageType: skill.damageType,
+              element: ef.element || skillElement,
               sourceType: 'action',
             },
             skill
@@ -580,7 +685,7 @@ export function executeSkillEffects(combat, state, ctx) {
         break;
       }
 
-      // 2. 多段物理/法术伤害（每段独立暴击与减伤，不重复产生行动级资源/EP）
+      // 2. 多段物理/法术伤害（每段独立暴击与减伤；不重复产生行动级资源/EP；控制状态不在此按段判定）
       case 'multi_hit_damage': {
         const enemies = resolved.side === 'enemy' ? resolved.targets : [];
         if (enemies.length === 0) break;
@@ -605,6 +710,7 @@ export function executeSkillEffects(combat, state, ctx) {
                 skillMultiplier: hitMul,
                 armorPen: hitPen,
                 damageType: skill.damageType,
+                element: ef.element || skillElement,
                 sourceType: h === 0 ? 'action' : 'multi_hit',
               },
               skill
@@ -618,11 +724,8 @@ export function executeSkillEffects(combat, state, ctx) {
       // 3. 追加攻击（每次主动行动最多触发 1 次，且不递归）
       case 'follow_up_attack': {
         if (followUpsUsed >= BATTLE_GUARDRAILS.MAX_FOLLOW_UPS_PER_ACTION) break;
-        const target = ef.primaryTargetOnly
-          ? primaryEnemyTarget && primaryEnemyTarget.alive
-            ? primaryEnemyTarget
-            : combat.enemies.find((e) => e.alive)
-          : primaryEnemyTarget && primaryEnemyTarget.alive
+        const target =
+          primaryEnemyTarget && primaryEnemyTarget.alive
             ? primaryEnemyTarget
             : combat.enemies.find((e) => e.alive);
         if (!target || !target.alive) break;
@@ -636,6 +739,7 @@ export function executeSkillEffects(combat, state, ctx) {
           {
             skillMultiplier: (ef.multiplier || 0.8) * fuBonus * tideEmpowerMul,
             damageType: skill.damageType,
+            element: ef.element || skillElement,
             sourceType: 'follow_up',
           },
           skill
@@ -644,7 +748,7 @@ export function executeSkillEffects(combat, state, ctx) {
         break;
       }
 
-      // 4. 直接治疗（经由统一 calcHeal / DAMAGE_SCALE 口径）
+      // 4. 直接治疗（经由统一 calcHeal + 重伤减疗修正）
       case 'heal': {
         const targets = resolved.side === 'hero' ? resolved.targets : [member];
         for (const tm of targets) {
@@ -652,9 +756,12 @@ export function executeSkillEffects(combat, state, ctx) {
           const tStats = combat.statSystem.getHeroStats(tm.hero.id);
           if (!tStats) continue;
           const ratioBefore = tStats.maxHp > 0 ? tm.hero.hp / tStats.maxHp : 1;
-          const resMul = 1 + (ef.bonusPerResource || 0) * (consumedResourceAmount || 0) +
-            (charId === 'life_priest' && skill.id === 'lp_u2' ? (passiveMods.ultVitalityBonus || 0) * (consumedResourceAmount || 0) : 0);
-          // 圣光主教被动：急救低于阈值队友治疗量额外加成
+          const resMul =
+            1 +
+            (ef.bonusPerResource || 0) * (consumedResourceAmount || 0) +
+            (charId === 'life_priest' && skill.id === 'lp_u2'
+              ? (passiveMods.ultVitalityBonus || 0) * (consumedResourceAmount || 0)
+              : 0);
           let graceMul = 1.0;
           if (passive?.passiveKind === 'divine_grace') {
             const thresh = (passive.params.lowHpThreshold || 0.35) + (passiveMods.thresholdAdd || 0);
@@ -663,14 +770,16 @@ export function executeSkillEffects(combat, state, ctx) {
             }
           }
           const tRt = combat._ensureRuntime(tm.hero.id);
-          const tMods = computeHeroRuntimeModifiers(tRt);
+          const tMods = computeHeroRuntimeModifiers(tRt, statusSys, tm.hero.id);
           const recMul = 1 + tMods.healingReceivedPct;
           const totalMul = tideEmpowerMul * resMul * graceMul * recMul;
 
           const healSpec = {
             name: skill.name,
             healAtkMultiplier: (ef.casterMagicAtkMultiplier || 0) * totalMul,
-            healMaxHpRatio: ((ef.targetMaxHpRatio || 0) + (ef.bonusMaxHpRatioPerResource || 0) * (consumedResourceAmount || 0)) * totalMul,
+            healMaxHpRatio:
+              ((ef.targetMaxHpRatio || 0) + (ef.bonusMaxHpRatioPerResource || 0) * (consumedResourceAmount || 0)) *
+              totalMul,
           };
           const actualHeal = combat._applyHeroHeal(state, member, heroStats, tm, healSpec);
           dispatchHeroPassive(combat, state, 'OnHeal', {
@@ -685,52 +794,77 @@ export function executeSkillEffects(combat, state, ctx) {
         break;
       }
 
-      // 5. 持续治疗 HoT（施加 / 扩散 / 提前绽放 / 延长）
+      // 5. 持续治疗 HoT（统一由 StatusSystem 生命周期管理：施加 / 扩散 / 提前绽放 / 延长）
       case 'heal_over_time': {
+        if (!statusSys) break;
+        const extraDur = Math.floor(skMeta.durationAdd || 0);
         if (ef.mode === 'spread') {
           const aliveAllies = activeMembers.filter((m) => m.hero.alive);
-          const donor = aliveAllies.find((m) => (combat._ensureRuntime(m.hero.id).hots || []).length > 0);
-          const receiver = aliveAllies
+          const donor = aliveAllies.find((m) => statusSys.hasStatus(m.hero.id, 'heal_over_time'));
+          const maxSpread = 1 + Math.floor(skMeta.spreadCountAdd || 0);
+          const receivers = aliveAllies
             .filter((m) => m.hero.id !== donor?.hero.id)
             .sort((a, b) => {
-              const aHas = (combat._ensureRuntime(a.hero.id).hots || []).some((h) => h.id === ef.hotId) ? 1 : 0;
-              const bHas = (combat._ensureRuntime(b.hero.id).hots || []).some((h) => h.id === ef.hotId) ? 1 : 0;
+              const aHas = statusSys.hasStatus(a.hero.id, 'heal_over_time') ? 1 : 0;
+              const bHas = statusSys.hasStatus(b.hero.id, 'heal_over_time') ? 1 : 0;
               if (aHas !== bHas) return aHas - bHas;
               const sa = combat.statSystem.getHeroStats(a.hero.id);
               const sb = combat.statSystem.getHeroStats(b.hero.id);
               return (a.hero.hp / Math.max(1, sa?.maxHp || 1)) - (b.hero.hp / Math.max(1, sb?.maxHp || 1));
-            })[0];
-          const target = receiver || aliveAllies[0];
-          if (target) {
-            const tRt = combat._ensureRuntime(target.hero.id);
-            const srcHot = donor ? combat._ensureRuntime(donor.hero.id).hots[0] : null;
-            upsertHot(tRt.hots, {
-              id: srcHot?.id || ef.hotId || 'lp_nature_blessing',
-              name: srcHot?.name || ef.name || '自然祝福',
-              casterId: member.hero.id,
-              casterName: member.hero.name,
-              casterMagicAtkMultiplier: srcHot?.casterMagicAtkMultiplier || (ef.casterMagicAtkMultiplier || 0.7),
-              targetMaxHpRatio: srcHot?.targetMaxHpRatio || (ef.targetMaxHpRatio || 0.03),
-              duration: srcHot?.duration || ef.duration || 3,
+            })
+            .slice(0, maxSpread);
+
+          if (donor && receivers.length > 0) {
+            statusSys.spreadStatuses(donor.hero.id, receivers, {
+              statusIds: ['heal_over_time'],
+              sourceUnitId: member.hero.id,
+              casterStats: heroStats,
+              skillId: skill.id,
+              skillName: ef.name || '自然祝福',
+              guaranteed: true,
             });
-            combat._turnActions.push({ kind: 'heal', targetSide: 'hero', targetId: target.hero.id, targetName: target.hero.name, amount: 0, note: '扩散持续治疗' });
+            for (const r of receivers) {
+              combat._turnActions.push({
+                kind: 'hot',
+                targetSide: 'hero',
+                targetId: r.hero.id,
+                targetName: r.hero.name,
+                amount: 0,
+                note: '扩散持续治疗',
+              });
+            }
+          } else {
+            const fallbackTarget = receivers[0] || aliveAllies[0];
+            if (fallbackTarget) {
+              statusSys.applyStatus(fallbackTarget, 'heal_over_time', {
+                sourceUnitId: member.hero.id,
+                casterStats: heroStats,
+                skillId: skill.id,
+                skillName: ef.name || '自然祝福',
+                customKey: ef.hotId || 'lp_nature_blessing',
+                casterMagicAtkMultiplier: (ef.casterMagicAtkMultiplier || 0.7) * tideEmpowerMul,
+                targetMaxHpRatio: (ef.targetMaxHpRatio || 0.03) * tideEmpowerMul,
+                duration: (ef.duration || 3) + extraDur,
+                guaranteed: true,
+              });
+            }
           }
           break;
         }
         if (ef.mode === 'bloom') {
           const target = resolved.targets[0];
           if (!target || !target.hero.alive) break;
-          const tRt = combat._ensureRuntime(target.hero.id);
-          const tStats = combat.statSystem.getHeroStats(target.hero.id);
-          const hots = tRt.hots || [];
-          if (hots.length > 0 && tStats) {
-            const h = hots.shift();
-            const ticksLeft = Math.max(1, h.duration || 1);
+          const hots = statusSys.getStatuses(target.hero.id, { category: STATUS_CATEGORIES.HOT });
+          if (hots.length > 0) {
+            const h = hots[0];
+            const ticksLeft = Math.max(1, h.remainingTurns || 1);
             const ratio = ef.bloomRatio || 0.7;
+            const hotMul = 1 + (heroStats.hotPower || 0);
+            statusSys.removeStatus(target.hero.id, h.instanceId, { reason: 'bloomed' });
             combat._applyHeroHeal(state, member, heroStats, target, {
               name: skill.name,
-              healAtkMultiplier: (h.casterMagicAtkMultiplier || 0) * ticksLeft * ratio,
-              healMaxHpRatio: (h.targetMaxHpRatio || 0) * ticksLeft * ratio,
+              healAtkMultiplier: (h.snapshot?.casterMagicAtkMultiplier || 0) * ticksLeft * ratio * hotMul,
+              healMaxHpRatio: (h.snapshot?.targetMaxHpRatio || 0) * ticksLeft * ratio * hotMul,
             });
           } else {
             combat._applyHeroHeal(state, member, heroStats, target, {
@@ -745,9 +879,9 @@ export function executeSkillEffects(combat, state, ctx) {
           let extendedAny = false;
           for (const tm of activeMembers) {
             if (!tm.hero.alive) continue;
-            const tRt = combat._ensureRuntime(tm.hero.id);
-            for (const h of tRt.hots || []) {
-              h.duration = Math.min(6, (h.duration || 1) + (ef.extraTurns || 1));
+            const hots = statusSys.getStatuses(tm.hero.id, { category: STATUS_CATEGORIES.HOT });
+            for (const h of hots) {
+              h.remainingTurns = Math.min(6, (h.remainingTurns || 1) + (ef.extraTurns || 1) + extraDur);
               extendedAny = true;
             }
           }
@@ -762,25 +896,26 @@ export function executeSkillEffects(combat, state, ctx) {
           }
           break;
         }
-        // 标准施加 HoT（同名刷新）
+        // 标准施加 HoT（同来源同名刷新）
         const targets = resolved.side === 'hero' ? resolved.targets : [member];
         for (const tm of targets) {
           if (!tm.hero.alive) continue;
-          const tRt = combat._ensureRuntime(tm.hero.id);
-          upsertHot(tRt.hots, {
-            id: ef.hotId || skill.id,
-            name: ef.name || skill.name,
-            casterId: member.hero.id,
-            casterName: member.hero.name,
+          statusSys.applyStatus(tm, 'heal_over_time', {
+            sourceUnitId: member.hero.id,
+            casterStats: heroStats,
+            skillId: skill.id,
+            skillName: ef.name || skill.name,
+            customKey: ef.hotId || skill.id,
             casterMagicAtkMultiplier: (ef.casterMagicAtkMultiplier || 0) * tideEmpowerMul,
             targetMaxHpRatio: (ef.targetMaxHpRatio || 0) * tideEmpowerMul,
-            duration: ef.duration || 3,
+            duration: (ef.duration || 3) + extraDur,
+            guaranteed: true,
           });
         }
         break;
       }
 
-      // 6. 护盾
+      // 6. 护盾（含 shieldPower 加成与 SHIELD_APPLIED 事件）
       case 'shield': {
         const targets =
           ef.targetScope === 'all_allies'
@@ -803,9 +938,28 @@ export function executeSkillEffects(combat, state, ctx) {
         break;
       }
 
-      // 7. 嘲讽
+      // 7. 嘲讽（更新自身 tauntTimer 并对敌方目标施加 taunt 状态）
       case 'taunt': {
-        rt.tauntTimer = Math.max(rt.tauntTimer || 0, ef.duration || 2);
+        const dur = (ef.duration || 2) + Math.floor(skMeta.durationAdd || 0);
+        rt.tauntTimer = Math.max(rt.tauntTimer || 0, dur);
+        if (statusSys) {
+          const enemies =
+            resolved.side === 'enemy' && resolved.targets.length > 0
+              ? resolved.targets
+              : combat.enemies.filter((e) => e.alive).slice(0, 1);
+          for (const enemy of enemies) {
+            if (!enemy.alive) continue;
+            statusSys.applyStatus(enemy, 'taunt', {
+              sourceUnitId: member.hero.id,
+              casterStats: heroStats,
+              targetStats: enemy,
+              skillId: skill.id,
+              skillName: skill.name,
+              duration: dur,
+              baseChance: (ef.baseChance ?? 0.9) + (skMeta.chanceAdd || 0),
+            });
+          }
+        }
         break;
       }
 
@@ -827,65 +981,105 @@ export function executeSkillEffects(combat, state, ctx) {
         break;
       }
 
-      // 9. 属性增益 (stat_buff)
+      // 9. 属性增益 (stat_buff，统一走 StatusSystem，接入 buffPower / buffDurationBonus)
       case 'stat_buff': {
         if (ef.mode === 'extend_all') {
-          for (const tm of activeMembers.filter((m) => m.hero.alive)) {
-            const tRt = combat._ensureRuntime(tm.hero.id);
-            for (const b of tRt.buffs || []) {
-              if (!b.consumeOnAttack) b.duration = Math.min(6, (b.duration || 1) + (ef.extraTurns || 1));
-            }
-          }
-          break;
-        }
-        const targets = resolved.side === 'hero' ? resolved.targets : [member];
-        for (const tm of targets) {
-          if (!tm.hero.alive) continue;
-          const tRt = combat._ensureRuntime(tm.hero.id);
-          upsertBuff(tRt.buffs, {
-            id: ef.buffId || `${skill.id}_${ef.stat}`,
-            name: ef.name || skill.name,
-            kind: 'stat_buff',
-            stat: ef.stat,
-            pct: (ef.pct || 0) * melodyEmpowerMul,
-            flat: (ef.flat || 0) * melodyEmpowerMul,
-            duration: ef.duration || 3,
-            consumeOnAttack: Boolean(ef.consumeOnAttack),
-          });
-        }
-        break;
-      }
-
-      // 10. 属性削弱 (stat_debuff)
-      case 'stat_debuff': {
-        if (ef.mode === 'spread_all') {
-          const aliveEnemies = combat.enemies.filter((e) => e.alive);
-          const donor = aliveEnemies.find((e) => (e.debuffs || []).length > 0);
-          if (donor) {
-            for (const target of aliveEnemies) {
-              if (target.uid === donor.uid) continue;
-              target.debuffs = target.debuffs || [];
-              for (const d of donor.debuffs) {
-                upsertBuff(target.debuffs, { ...d });
-                appliedDebuff = true;
+          if (statusSys) {
+            for (const tm of activeMembers.filter((m) => m.hero.alive)) {
+              const buffs = statusSys.getStatuses(tm.hero.id, { category: STATUS_CATEGORIES.BUFF });
+              for (const b of buffs) {
+                if (!b.snapshot?.consumeOnAttack) {
+                  b.remainingTurns = Math.min(CONTROL_CONFIG.MAX_BUFF_DURATION, b.remainingTurns + (ef.extraTurns || 1));
+                }
               }
             }
           }
           break;
         }
+        const targets = resolved.side === 'hero' ? resolved.targets : [member];
+        const statusId = ef.statusId || mapBuffStatToStatusId(ef.stat);
+        const rawVal = ((ef.pct || ef.flat || 0) * melodyEmpowerMul);
+        const dur = (ef.duration || 3) + Math.floor(skMeta.durationAdd || 0);
+        for (const tm of targets) {
+          if (!tm.hero.alive) continue;
+          if (statusSys) {
+            statusSys.applyStatus(tm, statusId, {
+              sourceUnitId: member.hero.id,
+              casterStats: heroStats,
+              skillId: skill.id,
+              skillName: ef.name || skill.name,
+              customKey: ef.buffId || `${skill.id}_${ef.stat}`,
+              stat: ef.stat,
+              value: rawVal,
+              duration: dur,
+              consumeOnAttack: Boolean(ef.consumeOnAttack),
+              guaranteed: true,
+            });
+          } else {
+            const tRt = combat._ensureRuntime(tm.hero.id);
+            upsertBuff(tRt.buffs, {
+              id: ef.buffId || `${skill.id}_${ef.stat}`,
+              name: ef.name || skill.name,
+              kind: 'stat_buff',
+              stat: ef.stat,
+              pct: (ef.pct || 0) * melodyEmpowerMul,
+              flat: (ef.flat || 0) * melodyEmpowerMul,
+              duration: dur,
+              consumeOnAttack: Boolean(ef.consumeOnAttack),
+            });
+          }
+        }
+        break;
+      }
+
+      // 10. 属性削弱 (stat_debuff，统一走 StatusSystem，支持 spread_all 与 effectHit/debuffPower)
+      case 'stat_debuff': {
+        if (ef.mode === 'spread_all') {
+          if (!statusSys) break;
+          const aliveEnemies = combat.enemies.filter((e) => e.alive);
+          const donor = aliveEnemies.find(
+            (e) =>
+              statusSys.getStatuses(e.uid, {
+                categories: [STATUS_CATEGORIES.DEBUFF, STATUS_CATEGORIES.DOT],
+              }).length > 0
+          );
+          if (donor) {
+            const others = aliveEnemies.filter((e) => e.uid !== donor.uid);
+            const maxStatuses = (ef.maxStatuses || 3) + Math.floor(skMeta.spreadCountAdd || 0);
+            const resList = statusSys.spreadStatuses(donor.uid, others, {
+              categories: [STATUS_CATEGORIES.DEBUFF, STATUS_CATEGORIES.DOT],
+              maxStatuses,
+              maxStacksToCopy: ef.maxStacksToCopy ?? 2,
+              sourceUnitId: member.hero.id,
+              casterStats: heroStats,
+              skillId: skill.id,
+              skillName: skill.name,
+              guaranteed: false,
+            });
+            if (resList.some((r) => r.ok)) appliedDebuff = true;
+          }
+          break;
+        }
         const enemies = resolved.side === 'enemy' ? resolved.targets : [];
+        const statusId = ef.statusId || mapDebuffStatToStatusId(ef.stat);
+        const dur = (ef.duration || 3) + Math.floor(skMeta.durationAdd || 0);
         for (const enemy of enemies) {
           if (!enemy.alive) continue;
-          enemy.debuffs = enemy.debuffs || [];
-          upsertBuff(enemy.debuffs, {
-            id: ef.debuffId || `${skill.id}_${ef.stat}`,
-            name: ef.name || skill.name,
-            kind: 'stat_debuff',
-            stat: ef.stat,
-            pct: ef.pct || 0,
-            duration: ef.duration || 3,
-          });
-          appliedDebuff = true;
+          if (statusSys) {
+            const r = statusSys.applyStatus(enemy, statusId, {
+              sourceUnitId: member.hero.id,
+              casterStats: heroStats,
+              targetStats: enemy,
+              skillId: skill.id,
+              skillName: ef.name || skill.name,
+              stat: ef.stat,
+              value: ef.pct || 0,
+              duration: dur,
+              baseChance: (ef.baseChance ?? 0.9) + (skMeta.chanceAdd || 0),
+              guaranteed: Boolean(ef.guaranteed),
+            });
+            if (r.ok) appliedDebuff = true;
+          }
         }
         break;
       }
@@ -893,16 +1087,21 @@ export function executeSkillEffects(combat, state, ctx) {
       // 11. 伤害减免 (damage_reduction)
       case 'damage_reduction': {
         const targets = ef.selfOnly ? [member] : resolved.side === 'hero' ? resolved.targets : [member];
+        const dur = (ef.duration || 2) + Math.floor(skMeta.durationAdd || 0);
         for (const tm of targets) {
           if (!tm.hero.alive) continue;
-          const tRt = combat._ensureRuntime(tm.hero.id);
-          upsertBuff(tRt.buffs, {
-            id: ef.buffId || `${skill.id}_dr`,
-            name: ef.name || skill.name,
-            kind: 'damage_reduction',
-            value: (ef.value || 0.15) * melodyEmpowerMul,
-            duration: ef.duration || 2,
-          });
+          if (statusSys) {
+            statusSys.applyStatus(tm, 'dmg_reduction_up', {
+              sourceUnitId: member.hero.id,
+              casterStats: heroStats,
+              skillId: skill.id,
+              skillName: ef.name || skill.name,
+              customKey: ef.buffId || `${skill.id}_dr`,
+              value: (ef.value || 0.15) * melodyEmpowerMul,
+              duration: dur,
+              guaranteed: true,
+            });
+          }
         }
         break;
       }
@@ -910,22 +1109,27 @@ export function executeSkillEffects(combat, state, ctx) {
       // 12. 伤害增幅 (damage_amplification)
       case 'damage_amplification': {
         const targets = resolved.side === 'hero' ? resolved.targets : [member];
+        const dur = (ef.duration || 2) + Math.floor(skMeta.durationAdd || 0);
         for (const tm of targets) {
           if (!tm.hero.alive) continue;
-          const tRt = combat._ensureRuntime(tm.hero.id);
-          upsertBuff(tRt.buffs, {
-            id: ef.buffId || `${skill.id}_amp`,
-            name: ef.name || skill.name,
-            kind: 'damage_amplification',
-            value: (ef.value || 0.2) * melodyEmpowerMul,
-            duration: ef.duration || 2,
-            consumeOnAttack: Boolean(ef.consumeOnAttack),
-          });
+          if (statusSys) {
+            statusSys.applyStatus(tm, 'dmg_amp_up', {
+              sourceUnitId: member.hero.id,
+              casterStats: heroStats,
+              skillId: skill.id,
+              skillName: ef.name || skill.name,
+              customKey: ef.buffId || `${skill.id}_amp`,
+              value: (ef.value || 0.2) * melodyEmpowerMul,
+              duration: dur,
+              consumeOnAttack: Boolean(ef.consumeOnAttack),
+              guaranteed: true,
+            });
+          }
         }
         break;
       }
 
-      // 13. 资源获取 / 14. 资源消耗（资源消耗已在施放管线第 6 步统一扣除）
+      // 13-14. 资源获取 / 消耗
       case 'resource_gain': {
         if (!skill.noResourceGenOnConsume) {
           gainResource(rt, charId, ef.amount || 1);
@@ -935,7 +1139,7 @@ export function executeSkillEffects(combat, state, ctx) {
       case 'resource_consume':
         break;
 
-      // 15. 终极能量恢复 (energy_gain)
+      // 15. 终极能量恢复
       case 'energy_gain': {
         const targets = resolved.side === 'hero' ? resolved.targets : [member];
         const amt = Math.round((ef.amount || 20) * melodyEmpowerMul);
@@ -947,7 +1151,7 @@ export function executeSkillEffects(combat, state, ctx) {
         break;
       }
 
-      // 16. 冷却缩减 (cooldown_reduce，限制外部缩减次数防无限循环)
+      // 16. 冷却缩减（受外部缩减上限保护）
       case 'cooldown_reduce': {
         const targets = resolved.side === 'hero' ? resolved.targets : [member];
         for (const tm of targets) {
@@ -969,7 +1173,7 @@ export function executeSkillEffects(combat, state, ctx) {
         break;
       }
 
-      // 17. 反击姿态 (counter_attack)
+      // 17. 反击姿态
       case 'counter_attack': {
         rt.counterState = {
           charges: Math.min(BATTLE_GUARDRAILS.MAX_COUNTERS_PER_CYCLE, ef.charges || 2),
@@ -980,7 +1184,7 @@ export function executeSkillEffects(combat, state, ctx) {
         break;
       }
 
-      // 18. 复活术 (revive，每场每角色限 1 次)
+      // 18. 复活术（每场每角色限 1 次）
       case 'revive': {
         const target = resolved.targets[0];
         if (!target || target.hero.alive || combat.revivedOnce?.[target.hero.id]) break;
@@ -1008,12 +1212,178 @@ export function executeSkillEffects(combat, state, ctx) {
         break;
       }
 
-      // 19. 免死保护 (death_prevention，每场每角色限触发 1 次)
+      // 19. 免死保护（每场每角色限触发 1 次）
       case 'death_prevention': {
         const target = resolved.targets[0];
         if (!target || !target.hero.alive || combat.deathPreventedOnce?.[target.hero.id]) break;
         const tRt = combat._ensureRuntime(target.hero.id);
         tRt.deathPreventionTimer = Math.max(tRt.deathPreventionTimer || 0, ef.duration || 3);
+        break;
+      }
+
+      // ==================== V8.0 修订新增通用状态效果处理器 ====================
+
+      // 20. 施加任意数据驱动状态（控制 / DoT / 减益 / 附着 / 标记 / 抗性增益）
+      // 注：多段攻击技能在此效果中按目标每技能行动仅判定 1 次，绝不按攻击段数重复判定
+      case 'apply_status': {
+        if (!statusSys || !ef.statusId) break;
+        const isAllyTarget =
+          ef.targetSide === 'ally' ||
+          ef.targetSide === 'self' ||
+          resolved.side === 'hero';
+        const targets =
+          ef.targetSide === 'self'
+            ? [member]
+            : isAllyTarget
+              ? resolved.side === 'hero'
+                ? resolved.targets
+                : activeMembers.filter((m) => m.hero.alive)
+              : resolved.side === 'enemy'
+                ? resolved.targets
+                : primaryEnemyTarget
+                  ? [primaryEnemyTarget]
+                  : [];
+
+        const extraChance = skMeta.chanceAdd || 0;
+        const extraDur = Math.floor(skMeta.durationAdd || 0);
+        const extraMaxStacks = Math.floor(skMeta.maxStacksAdd || 0);
+        const extraStacks = Math.floor(skMeta.stackGainAdd || 0);
+        const dotMulBonus = skMeta.statusDamageAdd || 0;
+
+        for (const tgt of targets) {
+          const alive = isAllyTarget ? tgt.hero?.alive : tgt.alive;
+          if (!alive) continue;
+          const tid = isAllyTarget ? tgt.hero.id : tgt.uid;
+
+          // 可选消耗前置状态以强化命中率（如冰封术消耗寒霜提高冻结概率）
+          let chanceBonusFromConsume = 0;
+          if (ef.consumeStatusId) {
+            const curStacks = statusSys.getStatusStacks(tid, ef.consumeStatusId);
+            if (ef.requireMinStatusStacks && curStacks < ef.requireMinStatusStacks) continue;
+            const cRes = statusSys.consumeStatusStacks(tid, ef.consumeStatusId, ef.consumeMaxStacks ?? curStacks, {
+              reason: 'status_empower',
+            });
+            totalStatusConsumed += cRes.consumed;
+            chanceBonusFromConsume = cRes.consumed * (ef.bonusChancePerConsumedStack || 0);
+          }
+
+          const r = statusSys.applyStatus(tgt, ef.statusId, {
+            sourceUnitId: member.hero.id,
+            casterStats: heroStats,
+            targetStats: isAllyTarget ? combat.statSystem.getHeroStats(tid) || {} : tgt,
+            skillId: skill.id,
+            skillName: ef.name || skill.name,
+            baseChance: (ef.baseChance ?? undefined) !== undefined
+              ? ef.baseChance + extraChance + chanceBonusFromConsume
+              : undefined,
+            effectHitBonus: ef.baseChance === undefined ? extraChance + chanceBonusFromConsume : 0,
+            duration: ef.duration !== undefined ? ef.duration + extraDur : undefined,
+            durationBonus: ef.duration === undefined ? extraDur : 0,
+            stacks: (ef.stacks || 1) + (ef.statusId === 'burn' || ef.statusId === 'frost' ? extraStacks : 0),
+            maxStacksBonus: extraMaxStacks,
+            value: ef.value !== undefined ? ef.value * (isAllyTarget ? melodyEmpowerMul : 1) : undefined,
+            dotMultiplier: ef.dotMultiplier,
+            dotMultiplierBonus: dotMulBonus,
+            effectResistAdd: ef.effectResistAdd !== undefined ? ef.effectResistAdd * melodyEmpowerMul : undefined,
+            controlResistAdd: ef.controlResistAdd !== undefined ? ef.controlResistAdd * melodyEmpowerMul : undefined,
+            guaranteed: Boolean(ef.guaranteed),
+          });
+          if (r.ok && !isAllyTarget) {
+            appliedDebuff = true;
+          }
+        }
+        break;
+      }
+
+      // 21. 状态驱散（严格遵守 dispellable 配置：友方净化负面 / 敌方驱散增益）
+      case 'dispel_status': {
+        if (!statusSys) break;
+        const dispelCount = (ef.maxCount || 1) + Math.floor(skMeta.dispelCountAdd || 0);
+        const isEnemyDispel = ef.side === 'enemy' || resolved.side === 'enemy';
+        const targets =
+          ef.targetScope === 'self'
+            ? [member]
+            : ef.targetScope === 'all_allies'
+              ? activeMembers.filter((m) => m.hero.alive)
+              : isEnemyDispel
+                ? resolved.side === 'enemy'
+                  ? resolved.targets
+                  : []
+                : resolved.side === 'hero'
+                  ? resolved.targets
+                  : [member];
+
+        for (const tgt of targets) {
+          const tid = isEnemyDispel ? tgt.uid : tgt.hero?.id;
+          const alive = isEnemyDispel ? tgt.alive : tgt.hero?.alive;
+          if (!tid || !alive) continue;
+          const removed = statusSys.dispelStatuses(tid, {
+            maxCount: dispelCount,
+            harmfulOnly: !isEnemyDispel,
+            beneficialOnly: isEnemyDispel,
+            categories: ef.categories || null,
+            sourceUnitId: member.hero.id,
+            skillId: skill.id,
+          });
+          if (removed.length > 0) {
+            if (isEnemyDispel) appliedDebuff = true;
+            combat._turnActions.push({
+              kind: isEnemyDispel ? 'debuff' : 'buff',
+              targetSide: isEnemyDispel ? 'enemy' : 'hero',
+              targetId: tid,
+              targetName: isEnemyDispel ? tgt.name : tgt.hero.name,
+              amount: removed.length,
+              note: `驱散${removed.length}项`,
+            });
+          }
+        }
+        break;
+      }
+
+      // 22. 非递归状态扩散（如燃烧蔓延扩散灼烧层数）
+      case 'spread_status': {
+        if (!statusSys) break;
+        const aliveEnemies = combat.enemies.filter((e) => e.alive);
+        if (aliveEnemies.length === 0) break;
+        const targetStatusId = ef.statusId || 'burn';
+        const donor =
+          (primaryEnemyTarget && statusSys.getStatusStacks(primaryEnemyTarget.uid, targetStatusId) > 0
+            ? primaryEnemyTarget
+            : aliveEnemies.find((e) => statusSys.getStatusStacks(e.uid, targetStatusId) > 0)) || null;
+        if (donor) {
+          const maxTargets = (ef.maxTargets || 3) + Math.floor(skMeta.spreadCountAdd || 0);
+          const others = aliveEnemies.filter((e) => e.uid !== donor.uid).slice(0, maxTargets);
+          const maxStacksCopy = (ef.maxStacksToCopy || 2) + Math.floor(skMeta.stackGainAdd || 0);
+          const spreadRes = statusSys.spreadStatuses(donor.uid, others, {
+            statusIds: [targetStatusId],
+            maxStatuses: 1,
+            maxStacksToCopy: maxStacksCopy,
+            durationCap: ef.durationCap || 3,
+            sourceUnitId: member.hero.id,
+            casterStats: heroStats,
+            skillId: skill.id,
+            skillName: skill.name,
+            guaranteed: Boolean(ef.guaranteed),
+          });
+          if (spreadRes.some((r) => r.ok)) appliedDebuff = true;
+        }
+        // 若主目标尚无灼烧或仅剩单个敌人，为目标补充保底灼烧层数确保技能不空转
+        if (!donor || aliveEnemies.length === 1) {
+          const fallback = primaryEnemyTarget || aliveEnemies[0];
+          const r = statusSys.applyStatus(fallback, targetStatusId, {
+            sourceUnitId: member.hero.id,
+            casterStats: heroStats,
+            targetStats: fallback,
+            skillId: skill.id,
+            skillName: skill.name,
+            stacks: (ef.fallbackStacks || 2) + Math.floor(skMeta.stackGainAdd || 0),
+            duration: (ef.duration || 3) + Math.floor(skMeta.durationAdd || 0),
+            maxStacksBonus: Math.floor(skMeta.maxStacksAdd || 0),
+            dotMultiplierBonus: skMeta.statusDamageAdd || 0,
+            guaranteed: Boolean(ef.guaranteed),
+          });
+          if (r.ok) appliedDebuff = true;
+        }
         break;
       }
 
@@ -1038,12 +1408,12 @@ export function executeSkillEffects(combat, state, ctx) {
   }
 
   if (didAttack) {
-    consumeAttackTriggeredBuffs(rt);
+    consumeAttackTriggeredBuffs(rt, statusSys, member.hero.id);
   }
 
-  // 为纯增益/削弱/持续治疗/分担/充能类技能补充目标坐标记录，确保 PixelFX 精准落在目标卡片上
+  // 为纯增益/削弱/持续治疗/分担/充能/驱散类技能补充目标坐标记录，确保 PixelFX 精准落在目标卡片上
   if (combat._turnActions && combat._turnActions.length === 0 && resolved.targets.length > 0) {
-    const isHot = (skill.effects || []).some((ef) => ef.type === 'heal_over_time');
+    const isHot = effectList.some((ef) => ef.type === 'heal_over_time');
     const kind = resolved.side === 'enemy' ? 'debuff' : isHot ? 'hot' : 'buff';
     for (const tgt of resolved.targets) {
       const targetId = resolved.side === 'enemy' ? tgt.uid : tgt.hero?.id;
@@ -1063,6 +1433,7 @@ export function executeSkillEffects(combat, state, ctx) {
   return {
     didAttack,
     appliedDebuff,
+    totalStatusConsumed,
     tideEmpowered,
     melodyEmpowered,
     hasTargets: resolved.targets.length > 0,

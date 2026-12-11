@@ -2,6 +2,7 @@ import { Events } from '../core/EventBus.js';
 import { clamp } from '../core/NumberUtils.js';
 import { CHARACTERS } from '../data/characters.js';
 import { CLASSES, FORMATION_SLOTS } from '../data/classes.js';
+import { resolveElementReaction } from '../data/elements.js';
 import { ENEMY_CLASSES, getEnemyClassSkills } from '../data/enemyClasses.js';
 import {
   applyEnemySquadBuffs,
@@ -19,6 +20,7 @@ import {
 import { getStageConfig } from '../data/monsters.js';
 import { GEMS } from '../data/items.js';
 import { TOWER_CURSE_PER_STACK } from '../data/relics.js';
+import { CONTROL_CONFIG } from '../data/statusEffects.js';
 import {
   BATTLE_GUARDRAILS,
   computeEnemyDebuffModifiers,
@@ -34,6 +36,7 @@ import {
   resetResource,
 } from './BattleEffects.js';
 import { canHeroCastSkill, selectHeroAutoAction } from './BattleAI.js';
+import { StatusSystem } from './StatusSystem.js';
 
 /**
  * ============================================================================
@@ -91,6 +94,107 @@ export class CombatSystem {
     this.deathPreventedOnce = {};
     this._lastBattleStage = null;
     this._enemyUid = 0;
+
+    // V8.0 通用异常状态引擎（我方与敌方共用同一状态生命周期）
+    this.statusSystem = new StatusSystem(bus, rng);
+
+    // V10.0 预留：显式战斗运行时上下文（不影响当前版本开局自动战斗与自动推关）
+    this._battleSeq = 0;
+    this.battleContext = this._createBattleContext({
+      mode: 'adventure',
+      stageId: 1,
+      waveIndex: 0,
+    });
+    this._lastBattleResult = null;
+  }
+
+  _createBattleContext({ mode = 'adventure', stageId = 1, waveIndex = 0, participants = [] } = {}) {
+    return {
+      battleId: `battle_${++this._battleSeq}`,
+      mode,
+      stageId: String(stageId),
+      waveIndex,
+      participants,
+      runtime: {
+        startedAtTurn: 0,
+        rounds: 1,
+        status: 'active',
+      },
+      result: null,
+    };
+  }
+
+  /**
+   * V10.0 预留接口：启动独立战斗上下文（当前版本复用 resetEncounter）
+   */
+  startBattle(state, { mode = 'adventure', stageId = null, forceEliteSquad = false, healParty = true } = {}) {
+    const resolvedStage = stageId ?? (this.towerStage || state.stage.current);
+    const activeMembers = this.party.getActiveMembers(state);
+    this.battleContext = this._createBattleContext({
+      mode: this.towerStage ? 'tower' : mode,
+      stageId: resolvedStage,
+      waveIndex: state.stage?.stageWaves || 0,
+      participants: activeMembers.map((m) => m.hero.id),
+    });
+    this._lastBattleResult = null;
+    this.resetEncounter(state, forceEliteSquad, healParty);
+    return this.battleContext;
+  }
+
+  /**
+   * V10.0 预留接口：结束当前战斗上下文并记录结算结果
+   */
+  finishBattle(state, outcome = 'victory', details = {}) {
+    const result = {
+      battleId: this.battleContext?.battleId || null,
+      mode: this.battleContext?.mode || (this.towerStage ? 'tower' : 'adventure'),
+      stageId: this.battleContext?.stageId || String(state.stage?.current || 1),
+      waveIndex: this.battleContext?.waveIndex || 0,
+      outcome, // 'victory' | 'defeat' | 'timeout' | 'aborted'
+      rounds: this.round,
+      turns: this.turnCount,
+      details,
+    };
+    if (this.battleContext) {
+      this.battleContext.runtime.status = 'finished';
+      this.battleContext.runtime.rounds = this.round;
+      this.battleContext.result = result;
+    }
+    this._lastBattleResult = result;
+    return result;
+  }
+
+  getBattleResult() {
+    return this._lastBattleResult || this.battleContext?.result || null;
+  }
+
+  /**
+   * V10.0 预留接口：计算独立战斗奖励预览（当前版本仅提供只读估算，不替代主线实时掉落）
+   */
+  calculateBattleRewards(state, context = this.battleContext) {
+    const stageNum = Number(context?.stageId || state.stage?.current || 1);
+    const stageCfg = getStageConfig(stageNum);
+    return {
+      battleId: context?.battleId || null,
+      stageId: String(stageNum),
+      gold: 0,
+      exp: 0,
+      items: [],
+      profile: stageCfg.rewardProfile,
+      reservedForV10: true,
+    };
+  }
+
+  /**
+   * V10.0 预留接口：领取独立战斗奖励（当前版本主线奖励已在击杀/清波时实时入账）
+   */
+  claimBattleRewards(state, rewardBundle = null) {
+    return {
+      ok: true,
+      claimed: false,
+      reason: 'realtime_rewards_active_in_v8',
+      rewardBundle,
+    };
   }
 
   setConsumables(consumables) {
@@ -146,6 +250,7 @@ export class CombatSystem {
     this.heroRuntime = {};
     this.revivedOnce = {};
     this.deathPreventedOnce = {};
+    this.statusSystem.clearBattleStatuses('encounter_reset');
     this._lastBattleStage = state.stage.current;
     this._lastPatrolName = null;
     this.round = 1;
@@ -236,6 +341,23 @@ export class CombatSystem {
         preferBackRow: Boolean(classCfg.preferBackRow),
         isCaptain: Boolean(m.isCaptain),
         isBoss: Boolean(isEliteSquad && m.isCaptain),
+        isElite: Boolean(isEliteSquad),
+        effectResist: Boolean(isEliteSquad && m.isCaptain)
+          ? CONTROL_CONFIG.BOSS_DEFAULT_EFFECT_RESIST
+          : isEliteSquad
+            ? CONTROL_CONFIG.ELITE_DEFAULT_EFFECT_RESIST
+            : 0,
+        controlResist: Boolean(isEliteSquad && m.isCaptain)
+          ? CONTROL_CONFIG.BOSS_DEFAULT_CONTROL_RESIST
+          : isEliteSquad
+            ? CONTROL_CONFIG.ELITE_DEFAULT_CONTROL_RESIST
+            : 0,
+        controlDurationReduction: 0,
+        dotDamageReduction: 0,
+        debuffResist: 0,
+        statusImmunities: Boolean(isEliteSquad && m.isCaptain)
+          ? [...CONTROL_CONFIG.BOSS_DEFAULT_IMMUNITIES]
+          : [],
         slotIndex: rawSlot,
         gridIndex: mappedSlot,
         formation,
@@ -276,13 +398,26 @@ export class CombatSystem {
     // 边界规则：同关卡连续波次保留存活角色的 EP 与职业资源；进入新关卡或独立迷宫战斗时重置
     const stageChanged = towerActive || this._lastBattleStage !== stage;
     this._lastBattleStage = stage;
+    // 清理上一波敌方残留状态；关卡切换或独立迷宫战斗则彻底清空所有战斗状态
+    for (const oldEnemy of this.enemies) {
+      this.statusSystem.clearUnitStatuses(oldEnemy.uid, 'wave_cleared');
+    }
     if (stageChanged) {
       this.revivedOnce = {};
       this.deathPreventedOnce = {};
+      this.statusSystem.clearBattleStatuses('stage_changed');
     }
 
+    const activeList = this.party.getActiveMembers(state);
+    this.battleContext = this._createBattleContext({
+      mode: towerActive ? 'tower' : 'adventure',
+      stageId: stage,
+      waveIndex: state.stage?.stageWaves || 0,
+      participants: activeList.map((m) => m.hero.id),
+    });
+
     // 重置新波次行动条与回合计数（保留技能冷却的连贯性：新波次开始全队冷却 -1）
-    for (const m of this.party.getActiveMembers(state)) {
+    for (const m of activeList) {
       const rt = this._ensureRuntime(m.hero.id);
       rt.actionGauge = 0;
       rt.epTakenThisCycle = false;
@@ -297,6 +432,7 @@ export class CombatSystem {
         rt.counterState = null;
         rt.redirectFrom = null;
         rt.deathPreventionTimer = 0;
+        this.statusSystem.clearUnitStatuses(m.hero.id, stageChanged ? 'stage_changed' : 'unit_dead');
       }
       for (const sid of Object.keys(rt.skillCooldowns)) {
         rt.skillCooldowns[sid] = Math.max(0, (rt.skillCooldowns[sid] || 0) - 1);
@@ -351,9 +487,11 @@ export class CombatSystem {
    */
   _shouldPauseForPlayer(state, heroId) {
     if (state.options?.autoBattle !== false) return false;
-    if (!state.options?.semiAuto) return true;
     const member = this.party.getActiveMembers(state).find((m) => m.hero.id === heroId && m.hero.alive);
     if (!member) return false;
+    // 被硬控制（冻结/眩晕）跳过回合时无需等待玩家手动输入
+    if (this.statusSystem.getEffectiveModifiers(heroId).skipAction) return false;
+    if (!state.options?.semiAuto) return true;
     const equipped = this.statSystem.getEquippedActiveSkills(member.hero);
     if (equipped.some((sk) => canHeroCastSkill(this, state, member, sk).ok)) return true;
     const ult = this.statSystem.getEquippedUltimateSkill(member.hero);
@@ -520,6 +658,26 @@ export class CombatSystem {
       this._activeActorTurnStarted = true;
     }
 
+    if (!member.hero.alive) {
+      this._finishActorTurn(rt, member.hero.id);
+      this.awaitingPlayerAction = false;
+      this.turnStepTimer = 0;
+      if (!this._checkPartyWipe(state, activeMembers, '持续伤害')) {
+        this._advanceToNextActor(state, this.party.getActiveMembers(state));
+      }
+      return { ok: false, reason: '当前英雄已被持续伤害击败' };
+    }
+
+    const heroStatusMods = this.statusSystem.getEffectiveModifiers(member.hero.id);
+    if (heroStatusMods.skipAction) {
+      this._executeSkippedHeroTurn(state, member, rt, heroStatusMods);
+      this._finishActorTurn(rt, member.hero.id);
+      this.awaitingPlayerAction = false;
+      this.turnStepTimer = 0;
+      this._advanceToNextActor(state, this.party.getActiveMembers(state));
+      return { ok: true, summary: this.lastActionSummary };
+    }
+
     const lockedUid = targetEnemyUid || this.selectedTargetEnemyUid;
     let actionType = 'basic';
     let chosenSkill = null;
@@ -568,7 +726,7 @@ export class CombatSystem {
       reason,
       false
     );
-    this._finishActorTurn(rt);
+    this._finishActorTurn(rt, member.hero.id);
     this.awaitingPlayerAction = false;
     this.turnStepTimer = 0;
 
@@ -822,56 +980,62 @@ export class CombatSystem {
   }
 
   /**
-   * 我方英雄回合开始：重置本周期计数、技能冷却 -1、增益/反击/分担/免死计时 -1、结算持续治疗 HoT 与每回合回血
+   * 10 步回合生命周期（步骤 1-4）：
+   * 1. 检查单位存活；
+   * 2. 处理回合开始的 DoT / HoT（经由 StatusSystem）；
+   * 3. 再次检查存活（DoT 击杀立即中止）；
+   * 4. 处理技能冷却 -1 与每周期护栏重置。
+   * （注：状态持续时间递减统一在步骤 8 _finishActorTurn -> statusSystem.processTurnEnd 执行，确保硬控绝不在行动前提前消失）
    */
   _beginHeroTurn(state, heroId) {
     const hero = this.party.getHeroById(state, heroId);
     const stats = this.statSystem.getHeroStats(heroId);
     if (!hero || !hero.alive || !stats) return;
     const rt = this._ensureRuntime(heroId);
+    const targetMember = this.party.getActiveMembers(state).find((m) => m.hero.id === heroId);
 
-    // 行动周期护栏重置
-    rt.epTakenThisCycle = false;
-    rt.resourceGainedThisCycle = 0;
-    rt.countersUsedThisCycle = 0;
-    rt.externalCdReduced = {};
+    this.statusSystem.setActionContext(this.turnCount, heroId);
 
-    for (const sid of Object.keys(rt.skillCooldowns)) {
-      if (rt.skillCooldowns[sid] > 0) {
-        rt.skillCooldowns[sid] = Math.max(0, rt.skillCooldowns[sid] - 1);
-      }
-    }
-    if (rt.shield > 0) {
-      rt.shieldTimer -= 1;
-      if (rt.shieldTimer <= 0) {
-        rt.shield = 0;
-        rt.shieldTimer = 0;
-      }
-    }
-    if (rt.tauntTimer > 0) rt.tauntTimer = Math.max(0, rt.tauntTimer - 1);
-    if (rt.defendTimer > 0) rt.defendTimer = Math.max(0, rt.defendTimer - 1);
-    if (rt.deathPreventionTimer > 0) rt.deathPreventionTimer = Math.max(0, rt.deathPreventionTimer - 1);
+    // 步骤 2：StatusSystem 周期结算（持续伤害 DoT 与 持续治疗 HoT）
+    this.statusSystem.processTurnStart(targetMember || hero, {
+      targetStats: stats,
+      isAlive: () => hero.alive,
+      onDotDamage: (rawDmg, inst, cfg) => {
+        if (!targetMember || !hero.alive) return 0;
+        const applied = this._applyFinalHeroDamage(state, targetMember, stats, rawDmg, cfg.name, false);
+        return applied.incoming + applied.absorbed;
+      },
+      onHotHeal: (inst) => {
+        if (!targetMember || !hero.alive) return 0;
+        const snap = inst.snapshot || {};
+        const casterMember =
+          this.party.getActiveMembers(state).find((m) => m.hero.id === inst.sourceUnitId) || targetMember;
+        const casterStats = this.statSystem.getHeroStats(inst.sourceUnitId) || stats;
+        const hotMul = 1 + (snap.hotPower || casterStats.hotPower || 0);
+        const tMods = computeHeroRuntimeModifiers(rt, this.statusSystem, heroId);
+        const recMul = 1 + tMods.healingReceivedPct;
+        const actualHeal = this._applyHeroHeal(state, casterMember, casterStats, targetMember, {
+          name: snap.skillName || '持续治疗',
+          healAtkMultiplier: (snap.casterMagicAtkMultiplier || 0) * hotMul * recMul,
+          healMaxHpRatio: (snap.targetMaxHpRatio || 0) * hotMul * recMul,
+        });
+        if (actualHeal > 0 && casterMember) {
+          dispatchHeroPassive(this, state, 'OnHotTick', {
+            member: casterMember,
+            rt: this._ensureRuntime(casterMember.hero.id),
+            actualHeal,
+          });
+        }
+        return actualHeal;
+      },
+    });
 
-    // 递减临时增益
-    if (Array.isArray(rt.buffs) && rt.buffs.length > 0) {
-      for (const b of rt.buffs) b.duration = (b.duration || 1) - 1;
-      rt.buffs = rt.buffs.filter((b) => (b.duration || 0) > 0);
-    }
+    // 步骤 3：若被 DoT 击杀则立即中止后续准备
+    if (!hero.alive) return;
 
-    // 递减反击与伤害分担状态
-    if (rt.counterState) {
-      rt.counterState.duration -= 1;
-      if (rt.counterState.duration <= 0 || rt.counterState.charges <= 0) rt.counterState = null;
-    }
-    if (rt.redirectFrom) {
-      rt.redirectFrom.duration -= 1;
-      if (rt.redirectFrom.duration <= 0) rt.redirectFrom = null;
-    }
-
-    // 结算持续治疗 HoT（不产生行动级 EP；有效治疗触发施法者生命循环被动）
+    // 兼容旧 rt.hots 数组（若有外部测试直接注入）
     if (Array.isArray(rt.hots) && rt.hots.length > 0) {
-      const targetMember = this.party.getActiveMembers(state).find((m) => m.hero.id === heroId);
-      const tMods = computeHeroRuntimeModifiers(rt);
+      const tMods = computeHeroRuntimeModifiers(rt, this.statusSystem, heroId);
       for (const h of rt.hots) {
         if (!hero.alive) break;
         const casterMember = this.party.getActiveMembers(state).find((m) => m.hero.id === h.casterId) || targetMember;
@@ -896,12 +1060,91 @@ export class CombatSystem {
       rt.hots = rt.hots.filter((h) => (h.duration || 0) > 0);
     }
 
+    // 步骤 4：行动周期护栏重置 & 技能冷却 -1
+    rt.epTakenThisCycle = false;
+    rt.resourceGainedThisCycle = 0;
+    rt.countersUsedThisCycle = 0;
+    rt.externalCdReduced = {};
+
+    for (const sid of Object.keys(rt.skillCooldowns)) {
+      if (rt.skillCooldowns[sid] > 0) {
+        rt.skillCooldowns[sid] = Math.max(0, rt.skillCooldowns[sid] - 1);
+      }
+    }
+    if (rt.shield > 0) {
+      rt.shieldTimer -= 1;
+      if (rt.shieldTimer <= 0) {
+        rt.shield = 0;
+        rt.shieldTimer = 0;
+      }
+    }
+    if (rt.tauntTimer > 0) rt.tauntTimer = Math.max(0, rt.tauntTimer - 1);
+    if (rt.defendTimer > 0) rt.defendTimer = Math.max(0, rt.defendTimer - 1);
+    if (rt.deathPreventionTimer > 0) rt.deathPreventionTimer = Math.max(0, rt.deathPreventionTimer - 1);
+
+    // 递减旧临时增益（若有）
+    if (Array.isArray(rt.buffs) && rt.buffs.length > 0) {
+      for (const b of rt.buffs) b.duration = (b.duration || 1) - 1;
+      rt.buffs = rt.buffs.filter((b) => (b.duration || 0) > 0);
+    }
+
+    // 递减反击与伤害分担状态
+    if (rt.counterState) {
+      rt.counterState.duration -= 1;
+      if (rt.counterState.duration <= 0 || rt.counterState.charges <= 0) rt.counterState = null;
+    }
+    if (rt.redirectFrom) {
+      rt.redirectFrom.duration -= 1;
+      if (rt.redirectFrom.duration <= 0) rt.redirectFrom = null;
+    }
+
+    // 常规自然回血（受重伤减疗影响）
     if (hero.hp < stats.maxHp && stats.hpRegen > 0) {
-      hero.hp = Math.min(stats.maxHp, hero.hp + stats.hpRegen * 1.4);
+      const sMods = this.statusSystem.getEffectiveModifiers(heroId);
+      const healFactor = Math.max(0.1, 1 - (sMods.healingReceivedDownPct || 0));
+      hero.hp = Math.min(stats.maxHp, hero.hp + stats.hpRegen * 1.4 * healFactor);
     }
   }
 
-  _finishActorTurn(runtimeObj) {
+  _executeSkippedHeroTurn(state, member, rt, statusMods) {
+    this._turnActions = [
+      {
+        kind: 'skipped',
+        targetSide: 'hero',
+        targetId: member.hero.id,
+        targetName: member.hero.name,
+        amount: 0,
+        note: statusMods.hardControlName || '控场跳过',
+      },
+    ];
+    // 跳过行动后赋予短暂硬控保护，防止无限连控
+    this.statusSystem.applyStatus(member, 'hard_control_protection', {
+      sourceUnitId: member.hero.id,
+      guaranteed: true,
+      justApplied: true,
+    });
+    const summary = `[第${this.round}回合] ❄️ ${member.hero.name} 处于【${statusMods.hardControlName || '控制'}】状态，跳过本回合行动`;
+    this.lastActionSummary = summary;
+    this.bus.emit(Events.COMBAT_TURN, {
+      round: this.round,
+      turnCount: this.turnCount,
+      side: 'hero',
+      actorId: member.hero.id,
+      heroId: member.hero.id,
+      actorName: member.hero.name,
+      actionType: 'skipped',
+      skillId: null,
+      skillName: statusMods.hardControlName || '控制',
+      actions: [...this._turnActions],
+      isAuto: true,
+      summary,
+    });
+  }
+
+  _finishActorTurn(runtimeObj, unitIdForStatusEnd = null) {
+    if (unitIdForStatusEnd) {
+      this.statusSystem.processTurnEnd(unitIdForStatusEnd);
+    }
     if (runtimeObj) {
       runtimeObj.actionGauge = Math.max(0, (runtimeObj.actionGauge || 0) - 100);
     }
@@ -936,6 +1179,19 @@ export class CombatSystem {
         this._activeActorTurnStarted = true;
       }
 
+      if (!member.hero.alive) {
+        this._finishActorTurn(rt, member.hero.id);
+        return this._checkPartyWipe(state, activeMembers, '持续伤害');
+      }
+
+      // 步骤 5：判断硬控制状态（冻结 / 眩晕跳过正常行动）
+      const heroStatusMods = this.statusSystem.getEffectiveModifiers(member.hero.id);
+      if (heroStatusMods.skipAction) {
+        this._executeSkippedHeroTurn(state, member, rt, heroStatusMods);
+        this._finishActorTurn(rt, member.hero.id);
+        return this._checkWaveCleared(state);
+      }
+
       const plan = this.selectAutoAction(state, member, stats, activeMembers);
       this._executeHeroAction(
         state,
@@ -947,25 +1203,56 @@ export class CombatSystem {
         plan.reason,
         true
       );
-      this._finishActorTurn(rt);
+      this._finishActorTurn(rt, member.hero.id);
       return this._checkWaveCleared(state);
     }
 
-    // ---- 敌方单位回合 ----
+    // ---- 敌方单位回合（严格 10 步回合生命周期） ----
     const enemy = this.enemies.find((e) => e.uid === actor.id && e.alive);
     if (!enemy) {
       this.activeTurnActor = null;
       return false;
     }
 
-    // 敌方回合开始：冷却 -1，结算 DoT，结算回血（受禁疗拦截），削弱状态 -1
-    for (const sk of enemy.activeSkills) {
-      if ((enemy.skillCooldowns[sk.id] || 0) > 0) {
-        enemy.skillCooldowns[sk.id] = Math.max(0, enemy.skillCooldowns[sk.id] - 1);
-      }
-    }
+    this.statusSystem.setActionContext(this.turnCount, enemy.uid);
 
-    if (enemy.dots && enemy.dots.length > 0) {
+    // 步骤 2：处理 StatusSystem 持续伤害 DoT 与持续治疗 HoT（来源已阵亡仍使用快照正常结算）
+    this.statusSystem.processTurnStart(enemy, {
+      targetStats: enemy,
+      isAlive: () => enemy.alive,
+      onDotDamage: (rawDmg, inst) => {
+        if (!enemy.alive || rawDmg <= 0) return 0;
+        let incoming = rawDmg;
+        if ((enemy.shield || 0) > 0) {
+          const abs = Math.min(enemy.shield, incoming);
+          enemy.shield -= abs;
+          incoming -= abs;
+        }
+        const dealt = Math.min(enemy.hp, Math.max(0, incoming));
+        enemy.hp = Math.max(0, enemy.hp - dealt);
+        state.statsTracker.totalDamageDealt += dealt;
+        if (inst.sourceUnitId && this.heroMeters[inst.sourceUnitId]) {
+          this.heroMeters[inst.sourceUnitId].damage += dealt;
+        }
+        if (enemy.hp <= 0) {
+          this._handleEnemyKilled(state, enemy);
+        }
+        return dealt;
+      },
+      onHotHeal: (inst) => {
+        if (!enemy.alive) return 0;
+        const sMods = this.statusSystem.getEffectiveModifiers(enemy.uid);
+        if ((enemy.healBlockTimer || 0) > 0) return 0;
+        const healFactor = Math.max(0.1, 1 - (sMods.healingReceivedDownPct || 0));
+        const amt = Math.round((enemy.maxHp || 100) * (inst.snapshot?.targetMaxHpRatio || 0.04) * healFactor);
+        const before = enemy.hp;
+        enemy.hp = Math.min(enemy.maxHp, enemy.hp + amt);
+        return Math.max(0, Math.round(enemy.hp - before));
+      },
+    });
+
+    // 兼容旧敌方 dots 数组（如局外烈焰炸弹消耗品）
+    if (enemy.alive && enemy.dots && enemy.dots.length > 0) {
       for (const dot of enemy.dots) {
         const dmg = Math.round(dot.dps * 1.5);
         if (dmg > 0 && enemy.hp > 0) {
@@ -982,14 +1269,26 @@ export class CombatSystem {
         dot.timer -= 1;
       }
       enemy.dots = enemy.dots.filter((d) => d.timer > 0);
-      if (!enemy.alive) {
-        this._finishActorTurn(enemy);
-        return this._checkWaveCleared(state);
-      }
     }
 
+    // 步骤 3：再次检查存活（DoT 击杀立即结束行动）
+    if (!enemy.alive) {
+      this._finishActorTurn(enemy, enemy.uid);
+      return this._checkWaveCleared(state);
+    }
+
+    // 常规自然回血（受重伤减疗与禁疗影响）
+    const enemyModsStart = this.statusSystem.getEffectiveModifiers(enemy.uid);
     if (enemy.hp < enemy.maxHp && enemy.hpRegen > 0 && (enemy.healBlockTimer || 0) <= 0) {
-      enemy.hp = Math.min(enemy.maxHp, enemy.hp + enemy.hpRegen * 1.4);
+      const healFactor = Math.max(0.1, 1 - (enemyModsStart.healingReceivedDownPct || 0));
+      enemy.hp = Math.min(enemy.maxHp, enemy.hp + enemy.hpRegen * 1.4 * healFactor);
+    }
+
+    // 步骤 4：冷却 -1 与旧兼容计时递减
+    for (const sk of enemy.activeSkills) {
+      if ((enemy.skillCooldowns[sk.id] || 0) > 0) {
+        enemy.skillCooldowns[sk.id] = Math.max(0, enemy.skillCooldowns[sk.id] - 1);
+      }
     }
     if (enemy.defDownTimer > 0) {
       enemy.defDownTimer = Math.max(0, enemy.defDownTimer - 1);
@@ -1007,38 +1306,71 @@ export class CombatSystem {
       enemy.debuffs = enemy.debuffs.filter((d) => (d.duration || 0) > 0);
     }
 
-    // 敌方 AI：优先释放就绪技能，否则普攻
+    // 步骤 5-6：判断硬控制跳过，或受沉默/缴械/嘲讽约束执行正常行动
     this._turnActions = [];
     let casted = false;
+    let skipped = false;
     let usedSkillId = null;
     let usedSkillName = null;
-    for (const sk of enemy.activeSkills) {
-      if ((enemy.skillCooldowns[sk.id] || 0) > 0) continue;
-      if (this._tryCastEnemySkill(state, enemy, sk, activeMembers)) {
-        enemy.skillCooldowns[sk.id] = calcBaseSkillCooldownTurns(sk);
-        this.lastActionSummary = `[第${this.round}回合] 敌方 ${enemy.name} 施放【${sk.name}】`;
-        casted = true;
-        usedSkillId = sk.id;
-        usedSkillName = sk.name;
-        break;
+
+    if (enemyModsStart.skipAction) {
+      skipped = true;
+      usedSkillName = enemyModsStart.hardControlName || '控制';
+      this._turnActions.push({
+        kind: 'skipped',
+        targetSide: 'enemy',
+        targetId: enemy.uid,
+        targetName: enemy.name,
+        amount: 0,
+        note: usedSkillName,
+      });
+      this.lastActionSummary = `[第${this.round}回合] 🧊 敌方 ${enemy.name} 处于【${usedSkillName}】状态，跳过行动`;
+      // 普通/精英敌人因硬控跳过行动后自动获得短暂硬控保护，彻底杜绝无限连控
+      if (!enemy.isBoss) {
+        this.statusSystem.applyStatus(enemy, 'hard_control_protection', {
+          sourceUnitId: enemy.uid,
+          guaranteed: true,
+          justApplied: true,
+        });
       }
-    }
-    if (!casted) {
-      const targetMember = this._pickHeroTarget(activeMembers, enemy.preferBackRow);
-      if (targetMember) {
-        this._enemyDealDamage(state, enemy, targetMember, { skillMultiplier: 1.0 }, null);
-        this.lastActionSummary = `[第${this.round}回合] 敌方 ${enemy.name} 攻击 ${targetMember.hero.name}`;
+    } else {
+      for (const sk of enemy.activeSkills) {
+        if ((enemy.skillCooldowns[sk.id] || 0) > 0) continue;
+        // 沉默限制敌方法术/辅助/治疗类技能；缴械限制物理攻击技能
+        const isPhysAtk =
+          (sk.damageMultiplier || 0) > 0 &&
+          (sk.damageType ? sk.damageType === 'physical' : !['mage', 'healer', 'support'].includes(enemy.role));
+        const isSpellOrUtility = !isPhysAtk;
+        if (enemyModsStart.isSilenced && isSpellOrUtility) continue;
+        if (enemyModsStart.isDisarmed && isPhysAtk) continue;
+
+        if (this._tryCastEnemySkill(state, enemy, sk, activeMembers, enemyModsStart)) {
+          enemy.skillCooldowns[sk.id] = calcBaseSkillCooldownTurns(sk);
+          this.lastActionSummary = `[第${this.round}回合] 敌方 ${enemy.name} 施放【${sk.name}】`;
+          casted = true;
+          usedSkillId = sk.id;
+          usedSkillName = sk.name;
+          break;
+        }
+      }
+      if (!casted) {
+        const targetMember = this._pickHeroTarget(activeMembers, enemy.preferBackRow, enemyModsStart.tauntSourceId);
+        if (targetMember) {
+          this._enemyDealDamage(state, enemy, targetMember, { skillMultiplier: 1.0 }, null);
+          this.lastActionSummary = `[第${this.round}回合] 敌方 ${enemy.name} 攻击 ${targetMember.hero.name}`;
+        }
       }
     }
 
-    this._finishActorTurn(enemy);
+    // 步骤 8-10：更新该敌方单位状态持续时间并移除到期状态，广播回合事件
+    this._finishActorTurn(enemy, enemy.uid);
     this.bus.emit(Events.COMBAT_TURN, {
       round: this.round,
       turnCount: this.turnCount,
       side: 'enemy',
       actorId: enemy.uid,
       actorName: enemy.name,
-      actionType: casted ? 'skill' : 'basic',
+      actionType: skipped ? 'skipped' : casted ? 'skill' : 'basic',
       skillId: usedSkillId,
       skillName: usedSkillName,
       actions: [...this._turnActions],
@@ -1156,8 +1488,11 @@ export class CombatSystem {
           skill,
           didAttack: castResult.didAttack,
           appliedDebuff: castResult.appliedDebuff,
-          consumedResource: castResult.consumedResourceAmount > 0 || Boolean(skill.noResourceGenOnConsume),
-          consumedAmount: castResult.consumedResourceAmount || 0,
+          consumedResource:
+            castResult.consumedResourceAmount > 0 ||
+            (castResult.totalStatusConsumed || 0) > 0 ||
+            Boolean(skill.noResourceGenOnConsume),
+          consumedAmount: (castResult.consumedResourceAmount || 0) + (castResult.totalStatusConsumed || 0),
           tideEmpowered: castResult.tideEmpowered,
           melodyEmpowered: castResult.melodyEmpowered,
         });
@@ -1216,9 +1551,15 @@ export class CombatSystem {
     return this._pickEnemyTarget(preferBackRow);
   }
 
-  _pickHeroTarget(activeMembers, preferBackRow = false) {
+  _pickHeroTarget(activeMembers, preferBackRow = false, forcedTauntSourceId = null) {
     const alive = activeMembers.filter((m) => m.hero.alive);
     if (alive.length === 0) return null;
+
+    // 优先响应状态系统施加在敌方单位上的精确嘲讽来源，其次响应全局嘲讽状态
+    if (forcedTauntSourceId) {
+      const exactTaunter = alive.find((m) => m.hero.id === forcedTauntSourceId);
+      if (exactTaunter) return exactTaunter;
+    }
 
     const taunter = alive.find((m) => (this.heroRuntime[m.hero.id]?.tauntTimer || 0) > 0);
     if (taunter) return taunter;
@@ -1310,7 +1651,10 @@ export class CombatSystem {
     const targetStats = this.statSystem.getHeroStats(targetMember.hero.id);
     if (!targetStats || !targetMember.hero.alive) return 0;
     const res = calcHeal(casterStats, targetStats, skill, this.rng);
-    const amount = Math.max(0, Math.round(res.amount));
+    // 重伤减疗修正（StatusSystem 统一结算）
+    const targetStatusMods = this.statusSystem.getEffectiveModifiers(targetMember.hero.id);
+    const healPenaltyMul = Math.max(0.1, 1 - (targetStatusMods.healingReceivedDownPct || 0));
+    const amount = Math.max(0, Math.round(res.amount * healPenaltyMul));
     const before = targetMember.hero.hp;
     targetMember.hero.hp = Math.min(targetStats.maxHp, targetMember.hero.hp + amount);
     const actualHeal = Math.max(0, Math.round(targetMember.hero.hp - before));
@@ -1346,8 +1690,11 @@ export class CombatSystem {
   _applyHeroShieldValue(targetMember, casterMember, amount, durationTurns = 3, skillName = '护盾') {
     const targetStats = this.statSystem.getHeroStats(targetMember.hero.id);
     if (!targetStats || !targetMember.hero.alive || amount <= 0) return 0;
+    const casterStats = this.statSystem.getHeroStats(casterMember.hero.id);
+    const shieldPowerMul = 1 + (casterStats?.shieldPower || 0);
+    const finalAmount = Math.max(1, Math.round(amount * shieldPowerMul));
     const rt = this._ensureRuntime(targetMember.hero.id);
-    rt.shield = Math.min(targetStats.maxHp || amount, (rt.shield || 0) + amount);
+    rt.shield = Math.min(targetStats.maxHp || finalAmount, (rt.shield || 0) + finalAmount);
     rt.shieldTimer = Math.max(rt.shieldTimer || 0, Math.max(1, durationTurns));
 
     if (this._turnActions) {
@@ -1356,28 +1703,40 @@ export class CombatSystem {
         targetSide: 'hero',
         targetId: targetMember.hero.id,
         targetName: targetMember.hero.name,
-        amount,
+        amount: finalAmount,
       });
     }
+
+    this.bus.emit(Events.SHIELD_APPLIED, {
+      side: 'hero',
+      casterId: casterMember.hero.id,
+      casterName: casterMember.hero.name,
+      targetId: targetMember.hero.id,
+      targetName: targetMember.hero.name,
+      skillName,
+      amount: finalAmount,
+      totalShield: rt.shield,
+      durationTurns: rt.shieldTimer,
+    });
 
     this.bus.emit(Events.COMBAT_HEAL, {
       side: 'hero',
       casterName: casterMember.hero.name,
       targetName: targetMember.hero.name,
       skillName,
-      amount,
-      actualHeal: amount,
+      amount: finalAmount,
+      actualHeal: finalAmount,
       isCrit: false,
       isShield: true,
     });
-    return amount;
+    return finalAmount;
   }
 
   _heroDealDamage(state, member, heroStats, enemy, opts, skill) {
     if (!enemy || !enemy.alive) return null;
     const rt = this._ensureRuntime(member.hero.id);
-    const rtMods = computeHeroRuntimeModifiers(rt);
-    const enemyDebuffs = computeEnemyDebuffModifiers(enemy);
+    const rtMods = computeHeroRuntimeModifiers(rt, this.statusSystem, member.hero.id);
+    const enemyDebuffs = computeEnemyDebuffModifiers(enemy, this.statusSystem);
     const { passive, mods: passiveMods } = getHeroPassiveMeta(member.hero);
     const charId = member.hero.characterId || member.hero.classId;
     const isBasic = !skill && (opts?.sourceType || 'action') === 'action';
@@ -1386,14 +1745,21 @@ export class CombatSystem {
     const enemyHpRatio = enemy.hp / Math.max(1, enemy.maxHp);
 
     // 数据驱动被动伤害修正（不含旧 21 分支共振）
-    let passiveDmgMul = 1 + rtMods.dmgAmp;
+    let passiveDmgMul = (1 + rtMods.dmgAmp) * Math.max(0.25, 1 - (rtMods.dmgDealtDownPct || 0));
     let extraCritRate = ((rt.focusStacks || 0) > 0 && opts?.sourceType !== 'counter' ? 0.2 : 0) + rtMods.critRateFlat;
     let extraCritDmg = 0;
 
     if (charId === 'flame_mage' && (passiveMods.dmgPerHeat || 0) > 0) {
-      passiveDmgMul *= 1 + getResource(rt) * passiveMods.dmgPerHeat;
-    } else if (charId === 'shadow_assassin' && (passiveMods.executeBonus || 0) > 0 && enemyHpRatio < 0.35) {
-      passiveDmgMul *= 1 + passiveMods.executeBonus;
+      const burnOrHeat = Math.max(getResource(rt), enemyDebuffs.burnStacks || 0);
+      passiveDmgMul *= 1 + burnOrHeat * passiveMods.dmgPerHeat;
+    } else if (charId === 'shadow_assassin') {
+      if ((passiveMods.executeBonus || 0) > 0 && enemyHpRatio < 0.35) {
+        passiveDmgMul *= 1 + passiveMods.executeBonus;
+      }
+      if (enemyDebuffs.hasHuntingMark) {
+        const markDmgBonus = 0.12 + (passiveMods.markDamageBonus || 0);
+        passiveDmgMul *= 1 + markDmgBonus;
+      }
     } else if (charId === 'combo_fighter') {
       if (isBasic && (passiveMods.basicBonus || 0) > 0) passiveDmgMul *= 1 + passiveMods.basicBonus;
       if ((passiveMods.vsDefDownBonus || 0) > 0 && enemyDebuffs.defDownPct > 0) {
@@ -1411,8 +1777,8 @@ export class CombatSystem {
 
     const effAttacker = {
       ...heroStats,
-      atk: Math.round((heroStats.atk || 1) * (1 + rtMods.atkPct)),
-      magicAtk: Math.round((heroStats.magicAtk || heroStats.atk || 1) * (1 + rtMods.magicAtkPct)),
+      atk: Math.round((heroStats.atk || 1) * (1 + rtMods.atkPct) * Math.max(0.25, 1 - (rtMods.atkDownPct || 0))),
+      magicAtk: Math.round((heroStats.magicAtk || heroStats.atk || 1) * (1 + rtMods.magicAtkPct) * Math.max(0.25, 1 - (rtMods.atkDownPct || 0))),
       def: Math.round((heroStats.def || 1) * (1 + rtMods.defPct)),
       critRate: clamp((heroStats.critRate || 0) + extraCritRate, 0, BALANCE_CONSTANTS.MAX_CRIT_RATE),
       critDmg: (heroStats.critDmg || 1.5) + extraCritDmg,
@@ -1427,6 +1793,7 @@ export class CombatSystem {
     const charCfg = CHARACTERS[charId];
     const resolvedDamageType =
       opts?.damageType || skill?.damageType || (charCfg?.damageType === 'magic' ? 'magic' : 'physical');
+    const resolvedElement = opts?.element || skill?.element || 'none';
     const basicMagicScale = 1.0;
 
     const res = calcDamage(
@@ -1435,6 +1802,7 @@ export class CombatSystem {
       {
         ...opts,
         damageType: resolvedDamageType,
+        element: resolvedElement,
         skillMultiplier: (opts?.skillMultiplier ?? 1.0) * basicMagicScale,
         armorPen: clamp((opts?.armorPen || 0), 0, 0.85),
         attackerDmgMul: member.formation.dmgDealtMul * focusMul * passiveDmgMul,
@@ -1446,11 +1814,35 @@ export class CombatSystem {
       this.rng
     );
 
+    // V8.0 元素反应预留接口调用（reactionsEnabled=false 时严格零副作用）
+    const reactionResult = resolveElementReaction({
+      source: member,
+      target: enemy,
+      incomingElement: resolvedElement,
+      actionContext: {
+        skillId: skill?.id || null,
+        damageType: resolvedDamageType,
+        baseDamage: res.damage,
+        sourceType: opts?.sourceType || 'action',
+      },
+    });
+    res.element = resolvedElement;
+    res.reaction = reactionResult;
+
     let incoming = res.damage;
     if ((enemy.shield || 0) > 0) {
       const abs = Math.min(enemy.shield, incoming);
       enemy.shield -= abs;
       incoming -= abs;
+      if (enemy.shield <= 0 && abs > 0) {
+        this.bus.emit(Events.SHIELD_BROKEN, {
+          side: 'enemy',
+          targetId: enemy.uid,
+          targetName: enemy.name,
+          absorbed: abs,
+          killer: member.hero.name,
+        });
+      }
     }
 
     enemy.hp = Math.max(0, enemy.hp - incoming);
@@ -1459,8 +1851,10 @@ export class CombatSystem {
     this.heroMeters[member.hero.id].damage += res.damage;
 
     if (res.lifestealHeal > 0) {
-      member.hero.hp = Math.min(heroStats.maxHp, member.hero.hp + res.lifestealHeal);
-      this.heroMeters[member.hero.id].healing += res.lifestealHeal;
+      const healFactor = Math.max(0.1, 1 - (rtMods.healingReceivedDownPct || 0));
+      const lsHeal = Math.max(0, Math.round(res.lifestealHeal * healFactor));
+      member.hero.hp = Math.min(heroStats.maxHp, member.hero.hp + lsHeal);
+      this.heroMeters[member.hero.id].healing += lsHeal;
     }
 
     if (this._turnActions) {
@@ -1471,6 +1865,7 @@ export class CombatSystem {
         targetName: enemy.name,
         amount: res.damage,
         isCrit: res.isCrit,
+        element: resolvedElement,
       });
     }
 
@@ -1479,10 +1874,18 @@ export class CombatSystem {
       heroId: member.hero.id,
       heroName: member.hero.name,
       target: enemy.name,
+      targetId: enemy.uid,
       skillName: skill ? skill.name : opts?.sourceType === 'counter' ? '血怒反击' : null,
       damage: res.damage,
+      damageType: resolvedDamageType,
+      element: resolvedElement,
       isCrit: res.isCrit,
     });
+
+    // 影刃刺客攻击带有「猎杀标记」的目标时：按行动级触发额外杀意（每行动最多触发一次）
+    if (charId === 'shadow_assassin' && enemyDebuffs.hasHuntingMark && (opts?.sourceType || 'action') === 'action') {
+      dispatchHeroPassive(this, state, 'OnHitMarked', { member, rt, enemy, skill });
+    }
 
     if (enemy.hp <= 0) {
       this._handleEnemyKilled(state, enemy);
@@ -1491,9 +1894,10 @@ export class CombatSystem {
     return res;
   }
 
-  _tryCastEnemySkill(state, enemy, skill, activeMembers) {
+  _tryCastEnemySkill(state, enemy, skill, activeMembers, enemyMods = null) {
     const aliveAllies = this.enemies.filter((e) => e.alive);
     const aliveHeroes = activeMembers.filter((m) => m.hero.alive);
+    const tauntSourceId = enemyMods?.tauntSourceId || null;
 
     if (skill.targetType === 'lowest_ally') {
       const injured = aliveAllies
@@ -1544,7 +1948,7 @@ export class CombatSystem {
     }
 
     const preferBack = skill.targetType === 'back_row_single' || enemy.preferBackRow;
-    const target = this._pickHeroTarget(activeMembers, preferBack);
+    const target = this._pickHeroTarget(activeMembers, preferBack, tauntSourceId);
     if (!target) return false;
     const hit = this._enemyDealDamage(
       state,
@@ -1578,8 +1982,11 @@ export class CombatSystem {
       return;
     }
     const res = calcHeal(caster, target, skill, this.rng);
+    const targetMods = this.statusSystem.getEffectiveModifiers(target.uid);
+    const healFactor = Math.max(0.1, 1 - (targetMods.healingReceivedDownPct || 0));
+    const adjustedHeal = Math.max(0, Math.round(res.amount * healFactor));
     const before = target.hp;
-    target.hp = Math.min(target.maxHp, target.hp + res.amount);
+    target.hp = Math.min(target.maxHp, target.hp + adjustedHeal);
     const actualHeal = Math.max(0, Math.round(target.hp - before));
 
     if (this._turnActions) {
@@ -1620,6 +2027,13 @@ export class CombatSystem {
       if (rt.shield <= 0) {
         rt.shield = 0;
         rt.shieldTimer = 0;
+        this.bus.emit(Events.SHIELD_BROKEN, {
+          side: 'hero',
+          targetId: targetMember.hero.id,
+          targetName: targetMember.hero.name,
+          absorbed,
+          killer: killerLabel,
+        });
       }
     }
 
@@ -1657,6 +2071,7 @@ export class CombatSystem {
 
     if (targetMember.hero.hp <= 0 && targetMember.hero.alive) {
       targetMember.hero.alive = false;
+      this.statusSystem.clearUnitStatuses(targetMember.hero.id, 'unit_died');
       state.statsTracker.heroDeaths += 1;
       this.bus.emit(Events.COMBAT_HERO_DEATH, {
         heroId: targetMember.hero.id,
@@ -1672,8 +2087,8 @@ export class CombatSystem {
     if (!heroStats || !targetMember.hero.alive) return null;
 
     const rt = this._ensureRuntime(targetMember.hero.id);
-    const rtMods = computeHeroRuntimeModifiers(rt);
-    const enemyDebuffs = computeEnemyDebuffModifiers(enemy);
+    const rtMods = computeHeroRuntimeModifiers(rt, this.statusSystem, targetMember.hero.id);
+    const enemyDebuffs = computeEnemyDebuffModifiers(enemy, this.statusSystem);
 
     const attacker = {
       ...enemy,
@@ -1682,8 +2097,8 @@ export class CombatSystem {
     };
     const defender = {
       ...heroStats,
-      def: Math.round((heroStats.def || 1) * (1 + rtMods.defPct)),
-      magicDef: Math.round((heroStats.magicDef || heroStats.def || 1) * (1 + rtMods.magicDefPct)),
+      def: Math.round((heroStats.def || 1) * (1 + rtMods.defPct) * Math.max(0.25, 1 - (rtMods.defDownPct || 0))),
+      magicDef: Math.round((heroStats.magicDef || heroStats.def || 1) * (1 + rtMods.magicDefPct) * Math.max(0.25, 1 - (rtMods.magicDefDownPct || 0))),
       dmgReduction: clamp((heroStats.dmgReduction || 0) + rtMods.dmgReductionFlat, 0, BALANCE_CONSTANTS.MAX_DMG_REDUCTION),
     };
 
@@ -1693,7 +2108,7 @@ export class CombatSystem {
       {
         ...opts,
         attackerDmgMul: enemy.formation.dmgDealtMul * (1 - enemyDebuffs.dmgDealtDownPct),
-        defenderTakenMul: targetMember.formation.dmgTakenMul * ((rt.defendTimer || 0) > 0 ? 0.6 : 1.0),
+        defenderTakenMul: targetMember.formation.dmgTakenMul * ((rt.defendTimer || 0) > 0 ? 0.6 : 1.0) * (1 + (rtMods.dmgTakenUpPct || 0)),
         attackerLevel: enemy.level,
         defenderLevel: targetMember.hero.level,
       },
@@ -1777,6 +2192,7 @@ export class CombatSystem {
 
   _handleEnemyKilled(state, enemy) {
     enemy.alive = false;
+    this.statusSystem.clearUnitStatuses(enemy.uid, 'unit_died');
     if (this.selectedTargetEnemyUid === enemy.uid) {
       this.selectedTargetEnemyUid = null;
     }
@@ -1897,6 +2313,11 @@ export class CombatSystem {
     const prog = this.towerStage
       ? this.tower.onFloorCleared(state)
       : this.progression.onWaveCleared(state, wasElite);
+    this.finishBattle(state, 'victory', {
+      wasBoss: wasElite,
+      stage: clearedStage,
+      squadName: this.enemySquadInfo?.name || '',
+    });
     this.bus.emit(Events.COMBAT_WAVE_CLEARED, {
       wasBoss: wasElite,
       squadName: this.enemySquadInfo?.name || '',
@@ -1939,6 +2360,11 @@ export class CombatSystem {
     this.heroRuntime = {};
     this.revivedOnce = {};
     this.deathPreventedOnce = {};
+    this.statusSystem.clearBattleStatuses('party_wipe');
+    this.finishBattle(state, reason === 'timeout' ? 'timeout' : 'defeat', {
+      wasBoss: wasElite,
+      killer: killerName,
+    });
     this.enemies = [];
     this.respawnTimer = 1.0;
     this.awaitingPlayerAction = false;
