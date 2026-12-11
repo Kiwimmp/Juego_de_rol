@@ -820,3 +820,25 @@ subStage === 4  → 大关
 ---
 
 *文档完 · 如与实现冲突，以 `src/` 代码与 `scripts/verify-v7.js` 为准。*
+
+
+---
+
+## 17. V8.0 与 Combat Lab
+
+### 17.1 V8.0 新增
+
+- 12 名固定角色（`src/data/characters.js`），每名角色 1 个核心被动、6 个专属主动、2 个终极技能、3 分支 15 节点技能树。
+- 独立技能等级（1~10）与技能树 `talentRanks`；`getEffectiveSkillForHero` 统一修正倍率、冷却、状态概率等。
+- 职业资源 + EP：`src/systems/BattleEffects.js` 提供 `getResourceConfig / gainResource / consumeResource / gainEp / consumeEp`。
+- 通用状态系统：`src/systems/StatusSystem.js` + `src/data/statusEffects.js`，覆盖硬控/软控/DoT/HoT/增益/减益/元素附着/控制保护/免疫/驱散/扩散。
+- 29 项战斗属性注册表：`src/data/combatStats.js`。
+- 元素标签基础：`src/data/elements.js`；元素反应尚未实现。
+
+### 17.2 Combat Lab
+
+- 页面：`/dev/combat-lab.html`；入口：桌面开发者导航「🧪 Combat Lab」。
+- 独立隔离引擎，不读正式存档、不启动正式循环。
+- 模块：直接伤害、多段、DoT、治疗、护盾、异常状态、增益减益、职业资源、角色/技能树、完整战斗、A/B、属性曲线、日志。
+- 公式完全复用 `calcDamage / calcHeal / calcShieldAmount` 与 `StatusSystem`；`calcShieldAmount` 从 `BattleEffects` 提取为纯函数。
+- 详细使用：`COMBAT_LAB.md`；开发报告：`COMBAT_LAB_REPORT.md`；计划：`COMBAT_LAB_PLAN.md`。

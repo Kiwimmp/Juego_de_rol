@@ -399,6 +399,22 @@ export function calcDamage(attacker, defender, options, rng) {
     isCrit,
     mitigation,
     lifestealHeal,
+    breakdown: {
+      damageType,
+      attackStat,
+      defenseStat,
+      rawAtk,
+      armorPenTotal,
+      effectiveDef,
+      mitigation,
+      dmgReduction,
+      afterDef,
+      critMul,
+      variance,
+      critRate: clamp(attacker.critRate || 0, 0, BALANCE_CONSTANTS.MAX_CRIT_RATE),
+      damageScale: DAMAGE_SCALE,
+      finalDamage,
+    },
   };
 }
 
@@ -413,7 +429,24 @@ export function calcHeal(casterStats, targetStats, skill, rng) {
   const isCrit = rng.chance(clamp((casterStats.critRate || 0) * 0.75, 0, 0.6));
   const critMul = isCrit ? 1.4 : 1.0;
   const amount = Math.max(1, Math.round((fromAtk + fromMaxHp) * powerMul * critMul));
-  return { amount, isCrit };
+  return {
+    amount,
+    isCrit,
+    breakdown: { healAtk, fromAtk, fromMaxHp, powerMul, critMul, amount },
+  };
+}
+
+/**
+ * 统一护盾量公式（与 BattleEffects 的 shield 效果完全一致）
+ * raw = casterMaxHpRatio × 施法者最大生命 + casterMagicAtkMultiplier × 法攻 × DAMAGE_SCALE
+ * 最终再乘 shieldPower 与外部倍率
+ */
+export function calcShieldAmount(casterStats, effect = {}, outerMul = 1) {
+  const atk = casterStats.magicAtk || casterStats.atk || 10;
+  const raw =
+    (effect.casterMaxHpRatio || 0) * (casterStats.maxHp || 100) +
+    (effect.casterMagicAtkMultiplier || 0) * atk * DAMAGE_SCALE;
+  return Math.max(1, Math.round(raw * (outerMul || 1) * (1 + (casterStats.shieldPower || 0))));
 }
 
 /**

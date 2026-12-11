@@ -4,6 +4,31 @@
 
 ---
 
+## [v8.0.3] - 2026-12-11
+
+### 新增 (Added)
+- **Combat Lab 开发者战斗测试台**：`/dev/combat-lab.html`
+  - 独立隔离 GameEngine；不读写正式存档、不启动正式循环、不消耗资源。
+  - 13 个模块：直接伤害、多段、DoT、治疗、护盾承伤、异常状态、增益减益、职业资源、角色/技能树、完整战斗、A/B、属性曲线、战斗日志。
+  - 真实复用 `calcDamage / calcHeal / StatusSystem / BattleEffects / StatSystem / CombatSystem`。
+  - 固定随机种子、统计分布、时间轴、SVG 图表、预设、JSON/TXT/CSV 导出。
+  - 桌面开发者导航新增「🧪 Combat Lab」入口。
+- `scripts/verify-combat-lab.js`：23 项公式一致性/隔离/边界/可复现测试。
+- 文档：`COMBAT_LAB_PLAN.md`、`COMBAT_LAB.md`、`COMBAT_LAB_REPORT.md`。
+
+### 变更 (Changed)
+- `calcDamage` / `calcHeal` 增加 `breakdown` 返回（数值不变）。
+- 新增 `calcShieldAmount` 纯函数，`BattleEffects` 改为复用（行为不变）。
+- `docs/SYSTEMS.md` 追加 V8.0 与 Combat Lab 章节。
+- README 增加 Combat Lab 说明。
+
+### 验证 (Verified)
+- `node scripts/verify-combat-lab.js`：23/23 通过。
+- 桌面 13 模块无运行时异常；移动端 402×874 无横向溢出。
+- `verify-v7.js`：63/65（2 项为 V8 既有基线问题：CSV 表数量、角色库满抽卡断言）。
+
+---
+
 ## [v8.0.2] - 2026-12-11
 
 ### V8.0 需求修订与长期架构底座 (Revision & Architecture Foundation)

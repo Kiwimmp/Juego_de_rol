@@ -17,7 +17,7 @@
 
 import { clamp } from '../core/NumberUtils.js';
 import { CHARACTERS, getCharacterById } from '../data/characters.js';
-import { DAMAGE_SCALE, EP_CONSTANTS } from '../data/formulas.js';
+import { DAMAGE_SCALE, EP_CONSTANTS, calcShieldAmount } from '../data/formulas.js';
 import { getPassiveSkillByCharacter } from '../data/skills.js';
 import { getPassiveTalentModifiers } from '../data/skillTrees.js';
 import { CONTROL_CONFIG, STATUS_CATEGORIES } from '../data/statusEffects.js';
@@ -923,11 +923,7 @@ export function executeSkillEffects(combat, state, ctx) {
             : resolved.side === 'hero'
               ? resolved.targets
               : [member];
-        const casterAtkForShield = heroStats.magicAtk || heroStats.atk || 10;
-        const shieldRaw =
-          (ef.casterMaxHpRatio || 0) * (heroStats.maxHp || 100) +
-          (ef.casterMagicAtkMultiplier || 0) * casterAtkForShield * DAMAGE_SCALE;
-        const shieldAmount = Math.max(1, Math.round(shieldRaw * tideEmpowerMul));
+        const shieldAmount = calcShieldAmount(heroStats, ef, tideEmpowerMul);
         for (const tm of targets) {
           if (!tm.hero.alive) continue;
           combat._applyHeroShieldValue(tm, member, shieldAmount, ef.duration || 3, skill.name);

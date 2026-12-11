@@ -3,6 +3,8 @@
 一套**纯原生 JavaScript (ES Modules)、零第三方运行时依赖、逻辑与表现彻底分离**的放置 RPG 完整游戏框架。
 当前版本 **v8.0.0** 内置 **12 名固定职业角色、108 专属技能（12 核心被动 + 72 主动 + 24 终极）、36 分支 180 节点数据驱动职业技能树、独立技能等级升级、终极能量 EP 与 12 种职业资源、九宫格最多 6 人编队、异界迷宫、完整 V7→V8 幂等存档迁移**，并提供桌面调试版与 `402×874` 竖屏手游版双端 UI。
 
+> **Combat Lab（开发者工具，v8.0.3）**：`npm run dev` 后访问 [`/dev/combat-lab.html`](dev/combat-lab.html)，或从桌面调试版顶部「🧪 Combat Lab」进入。直接复用真实 `GameEngine / StatSystem / CombatSystem / StatusSystem`，使用隔离状态，不读写正式存档；支持伤害、多段、DoT、治疗、护盾、异常状态、资源、完整战斗、A/B、属性曲线。说明见 [COMBAT_LAB.md](COMBAT_LAB.md)。
+
 ## 快速开始
 
 ```bash
