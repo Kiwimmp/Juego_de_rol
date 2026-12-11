@@ -8350,3 +8350,107 @@ body.reduce-motion .to-avatar.current {
   position: relative;
   z-index: 2;
 }
+
+/* ---- 6. 敌我双方受击短暂白光闪烁 + 震荡受击反馈 (v8.0.1) ---- */
+.unit-avatar-stage {
+  position: relative;
+}
+
+.vfx-hit-flash {
+  animation: vfxHitRecoil 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vfx-hit-flash .unit-avatar-stage,
+.vfx-hit-flash .hero-portrait-svg,
+.vfx-hit-flash .enemy-emblem-svg {
+  animation: vfxSpriteWhiteFlash 0.22s ease-out;
+}
+
+.vfx-hit-flash .unit-avatar-stage::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.45) 48%, rgba(255, 255, 255, 0) 76%);
+  pointer-events: none;
+  z-index: 12;
+  animation: vfxWhiteOverlayPop 0.2s ease-out forwards;
+}
+
+.vfx-hit-crit {
+  animation: vfxCritRecoil 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vfx-hit-crit .unit-avatar-stage,
+.vfx-hit-crit .hero-portrait-svg,
+.vfx-hit-crit .enemy-emblem-svg {
+  animation: vfxSpriteCritFlash 0.26s ease-out;
+}
+
+.vfx-hit-crit .unit-avatar-stage::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.98) 0%, rgba(254, 240, 138, 0.65) 48%, rgba(255, 255, 255, 0) 78%);
+  pointer-events: none;
+  z-index: 12;
+  animation: vfxWhiteOverlayPop 0.24s ease-out forwards;
+}
+
+.vfx-shield-hit .unit-avatar-stage,
+.vfx-shield-hit .hero-portrait-svg,
+.vfx-shield-hit .enemy-emblem-svg {
+  animation: vfxShieldFlash 0.24s ease-out;
+}
+
+@keyframes vfxHitRecoil {
+  0% { transform: translateX(0) scale(1); }
+  18% { transform: translateX(-5px) scale(0.93, 1.06); }
+  46% { transform: translateX(4px) scale(1.03, 0.97); }
+  74% { transform: translateX(-2px) scale(1); }
+  100% { transform: translateX(0) scale(1); }
+}
+
+@keyframes vfxCritRecoil {
+  0% { transform: translateX(0) scale(1); }
+  16% { transform: translateX(-7px) scale(0.9, 1.09); }
+  44% { transform: translateX(6px) scale(1.05, 0.95); }
+  72% { transform: translateX(-3px) scale(1); }
+  100% { transform: translateX(0) scale(1); }
+}
+
+@keyframes vfxSpriteWhiteFlash {
+  0% { filter: brightness(1); }
+  15% { filter: brightness(4.8) saturate(0) contrast(1.15) drop-shadow(0 0 10px rgba(255, 255, 255, 0.98)); }
+  45% { filter: brightness(2.4) saturate(0.3) drop-shadow(0 0 6px rgba(255, 255, 255, 0.7)); }
+  100% { filter: brightness(1); }
+}
+
+@keyframes vfxSpriteCritFlash {
+  0% { filter: brightness(1); }
+  15% { filter: brightness(5.6) saturate(0) contrast(1.2) drop-shadow(0 0 13px rgba(255, 255, 255, 1)); }
+  45% { filter: brightness(2.8) saturate(0.4) drop-shadow(0 0 9px rgba(253, 224, 71, 0.85)); }
+  100% { filter: brightness(1); }
+}
+
+@keyframes vfxWhiteOverlayPop {
+  0% { opacity: 0.95; transform: scale(0.85); }
+  35% { opacity: 0.75; transform: scale(1.12); }
+  100% { opacity: 0; transform: scale(1.26); }
+}
+
+@keyframes vfxShieldFlash {
+  0% { filter: brightness(1); }
+  25% { filter: brightness(2.4) drop-shadow(0 0 10px rgba(125, 211, 252, 0.95)); }
+  100% { filter: brightness(1); }
+}
+
+body.reduce-motion .vfx-hit-flash,
+body.reduce-motion .vfx-hit-crit,
+body.reduce-motion .vfx-hit-flash .unit-avatar-stage,
+body.reduce-motion .vfx-hit-crit .unit-avatar-stage,
+body.reduce-motion .vfx-hit-flash .unit-avatar-stage::after,
+body.reduce-motion .vfx-hit-crit .unit-avatar-stage::after {
+  animation: none !important;
+}

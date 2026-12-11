@@ -2079,19 +2079,33 @@ export class MobileUI {
       if (act.kind === 'damage') {
         hasDamage = true;
         if (act.isCrit) hasCrit = true;
-        this._pulseCardClass(targetCard, 'vfx-hit-shake', 320);
         if (act.amount > 0) {
+          const hitCls = this.juice.allowFlashes()
+            ? act.isCrit
+              ? 'vfx-hit-crit'
+              : 'vfx-hit-flash'
+            : 'vfx-hit-shake';
+          this._pulseCardClass(targetCard, hitCls, 260);
           const txt = act.isCrit ? `💥-${formatNum(act.amount)}!` : `-${formatNum(act.amount)}`;
           const cls = act.isCrit ? 'crit' : e.side === 'enemy' ? 'enemy-dmg' : 'dmg';
           this._spawnFloatingText(targetCard, txt, cls, idx % 3);
         } else if (act.absorbed > 0) {
           hasShield = true;
+          this._pulseCardClass(targetCard, 'vfx-shield-hit', 260);
           this._spawnFloatingText(targetCard, `🛡️盾吸${formatNum(act.absorbed)}`, 'shield', idx % 3);
         }
       } else if (act.kind === 'heal' && act.amount > 0) {
         hasHeal = true;
         this._pulseCardClass(targetCard, 'vfx-heal-glow', 400);
-        this._spawnFloatingText(targetCard, `+${formatNum(act.amount)}`, 'heal', idx % 3);
+        this._spawnFloatingText(targetCard, act.note === '复活' ? `✨复活+${formatNum(act.amount)}` : `+${formatNum(act.amount)}`, 'heal', idx % 3);
+      } else if (act.kind === 'hot') {
+        hasHeal = true;
+        this._pulseCardClass(targetCard, 'vfx-heal-glow', 380);
+        this._spawnFloatingText(targetCard, `🌿再生`, 'heal', idx % 3);
+      } else if (act.kind === 'buff') {
+        this._pulseCardClass(targetCard, 'vfx-buff-glow', 380);
+      } else if (act.kind === 'debuff') {
+        this._pulseCardClass(targetCard, 'vfx-hit-shake', 260);
       } else if (act.kind === 'shield' && act.amount > 0) {
         hasShield = true;
         this._pulseCardClass(targetCard, 'vfx-shield-glow', 400);
@@ -2111,7 +2125,7 @@ export class MobileUI {
     });
 
     // 音频 + Trauma 震屏 + 暴击顿帧 + 光敏限频边缘闪光
-    if (e.actionType === 'skill') {
+    if (e.actionType === 'skill' || e.actionType === 'ultimate') {
       const spec = getSkillVfxSpec(e.skillId, e.skillName, e.side);
       this.sound?.skillCast(spec.fx);
     }
@@ -3156,6 +3170,69 @@ export class MobileUI {
     this._renderTreeNodeDetail(v);
   }
 
+  _getRelatedSkillsForTreeNode(hero, node, allNodes = []) {
+    if (!hero || !node) return [];
+    const charId = hero.characterId || hero.classId;
+    const ch = CHARACTERS[charId];
+    if (!ch) return [];
+    const ids = new Set();
+    const effects = node.effects || [];
+
+    for (const ef of effects) {
+      if (ef.skillId && SKILLS_MAP[ef.skillId]) ids.add(ef.skillId);
+      if (Array.isArray(ef.skillIds)) {
+        for (const sid of ef.skillIds) if (SKILLS_MAP[sid]) ids.add(sid);
+      }
+      if (ef.type === 'passive_modifier' || ef.type === 'resource_gain') {
+        if (ch.passiveId && SKILLS_MAP[ch.passiveId]) ids.add(ch.passiveId);
+      }
+    }
+
+    // 若节点只影响通用治疗/护盾/增益，关联该角色对应标签的核心技能
+    if (ids.size === 0) {
+      const allCharSkills = [
+        ...(ch.activeSkillIds || []),
+        ...(ch.ultimateSkillIds || []),
+      ]
+        .map((id) => SKILLS_MAP[id])
+        .filter(Boolean);
+      const wantHeal = effects.some((ef) => ef.type === 'heal_multiplier');
+      const wantShield = effects.some((ef) => ef.type === 'shield_multiplier');
+      const wantBuff = effects.some((ef) => ef.type === 'buff_strength' || ef.type === 'buff_duration');
+      for (const sk of allCharSkills) {
+        const effTypes = (sk.effects || []).map((x) => x.type);
+        if (
+          (wantHeal && (effTypes.includes('heal') || effTypes.includes('heal_over_time'))) ||
+          (wantShield && effTypes.includes('shield')) ||
+          (wantBuff && (effTypes.includes('stat_buff') || effTypes.includes('stat_debuff') || effTypes.includes('damage_reduction') || effTypes.includes('damage_amplification')))
+        ) {
+          ids.add(sk.id);
+          if (ids.size >= 2) break;
+        }
+      }
+    }
+
+    // 若为纯属性起始节点（如第 1 层），展示本流派后续核心关联技能 + 核心被动，方便直接预览特效与技能详情
+    if (ids.size === 0) {
+      const branchId = node.branchId || node.branch;
+      const branchPeers = allNodes.filter((n) => (n.branchId || n.branch) === branchId && n.id !== node.id);
+      for (const peer of branchPeers) {
+        for (const ef of peer.effects || []) {
+          if (ef.skillId && SKILLS_MAP[ef.skillId]) {
+            ids.add(ef.skillId);
+            if (ids.size >= 2) break;
+          }
+        }
+        if (ids.size >= 2) break;
+      }
+      if (ids.size < 2 && ch.passiveId && SKILLS_MAP[ch.passiveId]) {
+        ids.add(ch.passiveId);
+      }
+    }
+
+    return [...ids].slice(0, 3);
+  }
+
   _renderTreeNodeDetail(v) {
     const el = document.getElementById('m-tree-detail');
     if (!el) return;
@@ -3184,6 +3261,27 @@ export class MobileUI {
     const curEffects = v.rank > 0 ? effects.map((ef) => this._formatTalentEffect(ef, v.rank)).join(' · ') : '尚未投入点数';
     const nextEffects = !maxed ? effects.map((ef) => this._formatTalentEffect(ef, v.rank + 1)).join(' · ') : '已达满阶效果';
 
+    const relatedSkillIds = this._getRelatedSkillsForTreeNode(hero, node, allNodes);
+    const skillsHtml = relatedSkillIds
+      .map((sid) => {
+        const baseSk = SKILLS_MAP[sid];
+        if (!baseSk) return '';
+        const effSk = hero ? getEffectiveSkillForHero(hero, baseSk) : baseSk;
+        const vis = this._getSkillVisual(effSk);
+        const lvTxt =
+          effSk.type === 'passive'
+            ? '核心被动'
+            : `${effSk.type === 'ultimate' ? '终极' : '主动'} · Lv.${hero ? this.engine.party.getSkillLevel(hero, effSk.id) : 1}`;
+        return `<button class="tree-skill-preview-card" type="button" data-tree-skill-detail="${effSk.id}" style="--sk-color:${vis.color}">
+          <span class="tsp-ico">${vis.icon}</span>
+          <span class="tsp-body">
+            <span class="tsp-head"><strong>${this._escape(effSk.name)}</strong><em class="tsp-tag">${lvTxt} · 点看详情与特效 ›</em></span>
+            <span class="tsp-desc">${this._escape(effSk.desc || '')}</span>
+          </span>
+        </button>`;
+      })
+      .join('');
+
     el.innerHTML = `
       <div class="tree-detail-backdrop" data-tree-close></div>
       <div class="tree-detail-card">
@@ -3196,9 +3294,10 @@ export class MobileUI {
         <div class="tree-detail-desc">${this._escape(node.desc || '')}</div>
         <div class="tree-rank-scale-pill">当前效果：<strong>${this._escape(curEffects)}</strong></div>
         ${!maxed ? `<div class="tree-rank-scale-pill next">下阶效果：<strong>${this._escape(nextEffects)}</strong></div>` : ''}
+        ${skillsHtml ? `<div class="tree-skill-list">${skillsHtml}</div>` : ''}
         <div class="tree-detail-req">${this._escape(req)}</div>
         <div class="tree-detail-foot">
-          <span class="hint-txt">Lv.${reqLv} 解锁 · 双击节点快捷加点</span>
+          <span class="hint-txt">点击下方技能卡可预览特效与详情 · 双击节点加点</span>
           <button class="mini-btn ${v.canUp && !maxed ? 'accent' : ''}" data-tree-upgrade="${node.id}" ${v.canUp && !maxed ? '' : 'disabled'}>
             ${maxed ? '已满阶' : v.canUp ? `升 1 阶 · ${cost} 点` : '条件不足'}
           </button>

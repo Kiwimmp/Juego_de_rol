@@ -1041,6 +1041,25 @@ export function executeSkillEffects(combat, state, ctx) {
     consumeAttackTriggeredBuffs(rt);
   }
 
+  // 为纯增益/削弱/持续治疗/分担/充能类技能补充目标坐标记录，确保 PixelFX 精准落在目标卡片上
+  if (combat._turnActions && combat._turnActions.length === 0 && resolved.targets.length > 0) {
+    const isHot = (skill.effects || []).some((ef) => ef.type === 'heal_over_time');
+    const kind = resolved.side === 'enemy' ? 'debuff' : isHot ? 'hot' : 'buff';
+    for (const tgt of resolved.targets) {
+      const targetId = resolved.side === 'enemy' ? tgt.uid : tgt.hero?.id;
+      const targetName = resolved.side === 'enemy' ? tgt.name : tgt.hero?.name;
+      if (!targetId) continue;
+      combat._turnActions.push({
+        kind,
+        targetSide: resolved.side,
+        targetId,
+        targetName: targetName || '',
+        amount: 0,
+        note: skill.name,
+      });
+    }
+  }
+
   return {
     didAttack,
     appliedDebuff,

@@ -4,6 +4,18 @@
 
 ---
 
+## [v8.0.1] - 2026-12-11
+
+### 修复与增强 (Fixed & Enhanced)
+- **恢复职业技能树节点详情内的「关联技能预览卡」** (`mobile-ui/MobileUI.js`)：新增 `_getRelatedSkillsForTreeNode`，自动为全部 180 个 V8 技能树节点提取受影响的主动/终极技能与核心被动，在 `#m-tree-detail` 中渲染可点击 `.tree-skill-preview-card`，点击直通 `#m-skill-detail` 实时播放 PixelFX 像素动画、查看有效倍率与金币升级。
+- **修复并补全全部 108 个 V8 技能的 PixelFX 特效映射** (`mobile-ui/pixelVfx.js`, `src/systems/BattleEffects.js`)：
+  - 修复 11 个无效模块路径（如 `ice/ice-shatter`、`ice/blizzard-vortex`、`fire/meteor`、`fire/flame-pillar`、`explosions/big-explosion`、`lightning/lightning-strike`、`lightning/thunderclap`、`water/water-orb`、`water/wave-crash`、`water/water-jet`、`water/whirlpool`、`water/geyser` 等真实模块）及 6 个无效 `void` 调色板；
+  - 兼容 `actionType === 'ultimate'` 特效播放，并为纯增益/削弱/持续治疗类技能补充 `_turnActions` 目标定位记录，确保 108/108 技能特效与调色板零缺失、0 个 404。
+- **新增敌我双方受击短暂白光闪烁特效** (`mobile-ui/mobile.css`, `mobile-ui/MobileUI.js`, `mobile-ui/pixelVfx.js`, `style.css`, `src/ui/DebugUI.js`)：
+  - 敌方与我方单位承受伤害时同步触发短暂白光闪烁（`.vfx-hit-flash` / 暴击金白 `.vfx-hit-crit` / 护盾蓝白 `.vfx-shield-hit`）+ 轻量受击震退 + `impacts/hit-flash` 像素受击火花，并遵循减弱动态与闪光无障碍设置。
+
+---
+
 ## [v8.0.0] - 2026-12-11
 
 ### 重大架构重构 (Breaking / Major — 固定 12 角色与职业技能树解耦体系)

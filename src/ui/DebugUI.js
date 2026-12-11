@@ -742,6 +742,24 @@ export class DebugUI {
       });
     });
 
+    bus.on(Events.COMBAT_TURN, (e) => {
+      if (this.activeTab !== 'battle') return;
+      const actions = Array.isArray(e.actions) ? e.actions : [];
+      for (const act of actions) {
+        if (act.kind !== 'damage') continue;
+        const card =
+          act.targetSide === 'hero'
+            ? document.querySelector(`[data-battle-card="${act.targetId}"]`)
+            : document.querySelector(`[data-enemy-uid="${act.targetId}"]`);
+        if (!card) continue;
+        const cls = (act.amount || 0) > 0 ? (act.isCrit ? 'vfx-hit-crit' : 'vfx-hit-flash') : 'vfx-shield-hit';
+        card.classList.remove('vfx-hit-flash', 'vfx-hit-crit', 'vfx-shield-hit');
+        void card.offsetWidth;
+        card.classList.add(cls);
+        setTimeout(() => card.classList.remove(cls), 260);
+      }
+    });
+
     bus.on(Events.COMBAT_HIT, (e) => {
       if (e.source === 'enemy') {
         this._pushLog(`[敌方] ${e.attacker} 普攻 -> ${e.target} ${formatNum(e.damage)}`, 'danger');
