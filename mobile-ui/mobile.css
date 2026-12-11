@@ -8466,3 +8466,58 @@ body.reduce-motion .vfx-hit-crit .unit-avatar-stage::after {
 .status-ico-chip.st-bleed { background: rgba(244, 63, 94, 0.24); color: #fda4af; border-color: rgba(244, 63, 94, 0.55); }
 .status-ico-chip.st-wet { background: rgba(45, 212, 191, 0.2); color: #99f6e4; border-color: rgba(45, 212, 191, 0.48); }
 .status-ico-chip.st-mark { background: rgba(239, 68, 68, 0.26); color: #fca5a5; border-color: rgba(239, 68, 68, 0.6); }
+
+/* ================= v8.0.4 技能树浮层：全屏内滚动 + 底部操作条不遮挡 ================= */
+body.hero-overlay-open {
+  overflow: hidden;
+}
+
+body.hero-overlay-open #m-hero-exp-dock {
+  display: none;
+}
+
+body.hero-overlay-open #m-hero-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  padding: max(10px, env(safe-area-inset-top)) 12px max(10px, env(safe-area-inset-bottom));
+  background: rgba(5, 8, 17, 0.66);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+body.hero-overlay-open #m-hero-overlay-card {
+  width: 100%;
+  max-height: calc(100dvh - 20px);
+  height: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+#m-hov-pane-tree {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: 2px;
+}
+
+#m-skill-tree-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+
+.tree-graph-wrap.v8-tree {
+  flex: 0 0 auto;
+}
+
+.tree-bottom-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  margin-top: 0;
+  padding: 8px 0 6px;
+}
+
+

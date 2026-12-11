@@ -20,7 +20,7 @@ if (__dev === 'tree') {
   setTimeout(() => {
     const hero = engine.state.roster[0];
     if (!hero) return;
-    hero.classId = 'tank';
+    hero.classId = hero.characterId || 'shield_knight';
     hero.level = Math.max(30, hero.level);
     engine.stats.recalculateAll(engine.state);
     ui.selectedHeroId = hero.id;
@@ -33,7 +33,7 @@ if (__dev === 'hero') {
   setTimeout(() => {
     const hero = engine.state.roster[0];
     if (!hero) return;
-    hero.classId = 'tank';
+    hero.classId = hero.characterId || 'shield_knight';
     hero.level = Math.max(30, hero.level);
     engine.stats.recalculateAll(engine.state);
     ui.selectedHeroId = hero.id;
@@ -46,7 +46,7 @@ if (__dev === 'equip') {
   setTimeout(() => {
     const hero = engine.state.roster[0];
     if (!hero) return;
-    hero.classId = 'tank';
+    hero.classId = hero.characterId || 'shield_knight';
     hero.level = Math.max(30, hero.level);
     for (let i = 0; i < 8; i++) {
       engine.state.inventory.push(engine.loot.generateItem(engine.state, 20, true, true));

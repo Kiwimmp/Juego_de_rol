@@ -431,6 +431,7 @@ export class MobileUI {
     this._closeItemDetail();
     this._closeSkillDetail();
     this.activeHeroOverlay = kind;
+    document.body.classList.add('hero-overlay-open');
     const backdrop = document.getElementById('m-hero-overlay');
     document.getElementById('m-hero-overlay-title').textContent = titles[kind] || '英雄详情';
     ['formation', 'recruit', 'equip', 'skills', 'alloc', 'tree'].forEach((k) => {
@@ -455,6 +456,7 @@ export class MobileUI {
     this.activeHeroOverlay = null;
     this._closeItemDetail();
     this._closeSkillDetail();
+    document.body.classList.remove('hero-overlay-open');
     const backdrop = document.getElementById('m-hero-overlay');
     if (backdrop) backdrop.classList.add('hidden');
   }

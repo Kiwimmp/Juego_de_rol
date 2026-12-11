@@ -755,7 +755,7 @@ export class CombatSystem {
       if (!m.hero.alive) continue;
       const st = this.statSystem.getHeroStats(m.hero.id);
       const rt = this._ensureRuntime(m.hero.id);
-      const cls = CLASSES[m.hero.classId] || CLASSES.novice;
+      const cls = CLASSES[m.hero.classId] || CLASSES[m.hero.characterId] || { name: m.hero.characterId || m.hero.classId || '未知', role: 'dps' };
       simUnits.push({
         side: 'hero',
         id: m.hero.id,
