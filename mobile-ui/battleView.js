@@ -13,6 +13,7 @@
  * ============================================================================
  */
 
+import { CHARACTERS } from '../src/data/characters.js';
 import { CLASSES, FORMATION_SLOTS } from '../src/data/classes.js';
 import { calcEffectiveCooldownTurns } from '../src/data/formulas.js';
 import { formatNum } from '../src/core/NumberUtils.js';
@@ -491,9 +492,24 @@ export function renderBattlefieldArena(els, snap, helpers) {
     }).join('');
   });
 
-  // 我方高频原地更新（血条、行动/护盾蓝条、1~2 技能就绪圆点、图标化 Buff）
+  // 我方高频原地更新（血条、终极能量 EP 条、技能/大招就绪圆点、图标化 Buff / HoT）
   for (const slot of deployed) {
-    const { hero, stats, activeSkills, cooldowns, shield, tauntTimer, defendTimer, focusStacks, actionGauge } = slot;
+    const {
+      hero,
+      stats,
+      activeSkills,
+      ultimateSkill,
+      cooldowns,
+      shield,
+      tauntTimer,
+      defendTimer,
+      focusStacks,
+      ep = 0,
+      buffs = [],
+      hots = [],
+      counterCharges = 0,
+      deathPreventionTimer = 0,
+    } = slot;
     if (!stats) continue;
     const card = partyGrid.querySelector(`[data-mbcard="${hero.id}"]`);
     if (!card) continue;
@@ -504,7 +520,7 @@ export function renderBattlefieldArena(els, snap, helpers) {
     );
 
     const hpPct = Math.min(100, (hero.hp / Math.max(1, stats.maxHp)) * 100);
-    const mpPct = Math.min(100, Math.max(0, actionGauge || 0));
+    const epPct = Math.min(100, Math.max(0, ep || 0));
     const shPct = Math.min(100, (shield / Math.max(1, stats.maxHp)) * 100);
 
     const hpBar = card.querySelector(`[data-mhpbar="${hero.id}"]`);
@@ -513,31 +529,35 @@ export function renderBattlefieldArena(els, snap, helpers) {
     const shBar = card.querySelector(`[data-mshbar="${hero.id}"]`);
     if (hpBar) hpBar.style.width = `${hpPct}%`;
     if (hpGhost) hpGhost.style.width = `${hpPct}%`;
-    if (mpBar) mpBar.style.width = `${mpPct}%`;
+    if (mpBar) mpBar.style.width = `${epPct}%`;
     if (shBar) shBar.style.width = `${shPct}%`;
 
-    // 头像旁 1~2 枚极小圆点：绿点=有主动技能就绪，金点=高阶技能/蓄力就绪
+    // 头像旁 1~2 枚极小圆点：绿点=有主动技能就绪，金点=终极技能 EP=100 就绪
     const readyBox = card.querySelector(`[data-mready="${hero.id}"]`);
     if (readyBox) {
       const readyCount = activeSkills.filter((sk) => (cooldowns[sk.id] || 0) <= 0).length;
-      const ultReady = activeSkills.length >= 3 && (cooldowns[activeSkills[activeSkills.length - 1].id] || 0) <= 0;
+      const ultReady = Boolean(ultimateSkill && ep >= 100);
       const rKey = `${readyCount > 0 ? 1 : 0}:${ultReady || focusStacks > 0 ? 1 : 0}`;
       if (readyBox.dataset.rkey !== rKey) {
         readyBox.dataset.rkey = rKey;
         const dots = [];
-        if (readyCount > 0) dots.push('<span class="rdot skill" title="技能就绪"></span>');
-        if (ultReady || focusStacks > 0) dots.push('<span class="rdot ult" title="核心大招/蓄力就绪"></span>');
+        if (readyCount > 0) dots.push('<span class="rdot skill" title="主动技能就绪"></span>');
+        if (ultReady || focusStacks > 0) dots.push('<span class="rdot ult" title="终极技能/蓄力就绪"></span>');
         readyBox.innerHTML = dots.join('');
       }
     }
 
-    // 图标化 Buff 展示
+    // 图标化 Buff & HoT 展示
     const statusBox = card.querySelector(`[data-mcds="${hero.id}"]`);
     if (statusBox) {
       const chips = [];
       if (shield > 0) chips.push(renderStatusChip('shield', null, 'st-shield', `护盾 ${formatNum(shield, 0)}`));
       if (defendTimer > 0) chips.push(renderStatusChip('shield_reflect', defendTimer, 'st-defend', `防御减伤 ${defendTimer} 回合`));
       if (tauntTimer > 0) chips.push(renderStatusChip('taunt', tauntTimer, 'st-taunt', `嘲讽 ${tauntTimer} 回合`));
+      if (counterCharges > 0) chips.push(renderStatusChip('crossed_swords', counterCharges, 'st-focus', `反击姿态 ×${counterCharges}`));
+      if (deathPreventionTimer > 0) chips.push(renderStatusChip('sunbeams', deathPreventionTimer, 'st-ult', `免死保护 ${deathPreventionTimer} 回合`));
+      if (hots.length > 0) chips.push(renderStatusChip('heal', hots[0].duration, 'st-hot', `持续治疗 ${hots.map((h) => `${h.name}(${h.duration})`).join('、')}`));
+      if (buffs.length > 0) chips.push(renderStatusChip('buff_up', buffs.length, 'st-buff', `增益 ${buffs.map((b) => `${b.name}(${b.duration})`).join('、')}`));
       if (focusStacks > 0) chips.push(renderStatusChip('lightning', focusStacks, 'st-focus', '蓄力强化：下击+45%伤'));
       const sSig = chips.join('');
       if (statusBox.dataset.ssig !== sSig) {
@@ -559,8 +579,9 @@ function stageLevelFallback(enemy) {
 function getActorSpriteUrl(side, id, activeSlots, enemies) {
   if (side === 'hero') {
     const slot = activeSlots.find((s) => s.hero && s.hero.id === id);
-    const cid = slot?.hero?.classId;
-    const safe = VALID_HERO_SPRITES.has(cid) ? cid : 'novice';
+    const cid = slot?.hero?.characterId || slot?.hero?.classId;
+    const mapped = CHARACTERS[cid]?.visual?.spriteId || cid;
+    const safe = VALID_HERO_SPRITES.has(mapped) ? mapped : 'tank';
     return `../assets/pixel/heroes/${safe}.png`;
   }
   const enemy = enemies.find((e) => e.uid === id);
@@ -715,7 +736,7 @@ export function renderActionConsole(els, snap, helpers) {
 
   // ---- 左栏：当前行动角色大图头像 + 4 个紧凑基础指令图标按钮（攻击/防御/蓄力/托管） ----
   const hero = displayHeroSlot?.hero || null;
-  const cls = hero ? CLASSES[hero.classId] || CLASSES.novice : null;
+  const cls = hero ? CLASSES[hero.classId] || CHARACTERS[hero.characterId || hero.classId] || CHARACTERS.shield_knight : null;
   const focusStacks = displayHeroSlot?.focusStacks || 0;
 
   const leftSig = [
@@ -756,11 +777,15 @@ export function renderActionConsole(els, snap, helpers) {
       <div class="console-hero-vitals" data-console-vitals>
         <div class="chv-labels mono">
           <span class="chv-hp-txt" data-chv-hp>HP 0/0</span>
-          <span class="chv-sh-txt hidden" data-chv-sh>🛡️ 0</span>
+          <span class="chv-sh-txt hidden" data-chv-sh>🛡 0</span>
         </div>
         <div class="hc-bar chv-bar">
           <div class="hc-fill ally" data-chv-hpbar style="width:100%"></div>
           <div class="hc-fill shield-bar" data-chv-shbar style="width:0%"></div>
+        </div>
+        <div class="chv-res-row mono">
+          <span class="chv-ep-pill" data-chv-ep>EP 0/100</span>
+          <span class="chv-res-pill" data-chv-res>资源 0/0</span>
         </div>
       </div>
       <div class="console-basic-cmds">
@@ -779,7 +804,7 @@ export function renderActionConsole(els, snap, helpers) {
       </div>`;
   });
 
-  // 原地实时更新当前焦点英雄的血量与护盾条（不重建按钮，点击事件零丢失）
+  // 原地实时更新当前焦点英雄的血量、护盾、终极能量 EP 与职业专属资源（不重建按钮）
   if (els.commandDock && displayHeroSlot?.hero && displayHeroSlot?.stats) {
     const h = displayHeroSlot.hero;
     const maxHp = Math.max(1, displayHeroSlot.stats.maxHp || 1);
@@ -791,6 +816,8 @@ export function renderActionConsole(els, snap, helpers) {
     const shTxt = els.commandDock.querySelector('[data-chv-sh]');
     const hpBar = els.commandDock.querySelector('[data-chv-hpbar]');
     const shBar = els.commandDock.querySelector('[data-chv-shbar]');
+    const epEl = els.commandDock.querySelector('[data-chv-ep]');
+    const resEl = els.commandDock.querySelector('[data-chv-res]');
     if (hpTxt) hpTxt.textContent = `HP ${formatNum(curHp, 0)}/${formatNum(maxHp, 0)}`;
     if (shTxt) {
       shTxt.classList.toggle('hidden', shieldAmt <= 0);
@@ -798,42 +825,76 @@ export function renderActionConsole(els, snap, helpers) {
     }
     if (hpBar) hpBar.style.width = `${hpPct}%`;
     if (shBar) shBar.style.width = `${shPct}%`;
+    if (epEl) {
+      const ep = Math.round(displayHeroSlot.ep || 0);
+      epEl.textContent = `EP ${ep}/100`;
+      epEl.classList.toggle('full', ep >= 100);
+    }
+    if (resEl) {
+      const rName = displayHeroSlot.resourceName || '资源';
+      const rCur = Math.round(displayHeroSlot.resource || 0);
+      const rMax = Math.round(displayHeroSlot.resourceMax || 0);
+      resEl.textContent = `${rName} ${rCur}/${rMax}`;
+      resEl.style.setProperty('--res-col', displayHeroSlot.resourceColor || '#38bdf8');
+    }
   }
 
-  // ---- 右栏：当前行动角色的 4 个大图标技能槽 ----
+  // ---- 右栏：当前行动角色的 4 个主动技能槽 + 1 个独立终极技能槽 ----
   const activeSkills = displayHeroSlot?.activeSkills || [];
+  const ultimateSkill = displayHeroSlot?.ultimateSkill || null;
   const cooldowns = displayHeroSlot?.cooldowns || {};
   const cdr = displayHeroSlot?.stats?.cdr || 0;
+  const curEp = Math.round(displayHeroSlot?.ep || 0);
+  const curRes = Math.round(displayHeroSlot?.resource || 0);
   const skillSig = [
     isAwaiting ? 'cast' : 'view',
     hero
-      ? `${hero.id}:${Math.round(cdr * 100)}:${activeSkills.map((sk) => `${sk.id}:${cooldowns[sk.id] || 0}`).join(',')}`
+      ? `${hero.id}:${Math.round(cdr * 100)}:${curEp >= 100 ? 1 : 0}:${curRes}:${activeSkills.map((sk) => `${sk.id}:${cooldowns[sk.id] || 0}`).join(',')}|${ultimateSkill?.id || ''}`
       : 'none',
   ].join('|');
 
   renderIfChanged('mBattleSkillBar', skillSig, () => {
     const bar = els.skillBar;
     if (!bar) return;
-    bar.innerHTML = [0, 1, 2, 3]
+    const activeHtml = [0, 1, 2, 3]
       .map((idx) => {
         const sk = activeSkills[idx] || null;
         if (!sk) return renderSkillButton(null, { heroId: hero?.id || '' });
         const cd = cooldowns[sk.id] || 0;
-        const effCd = calcEffectiveCooldownTurns(sk, cdr);
-        // 预留耗蓝判定：若技能定义 manaCost 且英雄当前能量不足则进入 no_mana 状态
-        const manaCost = sk.manaCost || 0;
-        const curMana = hero?.mana ?? Infinity;
-        const hasMana = manaCost <= 0 || curMana >= manaCost;
+        const effCd = sk.isTurnCooldown
+          ? Math.max(1, Math.round((sk.cooldownTurns || 1) * (1 - Math.min(0.6, cdr))))
+          : calcEffectiveCooldownTurns(sk, cdr);
+        const resCost = sk.resourceCost;
+        const hasRes = !resCost || (resCost.consumeAll ? curRes >= (resCost.minAmount || 0) : curRes >= (resCost.amount || 0));
         return renderSkillButton(sk, {
           cd,
           effCd,
-          castable: isAwaiting && cd <= 0 && hasMana,
-          hasMana,
+          castable: isAwaiting && cd <= 0 && hasRes,
+          hasMana: hasRes,
           heroId: hero?.id || '',
           iconUrl: sk.iconUrl || null,
         });
       })
       .join('');
+
+    let ultHtml = '';
+    if (ultimateSkill) {
+      const hasEp = curEp >= (ultimateSkill.epCost || 100);
+      ultHtml = `<div class="skbtn-ult-wrap ${hasEp ? 'ep-ready' : ''}">${renderSkillButton(ultimateSkill, {
+        cd: 0,
+        effCd: 0,
+        castable: isAwaiting && hasEp,
+        hasMana: hasEp,
+        heroId: hero?.id || '',
+        iconUrl: ultimateSkill.iconUrl || null,
+      })}</div>`;
+    } else {
+      ultHtml = `<div class="skbtn-ult-wrap"><button class="skbtn empty ult-locked" data-bsk-empty="1" data-bsk-hero="${escapeHtml(hero?.id || '')}" title="Lv.15 解锁终极技能">
+        <span class="skbtn-frame"><span class="skbtn-plus">★</span></span>
+        <span class="skbtn-label">Lv.15终极</span>
+      </button></div>`;
+    }
+    bar.innerHTML = activeHtml + ultHtml;
   });
 
   return { activeHeroSlot, displayHeroSlot, isAwaiting };

@@ -1,109 +1,181 @@
-﻿branch,nodeId,unlockLevel,name,maxRank,unlockSkills,perRankModifiers,desc
-novice,nov_n5,5,勇者启蒙,3,nov_sweep,atk:pct:0.04 | maxHp:pct:0.04,每阶攻击 +4%、生命 +4%（1阶解锁主动【回旋横斩】）
-novice,nov_n10,10,战备磨炼,3,nov_guard_strike | nov_p_bond,def:pct:0.05 | critRate:flat:0.015,每阶防御 +5%、暴击 +1.5%（1阶解锁【护盾突刺】与【同伴羁绊】）
-novice,nov_n15,15,战地素养,3,nov_first_aid,atkSpeed:pct:0.04 | hpRegen:pct:0.1,每阶攻速 +4%、回血 +10%（1阶解锁主动【战地包扎】）
-guard,tank_guard_t1,20,壁垒誓言,5,tank_fortress_vow,maxHp:pct:0.03 | def:pct:0.03,每阶生命 +3%、防御 +3%（解锁【壁垒誓言】群体护盾）
-guard,tank_guard_t2,30,神盾光环,5,tank_p_aegis_aura,def:pct:0.04,每阶防御 +4%（解锁【神盾光环】全队防御光环）
-guard,tank_guard_t3,40,圣盾脉动,5,tank_aegis_pulse,maxHp:pct:0.04 | healPower:flat:0.03,每阶生命 +4%、治疗 +3%（解锁【圣盾脉动】急救护盾）
-guard,tank_guard_t4,50,不动明王阵,5,tank_p_phalanx,dmgReduction:flat:0.012 | hpRegen:pct:0.06,每阶固定减伤 +1.2%、回血 +6%（解锁【不动明王阵】）
-guard,tank_guard_t5,60,泰坦神盾,5,tank_titan_bulwark,maxHp:pct:0.05 | dmgReduction:flat:0.015,【守护·招牌】每阶生命 +5%、减伤 +1.5%（解锁【泰坦神盾】全队大护盾）
-bulwark,tank_bulwark_t1,20,盾牌猛击,5,tank_shield_slam,def:pct:0.04,每阶防御 +4%（解锁【盾牌猛击】防御转伤）
-bulwark,tank_bulwark_t2,30,金刚之躯,5,tank_p_adamant,maxHp:pct:0.05 | dmgReduction:flat:0.01,每阶生命 +5%、减伤 +1%（解锁【金刚之躯】）
-bulwark,tank_bulwark_t3,40,钢铁复苏,5,tank_iron_recovery,def:pct:0.04 | lifesteal:flat:0.01,每阶防御 +4%、吸血 +1%（解锁【钢铁复苏】自愈打击）
-bulwark,tank_bulwark_t4,50,不屈血脉,5,tank_p_regen,hpRegen:pct:0.08 | def:pct:0.04,每阶回血 +8%、防御 +4%（解锁【不屈血脉】）
-bulwark,tank_bulwark_t5,60,堡垒碾压,5,tank_bastion_crush,def:pct:0.05 | atk:pct:0.04,【壁垒·招牌】每阶防御 +5%、攻击 +4%（解锁【堡垒碾压】强制嘲讽）
-suppress,tank_suppress_t1,20,震荡盾波,5,tank_shockwave,atk:pct:0.03 | armorPen:flat:0.01,每阶攻击 +3%、穿甲 +1%（解锁【震荡盾波】群体震击）
-suppress,tank_suppress_t2,30,破甲专精,5,tank_p_sunder,armorPen:flat:0.015,每阶穿甲 +1.5%（解锁【破甲专精】全队穿甲光环）
-suppress,tank_suppress_t3,40,裂地重压,5,tank_earthshatter,atk:pct:0.04 | armorPen:flat:0.01,每阶攻击 +4%、穿甲 +1%（解锁【裂地重压】前排破防）
-suppress,tank_suppress_t4,50,战栗威压,5,tank_p_intimidate,atk:pct:0.04 | critRate:flat:0.005,每阶攻击 +4%、暴击 +0.5%（解锁【战栗威压】）
-suppress,tank_suppress_t5,60,战栗领域,5,tank_dread_domain,atk:pct:0.05 | armorPen:flat:0.015,【压制·招牌】每阶攻击 +5%、穿甲 +1.5%（解锁【战栗领域】群体破甲减攻）
-berserk,warrior_berserk_t1,20,破甲猛斩,5,war_sunder,atk:pct:0.03 | critRate:flat:0.005,每阶攻击 +3%、暴击 +0.5%（解锁【破甲猛斩】穿甲斩击）
-berserk,warrior_berserk_t2,30,无双锋芒,5,war_p_berserk_edge,critRate:flat:0.008 | critDmg:flat:0.03,每阶暴击 +0.8%、爆伤 +3%（解锁【无双锋芒】）
-berserk,warrior_berserk_t3,40,血怒震爆,5,war_crimson_nova,atk:pct:0.04 | critDmg:flat:0.02,每阶攻击 +4%、爆伤 +2%（解锁【血怒震爆】群体爆发）
-berserk,warrior_berserk_t4,50,战神战意,5,war_p_war_banner,atk:pct:0.04 | lifesteal:flat:0.005,每阶攻击 +4%、吸血 +0.5%（解锁【战神战意】全队攻击光环）
-berserk,warrior_berserk_t5,60,处决风暴,5,war_execute,atk:pct:0.05 | critDmg:flat:0.04,【狂战·招牌】每阶攻击 +5%、爆伤 +4%（解锁【处决风暴】残血斩杀）
-bloodlust,warrior_bloodlust_t1,20,嗜血重劈,5,war_blood_cleave,lifesteal:flat:0.01 | maxHp:pct:0.03,每阶吸血 +1%、生命 +3%（解锁【嗜血重劈】自愈重击）
-bloodlust,warrior_bloodlust_t2,30,狂热血统,5,war_p_bloodlust,atk:pct:0.03 | atkSpeed:pct:0.02,每阶攻击 +3%、攻速 +2%（解锁【狂热血统】）
-bloodlust,warrior_bloodlust_t3,40,狂血连斩,5,war_vampiric_fury,lifesteal:flat:0.012 | atk:pct:0.03,每阶吸血 +1.2%、攻击 +3%（解锁【狂血连斩】）
-bloodlust,warrior_bloodlust_t4,50,百战之躯,5,war_p_battle_hardened,maxHp:pct:0.05 | def:pct:0.03,每阶生命 +5%、防御 +3%（解锁【百战之躯】）
-bloodlust,warrior_bloodlust_t5,60,裂空霸斩,5,war_sky_splitter,atk:pct:0.05 | lifesteal:flat:0.01,【嗜血·招牌】每阶攻击 +5%、吸血 +1%（解锁【裂空霸斩】群体吸血）
-breaker,warrior_breaker_t1,20,旋风横扫,5,war_whirlwind,atk:pct:0.03 | armorPen:flat:0.01,每阶攻击 +3%、穿甲 +1%（解锁【旋风横扫】群体横扫）
-breaker,warrior_breaker_t2,30,破阵专精,5,war_p_breaker,armorPen:flat:0.015,每阶穿甲 +1.5%（解锁【破阵专精】全队穿甲光环）
-breaker,warrior_breaker_t3,40,断阵重斧,5,war_front_breaker,atk:pct:0.04 | armorPen:flat:0.01,每阶攻击 +4%、穿甲 +1%（解锁【断阵重斧】前排重创）
-breaker,warrior_breaker_t4,50,乘胜追击,5,war_p_momentum,atk:pct:0.03 | atkSpeed:pct:0.02,每阶攻击 +3%、攻速 +2%（解锁【乘胜追击】）
-breaker,warrior_breaker_t5,60,崩阵践踏,5,war_dread_charge,atk:pct:0.05 | armorPen:flat:0.015,【破阵·招牌】每阶攻击 +5%、穿甲 +1.5%（解锁【崩阵践踏】群体破甲）
-shadow,assassin_shadow_t1,20,暗影背刺,5,asn_shadow_step,atk:pct:0.03 | critRate:flat:0.005,每阶攻击 +3%、暴击 +0.5%（解锁【暗影背刺】切后爆发）
-shadow,assassin_shadow_t2,30,致命要害,5,asn_p_lethal,critDmg:flat:0.03 | critRate:flat:0.008,每阶爆伤 +3%、暴击 +0.8%（解锁【致命要害】）
-shadow,assassin_shadow_t3,40,饮血瞬杀,5,asn_siphon_blade,atk:pct:0.04 | lifesteal:flat:0.005,每阶攻击 +4%、吸血 +0.5%（解锁【饮血瞬杀】）
-shadow,assassin_shadow_t4,50,猎杀直觉,5,asn_p_ambush_aura,atk:pct:0.04 | armorPen:flat:0.01,每阶攻击 +4%、穿甲 +1%（解锁【猎杀直觉】）
-shadow,assassin_shadow_t5,60,永夜千刃舞,5,asn_nightmare_dance,atk:pct:0.05 | critDmg:flat:0.04,【影袭·招牌】每阶攻击 +5%、爆伤 +4%（解锁【永夜千刃舞】）
-venom,assassin_venom_t1,20,淬毒割喉,5,asn_venom_cut,atk:pct:0.03 | armorPen:flat:0.008,每阶攻击 +3%、穿甲 +0.8%（解锁【淬毒割喉】）
-venom,assassin_venom_t2,30,剧毒专精,5,asn_p_venom,armorPen:flat:0.012 | atk:pct:0.02,每阶穿甲 +1.2%、攻击 +2%（解锁【剧毒专精】）
-venom,assassin_venom_t3,40,死神印记,5,asn_death_mark,atk:pct:0.04 | critRate:flat:0.005,每阶攻击 +4%、暴击 +0.5%（解锁【死神印记】）
-venom,assassin_venom_t4,50,慢性毒发,5,asn_p_chronic,critRate:flat:0.005 | atkSpeed:pct:0.02,每阶暴击 +0.5%、攻速 +2%（解锁【慢性毒发】）
-venom,assassin_venom_t5,60,瘟疫爆发,5,asn_plague_burst,atk:pct:0.05 | armorPen:flat:0.012,【剧毒·招牌】每阶攻击 +5%、穿甲 +1.2%（解锁【瘟疫爆发】群体剧毒+禁疗）
-swift,assassin_swift_t1,20,双刃连刺,5,asn_twin_fang,atk:pct:0.03 | atkSpeed:pct:0.02,每阶攻击 +3%、攻速 +2%（解锁【双刃连刺】）
-swift,assassin_swift_t2,30,影步疾行,5,asn_p_shadow_haste,atkSpeed:pct:0.025 | critRate:flat:0.005,每阶攻速 +2.5%、暴击 +0.5%（解锁【影步疾行】）
-swift,assassin_swift_t3,40,暗刃风暴,5,asn_blade_fan,atk:pct:0.04 | atkSpeed:pct:0.015,每阶攻击 +4%、攻速 +1.5%（解锁【暗刃风暴】）
-swift,assassin_swift_t4,50,暗影汲取,5,asn_p_leech,lifesteal:flat:0.01 | atkSpeed:pct:0.015,每阶吸血 +1%、攻速 +1.5%（解锁【暗影汲取】）
-swift,assassin_swift_t5,60,幻影十字斩,5,asn_phantom_slash,atk:pct:0.05 | critRate:flat:0.01,【疾影·招牌】每阶攻击 +5%、暴击 +1%（解锁【幻影十字斩】）
-snipe,archer_snipe_t1,20,穿云裂箭,5,arc_piercing_arrow,atk:pct:0.03 | armorPen:flat:0.01,每阶攻击 +3%、穿甲 +1%（解锁【穿云裂箭】狙杀后排）
-snipe,archer_snipe_t2,30,鹰眼专注,5,arc_p_eagle_eye,critRate:flat:0.008 | critDmg:flat:0.03,每阶暴击 +0.8%、爆伤 +3%（解锁【鹰眼专注】）
-snipe,archer_snipe_t3,40,精准爆头,5,arc_headshot,atk:pct:0.04 | armorPen:flat:0.01,每阶攻击 +4%、穿甲 +1%（解锁【精准爆头】）
-snipe,archer_snipe_t4,50,稳固瞄准,5,arc_p_steady_aim,critDmg:flat:0.03 | atk:pct:0.03,每阶爆伤 +3%、攻击 +3%（解锁【稳固瞄准】）
-snipe,archer_snipe_t5,60,星辰狙击,5,arc_sniper_shot,atk:pct:0.05 | armorPen:flat:0.015,【狙击·招牌】每阶攻击 +5%、穿甲 +1.5%（解锁【星辰狙击】）
-rain,archer_rain_t1,20,漫天箭雨,5,arc_arrow_rain,atk:pct:0.03,每阶攻击 +3%（解锁【漫天箭雨】群体覆盖）
-rain,archer_rain_t2,30,箭雨专精,5,arc_p_rainmaster,atk:pct:0.03 | critDmg:flat:0.03,每阶攻击 +3%、爆伤 +3%（解锁【箭雨专精】）
-rain,archer_rain_t3,40,飓风贯穿,5,arc_wind_pierce,atk:pct:0.04 | armorPen:flat:0.01,每阶攻击 +4%、穿甲 +1%（解锁【飓风贯穿】）
-rain,archer_rain_t4,50,破空箭袋,5,arc_p_quiver,armorPen:flat:0.012,每阶穿甲 +1.2%（解锁【破空箭袋】全队穿甲）
-rain,archer_rain_t5,60,风暴万箭诀,5,arc_tempest_storm,atk:pct:0.05 | armorPen:flat:0.01,【箭雨·招牌】每阶攻击 +5%、穿甲 +1%（解锁【风暴万箭诀】）
-hunt,archer_hunt_t1,20,疾风连射,5,arc_rapid_volley,atk:pct:0.03 | atkSpeed:pct:0.02,每阶攻击 +3%、攻速 +2%（解锁【疾风连射】）
-hunt,archer_hunt_t2,30,迅捷拉弦,5,arc_p_quickdraw,atkSpeed:pct:0.025 | critRate:flat:0.005,每阶攻速 +2.5%、暴击 +0.5%（解锁【迅捷拉弦】）
-hunt,archer_hunt_t3,40,苍穹齐射,5,arc_gale_barrage,atk:pct:0.04 | critRate:flat:0.005,每阶攻击 +4%、暴击 +0.5%（解锁【苍穹齐射】三段连射）
-hunt,archer_hunt_t4,50,疾风行军,5,arc_p_wind_aura,atkSpeed:pct:0.02 | atk:pct:0.02,每阶攻速 +2%、攻击 +2%（解锁【疾风行军】）
-hunt,archer_hunt_t5,60,天降箭幕,5,arc_skyfall,atk:pct:0.05 | critRate:flat:0.008,【游猎·招牌】每阶攻击 +5%、暴击 +0.8%（解锁【天降箭幕】两轮群射）
-pyro,mage_pyro_t1,20,烈阳焚天,5,mag_solar_flare,atk:pct:0.03 | critDmg:flat:0.02,每阶攻击 +3%、爆伤 +2%（解锁【烈阳焚天】）
-pyro,mage_pyro_t2,30,烈焰专精,5,mag_p_pyro,atk:pct:0.03 | critDmg:flat:0.03,每阶攻击 +3%、爆伤 +3%（解锁【烈焰专精】）
-pyro,mage_pyro_t3,40,焰浪,5,mag_flame_wave,atk:pct:0.04 | critDmg:flat:0.02,每阶攻击 +4%、爆伤 +2%（解锁【焰浪】前排灼烧）
-pyro,mage_pyro_t4,50,元素主宰,5,mag_p_elemental_mastery,atk:pct:0.04,每阶攻击 +4%（解锁【元素主宰】）
-pyro,mage_pyro_t5,60,末日星陨,5,mag_cataclysm,atk:pct:0.05 | critDmg:flat:0.04,【烈焰·招牌】每阶攻击 +5%、爆伤 +4%（解锁【末日星陨】）
-arcane,mage_arcane_t1,20,星陨射线,5,mag_meteor_lance,atk:pct:0.03 | armorPen:flat:0.01,每阶攻击 +3%、穿甲 +1%（解锁【星陨射线】）
-arcane,mage_arcane_t2,30,奥术洪流,5,mag_p_arcane_focus,atk:pct:0.03 | critDmg:flat:0.02,每阶攻击 +3%、爆伤 +2%（解锁【奥术洪流】）
-arcane,mage_arcane_t3,40,虚空穿刺,5,mag_void_lance,atk:pct:0.04 | armorPen:flat:0.01,每阶攻击 +4%、穿甲 +1%（解锁【虚空穿刺】）
-arcane,mage_arcane_t4,50,秘法共鸣,5,mag_p_wisdom_aura,atk:pct:0.03 | armorPen:flat:0.01,每阶攻击 +3%、穿甲 +1%（解锁【秘法共鸣】）
-arcane,mage_arcane_t5,60,奥术解离,5,mag_arcane_disintegrate,atk:pct:0.05 | armorPen:flat:0.015,【奥术·招牌】每阶攻击 +5%、穿甲 +1.5%（解锁【奥术解离】）
-frost,mage_frost_t1,20,奥术新星,5,mag_arcane_nova,atk:pct:0.03 | critRate:flat:0.005,每阶攻击 +3%、暴击 +0.5%（解锁【奥术新星】）
-frost,mage_frost_t2,30,永冻领域,5,mag_p_permafrost,dmgReduction:flat:0.008,每阶固定减伤 +0.8%（解锁【永冻领域】）
-frost,mage_frost_t3,40,雷霆链击,5,mag_chain_lightning,atk:pct:0.04,每阶攻击 +4%（解锁【雷霆链击】）
-frost,mage_frost_t4,50,碎冰,5,mag_p_shatter,critRate:flat:0.008,每阶暴击 +0.8%（解锁【碎冰】）
-frost,mage_frost_t5,60,极寒爆裂,5,mag_frost_burst,atk:pct:0.05 | armorPen:flat:0.01,【冰霜·招牌】每阶攻击 +5%、穿甲 +1%（解锁【极寒爆裂】减攻减防）
-holy,priest_holy_t1,20,圣光治愈,5,pri_holy_mend,healPower:flat:0.02 | maxHp:pct:0.02,每阶治疗 +2%、生命 +2%（解锁【圣光治愈】）
-holy,priest_holy_t2,30,恩典光环,5,pri_p_grace_aura,maxHp:pct:0.03 | hpRegen:pct:0.04,每阶生命 +3%、回血 +4%（解锁【恩典光环】）
-holy,priest_holy_t3,40,瞬发急救,5,pri_flash_heal,healPower:flat:0.03,每阶治疗 +3%（解锁【瞬发急救】）
-holy,priest_holy_t4,50,圣洁护体,5,pri_p_sanctified,maxHp:pct:0.04 | dmgReduction:flat:0.008,每阶生命 +4%、减伤 +0.8%（解锁【圣洁护体】）
-holy,priest_holy_t5,60,天使之触,5,pri_angelic_touch,healPower:flat:0.04 | maxHp:pct:0.03,【圣愈·招牌】每阶治疗 +4%、生命 +3%（解锁【天使之触】）
-prayer,priest_prayer_t1,20,神圣庇护,5,pri_divine_sanctuary,healPower:flat:0.02 | maxHp:pct:0.02,每阶治疗 +2%、生命 +2%（解锁【神圣庇护】群疗）
-prayer,priest_prayer_t2,30,虔诚祷告,5,pri_p_devotion,healPower:flat:0.03,每阶治疗 +3%（解锁【虔诚祷告】）
-prayer,priest_prayer_t3,40,生命赞美诗,5,pri_prayer_renewal,healPower:flat:0.03 | maxHp:pct:0.02,每阶治疗 +3%、生命 +2%（解锁【生命赞美诗】）
-prayer,priest_prayer_t4,50,圣光壁垒,5,pri_p_blessed_shield,dmgReduction:flat:0.008 | maxHp:pct:0.03,每阶减伤 +0.8%、生命 +3%（解锁【圣光壁垒】）
-prayer,priest_prayer_t5,60,神迹降临,5,pri_miracle,healPower:flat:0.04 | maxHp:pct:0.04,【祷言·招牌】每阶治疗 +4%、生命 +4%（解锁【神迹降临】）
-judgement,priest_judgement_t1,20,神圣惩击,5,pri_smite,atk:pct:0.03 | critRate:flat:0.005,每阶攻击 +3%、暴击 +0.5%（解锁【神圣惩击】）
-judgement,priest_judgement_t2,30,审判,5,pri_p_judgement,atk:pct:0.03 | armorPen:flat:0.008,每阶攻击 +3%、穿甲 +0.8%（解锁【审判】）
-judgement,priest_judgement_t3,40,圣光新星,5,pri_holy_nova,atk:pct:0.04,每阶攻击 +4%（解锁【圣光新星】伤害转治疗）
-judgement,priest_judgement_t4,50,慈悲,5,pri_p_mercy,healPower:flat:0.03 | atk:pct:0.02,每阶治疗 +3%、攻击 +2%（解锁【慈悲】）
-judgement,priest_judgement_t5,60,末日审判,5,pri_judgement_day,atk:pct:0.05 | armorPen:flat:0.01,【惩戒·招牌】每阶攻击 +5%、穿甲 +1%（解锁【末日审判】）
-war,support_war_t1,20,破阵乐章,5,sup_war_hymn,atk:pct:0.02 | atkSpeed:pct:0.015,每阶攻击 +2%、攻速 +1.5%（解锁【破阵乐章】）
-war,support_war_t2,30,战神颂歌,5,sup_p_war_anthem,atk:pct:0.03 | critRate:flat:0.005,每阶攻击 +3%、暴击 +0.5%（解锁【战神颂歌】）
-war,support_war_t3,40,鼓舞和弦,5,sup_rally_chord,atk:pct:0.03 | atkSpeed:pct:0.015,每阶攻击 +3%、攻速 +1.5%（解锁【鼓舞和弦】）
-war,support_war_t4,50,狂澜协奏,5,sup_p_crit_symphony,critDmg:flat:0.04 | lifesteal:flat:0.005,每阶爆伤 +4%、吸血 +0.5%（解锁【狂澜协奏】）
-war,support_war_t5,60,史诗终章,5,sup_heroic_finale,atk:pct:0.04 | critDmg:flat:0.03,【战歌·招牌】每阶攻击 +4%、爆伤 +3%（解锁【史诗终章】）
-guard,support_guard_t1,20,治愈小夜曲,5,sup_soothing_ballad,healPower:flat:0.02 | maxHp:pct:0.02,每阶治疗 +2%、生命 +2%（解锁【治愈小夜曲】）
-guard,support_guard_t2,30,守护进行曲,5,sup_p_guardian_march,def:pct:0.03 | maxHp:pct:0.03,每阶防御 +3%、生命 +3%（解锁【守护进行曲】）
-guard,support_guard_t3,40,生命交响曲,5,sup_symphony_heal,healPower:flat:0.03 | maxHp:pct:0.02,每阶治疗 +3%、生命 +2%（解锁【生命交响曲】）
-guard,support_guard_t4,50,守护和弦,5,sup_p_ward,dmgReduction:flat:0.008,每阶固定减伤 +0.8%（解锁【守护和弦】）
-guard,support_guard_t5,60,圣盾合唱,5,sup_aegis_chorus,healPower:flat:0.04 | maxHp:pct:0.03,【守护·招牌】每阶治疗 +4%、生命 +3%（解锁【圣盾合唱】全队护盾）
-harvest,support_harvest_t1,20,穿心音刃,5,sup_sonic_bolt,atk:pct:0.03 | critRate:flat:0.005,每阶攻击 +3%、暴击 +0.5%（解锁【穿心音刃】）
-harvest,support_harvest_t2,30,丰饶旋律,5,sup_p_fortune_tune,goldBonus:flat:0.02 | expBonus:flat:0.02,每阶金币 +2%、经验 +2%（解锁【丰饶旋律】）
-harvest,support_harvest_t3,40,破甲不协和音,5,sup_dissonance,atk:pct:0.03 | armorPen:flat:0.01,每阶攻击 +3%、穿甲 +1%（解锁【破甲不协和音】）
-harvest,support_harvest_t4,50,丰收,5,sup_p_harvest,goldBonus:flat:0.015 | expBonus:flat:0.015,每阶金币 +1.5%、经验 +1.5%（解锁【丰收】）
-harvest,support_harvest_t5,60,丰收圆舞曲,5,sup_harvest_waltz,atk:pct:0.04 | healPower:flat:0.03,【丰饶·招牌】每阶攻击 +4%、治疗 +3%（解锁【丰收圆舞曲】）
+﻿characterId,branchId,branchLabel,tier,isCapstone,nodeId,name,maxRank,costPerRank,requiredLevel,prerequisites,effects,desc
+shield_knight,ironwall,铁壁,1,,sk_ironwall_01,重甲精通,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""def"",""mode"":""pct"",""valuePerRank"":0.04},{""type"":""stat_modifier"",""stat"":""magicDef"",""mode"":""pct"",""valuePerRank"":0.03}]",每阶物抗 +4%、魔抗 +3%
+shield_knight,ironwall,铁壁,2,,sk_ironwall_02,壁垒深化,3,1,20,sk_ironwall_01,"[{""type"":""buff_strength"",""skillIds"":[""sk_a3""],""valuePerRank"":0.08}]",每阶【钢铁壁垒】双防增益强度 +8%
+shield_knight,ironwall,铁壁,3,,sk_ironwall_03,坚定誓约,3,1,30,sk_ironwall_02,"[{""type"":""passive_modifier"",""passiveId"":""sk_passive"",""key"":""maxPerCycle"",""valuePerRank"":1}]",每阶受击/保护每周期守护值获取上限 +1（3阶额外 +1 基础获取）
+shield_knight,ironwall,铁壁,4,,sk_ironwall_04,铁壁回响,3,1,40,sk_ironwall_03,"[{""type"":""buff_duration"",""skillIds"":[""sk_a3""],""valuePerRank"":0.34},{""type"":""skill_cooldown"",""skillIds"":[""sk_a2""],""valuePerRank"":0.34}]",每阶【钢铁壁垒】【强制挑衅】增益持续 +0.34 回合（满阶 +1 回合），3阶【强制挑衅】冷却 -1
+shield_knight,ironwall,铁壁,5,Y,sk_ironwall_05,不动要塞,3,1,50,sk_ironwall_04,"[{""type"":""stat_modifier"",""stat"":""dmgReduction"",""mode"":""flat"",""valuePerRank"":0.025},{""type"":""skill_multiplier"",""skillIds"":[""sk_a1""],""valuePerRank"":0.12}]",每阶固定减伤 +2.5%，【盾牌打击】防御系数倍率 +12%
+shield_knight,guardian,守护,1,,sk_guardian_01,骑士体魄,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""maxHp"",""mode"":""pct"",""valuePerRank"":0.045}]",每阶最大生命 +4.5%
+shield_knight,guardian,守护,2,,sk_guardian_02,援护技艺,3,1,20,sk_guardian_01,"[{""type"":""buff_strength"",""skillIds"":[""sk_a4"",""sk_u2""],""valuePerRank"":0.04}]",每阶【骑士庇护】与【终极·绝对守护】分担期间自身额外减伤 +4%
+shield_knight,guardian,守护,3,,sk_guardian_03,守护流转,3,1,30,sk_guardian_02,"[{""type"":""resource_cost"",""skillIds"":[""sk_a6""],""valuePerRank"":-0.34},{""type"":""heal_multiplier"",""skillIds"":[""sk_a6""],""valuePerRank"":0.1}]",每阶【坚毅意志】守护值消耗降低（满阶 -1 守护值），且回血倍率 +10%
+shield_knight,guardian,守护,4,,sk_guardian_04,长效庇护,3,1,40,sk_guardian_03,"[{""type"":""skill_cooldown"",""skillIds"":[""sk_a4""],""valuePerRank"":0.34},{""type"":""stat_modifier"",""stat"":""hpRegen"",""mode"":""pct"",""valuePerRank"":0.08}]",每阶【骑士庇护】冷却降低（满阶 -1 回合），每阶受疗与回血 +8%
+shield_knight,guardian,守护,5,Y,sk_guardian_05,绝对壁垒,3,1,50,sk_guardian_04,"[{""type"":""shield_multiplier"",""skillIds"":[""sk_u2""],""valuePerRank"":0.18},{""type"":""stat_modifier"",""stat"":""dmgReduction"",""mode"":""flat"",""valuePerRank"":0.02}]",每阶【终极·绝对守护】护盾量 +18%，自身减伤上限内额外 +3%
+shield_knight,aegis,圣盾,1,,sk_aegis_01,圣盾亲和,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""maxHp"",""mode"":""pct"",""valuePerRank"":0.03},{""type"":""stat_modifier"",""stat"":""cdr"",""mode"":""flat"",""valuePerRank"":0.02}]",每阶最大生命 +3%、冷却缩减 +2%
+shield_knight,aegis,圣盾,2,,sk_aegis_02,圣光护膜,3,1,20,sk_aegis_01,"[{""type"":""shield_multiplier"",""skillIds"":[""sk_a5""],""valuePerRank"":0.12}]",每阶【圣盾祝福】护盾量 +12%
+shield_knight,aegis,圣盾,3,,sk_aegis_03,盾击充能,3,1,30,sk_aegis_02,"[{""type"":""skill_multiplier"",""skillIds"":[""sk_a1""],""valuePerRank"":0.1},{""type"":""resource_gain"",""skillIds"":[""sk_a1""],""valuePerRank"":0.34}]",每阶【盾牌打击】伤害 +10%，满阶额外 +1 守护值获取
+shield_knight,aegis,圣盾,4,,sk_aegis_04,圣盾连护,3,1,40,sk_aegis_03,"[{""type"":""buff_duration"",""skillIds"":[""sk_a5""],""valuePerRank"":0.34},{""type"":""skill_cooldown"",""skillIds"":[""sk_a5""],""valuePerRank"":0.34}]",每阶【圣盾祝福】护盾持续 +0.34 回合（满阶 +1），冷却 -0.34 回合
+shield_knight,aegis,圣盾,5,Y,sk_aegis_05,不落圣城,3,1,50,sk_aegis_04,"[{""type"":""shield_multiplier"",""skillIds"":[""sk_u1""],""valuePerRank"":0.18},{""type"":""buff_strength"",""skillIds"":[""sk_u1""],""valuePerRank"":0.06}]",每阶【终极·不落之城】全队护盾量 +18%、物抗增益 +6%
+berserker_guard,bloodfury,血怒,1,,bg_bloodfury_01,狂战体格,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""atk"",""mode"":""pct"",""valuePerRank"":0.04},{""type"":""stat_modifier"",""stat"":""critRate"",""mode"":""flat"",""valuePerRank"":0.02}]",每阶物攻 +4%、暴击率 +2%
+berserker_guard,bloodfury,血怒,2,,bg_bloodfury_02,猛裂重斩,3,1,20,bg_bloodfury_01,"[{""type"":""skill_multiplier"",""skillIds"":[""bg_a1"",""bg_a2""],""valuePerRank"":0.12}]",每阶【重斩】与【战吼】伤害倍率 +12%
+berserker_guard,bloodfury,血怒,3,,bg_bloodfury_03,沸腾怒血,3,1,30,bg_bloodfury_02,"[{""type"":""resource_gain"",""skillIds"":[""bg_a1"",""bg_a2"",""bg_a3""],""valuePerRank"":4},{""type"":""passive_modifier"",""passiveId"":""bg_passive"",""key"":""rageMul"",""valuePerRank"":0.12}]",每阶主动技能额外获取 +4 怒气，损血产怒效率 +12%
+berserker_guard,bloodfury,血怒,4,,bg_bloodfury_04,狂暴延长,3,1,40,bg_bloodfury_03,"[{""type"":""buff_strength"",""skillIds"":[""bg_a5""],""valuePerRank"":0.08},{""type"":""buff_duration"",""skillIds"":[""bg_a5""],""valuePerRank"":0.34}]",每阶【狂暴姿态】攻击增益 +8%，满阶持续 +1 回合
+berserker_guard,bloodfury,血怒,5,Y,bg_bloodfury_05,战神之怒,3,1,50,bg_bloodfury_04,"[{""type"":""skill_multiplier"",""skillIds"":[""bg_u1""],""valuePerRank"":0.16},{""type"":""stat_modifier"",""stat"":""critDmg"",""mode"":""flat"",""valuePerRank"":0.08}]",每阶【终极·战神降临】伤害倍率 +16%，暴击伤害 +8%
+berserker_guard,undying,不灭,1,,bg_undying_01,不灭血脉,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""maxHp"",""mode"":""pct"",""valuePerRank"":0.045},{""type"":""stat_modifier"",""stat"":""lifesteal"",""mode"":""flat"",""valuePerRank"":0.015}]",每阶最大生命 +4.5%、生命偷取 +1.5%
+berserker_guard,undying,不灭,2,,bg_undying_02,深渊汲血,3,1,20,bg_undying_01,"[{""type"":""heal_multiplier"",""skillIds"":[""bg_a4""],""valuePerRank"":0.14}]",每阶【鲜血汲取】治疗量 +14%
+berserker_guard,undying,不灭,3,,bg_undying_03,节省怒焰,3,1,30,bg_undying_02,"[{""type"":""resource_cost"",""skillIds"":[""bg_a4"",""bg_a6""],""valuePerRank"":-3}]",每阶【鲜血汲取】【不屈战意】怒气消耗 -3 点
+berserker_guard,undying,不灭,4,,bg_undying_04,不屈铁躯,3,1,40,bg_undying_03,"[{""type"":""shield_multiplier"",""skillIds"":[""bg_a6""],""valuePerRank"":0.15},{""type"":""skill_cooldown"",""skillIds"":[""bg_a6""],""valuePerRank"":0.34}]",每阶【不屈战意】护盾量 +15%，满阶冷却 -1 回合
+berserker_guard,undying,不灭,5,Y,bg_undying_05,浴血不倒,3,1,50,bg_undying_04,"[{""type"":""heal_multiplier"",""skillIds"":[""bg_u2""],""valuePerRank"":0.18},{""type"":""stat_modifier"",""stat"":""dmgReduction"",""mode"":""flat"",""valuePerRank"":0.02}]",每阶【终极·浴血重生】治疗量 +18%，自身减伤 +2%
+berserker_guard,vengeance,复仇,1,,bg_vengeance_01,荆棘护甲,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""def"",""mode"":""pct"",""valuePerRank"":0.04},{""type"":""stat_modifier"",""stat"":""maxHp"",""mode"":""pct"",""valuePerRank"":0.03}]",每阶物抗 +4%、最大生命 +3%
+berserker_guard,vengeance,复仇,2,,bg_vengeance_02,反击精通,3,1,20,bg_vengeance_01,"[{""type"":""skill_multiplier"",""skillIds"":[""bg_a3"",""bg_u2""],""valuePerRank"":0.14}]",每阶【血怒反击】与【浴血重生】反击倍率 +14%
+berserker_guard,vengeance,复仇,3,,bg_vengeance_03,挑衅压迫,3,1,30,bg_vengeance_02,"[{""type"":""skill_cooldown"",""skillIds"":[""bg_a2""],""valuePerRank"":0.34},{""type"":""passive_modifier"",""passiveId"":""bg_passive"",""key"":""minRageBonus"",""valuePerRank"":2}]",每阶【战吼】冷却降低（满阶 -1 回合），每阶受击产怒保底 +2
+berserker_guard,vengeance,复仇,4,,bg_vengeance_04,连环反制,3,1,40,bg_vengeance_03,"[{""type"":""skill_cooldown"",""skillIds"":[""bg_a3""],""valuePerRank"":0.34},{""type"":""buff_duration"",""skillIds"":[""bg_a3""],""valuePerRank"":0.34}]",每阶【血怒反击】冷却降低（满阶 -1 回合），持续时间 +0.34 回合
+berserker_guard,vengeance,复仇,5,Y,bg_vengeance_05,复仇风暴,3,1,50,bg_vengeance_04,"[{""type"":""passive_modifier"",""passiveId"":""bg_passive"",""key"":""counterBonus"",""valuePerRank"":0.16},{""type"":""stat_modifier"",""stat"":""atk"",""mode"":""pct"",""valuePerRank"":0.04}]",每阶所有反击伤害 +16%，自身物攻 +4%
+shadow_assassin,assassinate,暗杀,1,,sa_assassinate_01,锋利刀刃,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""atk"",""mode"":""pct"",""valuePerRank"":0.04}]",每阶物攻 +4%
+shadow_assassin,assassinate,暗杀,2,,sa_assassinate_02,致命一击,3,1,20,sa_assassinate_01,"[{""type"":""stat_modifier"",""stat"":""critRate"",""mode"":""flat"",""valuePerRank"":0.025},{""type"":""stat_modifier"",""stat"":""critDmg"",""mode"":""flat"",""valuePerRank"":0.06}]",每阶暴击率 +2.5%、暴击伤害 +6%
+shadow_assassin,assassinate,暗杀,3,,sa_assassinate_03,暗影潜伏,3,1,30,sa_assassinate_02,"[{""type"":""buff_strength"",""skillIds"":[""sa_a4""],""valuePerRank"":0.08},{""type"":""skill_cooldown"",""skillIds"":[""sa_a4""],""valuePerRank"":0.34}]",每阶【暗影隐匿】暴击增益 +8%，满阶冷却 -1 回合
+shadow_assassin,assassinate,暗杀,4,,sa_assassinate_04,瞬间爆发,3,1,40,sa_assassinate_03,"[{""type"":""skill_multiplier"",""skillIds"":[""sa_a3""],""valuePerRank"":0.14},{""type"":""skill_cooldown"",""skillIds"":[""sa_a3""],""valuePerRank"":0.34}]",每阶【背刺】伤害倍率 +14%，满阶冷却 -1 回合
+shadow_assassin,assassinate,暗杀,5,Y,sa_assassinate_05,死亡艺术,3,1,50,sa_assassinate_04,"[{""type"":""stat_modifier"",""stat"":""critDmg"",""mode"":""flat"",""valuePerRank"":0.12},{""type"":""skill_multiplier"",""skillIds"":[""sa_u1""],""valuePerRank"":0.15}]",每阶单次暴击伤害 +12%，【终极·死亡宣判】倍率 +15%
+shadow_assassin,exploit,破绽,1,,sa_exploit_01,穿甲利刃,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""armorPen"",""mode"":""flat"",""valuePerRank"":0.035}]",每阶护甲穿透 +3.5%
+shadow_assassin,exploit,破绽,2,,sa_exploit_02,弱点识破,3,1,20,sa_exploit_01,"[{""type"":""skill_multiplier"",""skillIds"":[""sa_a5""],""valuePerRank"":0.14}]",每阶【破绽打击】伤害倍率 +14%
+shadow_assassin,exploit,破绽,3,,sa_exploit_03,蓄谋致命,3,1,30,sa_exploit_02,"[{""type"":""buff_strength"",""skillIds"":[""sa_a2""],""valuePerRank"":0.08},{""type"":""skill_cooldown"",""skillIds"":[""sa_a2""],""valuePerRank"":0.34}]",每阶【致命准备】增伤强度 +8%，满阶冷却 -1 回合
+shadow_assassin,exploit,破绽,4,,sa_exploit_04,破防连刺,3,1,40,sa_exploit_03,"[{""type"":""skill_cooldown"",""skillIds"":[""sa_a5""],""valuePerRank"":0.34},{""type"":""stat_modifier"",""stat"":""atk"",""mode"":""pct"",""valuePerRank"":0.03}]",每阶【破绽打击】冷却降低（满阶 -1 回合），物攻 +3%
+shadow_assassin,exploit,破绽,5,Y,sa_exploit_05,无影绝命,3,1,50,sa_exploit_04,"[{""type"":""skill_multiplier"",""skillIds"":[""sa_u2""],""valuePerRank"":0.16},{""type"":""stat_modifier"",""stat"":""armorPen"",""mode"":""flat"",""valuePerRank"":0.04}]",每阶【终极·无影绝杀】伤害倍率 +16%，全局穿甲 +4%
+shadow_assassin,hunt,猎杀,1,,sa_hunt_01,猎手直觉,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""cdr"",""mode"":""flat"",""valuePerRank"":0.025},{""type"":""stat_modifier"",""stat"":""atk"",""mode"":""pct"",""valuePerRank"":0.025}]",每阶冷却缩减 +2.5%、物攻 +2.5%
+shadow_assassin,hunt,猎杀,2,,sa_hunt_02,迅影突袭,3,1,20,sa_hunt_01,"[{""type"":""skill_multiplier"",""skillIds"":[""sa_a1""],""valuePerRank"":0.14}]",每阶【暗影突袭】伤害倍率 +14%
+shadow_assassin,hunt,猎杀,3,,sa_hunt_03,杀意盈满,3,1,30,sa_hunt_02,"[{""type"":""passive_modifier"",""passiveId"":""sa_passive"",""key"":""killRefund"",""valuePerRank"":1},{""type"":""skill_multiplier"",""skillIds"":[""sa_a6""],""valuePerRank"":0.1}]",每阶击杀目标额外返还杀意与 EP，【瞬狱杀】伤害 +10%
+shadow_assassin,hunt,猎杀,4,,sa_hunt_04,瞬狱精进,3,1,40,sa_hunt_03,"[{""type"":""resource_cost"",""skillIds"":[""sa_a6""],""valuePerRank"":-0.34},{""type"":""skill_cooldown"",""skillIds"":[""sa_a6""],""valuePerRank"":0.34}]",每阶【瞬狱杀】满阶消耗 -1 杀意（3→2），冷却降低（满阶 -1）
+shadow_assassin,hunt,猎杀,5,Y,sa_hunt_05,收割宣判,3,1,50,sa_hunt_04,"[{""type"":""passive_modifier"",""passiveId"":""sa_passive"",""key"":""executeBonus"",""valuePerRank"":0.08},{""type"":""skill_multiplier"",""skillIds"":[""sa_u1""],""valuePerRank"":0.12}]",每阶对生命低于 35% 目标伤害额外 +8%，【终极·死亡宣判】+12%
+combo_fighter,momentum,蓄势,1,,cf_momentum_01,气劲根基,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""atk"",""mode"":""pct"",""valuePerRank"":0.035},{""type"":""stat_modifier"",""stat"":""maxHp"",""mode"":""pct"",""valuePerRank"":0.03}]",每阶物攻 +3.5%、最大生命 +3%
+combo_fighter,momentum,蓄势,2,,cf_momentum_02,沉稳蓄势,3,1,20,cf_momentum_01,"[{""type"":""buff_strength"",""skillIds"":[""cf_a1""],""valuePerRank"":0.05},{""type"":""resource_gain"",""skillIds"":[""cf_a1""],""valuePerRank"":0.34}]",每阶【蓄势】减伤 +5%，满阶额外 +1 蓄势
+combo_fighter,momentum,蓄势,3,,cf_momentum_03,势不可挡,3,1,30,cf_momentum_02,"[{""type"":""passive_modifier"",""passiveId"":""cf_passive"",""key"":""basicBonus"",""valuePerRank"":0.1},{""type"":""passive_modifier"",""passiveId"":""cf_passive"",""key"":""basicMomentumBonus"",""valuePerRank"":0.34}]",每阶普通攻击额外触发连击伤害 +10%，满阶普攻蓄势 +1
+combo_fighter,momentum,蓄势,4,,cf_momentum_04,极限爆发,3,1,40,cf_momentum_03,"[{""type"":""buff_strength"",""skillIds"":[""cf_a6""],""valuePerRank"":0.08},{""type"":""skill_cooldown"",""skillIds"":[""cf_a6""],""valuePerRank"":0.34}]",每阶【极限蓄力】增伤 +8%，满阶冷却 -1 回合
+combo_fighter,momentum,蓄势,5,Y,cf_momentum_05,百裂蓄极,3,1,50,cf_momentum_04,"[{""type"":""skill_multiplier"",""skillIds"":[""cf_u1""],""valuePerRank"":0.15},{""type"":""extra_hits"",""skillIds"":[""cf_u1""],""valuePerRank"":0.34}]",每阶【终极·百裂奥义】每段倍率 +15%，满蓄势释放额外 +1 段
+combo_fighter,hundred_strikes,百裂,1,,cf_hundred_strikes_01,连击精通,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""critRate"",""mode"":""flat"",""valuePerRank"":0.02},{""type"":""stat_modifier"",""stat"":""critDmg"",""mode"":""flat"",""valuePerRank"":0.06}]",每阶暴击率 +2%、暴击伤害 +6%
+combo_fighter,hundred_strikes,百裂,2,,cf_hundred_strikes_02,连环拳法,3,1,20,cf_hundred_strikes_01,"[{""type"":""skill_multiplier"",""skillIds"":[""cf_a2"",""cf_a4""],""valuePerRank"":0.12}]",每阶【三连击】【疾风连打】每段倍率 +12%
+combo_fighter,hundred_strikes,百裂,3,,cf_hundred_strikes_03,节奏掌控,3,1,30,cf_hundred_strikes_02,"[{""type"":""passive_modifier"",""passiveId"":""cf_passive"",""key"":""comboRefundChance"",""valuePerRank"":0.33}]",每阶施放 ≥3 蓄势连击时有条件返还 1 蓄势（每阶概率 +33%）
+combo_fighter,hundred_strikes,百裂,4,,cf_hundred_strikes_04,百裂之势,3,1,40,cf_hundred_strikes_03,"[{""type"":""passive_modifier"",""passiveId"":""cf_passive"",""key"":""rampPerHit"",""valuePerRank"":0.04},{""type"":""extra_hits"",""skillIds"":[""cf_a4""],""valuePerRank"":0.34}]",每阶多段技能后续攻击段伤害递增加成 +4%（满阶【疾风连打】+1 段）
+combo_fighter,hundred_strikes,百裂,5,Y,cf_hundred_strikes_05,武神意志,3,1,50,cf_hundred_strikes_04,"[{""type"":""skill_multiplier"",""skillIds"":[""cf_u2""],""valuePerRank"":0.12},{""type"":""extra_hits"",""skillIds"":[""cf_u2""],""valuePerRank"":0.34}]",每阶【终极·武神乱舞】倍率 +12%，满阶攻击段数 +1 段（9 段）
+combo_fighter,breaker,破军,1,,cf_breaker_01,破军劲力,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""armorPen"",""mode"":""flat"",""valuePerRank"":0.03},{""type"":""stat_modifier"",""stat"":""atk"",""mode"":""pct"",""valuePerRank"":0.025}]",每阶护甲穿透 +3%、物攻 +2.5%
+combo_fighter,breaker,破军,2,,cf_breaker_02,碎甲铁拳,3,1,20,cf_breaker_01,"[{""type"":""skill_multiplier"",""skillIds"":[""cf_a3""],""valuePerRank"":0.12},{""type"":""buff_strength"",""skillIds"":[""cf_a3""],""valuePerRank"":0.04}]",每阶【破甲拳】伤害倍率 +12%、破防强度 +4%
+combo_fighter,breaker,破军,3,,cf_breaker_03,贯通气脉,3,1,30,cf_breaker_02,"[{""type"":""skill_multiplier"",""skillIds"":[""cf_a5""],""valuePerRank"":0.13}]",每阶【贯穿连击】伤害倍率 +13%
+combo_fighter,breaker,破军,4,,cf_breaker_04,省劲连贯,3,1,40,cf_breaker_03,"[{""type"":""resource_cost"",""skillIds"":[""cf_a5""],""valuePerRank"":-0.34},{""type"":""skill_cooldown"",""skillIds"":[""cf_a5""],""valuePerRank"":0.34}]",每阶【贯穿连击】满阶蓄势消耗 -1（3→2），冷却 -0.34 回合
+combo_fighter,breaker,破军,5,Y,cf_breaker_05,破阵武魂,3,1,50,cf_breaker_04,"[{""type"":""passive_modifier"",""passiveId"":""cf_passive"",""key"":""vsDefDownBonus"",""valuePerRank"":0.08},{""type"":""stat_modifier"",""stat"":""armorPen"",""mode"":""flat"",""valuePerRank"":0.03}]",每阶对已降防目标伤害 +8%，全局穿甲 +3%
+frost_mage,bitter_cold,极寒,1,,fm_bitter_cold_01,严寒体质,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""magicAtk"",""mode"":""pct"",""valuePerRank"":0.035},{""type"":""stat_modifier"",""stat"":""magicDef"",""mode"":""pct"",""valuePerRank"":0.04}]",每阶法伤 +3.5%、魔抗 +4%
+frost_mage,bitter_cold,极寒,2,,fm_bitter_cold_02,凛冬扩散,3,1,20,fm_bitter_cold_01,"[{""type"":""skill_multiplier"",""skillIds"":[""fm_a2""],""valuePerRank"":0.12},{""type"":""buff_strength"",""skillIds"":[""fm_a2""],""valuePerRank"":0.03}]",每阶【寒霜领域】伤害 +12%、降攻效果 +3%
+frost_mage,bitter_cold,极寒,3,,fm_bitter_cold_03,寒意绵延,3,1,30,fm_bitter_cold_02,"[{""type"":""buff_duration"",""skillIds"":[""fm_a2"",""fm_a6""],""valuePerRank"":0.34}]",每阶【寒霜领域】【极寒锁链】持续 +0.34 回合（满阶 +1）
+frost_mage,bitter_cold,极寒,4,,fm_bitter_cold_04,冰链深锁,3,1,40,fm_bitter_cold_03,"[{""type"":""buff_strength"",""skillIds"":[""fm_a6""],""valuePerRank"":0.05},{""type"":""skill_cooldown"",""skillIds"":[""fm_a6""],""valuePerRank"":0.34}]",每阶【极寒锁链】压制增幅 +5%，满阶冷却 -1 回合
+frost_mage,bitter_cold,极寒,5,Y,fm_bitter_cold_05,零度统治,3,1,50,fm_bitter_cold_04,"[{""type"":""skill_multiplier"",""skillIds"":[""fm_u1""],""valuePerRank"":0.15},{""type"":""buff_strength"",""skillIds"":[""fm_u1""],""valuePerRank"":0.05}]",每阶【终极·绝对零度】伤害 +15%、双减益强度 +5%
+frost_mage,ice_shatter,冰爆,1,,fm_ice_shatter_01,凝冰魔力,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""magicAtk"",""mode"":""pct"",""valuePerRank"":0.04},{""type"":""stat_modifier"",""stat"":""critRate"",""mode"":""flat"",""valuePerRank"":0.02}]",每阶法伤 +4%、暴击率 +2%
+frost_mage,ice_shatter,冰爆,2,,fm_ice_shatter_02,锐利冰刺,3,1,20,fm_ice_shatter_01,"[{""type"":""skill_multiplier"",""skillIds"":[""fm_a1""],""valuePerRank"":0.14}]",每阶【冰刺】伤害倍率 +14%
+frost_mage,ice_shatter,冰爆,3,,fm_ice_shatter_03,极寒蓄能,3,1,30,fm_ice_shatter_02,"[{""type"":""resource_gain"",""skillIds"":[""fm_a1""],""valuePerRank"":0.34},{""type"":""passive_modifier"",""passiveId"":""fm_passive"",""key"":""frostBurstBonus"",""valuePerRank"":0.1}]",每阶【冰刺】满阶额外 +1 寒能，寒能爆发每层额外 +10% 倍率
+frost_mage,ice_shatter,冰爆,4,,fm_ice_shatter_04,爆裂回响,3,1,40,fm_ice_shatter_03,"[{""type"":""skill_multiplier"",""skillIds"":[""fm_a4""],""valuePerRank"":0.14},{""type"":""skill_cooldown"",""skillIds"":[""fm_a4""],""valuePerRank"":0.34}]",每阶【冰晶爆裂】倍率 +14%，满阶冷却 -1 回合
+frost_mage,ice_shatter,冰爆,5,Y,fm_ice_shatter_05,冰陨裂空,3,1,50,fm_ice_shatter_04,"[{""type"":""stat_modifier"",""stat"":""critDmg"",""mode"":""flat"",""valuePerRank"":0.1},{""type"":""passive_modifier"",""passiveId"":""fm_passive"",""key"":""critBonus"",""valuePerRank"":0.06}]",每阶爆伤 +10%，冰系暴击伤害额外增幅 +6%
+frost_mage,crystal,冰晶,1,,fm_crystal_01,晶化法阵,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""armorPen"",""mode"":""flat"",""valuePerRank"":0.03},{""type"":""stat_modifier"",""stat"":""cdr"",""mode"":""flat"",""valuePerRank"":0.02}]",每阶穿甲(魔穿) +3%、冷却缩减 +2%
+frost_mage,crystal,冰晶,2,,fm_crystal_02,穿心冰棱,3,1,20,fm_crystal_01,"[{""type"":""skill_multiplier"",""skillIds"":[""fm_a3""],""valuePerRank"":0.14}]",每阶【冰晶穿刺】伤害倍率 +14%
+frost_mage,crystal,冰晶,3,,fm_crystal_03,厚重冰墙,3,1,30,fm_crystal_02,"[{""type"":""shield_multiplier"",""skillIds"":[""fm_a5""],""valuePerRank"":0.16},{""type"":""buff_duration"",""skillIds"":[""fm_a5""],""valuePerRank"":0.34}]",每阶【冰墙】护盾量 +16%，满阶持续 +1 回合
+frost_mage,crystal,冰晶,4,,fm_crystal_04,晶盾速筑,3,1,40,fm_crystal_03,"[{""type"":""skill_cooldown"",""skillIds"":[""fm_a5"",""fm_a3""],""valuePerRank"":0.34}]",每阶【冰墙】与【冰晶穿刺】冷却降低（满阶 -1 回合）
+frost_mage,crystal,冰晶,5,Y,fm_crystal_05,永恒晶棺,3,1,50,fm_crystal_04,"[{""type"":""skill_multiplier"",""skillIds"":[""fm_u2""],""valuePerRank"":0.16},{""type"":""stat_modifier"",""stat"":""armorPen"",""mode"":""flat"",""valuePerRank"":0.035}]",每阶【终极·永恒冰棺】倍率 +16%，全局穿透 +3.5%
+flame_mage,heat_store,蓄热,1,,flm_heat_store_01,火灵共鸣,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""magicAtk"",""mode"":""pct"",""valuePerRank"":0.04}]",每阶法伤 +4%
+flame_mage,heat_store,蓄热,2,,flm_heat_store_02,炽焰冲击,3,1,20,flm_heat_store_01,"[{""type"":""skill_multiplier"",""skillIds"":[""flm_a1"",""flm_a2""],""valuePerRank"":0.12}]",每阶【火球术】【烈焰冲击】伤害 +12%
+flame_mage,heat_store,蓄热,3,,flm_heat_store_03,高效蓄热,3,1,30,flm_heat_store_02,"[{""type"":""buff_strength"",""skillIds"":[""flm_a4""],""valuePerRank"":0.08},{""type"":""resource_gain"",""skillIds"":[""flm_a4""],""valuePerRank"":0.34}]",每阶【烈焰蓄积】增伤 +8%，满阶额外 +1 热能
+flame_mage,heat_store,蓄热,4,,flm_heat_store_04,烈火循环,3,1,40,flm_heat_store_03,"[{""type"":""skill_cooldown"",""skillIds"":[""flm_a4"",""flm_a2""],""valuePerRank"":0.34}]",每阶【烈焰蓄积】【烈焰冲击】冷却降低（满阶 -1 回合）
+flame_mage,heat_store,蓄热,5,Y,flm_heat_store_05,永燃炽心,3,1,50,flm_heat_store_04,"[{""type"":""passive_modifier"",""passiveId"":""flm_passive"",""key"":""dmgPerHeat"",""valuePerRank"":0.025}]",每阶每持有 1 层热能法伤伤害 +2.5%（最高 5 层）
+flame_mage,pyroblast,爆炎,1,,flm_pyroblast_01,爆燃魔核,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""critRate"",""mode"":""flat"",""valuePerRank"":0.025},{""type"":""stat_modifier"",""stat"":""critDmg"",""mode"":""flat"",""valuePerRank"":0.06}]",每阶暴击率 +2.5%、暴击伤害 +6%
+flame_mage,pyroblast,爆炎,2,,flm_pyroblast_02,压缩炎核,3,1,20,flm_pyroblast_01,"[{""type"":""skill_multiplier"",""skillIds"":[""flm_a5""],""valuePerRank"":0.14}]",每阶【爆炎术】基础倍率 +14%
+flame_mage,pyroblast,爆炎,3,,flm_pyroblast_03,余烬回燃,3,1,30,flm_pyroblast_02,"[{""type"":""passive_modifier"",""passiveId"":""flm_passive"",""key"":""heatRefundChance"",""valuePerRank"":0.33}]",每阶消耗 ≥3 热能后保留 1 点余热（每阶概率 +33%）
+flame_mage,pyroblast,爆炎,4,,flm_pyroblast_04,连环爆炎,3,1,40,flm_pyroblast_03,"[{""type"":""skill_cooldown"",""skillIds"":[""flm_a5""],""valuePerRank"":0.34},{""type"":""passive_modifier"",""passiveId"":""flm_passive"",""key"":""heatBurstBonus"",""valuePerRank"":0.1}]",每阶【爆炎术】冷却降低（满阶 -1 回合），消耗每层热能额外 +10%
+flame_mage,pyroblast,爆炎,5,Y,flm_pyroblast_05,焚天灭世,3,1,50,flm_pyroblast_04,"[{""type"":""skill_multiplier"",""skillIds"":[""flm_u2""],""valuePerRank"":0.16},{""type"":""stat_modifier"",""stat"":""critDmg"",""mode"":""flat"",""valuePerRank"":0.1}]",每阶【终极·焚天爆裂】倍率 +16%，爆伤 +10%
+flame_mage,skyburn,焚天,1,,flm_skyburn_01,炎域扩张,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""magicAtk"",""mode"":""pct"",""valuePerRank"":0.035},{""type"":""stat_modifier"",""stat"":""cdr"",""mode"":""flat"",""valuePerRank"":0.02}]",每阶法伤 +3.5%、冷却缩减 +2%
+flame_mage,skyburn,焚天,2,,flm_skyburn_02,烈焰飓风,3,1,20,flm_skyburn_01,"[{""type"":""skill_multiplier"",""skillIds"":[""flm_a3""],""valuePerRank"":0.14}]",每阶【火焰风暴】伤害倍率 +14%
+flame_mage,skyburn,焚天,3,,flm_skyburn_03,狱火横扫,3,1,30,flm_skyburn_02,"[{""type"":""skill_multiplier"",""skillIds"":[""flm_a6""],""valuePerRank"":0.14}]",每阶【地狱之火】伤害倍率 +14%
+flame_mage,skyburn,焚天,4,,flm_skyburn_04,焦土节奏,3,1,40,flm_skyburn_03,"[{""type"":""skill_cooldown"",""skillIds"":[""flm_a3"",""flm_a6""],""valuePerRank"":0.34}]",每阶【火焰风暴】【地狱之火】冷却降低（满阶 -1 回合）
+flame_mage,skyburn,焚天,5,Y,flm_skyburn_05,天坠星火,3,1,50,flm_skyburn_04,"[{""type"":""skill_multiplier"",""skillIds"":[""flm_u1""],""valuePerRank"":0.16},{""type"":""stat_modifier"",""stat"":""armorPen"",""mode"":""flat"",""valuePerRank"":0.035}]",每阶【终极·流星火雨】全体倍率 +16%，魔抗穿透 +3.5%
+thunder_mage,overload,超载,1,,tm_overload_01,雷电亲和,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""magicAtk"",""mode"":""pct"",""valuePerRank"":0.04},{""type"":""stat_modifier"",""stat"":""critRate"",""mode"":""flat"",""valuePerRank"":0.02}]",每阶法伤 +4%、暴击率 +2%
+thunder_mage,overload,超载,2,,tm_overload_02,高压雷击,3,1,20,tm_overload_01,"[{""type"":""skill_multiplier"",""skillIds"":[""tm_a1"",""tm_a3""],""valuePerRank"":0.13}]",每阶【雷击】【电磁冲击】伤害倍率 +13%
+thunder_mage,overload,超载,3,,tm_overload_03,急速充能,3,1,30,tm_overload_02,"[{""type"":""buff_strength"",""skillIds"":[""tm_a4""],""valuePerRank"":0.06},{""type"":""skill_cooldown"",""skillIds"":[""tm_a4""],""valuePerRank"":0.34}]",每阶【电流充能】暴击增益 +6%，满阶冷却 -1 回合
+thunder_mage,overload,超载,4,,tm_overload_04,超载精控,3,1,40,tm_overload_03,"[{""type"":""skill_multiplier"",""skillIds"":[""tm_a5""],""valuePerRank"":0.14},{""type"":""resource_cost"",""skillIds"":[""tm_a5""],""valuePerRank"":-0.34}]",每阶【超载雷击】倍率 +14%，满阶消耗 -1 电荷（3→2）
+thunder_mage,overload,超载,5,Y,tm_overload_05,雷核超频,3,1,50,tm_overload_04,"[{""type"":""passive_modifier"",""passiveId"":""tm_passive"",""key"":""followUpBonus"",""valuePerRank"":0.18},{""type"":""stat_modifier"",""stat"":""critDmg"",""mode"":""flat"",""valuePerRank"":0.08}]",每阶所有追加攻击伤害 +18%，爆伤 +8%
+thunder_mage,chain,雷链,1,,tm_chain_01,电弧传导,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""cdr"",""mode"":""flat"",""valuePerRank"":0.025},{""type"":""stat_modifier"",""stat"":""magicAtk"",""mode"":""pct"",""valuePerRank"":0.025}]",每阶冷却缩减 +2.5%、法伤 +2.5%
+thunder_mage,chain,雷链,2,,tm_chain_02,强力雷链,3,1,20,tm_chain_01,"[{""type"":""skill_multiplier"",""skillIds"":[""tm_a2""],""valuePerRank"":0.14}]",每阶【连锁闪电】伤害倍率 +14%
+thunder_mage,chain,雷链,3,,tm_chain_03,无损传导,3,1,30,tm_chain_02,"[{""type"":""passive_modifier"",""passiveId"":""tm_passive"",""key"":""chainDecayReduce"",""valuePerRank"":0.05}]",每阶【连锁闪电】弹射衰减降低 5%（满阶衰减从 20% 降至 5%）
+thunder_mage,chain,雷链,4,,tm_chain_04,风暴侵蚀,3,1,40,tm_chain_03,"[{""type"":""skill_multiplier"",""skillIds"":[""tm_a6""],""valuePerRank"":0.12},{""type"":""buff_strength"",""skillIds"":[""tm_a6""],""valuePerRank"":0.04},{""type"":""skill_cooldown"",""skillIds"":[""tm_a6""],""valuePerRank"":0.34}]",每阶【雷暴领域】伤害 +12%、破魔强度 +4%，满阶冷却 -1
+thunder_mage,chain,雷链,5,Y,tm_chain_05,天雷连环,3,1,50,tm_chain_04,"[{""type"":""skill_multiplier"",""skillIds"":[""tm_u1""],""valuePerRank"":0.15}]",每阶【终极·天雷降世】全体与追加倍率 +15%
+thunder_mage,wrath,天罚,1,,tm_wrath_01,天威雷法,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""critDmg"",""mode"":""flat"",""valuePerRank"":0.08},{""type"":""stat_modifier"",""stat"":""armorPen"",""mode"":""flat"",""valuePerRank"":0.025}]",每阶暴击伤害 +8%、穿魔 +2.5%
+thunder_mage,wrath,天罚,2,,tm_wrath_02,电磁穿透,3,1,20,tm_wrath_01,"[{""type"":""skill_multiplier"",""skillIds"":[""tm_a3""],""valuePerRank"":0.12},{""type"":""skill_cooldown"",""skillIds"":[""tm_a3""],""valuePerRank"":0.34}]",每阶【电磁冲击】倍率 +12%，满阶冷却 -1 回合
+thunder_mage,wrath,天罚,3,,tm_wrath_03,雷神蓄势,3,1,30,tm_wrath_02,"[{""type"":""passive_modifier"",""passiveId"":""tm_passive"",""key"":""fullChargeCrit"",""valuePerRank"":0.06}]",每阶满电荷（3 层）时普攻与雷系技能暴击率额外 +6%
+thunder_mage,wrath,天罚,4,,tm_wrath_04,蓄电导引,3,1,40,tm_wrath_03,"[{""type"":""passive_modifier"",""passiveId"":""tm_passive"",""key"":""ultChargeBonus"",""valuePerRank"":0.15}]",每阶【终极·审判之雷】消耗每点电荷额外 +15% 倍率
+thunder_mage,wrath,天罚,5,Y,tm_wrath_05,雷霆审判,3,1,50,tm_wrath_04,"[{""type"":""skill_multiplier"",""skillIds"":[""tm_u2""],""valuePerRank"":0.16},{""type"":""stat_modifier"",""stat"":""magicAtk"",""mode"":""pct"",""valuePerRank"":0.04}]",每阶【终极·审判之雷】基础倍率 +16%，法伤 +4%
+tide_mage,abyss,深海,1,,tdm_abyss_01,深海魔流,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""magicAtk"",""mode"":""pct"",""valuePerRank"":0.04}]",每阶法伤 +4%
+tide_mage,abyss,深海,2,,tdm_abyss_02,激流贯通,3,1,20,tdm_abyss_01,"[{""type"":""skill_multiplier"",""skillIds"":[""tdm_a3"",""tdm_a2""],""valuePerRank"":0.13}]",每阶【水流贯穿】【巨浪】伤害倍率 +13%
+tide_mage,abyss,深海,3,,tdm_abyss_03,深渊重压,3,1,30,tdm_abyss_02,"[{""type"":""buff_strength"",""skillIds"":[""tdm_a6""],""valuePerRank"":0.04},{""type"":""buff_duration"",""skillIds"":[""tdm_a6""],""valuePerRank"":0.34}]",每阶【深海漩涡】易伤强度 +4%，满阶持续 +1 回合
+tide_mage,abyss,深海,4,,tdm_abyss_04,漩涡节律,3,1,40,tdm_abyss_03,"[{""type"":""skill_cooldown"",""skillIds"":[""tdm_a3"",""tdm_a6""],""valuePerRank"":0.34}]",每阶【水流贯穿】【深海漩涡】冷却降低（满阶 -1 回合）
+tide_mage,abyss,深海,5,Y,tdm_abyss_05,海神震怒,3,1,50,tdm_abyss_04,"[{""type"":""skill_multiplier"",""skillIds"":[""tdm_u1""],""valuePerRank"":0.16},{""type"":""buff_strength"",""skillIds"":[""tdm_u1""],""valuePerRank"":0.04}]",每阶【终极·海神之怒】伤害 +16%、易伤 +4%
+tide_mage,tidal,潮汐,1,,tdm_tidal_01,汐流律动,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""cdr"",""mode"":""flat"",""valuePerRank"":0.03},{""type"":""stat_modifier"",""stat"":""magicAtk"",""mode"":""pct"",""valuePerRank"":0.02}]",每阶冷却缩减 +3%、法伤 +2%
+tide_mage,tidal,潮汐,2,,tdm_tidal_02,高压水弹,3,1,20,tdm_tidal_01,"[{""type"":""skill_multiplier"",""skillIds"":[""tdm_a1""],""valuePerRank"":0.15}]",每阶【水弹】伤害倍率 +15%
+tide_mage,tidal,潮汐,3,,tdm_tidal_03,大潮涌动,3,1,30,tdm_tidal_02,"[{""type"":""passive_modifier"",""passiveId"":""tdm_passive"",""key"":""empowerBonusAdd"",""valuePerRank"":0.08}]",每阶【潮汐循环】满层触发增幅额外 +8%（30%→54%）
+tide_mage,tidal,潮汐,4,,tdm_tidal_04,潮汐回流,3,1,40,tdm_tidal_03,"[{""type"":""passive_modifier"",""passiveId"":""tdm_passive"",""key"":""empowerEpBonus"",""valuePerRank"":5}]",每阶满层【潮汐循环】触发时额外回复 5 点 EP
+tide_mage,tidal,潮汐,5,Y,tdm_tidal_05,无尽沧溟,3,1,50,tdm_tidal_04,"[{""type"":""skill_multiplier"",""skillIds"":[""tdm_u2""],""valuePerRank"":0.14},{""type"":""shield_multiplier"",""skillIds"":[""tdm_u2""],""valuePerRank"":0.16}]",每阶【终极·无尽潮汐】伤害 +14%、全队护盾 +16%
+tide_mage,spring,泉涌,1,,tdm_spring_01,清泉滋润,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""healPower"",""mode"":""flat"",""valuePerRank"":0.06},{""type"":""stat_modifier"",""stat"":""maxHp"",""mode"":""pct"",""valuePerRank"":0.03}]",每阶治疗加成 +6%、最大生命 +3%
+tide_mage,spring,泉涌,2,,tdm_spring_02,水幕坚盾,3,1,20,tdm_spring_01,"[{""type"":""shield_multiplier"",""skillIds"":[""tdm_a5""],""valuePerRank"":0.16}]",每阶【潮汐护盾】护盾量 +16%
+tide_mage,spring,泉涌,3,,tdm_spring_03,净泉涌流,3,1,30,tdm_spring_02,"[{""type"":""heal_multiplier"",""skillIds"":[""tdm_a4""],""valuePerRank"":0.16}]",每阶【净化之泉】全队治疗量 +16%
+tide_mage,spring,泉涌,4,,tdm_spring_04,源源不绝,3,1,40,tdm_spring_03,"[{""type"":""skill_cooldown"",""skillIds"":[""tdm_a4"",""tdm_a5""],""valuePerRank"":0.34}]",每阶【净化之泉】【潮汐护盾】冷却降低（满阶 -1 回合）
+tide_mage,spring,泉涌,5,Y,tdm_spring_05,沧海庇佑,3,1,50,tdm_spring_04,"[{""type"":""buff_duration"",""skillIds"":[""tdm_a5"",""tdm_u2""],""valuePerRank"":0.34},{""type"":""stat_modifier"",""stat"":""magicAtk"",""mode"":""pct"",""valuePerRank"":0.04},{""type"":""stat_modifier"",""stat"":""magicDef"",""mode"":""pct"",""valuePerRank"":0.05}]",每阶全队护盾持续 +0.34 回合，法伤 +4%、魔抗 +5%
+life_priest,growth,生长,1,,lp_growth_01,生命亲和,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""healPower"",""mode"":""flat"",""valuePerRank"":0.06}]",每阶治疗效果 +6%
+life_priest,growth,生长,2,,lp_growth_02,自然滋养,3,1,20,lp_growth_01,"[{""type"":""heal_multiplier"",""skillIds"":[""lp_a2"",""lp_a3""],""valuePerRank"":0.14}]",每阶【自然祝福】【生机扩散】持续治疗量 +14%
+life_priest,growth,生长,3,,lp_growth_03,生机循环,3,1,30,lp_growth_02,"[{""type"":""passive_modifier"",""passiveId"":""lp_passive"",""key"":""maxPerCycle"",""valuePerRank"":1},{""type"":""resource_cost"",""skillIds"":[""lp_a6""],""valuePerRank"":-0.34}]",每阶每周期生机获取上限 +1，【生生不息】满阶消耗 -1 生机
+life_priest,growth,生长,4,,lp_growth_04,茂盛生长,3,1,40,lp_growth_03,"[{""type"":""buff_duration"",""skillIds"":[""lp_a2""],""valuePerRank"":0.34}]",每阶【自然祝福】持续回合 +0.34（满阶 4 回合）
+life_priest,growth,生长,5,Y,lp_growth_05,永恒生命,3,1,50,lp_growth_04,"[{""type"":""heal_multiplier"",""skillIds"":[""lp_u1""],""valuePerRank"":0.18},{""type"":""buff_duration"",""skillIds"":[""lp_u1""],""valuePerRank"":0.34}]",每阶【终极·生命之树】持续治疗量 +18%，满阶额外 +1 回合
+life_priest,bloom,绽放,1,,lp_bloom_01,花蕾魔力,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""magicAtk"",""mode"":""pct"",""valuePerRank"":0.04},{""type"":""stat_modifier"",""stat"":""cdr"",""mode"":""flat"",""valuePerRank"":0.02}]",每阶法伤 +4%、冷却缩减 +2%
+life_priest,bloom,绽放,2,,lp_bloom_02,生命之触精进,3,1,20,lp_bloom_01,"[{""type"":""heal_multiplier"",""skillIds"":[""lp_a1""],""valuePerRank"":0.15}]",每阶【生命之触】即时治疗 +15%
+life_priest,bloom,绽放,3,,lp_bloom_03,绚丽绽放,3,1,30,lp_bloom_02,"[{""type"":""buff_strength"",""skillIds"":[""lp_a4""],""valuePerRank"":0.08},{""type"":""skill_cooldown"",""skillIds"":[""lp_a4""],""valuePerRank"":0.34}]",每阶【生命绽放】提前结算比例 +8%（70%→94%），满阶冷却 -1
+life_priest,bloom,绽放,4,,lp_bloom_04,繁茂扩散,3,1,40,lp_bloom_03,"[{""type"":""skill_cooldown"",""skillIds"":[""lp_a3""],""valuePerRank"":0.34},{""type"":""stat_modifier"",""stat"":""healPower"",""mode"":""flat"",""valuePerRank"":0.04}]",每阶【生机扩散】冷却降低（满阶 -1 回合），治疗加成 +4%
+life_priest,bloom,绽放,5,Y,lp_bloom_05,万物欣荣,3,1,50,lp_bloom_04,"[{""type"":""heal_multiplier"",""skillIds"":[""lp_u2""],""valuePerRank"":0.18},{""type"":""passive_modifier"",""passiveId"":""lp_passive"",""key"":""ultVitalityBonus"",""valuePerRank"":0.04}]",每阶【终极·万物复苏】群疗倍率 +18%，每点生机增幅额外 +4%
+life_priest,sanctuary,庇护,1,,lp_sanctuary_01,森林厚土,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""maxHp"",""mode"":""pct"",""valuePerRank"":0.045},{""type"":""stat_modifier"",""stat"":""def"",""mode"":""pct"",""valuePerRank"":0.03},{""type"":""stat_modifier"",""stat"":""magicDef"",""mode"":""pct"",""valuePerRank"":0.03}]",每阶最大生命 +4.5%、双抗 +3%
+life_priest,sanctuary,庇护,2,,lp_sanctuary_02,自然护佑,3,1,20,lp_sanctuary_01,"[{""type"":""buff_strength"",""skillIds"":[""lp_a5""],""valuePerRank"":0.06}]",每阶【自然庇护】减伤与受疗增幅强度 +6%
+life_priest,sanctuary,庇护,3,,lp_sanctuary_03,长青结界,3,1,30,lp_sanctuary_02,"[{""type"":""buff_duration"",""skillIds"":[""lp_a5""],""valuePerRank"":0.34},{""type"":""skill_cooldown"",""skillIds"":[""lp_a5""],""valuePerRank"":0.34}]",每阶【自然庇护】持续 +0.34 回合，满阶冷却 -1 回合
+life_priest,sanctuary,庇护,4,,lp_sanctuary_04,生机延绵,3,1,40,lp_sanctuary_03,"[{""type"":""skill_cooldown"",""skillIds"":[""lp_a6""],""valuePerRank"":0.34},{""type"":""heal_multiplier"",""skillIds"":[""lp_a6""],""valuePerRank"":0.15}]",每阶【生生不息】冷却降低（满阶 -1 回合），附带治疗 +15%
+life_priest,sanctuary,庇护,5,Y,lp_sanctuary_05,自然圣域,3,1,50,lp_sanctuary_04,"[{""type"":""stat_modifier"",""stat"":""cdr"",""mode"":""flat"",""valuePerRank"":0.03},{""type"":""stat_modifier"",""stat"":""healPower"",""mode"":""flat"",""valuePerRank"":0.05},{""type"":""stat_modifier"",""stat"":""dmgReduction"",""mode"":""flat"",""valuePerRank"":0.02}]",每阶自身冷却缩减 +3%、治疗加成 +5%、自身减伤 +2%
+holy_bishop,holy_heal,圣愈,1,,hb_holy_heal_01,圣光亲和,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""healPower"",""mode"":""flat"",""valuePerRank"":0.06},{""type"":""stat_modifier"",""stat"":""magicAtk"",""mode"":""pct"",""valuePerRank"":0.025}]",每阶治疗加成 +6%、法伤 +2.5%
+holy_bishop,holy_heal,圣愈,2,,hb_holy_heal_02,炽盛圣光,3,1,20,hb_holy_heal_01,"[{""type"":""heal_multiplier"",""skillIds"":[""hb_a1""],""valuePerRank"":0.15}]",每阶【圣光术】治疗倍率 +15%
+holy_bishop,holy_heal,圣愈,3,,hb_holy_heal_03,危急恩典,3,1,30,hb_holy_heal_02,"[{""type"":""passive_modifier"",""passiveId"":""hb_passive"",""key"":""thresholdAdd"",""valuePerRank"":0.05},{""type"":""passive_modifier"",""passiveId"":""hb_passive"",""key"":""bonusAdd"",""valuePerRank"":0.06}]",每阶【神圣庇护】残血急救阈值 +5%（35%→50%），急救增幅 +6%
+holy_bishop,holy_heal,圣愈,4,,hb_holy_heal_04,神圣速愈,3,1,40,hb_holy_heal_03,"[{""type"":""heal_multiplier"",""skillIds"":[""hb_a2""],""valuePerRank"":0.14},{""type"":""skill_cooldown"",""skillIds"":[""hb_a2""],""valuePerRank"":0.34}]",每阶【神圣治愈】治疗倍率 +14%，满阶冷却 -1 回合
+holy_bishop,holy_heal,圣愈,5,Y,hb_holy_heal_05,圣辉极光,3,1,50,hb_holy_heal_04,"[{""type"":""heal_multiplier"",""skillIds"":[""hb_a5""],""valuePerRank"":0.16},{""type"":""resource_cost"",""skillIds"":[""hb_a5""],""valuePerRank"":-0.34}]",每阶【紧急救援】治疗量 +16%，满阶圣辉消耗 -1（2→1）
+holy_bishop,prayer,祷言,1,,hb_prayer_01,虔诚祝祷,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""cdr"",""mode"":""flat"",""valuePerRank"":0.025},{""type"":""stat_modifier"",""stat"":""healPower"",""mode"":""flat"",""valuePerRank"":0.04}]",每阶冷却缩减 +2.5%、治疗加成 +4%
+holy_bishop,prayer,祷言,2,,hb_prayer_02,圣歌齐鸣,3,1,20,hb_prayer_01,"[{""type"":""heal_multiplier"",""skillIds"":[""hb_a3""],""valuePerRank"":0.15}]",每阶【群体祷言】治疗倍率 +15%
+holy_bishop,prayer,祷言,3,,hb_prayer_03,光盾守护,3,1,30,hb_prayer_02,"[{""type"":""heal_multiplier"",""skillIds"":[""hb_a4""],""valuePerRank"":0.12},{""type"":""buff_strength"",""skillIds"":[""hb_a4""],""valuePerRank"":0.04}]",每阶【圣光守护】治疗 +12%、减伤强度 +4%
+holy_bishop,prayer,祷言,4,,hb_prayer_04,虔诚回响,3,1,40,hb_prayer_03,"[{""type"":""skill_cooldown"",""skillIds"":[""hb_a3"",""hb_a4""],""valuePerRank"":0.34}]",每阶【群体祷言】【圣光守护】冷却降低（满阶 -1 回合）
+holy_bishop,prayer,祷言,5,Y,hb_prayer_05,神迹普照,3,1,50,hb_prayer_04,"[{""type"":""heal_multiplier"",""skillIds"":[""hb_u1""],""valuePerRank"":0.18}]",每阶【终极·神迹降临】全队治疗量 +18%
+holy_bishop,miracle,神迹,1,,hb_miracle_01,圣殿根基,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""magicDef"",""mode"":""pct"",""valuePerRank"":0.05},{""type"":""stat_modifier"",""stat"":""maxHp"",""mode"":""pct"",""valuePerRank"":0.035}]",每阶魔抗 +5%、最大生命 +3.5%
+holy_bishop,miracle,神迹,2,,hb_miracle_02,光辉复生,3,1,20,hb_miracle_01,"[{""type"":""buff_strength"",""skillIds"":[""hb_a6""],""valuePerRank"":0.1}]",每阶【复活术】复活后恢复生命比例 +10%（25%→55%）
+holy_bishop,miracle,神迹,3,,hb_miracle_03,圣辉常驻,3,1,30,hb_miracle_02,"[{""type"":""passive_modifier"",""passiveId"":""hb_passive"",""key"":""midHpRadianceChance"",""valuePerRank"":0.33}]",每阶【圣光术】对低于 60% 血队友也额外 +10% 治疗，并有 33%/阶概率获 1 圣辉
+holy_bishop,miracle,神迹,4,,hb_miracle_04,神恩续命,3,1,40,hb_miracle_03,"[{""type"":""buff_duration"",""skillIds"":[""hb_u2""],""valuePerRank"":0.34}]",每阶【终极·圣光奇迹】免死保护持续 +0.34 回合（满阶 4 回合）
+holy_bishop,miracle,神迹,5,Y,hb_miracle_05,圣光不灭,3,1,50,hb_miracle_04,"[{""type"":""heal_multiplier"",""skillIds"":[""hb_u2""],""valuePerRank"":0.18},{""type"":""stat_modifier"",""stat"":""dmgReduction"",""mode"":""flat"",""valuePerRank"":0.025}]",每阶【终极·圣光奇迹】治疗量 +18%，自身减伤 +2.5%
+curse_warlock,weakness,虚弱,1,,cw_weakness_01,暗影洞察,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""cdr"",""mode"":""flat"",""valuePerRank"":0.025},{""type"":""stat_modifier"",""stat"":""magicAtk"",""mode"":""pct"",""valuePerRank"":0.03}]",每阶冷却缩减 +2.5%、法伤 +3%
+curse_warlock,weakness,虚弱,2,,cw_weakness_02,衰竭加深,3,1,20,cw_weakness_01,"[{""type"":""buff_strength"",""skillIds"":[""cw_a1""],""valuePerRank"":0.04}]",每阶【虚弱诅咒】降攻强度 +4%
+curse_warlock,weakness,虚弱,3,,cw_weakness_03,枷锁缠身,3,1,30,cw_weakness_02,"[{""type"":""buff_strength"",""skillIds"":[""cw_a3""],""valuePerRank"":0.04},{""type"":""skill_cooldown"",""skillIds"":[""cw_a3""],""valuePerRank"":0.34}]",每阶【灵魂枷锁】降伤强度 +4%，满阶冷却 -1 回合
+curse_warlock,weakness,虚弱,4,,cw_weakness_04,长效虚弱,3,1,40,cw_weakness_03,"[{""type"":""buff_duration"",""skillIds"":[""cw_a1"",""cw_a3""],""valuePerRank"":0.34}]",每阶【虚弱诅咒】【灵魂枷锁】持续 +0.34 回合（满阶 +1）
+curse_warlock,weakness,虚弱,5,Y,cw_weakness_05,绝望深域,3,1,50,cw_weakness_04,"[{""type"":""buff_strength"",""skillIds"":[""cw_u1""],""valuePerRank"":0.05},{""type"":""skill_multiplier"",""skillIds"":[""cw_u1""],""valuePerRank"":0.14}]",每阶【终极·深渊降临】全体减益强度 +5%、伤害 +14%
+curse_warlock,corrosion,腐蚀,1,,cw_corrosion_01,蚀骨魔纹,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""magicAtk"",""mode"":""pct"",""valuePerRank"":0.035},{""type"":""stat_modifier"",""stat"":""armorPen"",""mode"":""flat"",""valuePerRank"":0.03}]",每阶法伤 +3.5%、魔抗穿透 +3%
+curse_warlock,corrosion,腐蚀,2,,cw_corrosion_02,双抗崩解,3,1,20,cw_corrosion_01,"[{""type"":""buff_strength"",""skillIds"":[""cw_a2""],""valuePerRank"":0.04}]",每阶【防御侵蚀】双抗削弱 +4%
+curse_warlock,corrosion,腐蚀,3,,cw_corrosion_03,破灭深印,3,1,30,cw_corrosion_02,"[{""type"":""buff_strength"",""skillIds"":[""cw_a4""],""valuePerRank"":0.04},{""type"":""buff_duration"",""skillIds"":[""cw_a4""],""valuePerRank"":0.34}]",每阶【破灭印记】易伤效果 +4%，满阶持续 +1 回合
+curse_warlock,corrosion,腐蚀,4,,cw_corrosion_04,蚀盾暗潮,3,1,40,cw_corrosion_03,"[{""type"":""skill_multiplier"",""skillIds"":[""cw_a5""],""valuePerRank"":0.16},{""type"":""buff_strength"",""skillIds"":[""cw_a5""],""valuePerRank"":0.1}]",每阶【黑暗侵袭】伤害 +16%、削盾效果 +10%
+curse_warlock,corrosion,腐蚀,5,Y,cw_corrosion_05,灵魂彻底崩解,3,1,50,cw_corrosion_04,"[{""type"":""buff_strength"",""skillIds"":[""cw_u2""],""valuePerRank"":0.05},{""type"":""skill_multiplier"",""skillIds"":[""cw_u2""],""valuePerRank"":0.16}]",每阶【终极·灵魂崩解】易伤 +5%、法伤倍率 +16%
+curse_warlock,abyssal,深渊,1,,cw_abyssal_01,深渊冥想,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""maxHp"",""mode"":""pct"",""valuePerRank"":0.035},{""type"":""stat_modifier"",""stat"":""magicDef"",""mode"":""pct"",""valuePerRank"":0.04}]",每阶最大生命 +3.5%、魔抗 +4%
+curse_warlock,abyssal,深渊,2,,cw_abyssal_02,咒力涌流,3,1,20,cw_abyssal_01,"[{""type"":""resource_gain"",""skillIds"":[""cw_a1"",""cw_a2""],""valuePerRank"":0.34}]",每阶【虚弱诅咒】【防御侵蚀】满阶额外 +1 咒力
+curse_warlock,abyssal,深渊,3,,cw_abyssal_03,广域扩散,3,1,30,cw_abyssal_02,"[{""type"":""resource_cost"",""skillIds"":[""cw_a6""],""valuePerRank"":-0.34},{""type"":""skill_multiplier"",""skillIds"":[""cw_a6""],""valuePerRank"":0.12}]",每阶【诅咒扩散】满阶咒力消耗 -1（3→2），伤害 +12%
+curse_warlock,abyssal,深渊,4,,cw_abyssal_04,深渊回响,3,1,40,cw_abyssal_03,"[{""type"":""skill_cooldown"",""skillIds"":[""cw_a6"",""cw_a4""],""valuePerRank"":0.34}]",每阶【诅咒扩散】【破灭印记】冷却降低（满阶 -1 回合）
+curse_warlock,abyssal,深渊,5,Y,cw_abyssal_05,灾厄共鸣,3,1,50,cw_abyssal_04,"[{""type"":""passive_modifier"",""passiveId"":""cw_passive"",""key"":""dmgPerDebuff"",""valuePerRank"":0.08},{""type"":""stat_modifier"",""stat"":""cdr"",""mode"":""flat"",""valuePerRank"":0.03}]",每阶目标每身负 1 个减益，术士对其伤害 +8%（最多计 4 个），自身 CDR +3%
+war_bard,warsong,战歌,1,,wb_warsong_01,激昂嗓音,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""magicAtk"",""mode"":""pct"",""valuePerRank"":0.035},{""type"":""stat_modifier"",""stat"":""cdr"",""mode"":""flat"",""valuePerRank"":0.02}]",每阶法伤 +3.5%、冷却缩减 +2%
+war_bard,warsong,战歌,2,,wb_warsong_02,高亢战歌,3,1,20,wb_warsong_01,"[{""type"":""buff_strength"",""skillIds"":[""wb_a1""],""valuePerRank"":0.04}]",每阶【激昂战歌】双攻增幅 +4%
+war_bard,warsong,战歌,3,,wb_warsong_03,序曲高潮,3,1,30,wb_warsong_02,"[{""type"":""buff_strength"",""skillIds"":[""wb_a6""],""valuePerRank"":0.06},{""type"":""skill_cooldown"",""skillIds"":[""wb_a6""],""valuePerRank"":0.34}]",每阶【胜利序曲】下击增伤 +6%，满阶冷却 -1 回合
+war_bard,warsong,战歌,4,,wb_warsong_04,余音绕梁,3,1,40,wb_warsong_03,"[{""type"":""buff_duration"",""skillIds"":[""wb_a1"",""wb_a3""],""valuePerRank"":0.34}]",每阶【激昂战歌】【英勇乐章】持续 +0.34 回合（满阶 +1）
+war_bard,warsong,战歌,5,Y,wb_warsong_05,史诗交响,3,1,50,wb_warsong_04,"[{""type"":""buff_strength"",""skillIds"":[""wb_u1""],""valuePerRank"":0.06}]",每阶【终极·英雄交响曲】攻击与暴击增益强度 +6%
+war_bard,anthem,颂歌,1,,wb_anthem_01,和谐韵律,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""maxHp"",""mode"":""pct"",""valuePerRank"":0.04},{""type"":""stat_modifier"",""stat"":""def"",""mode"":""pct"",""valuePerRank"":0.03},{""type"":""stat_modifier"",""stat"":""magicDef"",""mode"":""pct"",""valuePerRank"":0.03}]",每阶最大生命 +4%、双抗 +3%
+war_bard,anthem,颂歌,2,,wb_anthem_02,铁壁颂歌,3,1,20,wb_anthem_01,"[{""type"":""buff_strength"",""skillIds"":[""wb_a2""],""valuePerRank"":0.05}]",每阶【守护旋律】双抗增幅 +5%
+war_bard,anthem,颂歌,3,,wb_anthem_03,共鸣升华,3,1,30,wb_anthem_02,"[{""type"":""passive_modifier"",""passiveId"":""wb_passive"",""key"":""empowerBonusAdd"",""valuePerRank"":0.08}]",每阶【旋律共鸣】满音符增幅额外 +8%（25%→49%）
+war_bard,anthem,颂歌,4,,wb_anthem_04,守护绵延,3,1,40,wb_anthem_03,"[{""type"":""buff_duration"",""skillIds"":[""wb_a2""],""valuePerRank"":0.34},{""type"":""skill_cooldown"",""skillIds"":[""wb_a2""],""valuePerRank"":0.34}]",每阶【守护旋律】持续 +0.34 回合，满阶冷却 -1 回合
+war_bard,anthem,颂歌,5,Y,wb_anthem_05,不朽赞歌,3,1,50,wb_anthem_04,"[{""type"":""passive_modifier"",""passiveId"":""wb_passive"",""key"":""supportTeamHealRatio"",""valuePerRank"":0.025}]",每阶吟游者施放辅助技能时为全队回复自身 2.5% 最大生命
+war_bard,movement,乐章,1,,wb_movement_01,节拍掌控,3,1,10,,"[{""type"":""stat_modifier"",""stat"":""cdr"",""mode"":""flat"",""valuePerRank"":0.03}]",每阶冷却缩减 +3%
+war_bard,movement,乐章,2,,wb_movement_02,英勇强音,3,1,20,wb_movement_01,"[{""type"":""buff_strength"",""skillIds"":[""wb_a3""],""valuePerRank"":0.05}]",每阶【英勇乐章】暴击率增幅 +5%
+war_bard,movement,乐章,3,,wb_movement_03,能量回响,3,1,30,wb_movement_02,"[{""type"":""buff_strength"",""skillIds"":[""wb_a4"",""wb_u2""],""valuePerRank"":2}]",每阶【回响之曲】与【永恒乐章】EP 充能 +2（受上限约束）
+war_bard,movement,乐章,4,,wb_movement_04,快板节拍,3,1,40,wb_movement_03,"[{""type"":""skill_cooldown"",""skillIds"":[""wb_a5"",""wb_a4""],""valuePerRank"":0.34}]",每阶【战斗节拍】【回响之曲】冷却降低（满阶 -1 回合）
+war_bard,movement,乐章,5,Y,wb_movement_05,永恒华彩,3,1,50,wb_movement_04,"[{""type"":""buff_duration"",""skillIds"":[""wb_u2""],""valuePerRank"":0.34},{""type"":""stat_modifier"",""stat"":""magicAtk"",""mode"":""pct"",""valuePerRank"":0.04}]",每阶【终极·永恒乐章】额外延长全队增益 +0.34 回合（满阶 +2 回合），自身法伤 +4%

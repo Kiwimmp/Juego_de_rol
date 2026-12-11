@@ -44,8 +44,8 @@
     "threatMul": 1.05,
     "dmgTakenMul": 1,
     "dmgDealtMul": 1,
-    "modifiers": "atkSpeed:pct:0.1 | critRate:flat:0.05 | def:pct:-0.12",
-    "buffDesc": "攻速 +10% / 暴击 +5% · 防御 -12%"
+    "modifiers": "cdr:flat:0.1 | critRate:flat:0.05 | def:pct:-0.12",
+    "buffDesc": "冷却缩减 +10% / 暴击 +5% · 防御 -12%"
   },
   {
     "slotIndex": 4,
@@ -104,7 +104,7 @@
     "threatMul": 0.5,
     "dmgTakenMul": 1.05,
     "dmgDealtMul": 1.15,
-    "modifiers": "atkSpeed:pct:0.08 | cdr:flat:0.08 | maxHp:pct:-0.15 | def:pct:-0.15",
-    "buffDesc": "伤害 +15% / 攻速 +8% / 冷却缩减 +8% · 生命 -15% / 防御 -15%"
+    "modifiers": "cdr:flat:0.08 | cdr:flat:0.08 | maxHp:pct:-0.15 | def:pct:-0.15",
+    "buffDesc": "伤害 +15% / 冷却缩减 +16% · 生命 -15% / 防御 -15%"
   }
 ]

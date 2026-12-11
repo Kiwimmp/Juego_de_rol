@@ -1,6 +1,6 @@
 # 放置 RPG · 系统设计文档
 
-> **适用版本**：v7.31.1（`gem-test`，2026-12-10）
+> **适用版本**：v8.0.0（`gem-test`，2026-12-11）
 > **文档定位**：面向开发/维护者的系统级说明，覆盖数据模型、核心循环、战斗、养成、经济、UI 与工具链。
 > **维护约定**：数值以 `src/data/*.js` 与 `src/data/formulas.js` 为准；改数值/公式时请同步本文档与 `CHANGELOG.md`。
 
@@ -35,19 +35,20 @@
 |---|---|
 | 语言 | 原生 JavaScript（ES Modules），零运行时依赖 |
 | 渲染 | 原生 DOM + CSS；SVG（Game-icons.net）+ 像素 PNG（LibreSprite） |
-| 引擎 | 无框架，`GameEngine` + 13 个系统类 |
-| 存储 | `localStorage`（键 `idle_rpg_party_save_v7`），支持 base64 导入导出 |
-| UI | 桌面 `index.html` + `src/ui/DebugUI.js`；竖屏 `mobile-ui/` |
-| 测试 | `scripts/verify-v7.js`（65 项断言）、`scripts/simulate.js`（数值仿真） |
+| 引擎 | 无框架，`GameEngine` + 13 个系统类（含 `BattleEffects` / `BattleAI`） |
+| 存储 | `localStorage`（键 `idle_rpg_party_save_v8`，自动备份 V7 至 `idle_rpg_party_save_v7_backup`），支持 base64 导入导出 |
+| UI | 桌面 `index.html` + `src/ui/DebugUI.js`；竖屏 `mobile-ui/`（402×874 单屏无滚动） |
+| 测试 | `scripts/verify-v8.js`（69 项验收断言）、`scripts/verify-v7.js`（历史基线）、`scripts/simulate.js`（12h 仿真 + 12 职业基准） |
 | 美术 | `assets/pixel/*` 像素资源、`mobile-ui/gameIconsData.js` SVG 图标库 |
 
 ### 1.2 启动方式
 
 ```bash
-npm run dev          # 静态服务 http://127.0.0.1:3000
-npm run sim          # 12h 数值仿真
-npm run export       # 导出 CSV/JSON 到 exports/
-node scripts/verify-v7.js   # 回归测试
+npm run dev            # 静态服务 http://127.0.0.1:3000
+npm run verify:v8      # V8.0 全量回归测试（69 项断言）
+npm run sim            # 12h 数值仿真（含在线 vs 离线 1h 对比）
+npm run sim:benchmark  # 12 固定角色单目标 + 多目标基准对比
+npm run export         # 导出 29 张 CSV/JSON 到 exports/
 ```
 
 - 桌面入口：`index.html` → `src/main.js` → `GameEngine` + `DebugUI`
@@ -197,15 +198,14 @@ playTime += dt
 lv = level - 1
 expBoost = 1.035 ^ lv
 maxHp = round((base.maxHp + perLevel.maxHp * lv) * expBoost)
-atk   = round((base.atk   + perLevel.atk   * lv) * expBoost)
-def   = round((base.def   + perLevel.def   * lv) * expBoost)
-
-magicAtk = atk * (法系 ? 1.0 : 0.55)
-magicDef = def * (法系 ? 1.1 : 0.85)
+atk      = round((base.atk      + growth.atk      * lv) * expBoost)
+magicAtk = round((base.magicAtk + growth.magicAtk * lv) * expBoost)
+def      = round((base.def      + growth.def      * lv) * expBoost)
+magicDef = round((base.magicDef + growth.magicDef * lv) * expBoost)
 ```
 
-- 法系职业：`mage / priest / support`；其余为物理系。
-- 暴击、爆伤、吸血、回血、治疗、减伤来自职业模板 `base`。
+- V8.0 解除对旧职业字符串的硬编码判断：12 名固定角色均在 `src/data/characters.js` 独立声明 `baseStats`、`growth`、`damageType`（`'physical' | 'magic'`）与 `statWeights`。
+- 暴击、爆伤、吸血、回血、治疗、减伤来自角色独立模板 `baseStats`。
 - 面板计算统一：`最终 = (base + flat) × (1 + pct) × mult`。
 
 ### 4.2 等级与经验
@@ -239,26 +239,23 @@ magicDef = def * (法系 ? 1.1 : 0.85)
 
 ![角色属性与加点](attribute-alloc.png)
 
-### 4.4 专精与转职
+### 4.4 固定角色与获取（V8.0）
 
-- 专精解锁：`SPECIALIZATION_UNLOCK_LEVEL = 20`。
-- 7 个专精：坦克、战士、刺客、射手、法师、牧师、辅助。
-- `chooseSpecialization(heroId, specId)`：
-  - 保留 `statAlloc` 与 `nov_` 通用节点投入；
-  - 清空 `jobId` 与旧专精 `skillRanks`（点数自动可用）；
-  - 自动重整已装配技能。
-- 进阶转职：`JOB_UNLOCK_LEVEL = 70`，21 个进阶职业（`src/data/jobs.js`）。
-  - 条件：对应专精分支的 Tier 5 capstone `rank > 0`；
-  - 转职只写 `jobId`，加成由 `StatSystem` 读取职业 `modifiers`。
+- **已废弃自由专精与进阶转职**：`chooseSpecialization`、`advanceJob` 与 `jobId` 不再用于正常游戏流程，固定角色职业不可更改。
+- 首批 **12 名固定角色**（`src/data/characters.js`）：圣盾骑士、狂战守卫、影刃刺客、连击武者、冰霜法师、烈焰法师、雷霆法师、潮汐法师、生命祭司、圣光主教、诅咒术士、战歌吟游者。
+- 永久角色库全局唯一（每名角色至多持有 1 个实例，上限由 `CHARACTER_LIST.length = 12` 动态决定，不与迷宫临时佣兵冲突）。
+- **开局初始 4 人**：圣盾骑士、影刃刺客、烈焰法师、圣光主教。
+- **金币指定招募**（`recruitHero(characterId)`）：玩家可从图鉴中指定招募尚未拥有的固定角色，价格沿用 `calcRecruitCost(永久已拥有人数)`。
+- **碎片不重复抽卡**（`gachaPull()`）：消耗 10 碎片从未拥有角色池中随机抽取 1 名，绝不重复；12 人集齐后禁用且不扣除碎片。
 
 ### 4.5 队伍与阵型
 
 - 九宫格 3×3，最多上阵 **6** 人；`party.slots` 长度为 9。
-- 开局默认 4 名勇者，占 0/1/4/7。
-- 新招募角色自动补位顺序：`[4, 2, 3, 5, 6, 8, 0, 1, 7]`。
+- 开局默认 4 名固定角色按定位入列前后排（圣盾骑士前排、影刃刺客中排、烈焰法师与圣光主教后排）。
+- 新招募角色按 `preferredRow`（`front / mid / back`）自动择优补位。
 - 中心格 4 **严格无增减**；其余格有攻防/仇恨/承伤修正（见 `FORMATION_SLOTS`）。
-- 队伍羁绊 `PARTY_SYNERGIES`：铁三角、前排坚阵、多元专精团、狂怒锋刃、双辅永动、六人满编。
-- 上阵/换位 API：`assignToSlot`、`removeFromSlot`、`swapSlots`；没有 `deployHero`。
+- 队伍羁绊 `PARTY_SYNERGIES`：基于角色定位与标签（`role` / `roleGroup` / `damageType`）判定，不再依赖旧职业字符串。
+- 上阵/换位 API：`assignToSlot`、`removeFromSlot`、`swapSlots`；永久固定角色不可遣散，仅迷宫临时佣兵离塔清理。
 
 ---
 
@@ -352,69 +349,37 @@ final = max(1, round(afterDef × critMul × variance × 0.17))
 
 ---
 
-## 6. 技能与技能树
+## 6. 技能、资源与职业技能树（V8.0）
 
-### 6.1 技能数据结构
+### 6.1 技能构成与解锁
 
-`src/data/skills.js` 提供 `active()` / `passive()` 构造器。
+每名固定角色拥有 **1 核心被动 + 6 普通主动 + 2 终极技能**（全库 **12 + 72 + 24 = 108 技能**，`src/data/skills.js`）：
 
-主动技能字段：
+- **解锁等级**：Lv.1（核心被动 + 普攻 + 主动 1/2）、Lv.10（主动 3）、Lv.15（终极 1）、Lv.20（主动 4）、Lv.30（主动 5）、Lv.40（主动 6 + 终极 2）。
+- **装配上限**：**4 个普通主动槽 + 1 个终极技能槽**；核心被动始终生效不占槽位；禁止跨角色装配；已移除旧 2 个自由被动槽。
+- 新解锁技能仅在有空槽时自动填入，不覆盖玩家既有配置。
 
-```js
-{
-  id, name, classId, type: 'active',
-  targetType, cooldown, damageMultiplier, defScaling, armorPen,
-  healRatio, healAtkMultiplier, healMaxHpRatio,
-  shieldAtkMultiplier, shieldMaxHpRatio, shieldSeconds,
-  tauntSeconds, defDownPct/Seconds, atkDownPct/Seconds,
-  executeBonus, hits, dotPctAtk, dotSeconds, healBlockSeconds
-}
-```
+### 6.2 独立技能等级（`skillLevels`）
 
-被动技能：`scope: 'self' | 'party'` + `modifiers[{ stat, mode, value }]`。
+- 普通主动与终极技能各自拥有独立等级 **Lv.1～10**，与技能树 `talentRanks` 完全解耦。
+- 基础倍率成长：`effectiveMultiplier = baseMultiplier × (1 + 0.06 × (skillLevel - 1))`（Lv.10 = **154%**），仅缩放伤害/治疗/护盾/持续治疗倍率，不自动改变冷却、段数、嘲讽时长、EP 消耗或复活次数。
+- 升级要求：Lv.2..10 分别对应角色 Lv.5/10/15/20/25/30/40/50/60，使用金币升级（`getSkillUpgradeCost` / `canUpgradeSkill` / `upgradeSkill`）。
 
-### 6.2 冷却与装配
+### 6.3 终极能量 EP、12 种职业资源与统一效果处理器
 
-- 秒数转回合：`calcBaseSkillCooldownTurns = max(1, round(seconds / 2.2))`。
-- CDR 后：`max(1, round(base × (1 - CDR)))`，CDR 上限 60%。
-- 状态时长同比例：`secToTurns(seconds) = max(1, round(seconds / 2.2))`。
-- 装配上限：**4 主动 + 2 被动**；每个 capstone 主动全队每人仅 1 个。
-- 技能需对应树节点 `rank ≥ 1` 才能装配。
-- `getEffectiveSkillForHero`：
-  - 主动每额外阶：伤害/治疗/护盾/DoT 倍率 +14%；
-  - 穿甲/破甲/减攻每阶 +2%；
-  - 满阶 CD −1.2s（不低于 2.5s）；
-  - 被动每阶词条数值 +15%。
+- **终极能量 EP（0～100）**：普攻 +15、普通主动 +20、防御 +10、每周期首次受敌伤 +5；终极技消耗 100 EP 且自身不产 EP；多段/反击/追击/HoT 不重复产 EP。
+- **12 种职业专属资源**：守护值(5)、怒气(100)、杀意(3)、蓄势(6)、寒能(3)、热能(5)、电荷(3)、潮汐值(3)、生机(5)、圣辉(3)、咒力(5)、音符(3)；统一通过 `BattleEffects.js` API 管理，严格夹紧在 `[0, max]`。
+- **波次边界**：同关卡连续波次保留存活角色 EP 与职业资源；切换关卡、独立迷宫或团灭重开时重置。
+- **19 类统一效果处理器与护栏**（`src/systems/BattleEffects.js`）：覆盖伤害、多段伤害、治疗、持续治疗 HoT、护盾、嘲讽、属性增益/削弱、减伤/易伤、伤害分担（不递归）、资源/EP/减冷却、反击（≤2/周期不递归）、追击（≤1/行动不递归）、复活（≤1/场）、免死（≤1/场）；同名 Buff 与 HoT 默认刷新不无限叠加。
+- **12 角色专属自动战斗 AI**（`src/systems/BattleAI.js`）：与手动操作共享 `canHeroCastSkill`，按坦克/爆发/连击/四系法师/持续与爆发治疗/削弱与增幅辅助差异化决策。
 
-### 6.3 技能树
+### 6.4 职业技能树（`talentRanks`）
 
-- 通用节点 3 个：Lv.5 / 10 / 15，`maxRank=3`，1 点/阶。
-- 每个专精 **3 分支 × 5 阶**：
-  - Tier 对应 Lv.20 / 30 / 40 / 50 / 60；
-  - 每阶 5 段，2 点/段；
-  - 分支前置 `branchReq = (tier-1) × 10`；
-  - 单支满 50 点，三支共 150 点。
-- 总天赋点：`calcTotalTalentPoints(L) = (L-1) + (L>=20 ? 3 : 0)`（Lv.70 为 72 点）→ 只够点满一条分支。
-- 节点 `rank ≥ 1` 解锁技能；切换专精会清空旧专精 rank。
-
-### 6.4 分支共振（Combo）
-
-- 分支投入 ≥2 点激活，`getHeroActiveBranchCombos` 返回 `comboKey = classId:branch`。
-- 共 **21 条**路线组合，效果硬编码在 `_heroDealDamage` / `_tryCastHeroSkill`。
-- 示例：
-  - 坦克「护盾共鸣」：对已有护盾的队友施放护盾/治疗，额外 +25% 护盾并回复 5% 最大生命；
-  - 战士「血怒连环」：每损失 10% 生命，主动技能伤害 +6%，额外 +10% 吸血；
-  - 刺客「引爆剧毒」：命中已中毒敌人立即引爆，每层毒额外 22% 爆发伤害；
-  - 射手「连斩节奏」：多段技能每多命中 1 段，后续每段 +12%；
-  - 法师「碎冰连携」、牧师「救赎奇迹」、辅助「高潮合奏」等。
-- 具体数值以 `src/data/skillTrees.js` 与战斗结算代码为准。
-
-### 6.5 技能池规模
-
-- 勇者：8 主动 + 3 被动。
-- 7 个专精各 9 主动 + 6 被动（法师 7 被动、辅助 10 主动）。
-- 总卡池约 **118 条**（文件头旧注释「90 个」已过期）。
-- 图标映射：`SKILL_ICON_MAP`（113+ 技能 → key/color/roleTag），未登记技能走语义回退。
+- 每名角色 **3 条独立分支 × 5 个节点 × 3 阶**（共 **36 分支 / 180 节点**，`src/data/skillTrees.js`），每阶消耗 1 点，完全数据驱动（11 类标准效果类型，无内嵌代码）。
+- 节点解锁条件：第 1～5 层分别要求角色 **Lv.10 / 20 / 30 / 40 / 50** 且前置节点满阶（3/3）；允许跨分支投入。
+- 点数公式：`calcTotalTalentPoints(L) = L < 10 ? 0 : min(30, 5 + floor((L - 10) / 2))`（满额上限 **30 点**，角色等级继续无上限）。
+- 支持免费重置技能树（`resetSkillTree`），仅清空 `talentRanks`，绝不影响 `skillLevels` 或已装配技能。
+- 已废弃旧 21 条硬编码分支共振（`getHeroActiveBranchCombos` 返回 `[]`）。
 
 ---
 
@@ -690,22 +655,16 @@ subStage === 4  → 大关
 
 ## 12. 存档与版本迁移
 
-- `SaveManager.SAVE_VERSION = 7`；键 `idle_rpg_party_save_v7`。
-- 读档依次回退 v6 → v1 的旧键。
+- `SaveManager.SAVE_VERSION = 8`；键 `idle_rpg_party_save_v8`。
+- 读档优先读取 V8 键，不存在时依次回退 `v7 → v1` 旧键，并在迁移前将原始 V7 字符串完整备份至 `idle_rpg_party_save_v7_backup`（已存在时不覆盖）。
 - payload：`{ version, savedAt, data }`；导出为 base64(JSON)。
-- 迁移（`SaveManager.migrate`）：
-  - v1→v2：单英雄 → `roster[1]`、4 格阵；
-  - v2/3→v4：4 格 → 9 格映射 `[0,1,6,7]`；旧职业 `guardian/berserker/ranger/bard` → `tank/warrior/archer/support`；补 `statAlloc`（旧八键）、`skillRanks`、技能槽；
-  - v4→v5：补 `jobId`；
-  - v5→v6：补 `autoBattle=true`；
-  - v6→v7：无独立分支，末尾每次 load 清洗 `atkSpeed → critDmg`，强制 `version=7`；
-  - 删除旧字段：`training`、`options.autoTrain`、`rooms`、`farmGrid`、`riverId`、`specialMaterials`。
-- `_mergeWithDefaults`：
-  - 以初始 state 为底逐字段合并；
-  - `party.slots` 必须长度 9；
-  - `options` 白名单；
-  - `warehouseCap ≥ 120`；
-  - `statAlloc` 走 `migrateStatAlloc`（`dex→agi`、`wil→spi`）。
+- **V7 → V8 幂等迁移**（`SaveManager.migrate`）：
+  1. 按旧 `jobId`（完整 21 进阶职业映射表）优先映射目标固定角色，其次按旧 `classId` 与属性/装备确定性映射；
+  2. 优先保留已上阵且高等级角色；重复角色尝试重映射至相近未拥有固定角色；
+  3. 超出 12 人永久上限的旧角色，按升级经验公式严格核算可追溯升级经验并返还至 `currencies.expPool`，同时卸下其全部穿戴装备并返还至 `inventory`（满仓自动入 `overflow`，确保装备零丢失）；
+  4. 清空旧 `jobId` 与 `skillRanks`，初始化 `skillLevels = {}`（Lv.1）与 `talentRanks = {}`（按新公式自动可分配点数），重建合法默认技能槽并生成 `v8MigrationReport`；
+  5. 迁移后立即写入 V8 键，二次读取严格幂等、不重复返还经验或装备。
+- `_mergeWithDefaults`：保留 V1–V7 全部数据清洗规则（移除 `training/rooms/farmGrid`、`atkSpeed→critDmg`、`dex→agi`/`wil→spi`），并校验 `characterId` 合法性。
 
 ---
 

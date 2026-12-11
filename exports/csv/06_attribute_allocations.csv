@@ -1,9 +1,7 @@
 ﻿id,name,radarAxis,effectsPerPoint,desc
-str,力量,攻击,atk:flat:2.2 | atk:pct:0.011,每点：基础攻击 +2.2，攻击加成 +1.1%
-vit,体质,生命,maxHp:flat:20 | maxHp:pct:0.012 | hpRegen:flat:0.3,每点：基础生命 +20，生命加成 +1.2%，回血 +0.3/s
-end,坚韧,防御,def:flat:1.8 | def:pct:0.011 | dmgReduction:flat:0.0016,每点：基础防御 +1.8，防御加成 +1.1%，固定减伤 +0.16%
-agi,敏捷,攻速,atkSpeed:pct:0.008 | cdr:flat:0.002 | lifesteal:flat:0.0005,每点：行动速度 +0.8%，冷却缩减 +0.2%，生命偷取 +0.05%
-dex,灵巧,暴击,critRate:flat:0.0035 | atkSpeed:pct:0.002,每点：暴击率 +0.35%，攻速 +0.2%
+str,力量,物攻,atk:flat:2.2 | atk:pct:0.011,每点：物攻 +2.2，物攻加成 +1.1%
+vit,体质,生命,maxHp:flat:20 | maxHp:pct:0.012 | hpRegen:flat:0.3,每点：生命 +20，生命加成 +1.2%，回血 +0.3/s
+end,坚韧,双抗,def:flat:1.8 | def:pct:0.011 | magicDef:flat:1.4 | magicDef:pct:0.01 | dmgReduction:flat:0.0016,每点：物抗 +1.8 / 魔抗 +1.4，双抗加成 +1%，固定减伤 +0.16%
+agi,敏捷,暴击冷却,critRate:flat:0.0035 | cdr:flat:0.002 | lifesteal:flat:0.0005,每点：暴击率 +0.35%，冷却缩减 +0.2%，生命偷取 +0.05%
 per,感知,爆伤穿甲,critDmg:flat:0.0065 | armorPen:flat:0.0025,每点：暴击伤害 +0.65%，穿甲 +0.25%
-spi,精神,治疗,healPower:flat:0.011 | cdr:flat:0.0035 | atk:pct:0.005,每点：治疗加成 +1.1%，冷却缩减 +0.35%，攻击加成 +0.5%
-wil,意志,回复减伤,hpRegen:flat:0.35 | hpRegen:pct:0.007 | dmgReduction:flat:0.0012,每点：回血 +0.35/s，回血加成 +0.7%，固定减伤 +0.12%
+spi,精神,法伤治疗,magicAtk:flat:2 | magicAtk:pct:0.01 | healPower:flat:0.011 | cdr:flat:0.003 | hpRegen:flat:0.35,每点：法伤 +2.0 / +1%，治疗 +1.1%，冷却缩减 +0.3%，回血 +0.35/s

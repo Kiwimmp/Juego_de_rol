@@ -1,5 +1,5 @@
 ﻿id,name,modifiers,desc
 frenzied,狂暴,atk:pct:0.18 | critRate:flat:0.06,敌方全队攻击 +18%，暴击率 +6%
 fortified,铁壁,def:pct:0.25 | maxHp:pct:0.15,敌方全队防御 +25%，最大生命 +15%
-swift,疾行,atkSpeed:pct:0.2 | atk:pct:0.08,敌方全队攻速 +20%，攻击 +8%
+swift,疾行,critDmg:flat:0.2 | atk:pct:0.08,敌方全队爆伤 +20%，攻击 +8%
 sacrificial,献祭,atk:pct:0.24 | maxHp:pct:-0.1,敌方全队攻击 +24%，最大生命 -10%（高爆发脆皮考验）

@@ -2,6 +2,7 @@ import { EventBus, Events } from './core/EventBus.js';
 import { GameLoop } from './core/GameLoop.js';
 import { RNG } from './core/RNG.js';
 import { SaveManager } from './core/SaveManager.js';
+import { CHARACTERS, isValidCharacterId } from './data/characters.js';
 import { createEmptyStatAlloc, FORMATION_SLOTS, GRID_SIZE, migrateStatAlloc } from './data/classes.js';
 import { createEmptyConsumables } from './data/consumables.js';
 import { GEMS } from './data/items.js';
@@ -286,8 +287,22 @@ export class GameEngine {
 
   // ==================== 队伍编辑、九宫格、属性点、专精与技能树 API ====================
 
-  recruitHero(customName = null, free = false) {
-    const res = this.party.recruitHero(this.state, customName, free);
+  recruitHero(characterId = null, free = false) {
+    const res = this.party.recruitHero(this.state, characterId, free);
+    if (res.ok) this._onPartyMutated(false);
+    return res;
+  }
+
+  getCharacterCatalog() {
+    return this.party.getCharacterCatalog(this.state);
+  }
+
+  canUpgradeSkill(heroId, skillId) {
+    return this.party.canUpgradeSkill(this.state, heroId, skillId);
+  }
+
+  upgradeSkill(heroId, skillId) {
+    const res = this.party.upgradeSkill(this.state, heroId, skillId);
     if (res.ok) this._onPartyMutated(false);
     return res;
   }
@@ -311,9 +326,7 @@ export class GameEngine {
   }
 
   chooseSpecialization(heroId, specId) {
-    const res = this.party.chooseSpecialization(this.state, heroId, specId);
-    if (res.ok) this._onPartyMutated(false);
-    return res;
+    return this.party.chooseSpecialization(this.state, heroId, specId);
   }
 
   allocateStatPoint(heroId, attrId, points = 1) {
@@ -328,10 +341,14 @@ export class GameEngine {
     return ok;
   }
 
-  upgradeSkillNode(heroId, nodeId) {
-    const res = this.party.upgradeSkillNode(this.state, heroId, nodeId);
+  upgradeTalentNode(heroId, nodeId) {
+    const res = this.party.upgradeTalentNode(this.state, heroId, nodeId);
     if (res.ok) this._onPartyMutated(false);
     return res;
+  }
+
+  upgradeSkillNode(heroId, nodeId) {
+    return this.upgradeTalentNode(heroId, nodeId);
   }
 
   resetSkillTree(heroId) {
@@ -964,21 +981,42 @@ export class GameEngine {
         defendTimer: 0,
         focusStacks: 0,
         actionGauge: 0,
+        ep: 0,
+        resource: 0,
+        buffs: [],
+        hots: [],
+        counterState: null,
+        deathPreventionTimer: 0,
       };
+      const ch = CHARACTERS[hero.characterId || hero.classId];
+      const resCfg = ch?.resourceConfig || null;
       const meter = this.combat.heroMeters[hero.id] || { damage: 0, healing: 0, taken: 0 };
       return {
         formation,
         hero,
+        character: ch || null,
         stats: this.stats.getHeroStats(hero.id),
         breakdown: this.stats.getHeroBreakdown(hero.id),
-        activeSkills: this.stats.getUnlockedActiveSkills(hero),
-        passiveSkills: this.stats.getUnlockedPassiveSkills(hero),
+        activeSkills: this.stats.getEquippedActiveSkills(hero),
+        ultimateSkill: this.stats.getEquippedUltimateSkill(hero),
+        corePassive: this.stats.getCorePassiveSkill(hero),
+        passiveSkills: this.stats.getEquippedPassiveSkills(hero),
         cooldowns: { ...rt.skillCooldowns },
         shield: rt.shield || 0,
         tauntTimer: rt.tauntTimer || 0,
         defendTimer: rt.defendTimer || 0,
         focusStacks: rt.focusStacks || 0,
         actionGauge: rt.actionGauge || 0,
+        ep: rt.ep || 0,
+        epMax: 100,
+        resource: rt.resource || 0,
+        resourceMax: resCfg?.max || 0,
+        resourceName: resCfg?.name || '',
+        resourceColor: resCfg?.color || '#38bdf8',
+        buffs: Array.isArray(rt.buffs) ? rt.buffs.map((b) => ({ ...b })) : [],
+        hots: Array.isArray(rt.hots) ? rt.hots.map((h) => ({ ...h })) : [],
+        counterCharges: rt.counterState?.charges || 0,
+        deathPreventionTimer: rt.deathPreventionTimer || 0,
         meter: { ...meter },
       };
     });
@@ -989,6 +1027,7 @@ export class GameEngine {
       stageConfig,
       activeSlots,
       bench: this.party.getBenchMembers(this.state),
+      characterCatalog: this.party.getCharacterCatalog(this.state),
       heroStatsMap: this.stats.heroStatsMap,
       heroBreakdownMap: this.stats.heroBreakdownMap,
       partySummary: this.stats.partySummary,
@@ -1038,13 +1077,27 @@ export class GameEngine {
             : [...base.party.slots],
       },
       roster: Array.isArray(loaded.roster)
-        ? loaded.roster.map((h) => ({
-            ...h,
-            statAlloc: migrateStatAlloc(h.statAlloc),
-            skillRanks: { ...(h.skillRanks || {}) },
-            equippedActiveIds: Array.isArray(h.equippedActiveIds) ? [...h.equippedActiveIds] : ['nov_slash'],
-            equippedPassiveIds: Array.isArray(h.equippedPassiveIds) ? [...h.equippedPassiveIds] : ['nov_p_resolve'],
-          }))
+        ? loaded.roster.map((h) => {
+            const charId = isValidCharacterId(h.characterId)
+              ? h.characterId
+              : isValidCharacterId(h.classId)
+                ? h.classId
+                : 'shield_knight';
+            const clean = {
+              ...h,
+              characterId: charId,
+              classId: charId,
+              statAlloc: migrateStatAlloc(h.statAlloc),
+              skillLevels: { ...(h.skillLevels || {}) },
+              talentRanks: { ...(h.talentRanks || {}) },
+              equippedActiveIds: Array.isArray(h.equippedActiveIds) ? [...h.equippedActiveIds] : [],
+              equippedUltimateId: h.equippedUltimateId || null,
+              equippedPassiveIds: [],
+            };
+            delete clean.jobId;
+            delete clean.skillRanks;
+            return clean;
+          })
         : [],
       currencies: { ...base.currencies, ...(loaded.currencies || {}) },
       materials: { ...base.materials, ...(loaded.materials || {}) },

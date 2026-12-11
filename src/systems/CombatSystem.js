@@ -1,4 +1,6 @@
 import { Events } from '../core/EventBus.js';
+import { clamp } from '../core/NumberUtils.js';
+import { CHARACTERS } from '../data/characters.js';
 import { CLASSES, FORMATION_SLOTS } from '../data/classes.js';
 import { ENEMY_CLASSES, getEnemyClassSkills } from '../data/enemyClasses.js';
 import {
@@ -11,12 +13,27 @@ import {
   calcHeal,
   DAMAGE_SCALE,
   enemyUnitBaseStats,
+  EP_CONSTANTS,
   secToTurns,
 } from '../data/formulas.js';
 import { getStageConfig } from '../data/monsters.js';
 import { GEMS } from '../data/items.js';
 import { TOWER_CURSE_PER_STACK } from '../data/relics.js';
-import { getHeroActiveBranchCombos } from '../data/skillTrees.js';
+import {
+  BATTLE_GUARDRAILS,
+  computeEnemyDebuffModifiers,
+  computeHeroRuntimeModifiers,
+  consumeEp,
+  consumeResource,
+  dispatchHeroPassive,
+  executeSkillEffects,
+  gainEp,
+  getHeroPassiveMeta,
+  getResource,
+  resetEp,
+  resetResource,
+} from './BattleEffects.js';
+import { canHeroCastSkill, selectHeroAutoAction } from './BattleAI.js';
 
 /**
  * ============================================================================
@@ -70,6 +87,9 @@ export class CombatSystem {
 
     this.heroRuntime = {};
     this.heroMeters = {};
+    this.revivedOnce = {};
+    this.deathPreventedOnce = {};
+    this._lastBattleStage = null;
     this._enemyUid = 0;
   }
 
@@ -80,6 +100,7 @@ export class CombatSystem {
   _ensureRuntime(heroId) {
     if (!this.heroRuntime[heroId]) {
       this.heroRuntime[heroId] = {
+        heroId,
         actionGauge: 0,
         skillCooldowns: {},
         shield: 0,
@@ -87,10 +108,29 @@ export class CombatSystem {
         tauntTimer: 0,
         defendTimer: 0,
         focusStacks: 0,
+        ep: EP_CONSTANTS.INITIAL,
+        epTakenThisCycle: false,
+        resource: 0,
+        resourceGainedThisCycle: 0,
+        buffs: [],
+        hots: [],
+        counterState: null,
+        countersUsedThisCycle: 0,
+        redirectFrom: null,
+        deathPreventionTimer: 0,
+        externalCdReduced: {},
       };
     }
     if (!this.heroMeters[heroId]) {
-      this.heroMeters[heroId] = { damage: 0, healing: 0, taken: 0 };
+      this.heroMeters[heroId] = {
+        damage: 0,
+        healing: 0,
+        taken: 0,
+        shieldAbsorbed: 0,
+        redirected: 0,
+        overheal: 0,
+        revives: 0,
+      };
     }
     return this.heroRuntime[heroId];
   }
@@ -104,6 +144,9 @@ export class CombatSystem {
     this.enemySquadInfo = null;
     this.respawnTimer = 0;
     this.heroRuntime = {};
+    this.revivedOnce = {};
+    this.deathPreventedOnce = {};
+    this._lastBattleStage = state.stage.current;
     this._lastPatrolName = null;
     this.round = 1;
     this.turnCount = 0;
@@ -203,6 +246,8 @@ export class CombatSystem {
         activeSkills,
         skillCooldowns,
         dots: [],
+        debuffs: [],
+        shield: 0,
         defDownPct: 0,
         defDownTimer: 0,
         atkDownPct: 0,
@@ -228,10 +273,31 @@ export class CombatSystem {
       }
     }
 
+    // 边界规则：同关卡连续波次保留存活角色的 EP 与职业资源；进入新关卡或独立迷宫战斗时重置
+    const stageChanged = towerActive || this._lastBattleStage !== stage;
+    this._lastBattleStage = stage;
+    if (stageChanged) {
+      this.revivedOnce = {};
+      this.deathPreventedOnce = {};
+    }
+
     // 重置新波次行动条与回合计数（保留技能冷却的连贯性：新波次开始全队冷却 -1）
     for (const m of this.party.getActiveMembers(state)) {
       const rt = this._ensureRuntime(m.hero.id);
       rt.actionGauge = 0;
+      rt.epTakenThisCycle = false;
+      rt.resourceGainedThisCycle = 0;
+      rt.countersUsedThisCycle = 0;
+      rt.externalCdReduced = {};
+      if (stageChanged || !m.hero.alive) {
+        resetEp(rt);
+        resetResource(rt);
+        rt.buffs = [];
+        rt.hots = [];
+        rt.counterState = null;
+        rt.redirectFrom = null;
+        rt.deathPreventionTimer = 0;
+      }
       for (const sid of Object.keys(rt.skillCooldowns)) {
         rt.skillCooldowns[sid] = Math.max(0, (rt.skillCooldowns[sid] || 0) - 1);
       }
@@ -286,11 +352,13 @@ export class CombatSystem {
   _shouldPauseForPlayer(state, heroId) {
     if (state.options?.autoBattle !== false) return false;
     if (!state.options?.semiAuto) return true;
-    const hero = this.party.getHeroById(state, heroId);
-    if (!hero || !hero.alive) return false;
-    const rt = this._ensureRuntime(heroId);
-    const equipped = this.statSystem.getUnlockedActiveSkills(hero);
-    return equipped.some((sk) => (rt.skillCooldowns[sk.id] || 0) <= 0);
+    const member = this.party.getActiveMembers(state).find((m) => m.hero.id === heroId && m.hero.alive);
+    if (!member) return false;
+    const equipped = this.statSystem.getEquippedActiveSkills(member.hero);
+    if (equipped.some((sk) => canHeroCastSkill(this, state, member, sk).ok)) return true;
+    const ult = this.statSystem.getEquippedUltimateSkill(member.hero);
+    if (ult && canHeroCastSkill(this, state, member, ult).ok) return true;
+    return false;
   }
 
   /**
@@ -477,12 +545,12 @@ export class CombatSystem {
       actionType = 'item';
       reason = `使用道具·${check.cfg.name}`;
     } else if (actionId && actionId !== '__basic__') {
-      const equipped = this.statSystem.getUnlockedActiveSkills(member.hero);
-      const sk = equipped.find((s) => s.id === actionId);
+      const equipped = this.statSystem.getEquippedActiveSkills(member.hero);
+      const ult = this.statSystem.getEquippedUltimateSkill(member.hero);
+      const sk = equipped.find((s) => s.id === actionId) || (ult && ult.id === actionId ? ult : null);
       if (!sk) return { ok: false, reason: '该技能未装备' };
-      if ((rt.skillCooldowns[sk.id] || 0) > 0) {
-        return { ok: false, reason: `技能冷却中（剩余 ${rt.skillCooldowns[sk.id]} 回合）` };
-      }
+      const legal = canHeroCastSkill(this, state, member, sk);
+      if (!legal.ok) return legal;
       actionType = 'skill';
       chosenSkill = sk;
     } else {
@@ -620,174 +688,10 @@ export class CombatSystem {
   }
 
   /**
-   * 智能自动托管 AI：根据战局实时为当前英雄评分并自动决定最优技能释放顺序
+   * V8.0 智能自动托管 AI：委托给 12 角色专属评分引擎 BattleAI（与手动共用同一套合法性校验）
    */
   selectAutoAction(state, member, heroStats, activeMembers) {
-    const rt = this._ensureRuntime(member.hero.id);
-    const aliveAllies = activeMembers.filter((m) => m.hero.alive);
-    const aliveEnemies = this.enemies.filter((e) => e.alive);
-    const equippedSkills = this.statSystem.getUnlockedActiveSkills(member.hero);
-    const readySkills = equippedSkills.filter((sk) => (rt.skillCooldowns[sk.id] || 0) <= 0);
-
-    if (readySkills.length === 0) {
-      return this._selectVacuumAction(member, heroStats, rt, equippedSkills);
-    }
-
-    // 汇总我方血线与护盾状况
-    const allyStates = aliveAllies.map((m) => {
-      const st = this.statSystem.getHeroStats(m.hero.id);
-      const ratio = st && st.maxHp > 0 ? m.hero.hp / st.maxHp : 1;
-      const shield = this.heroRuntime[m.hero.id]?.shield || 0;
-      return { member: m, ratio, shield };
-    });
-    allyStates.sort((a, b) => a.ratio - b.ratio);
-    const lowestAllyRatio = allyStates[0]?.ratio ?? 1;
-    const injuredCount = allyStates.filter((a) => a.ratio < 0.85).length;
-    const criticalCount = allyStates.filter((a) => a.ratio < 0.45).length;
-    const unshieldedCount = allyStates.filter((a) => a.shield <= 0).length;
-    const selfRatio = heroStats.maxHp > 0 ? member.hero.hp / heroStats.maxHp : 1;
-
-    // 汇总敌方状态
-    const enemyHasHealer = aliveEnemies.some((e) => e.role === 'healer');
-    const enemyHasBackRow = aliveEnemies.some((e) => e.formation.row === 'back');
-    const frontEnemiesCount = aliveEnemies.filter((e) => e.formation.row === 'front').length || aliveEnemies.length;
-    const lowestEnemy = [...aliveEnemies].sort((a, b) => a.hp / Math.max(1, a.maxHp) - b.hp / Math.max(1, b.maxHp))[0];
-    const lowestEnemyRatio = lowestEnemy ? lowestEnemy.hp / Math.max(1, lowestEnemy.maxHp) : 1;
-    const anyEnemyWithoutDefDown = aliveEnemies.some((e) => (e.defDownTimer || 0) <= 0);
-    const anyEnemyWithoutAtkDown = aliveEnemies.some((e) => (e.atkDownTimer || 0) <= 0);
-    const anyEnemyWithoutHealBlock = aliveEnemies.some((e) => (e.healBlockTimer || 0) <= 0);
-
-    const hasOtherDamageSkill = readySkills.some((s) => s.damageMultiplier > 0 && !(s.executeBonus > 0));
-
-    let best = null;
-    for (const sk of readySkills) {
-      const hasShield = (sk.shieldAtkMultiplier || 0) > 0 || (sk.shieldMaxHpRatio || 0) > 0;
-      const hasHeal = (sk.healAtkMultiplier || 0) > 0 || (sk.healMaxHpRatio || 0) > 0;
-
-      // ---- 支援/治疗/护盾技能评分 ----
-      if (sk.targetType === 'lowest_ally' || sk.targetType === 'all_allies') {
-        let score = -1;
-        let reason = '团队支援';
-        const supportStrength =
-          (sk.healAtkMultiplier || 0) * 6 +
-          (sk.healMaxHpRatio || 0) * 50 +
-          (sk.shieldMaxHpRatio || 0) * 45 +
-          (sk.shieldAtkMultiplier || 0) * 5;
-
-        if (sk.targetType === 'lowest_ally') {
-          if (lowestAllyRatio < 0.45) {
-            score = 155 + (1 - lowestAllyRatio) * 40 + supportStrength;
-            reason = '危急急救';
-          } else if (lowestAllyRatio < 0.88) {
-            score = 98 + (1 - lowestAllyRatio) * 35 + supportStrength;
-            reason = '单体重伤治疗';
-          } else if (hasShield && allyStates[0]?.shield <= 0) {
-            score = 86 + supportStrength;
-            reason = '单体先手护盾';
-          }
-        } else {
-          // all_allies
-          if (criticalCount >= 1 || injuredCount >= 2) {
-            score = 135 + injuredCount * 10 + (1 - lowestAllyRatio) * 30 + supportStrength;
-            reason = '群体救急续航';
-          } else if (hasShield && unshieldedCount >= Math.ceil(aliveAllies.length * 0.5)) {
-            score = 112 + supportStrength;
-            reason = '开局全队护盾';
-          } else if (hasHeal && lowestAllyRatio < 0.88) {
-            score = 92 + supportStrength;
-            reason = '群体回复';
-          }
-        }
-
-        if (score > 0 && (!best || score > best.score)) {
-          best = { type: 'skill', skill: sk, targetEnemy: null, score, reason };
-        }
-        continue;
-      }
-
-      // ---- 进攻/控制/削弱技能评分 ----
-      if (aliveEnemies.length === 0) continue;
-
-      const targetFactor =
-        sk.targetType === 'all_enemies'
-          ? aliveEnemies.length
-          : sk.targetType === 'front_row'
-            ? frontEnemiesCount
-            : 1;
-      const hits = Math.max(1, sk.hits || 1);
-      const defFactor = (heroStats.def || 0) / Math.max(1, heroStats.atk || 1);
-      const estPower =
-        ((sk.damageMultiplier || 1) + defFactor * (sk.defScaling || 0)) *
-        hits *
-        targetFactor *
-        (1 + (sk.armorPen || 0) * 0.35);
-
-      let score = 45 + estPower * 12;
-      let reason = sk.targetType === 'all_enemies' && aliveEnemies.length >= 2 ? '群体清场' : '主力输出';
-      let targetEnemy = null;
-
-      // 1. 坦克嘲讽锁敌：尚未处于嘲讽状态时优先释放
-      if ((sk.tauntSeconds || 0) > 0 && (rt.tauntTimer || 0) <= 0) {
-        score += 75;
-        reason = '嘲讽锁敌';
-      }
-
-      // 2. 先手破甲 / 减攻：优先于纯爆发技能释放
-      if ((sk.defDownPct || 0) > 0 && anyEnemyWithoutDefDown) {
-        score += 36;
-        reason = '先手破甲';
-      }
-      if ((sk.atkDownPct || 0) > 0 && anyEnemyWithoutAtkDown) {
-        score += 30;
-        reason = '压制敌攻';
-      }
-
-      // 3. 禁疗压制：敌方含治疗或有伤员时高优先
-      if ((sk.healBlockSeconds || 0) > 0 && anyEnemyWithoutHealBlock && (enemyHasHealer || lowestEnemyRatio < 0.9)) {
-        score += 42;
-        reason = '禁疗压制';
-      }
-
-      // 4. 持续伤害 DoT：目标血量尚健康且尚未挂上该 DoT 时优先铺毒/灼烧
-      if ((sk.dotPctAtk || 0) > 0) {
-        const needsDot = aliveEnemies.some(
-          (e) => e.hp / Math.max(1, e.maxHp) > 0.35 && !(e.dots || []).some((d) => d.skillName === sk.name)
-        );
-        if (needsDot) {
-          score += 32;
-          reason = '先手挂持续伤害';
-        }
-      }
-
-      // 5. 斩杀技能：残血高优先收割，满血且有其他起手技能时先留着
-      if ((sk.executeBonus || 0) > 0 && lowestEnemy) {
-        if (lowestEnemyRatio <= 0.6) {
-          score += 48 * (1 - lowestEnemyRatio);
-          targetEnemy = lowestEnemy;
-          reason = '残血斩杀';
-        } else if (hasOtherDamageSkill) {
-          score -= 22;
-        }
-      }
-
-      // 6. 切后排狙杀：敌方后排尚存时加分
-      if (sk.targetType === 'back_row_single' && enemyHasBackRow) {
-        score += 22;
-        reason = '切后排狙杀';
-      }
-
-      // 7. 吸血技能：自身血线不满时加分
-      if ((sk.healRatio || 0) > 0 && selfRatio < 0.78) {
-        score += 24;
-        reason = '吸血续航';
-      }
-
-      if (!best || score > best.score) {
-        best = { type: 'skill', skill: sk, targetEnemy, score, reason };
-      }
-    }
-
-    return best || this._selectVacuumAction(member, heroStats, rt, equippedSkills);
+    return selectHeroAutoAction(this, state, member, heroStats, activeMembers);
   }
 
   _isActorAlive(state, actor, activeMembers) {
@@ -918,13 +822,19 @@ export class CombatSystem {
   }
 
   /**
-   * 我方英雄回合开始：自身技能冷却 -1 回合、状态计时 -1 回合、触发每回合回血
+   * 我方英雄回合开始：重置本周期计数、技能冷却 -1、增益/反击/分担/免死计时 -1、结算持续治疗 HoT 与每回合回血
    */
   _beginHeroTurn(state, heroId) {
     const hero = this.party.getHeroById(state, heroId);
     const stats = this.statSystem.getHeroStats(heroId);
     if (!hero || !hero.alive || !stats) return;
     const rt = this._ensureRuntime(heroId);
+
+    // 行动周期护栏重置
+    rt.epTakenThisCycle = false;
+    rt.resourceGainedThisCycle = 0;
+    rt.countersUsedThisCycle = 0;
+    rt.externalCdReduced = {};
 
     for (const sid of Object.keys(rt.skillCooldowns)) {
       if (rt.skillCooldowns[sid] > 0) {
@@ -940,6 +850,51 @@ export class CombatSystem {
     }
     if (rt.tauntTimer > 0) rt.tauntTimer = Math.max(0, rt.tauntTimer - 1);
     if (rt.defendTimer > 0) rt.defendTimer = Math.max(0, rt.defendTimer - 1);
+    if (rt.deathPreventionTimer > 0) rt.deathPreventionTimer = Math.max(0, rt.deathPreventionTimer - 1);
+
+    // 递减临时增益
+    if (Array.isArray(rt.buffs) && rt.buffs.length > 0) {
+      for (const b of rt.buffs) b.duration = (b.duration || 1) - 1;
+      rt.buffs = rt.buffs.filter((b) => (b.duration || 0) > 0);
+    }
+
+    // 递减反击与伤害分担状态
+    if (rt.counterState) {
+      rt.counterState.duration -= 1;
+      if (rt.counterState.duration <= 0 || rt.counterState.charges <= 0) rt.counterState = null;
+    }
+    if (rt.redirectFrom) {
+      rt.redirectFrom.duration -= 1;
+      if (rt.redirectFrom.duration <= 0) rt.redirectFrom = null;
+    }
+
+    // 结算持续治疗 HoT（不产生行动级 EP；有效治疗触发施法者生命循环被动）
+    if (Array.isArray(rt.hots) && rt.hots.length > 0) {
+      const targetMember = this.party.getActiveMembers(state).find((m) => m.hero.id === heroId);
+      const tMods = computeHeroRuntimeModifiers(rt);
+      for (const h of rt.hots) {
+        if (!hero.alive) break;
+        const casterMember = this.party.getActiveMembers(state).find((m) => m.hero.id === h.casterId) || targetMember;
+        const casterStats = this.statSystem.getHeroStats(h.casterId) || stats;
+        const recMul = 1 + tMods.healingReceivedPct;
+        const actualHeal = targetMember
+          ? this._applyHeroHeal(state, casterMember, casterStats, targetMember, {
+              name: h.name || '持续治疗',
+              healAtkMultiplier: (h.casterMagicAtkMultiplier || 0) * recMul,
+              healMaxHpRatio: (h.targetMaxHpRatio || 0) * recMul,
+            })
+          : 0;
+        if (actualHeal > 0 && casterMember) {
+          dispatchHeroPassive(this, state, 'OnHotTick', {
+            member: casterMember,
+            rt: this._ensureRuntime(casterMember.hero.id),
+            actualHeal,
+          });
+        }
+        h.duration = (h.duration || 1) - 1;
+      }
+      rt.hots = rt.hots.filter((h) => (h.duration || 0) > 0);
+    }
 
     if (hero.hp < stats.maxHp && stats.hpRegen > 0) {
       hero.hp = Math.min(stats.maxHp, hero.hp + stats.hpRegen * 1.4);
@@ -1047,6 +1002,10 @@ export class CombatSystem {
     if (enemy.healBlockTimer > 0) {
       enemy.healBlockTimer = Math.max(0, enemy.healBlockTimer - 1);
     }
+    if (Array.isArray(enemy.debuffs) && enemy.debuffs.length > 0) {
+      for (const d of enemy.debuffs) d.duration = (d.duration || 1) - 1;
+      enemy.debuffs = enemy.debuffs.filter((d) => (d.duration || 0) > 0);
+    }
 
     // 敌方 AI：优先释放就绪技能，否则普攻
     this._turnActions = [];
@@ -1114,6 +1073,7 @@ export class CombatSystem {
       rt.shieldTimer = Math.max(rt.shieldTimer || 0, 2);
       rt.defendTimer = 2;
       reduceAllCooldowns(1);
+      gainEp(rt, EP_CONSTANTS.GAIN_DEFEND, 'action');
       this._turnActions.push({
         kind: 'defend',
         targetSide: 'hero',
@@ -1131,10 +1091,12 @@ export class CombatSystem {
         isCrit: false,
         isShield: true,
       });
-      summary = `[第${this.round}回合] ${prefix}${member.hero.name} 🛡️防御格挡 (护盾+${shieldAmt} · 减伤40% · 技能CD-1)`;
+      dispatchHeroPassive(this, state, 'OnActionEnd', { member, rt, actionType: 'defend', didAttack: false });
+      summary = `[第${this.round}回合] ${prefix}${member.hero.name} 🛡️防御格挡 (护盾+${shieldAmt} · 减伤40% · 技能CD-1 · EP+${EP_CONSTANTS.GAIN_DEFEND})`;
     } else if (action.type === 'focus') {
       rt.focusStacks = 1;
       reduceAllCooldowns(1);
+      gainEp(rt, EP_CONSTANTS.GAIN_FOCUS, 'action');
       const healAmt = Math.max(1, Math.round((heroStats.maxHp || 100) * 0.08));
       const before = member.hero.hp;
       member.hero.hp = Math.min(heroStats.maxHp, member.hero.hp + healAmt);
@@ -1158,7 +1120,8 @@ export class CombatSystem {
           isCrit: false,
         });
       }
-      summary = `[第${this.round}回合] ${prefix}${member.hero.name} ⚡蓄力聚能 (下击+45%伤/+20%暴 · 回血+${actualHeal} · CD-1)`;
+      dispatchHeroPassive(this, state, 'OnActionEnd', { member, rt, actionType: 'focus', didAttack: false });
+      summary = `[第${this.round}回合] ${prefix}${member.hero.name} ⚡蓄力聚能 (下击+45%伤/+20%暴 · 回血+${actualHeal} · CD-1 · EP+${EP_CONSTANTS.GAIN_FOCUS})`;
     } else if (action.type === 'item' && action.itemType && this.consumables) {
       const res = this.consumables.use(state, action.itemType);
       const itemName = res.cfg?.name || action.itemType;
@@ -1174,18 +1137,41 @@ export class CombatSystem {
     } else if (action.type === 'skill' && action.skill) {
       const skill = action.skill;
       const hadFocus = (rt.focusStacks || 0) > 0;
-      const casted = this._tryCastHeroSkill(state, member, heroStats, skill, activeMembers, preferredTargetUid);
-      if (casted) {
-        if (hadFocus && (skill.damageMultiplier || 0) > 0) rt.focusStacks = 0;
-        const cdTurns = calcEffectiveCooldownTurns(skill, heroStats.cdr || 0);
-        rt.skillCooldowns[skill.id] = cdTurns;
-        summary = `[第${this.round}回合] ${prefix}${member.hero.name} 施放【${skill.name}】(${reason} · CD ${cdTurns}回合)`;
+      const castResult = this._tryCastHeroSkill(state, member, heroStats, skill, activeMembers, preferredTargetUid);
+      if (castResult && castResult.ok) {
+        if (hadFocus && castResult.didAttack) rt.focusStacks = 0;
+        const isUlt = skill.type === 'ultimate';
+        let cdTurns = 0;
+        if (!isUlt) {
+          const baseCd = skill.isTurnCooldown ? skill.cooldownTurns ?? 1 : calcBaseSkillCooldownTurns(skill);
+          const clampedCdr = clamp(heroStats.cdr || 0, 0, BALANCE_CONSTANTS.MAX_CDR);
+          cdTurns = Math.max(1, Math.round(baseCd * (1 - clampedCdr)));
+          rt.skillCooldowns[skill.id] = cdTurns;
+          gainEp(rt, skill.epGain ?? EP_CONSTANTS.GAIN_SKILL, 'action');
+        }
+        dispatchHeroPassive(this, state, 'OnActionEnd', {
+          member,
+          rt,
+          actionType: isUlt ? 'ultimate' : 'skill',
+          skill,
+          didAttack: castResult.didAttack,
+          appliedDebuff: castResult.appliedDebuff,
+          consumedResource: castResult.consumedResourceAmount > 0 || Boolean(skill.noResourceGenOnConsume),
+          consumedAmount: castResult.consumedResourceAmount || 0,
+          tideEmpowered: castResult.tideEmpowered,
+          melodyEmpowered: castResult.melodyEmpowered,
+        });
+        summary = isUlt
+          ? `[第${this.round}回合] ${prefix}${member.hero.name} ✨施放【${skill.name}】(${reason} · 消耗 100 EP)`
+          : `[第${this.round}回合] ${prefix}${member.hero.name} 施放【${skill.name}】(${reason} · CD ${cdTurns}回合)`;
       } else {
         resolvedActionType = 'basic';
         resolvedSkillName = null;
         const target = this._resolveHeroTarget(preferredTargetUid, false);
-        const hit = target ? this._heroDealDamage(state, member, heroStats, target, { skillMultiplier: 1.0 }, null) : null;
+        const hit = target ? this._heroDealDamage(state, member, heroStats, target, { skillMultiplier: 1.0, sourceType: 'action' }, null) : null;
         if (hadFocus && hit) rt.focusStacks = 0;
+        gainEp(rt, EP_CONSTANTS.GAIN_BASIC, 'action');
+        dispatchHeroPassive(this, state, 'OnActionEnd', { member, rt, actionType: 'basic', didAttack: Boolean(hit) });
         summary = target && hit
           ? `[第${this.round}回合] ${prefix}${member.hero.name} ⚔️普攻 → ${target.name} ${hit.damage}${hit.isCrit ? ' 暴击!' : ''}`
           : `[第${this.round}回合] ${prefix}${member.hero.name} ⚔️普攻`;
@@ -1195,8 +1181,10 @@ export class CombatSystem {
       resolvedSkillName = null;
       const hadFocus = (rt.focusStacks || 0) > 0;
       const target = this._resolveHeroTarget(preferredTargetUid, false);
-      const hit = target ? this._heroDealDamage(state, member, heroStats, target, { skillMultiplier: 1.0 }, null) : null;
+      const hit = target ? this._heroDealDamage(state, member, heroStats, target, { skillMultiplier: 1.0, sourceType: 'action' }, null) : null;
       if (hadFocus && hit) rt.focusStacks = 0;
+      gainEp(rt, EP_CONSTANTS.GAIN_BASIC, 'action');
+      dispatchHeroPassive(this, state, 'OnActionEnd', { member, rt, actionType: 'basic', didAttack: Boolean(hit) });
       summary = target && hit
         ? `[第${this.round}回合] ${prefix}${member.hero.name} ⚔️普攻 → ${target.name} ${hit.damage}${hit.isCrit ? ' 暴击!' : ''} (${reason})`
         : `[第${this.round}回合] ${prefix}${member.hero.name} ⚔️普攻 (${reason})`;
@@ -1287,239 +1275,50 @@ export class CombatSystem {
     return picked ? picked.item : alive[0];
   }
 
-  _getComboSet(hero) {
-    return new Set(getHeroActiveBranchCombos(hero).map((c) => c.comboKey));
-  }
-
+  /**
+   * V8.0 标准 12 步技能施放管线：校验合法性 → 扣除 EP/资源 → 统一效果注册表执行
+   */
   _tryCastHeroSkill(state, member, heroStats, skill, activeMembers, preferredTargetUid = null) {
-    const aliveAllies = activeMembers.filter((m) => m.hero.alive);
-    const aliveEnemies = this.enemies.filter((e) => e.alive);
-    const hasShield = (skill.shieldAtkMultiplier || 0) > 0 || (skill.shieldMaxHpRatio || 0) > 0;
-    const hasHeal = (skill.healAtkMultiplier || 0) > 0 || (skill.healMaxHpRatio || 0) > 0;
-    const combos = this._getComboSet(member.hero);
-    const rtCaster = this._ensureRuntime(member.hero.id);
+    const legal = canHeroCastSkill(this, state, member, skill);
+    if (!legal.ok) return { ok: false, reason: legal.reason };
 
-    // 辅助·战歌连动：施放主动技能后为攻击力最高的友军附加⚡蓄力
-    const applyPostCastCombos = (dealtTotalDamage = 0, anyCrit = false) => {
-      if (combos.has('support:war') && aliveAllies.length > 0) {
-        const topCarry = [...aliveAllies].sort((a, b) => {
-          const sa = this.statSystem.getHeroStats(a.hero.id);
-          const sb = this.statSystem.getHeroStats(b.hero.id);
-          return Math.max(sb?.atk || 0, sb?.magicAtk || 0) - Math.max(sa?.atk || 0, sa?.magicAtk || 0);
-        })[0];
-        if (topCarry) {
-          this._ensureRuntime(topCarry.hero.id).focusStacks = 1;
-        }
-      }
-      // 射手·游猎连动：技能暴击后其他冷却中的技能 CD -1
-      if (combos.has('archer:hunt') && anyCrit) {
-        for (const sid of Object.keys(rtCaster.skillCooldowns)) {
-          if (sid !== skill.id && rtCaster.skillCooldowns[sid] > 0) {
-            rtCaster.skillCooldowns[sid] = Math.max(0, rtCaster.skillCooldowns[sid] - 1);
-          }
-        }
-      }
-      // 牧师·惩戒连动：进攻技能 25% 伤害转化为最低血队友圣光治疗
-      if (combos.has('priest:judgement') && dealtTotalDamage > 0 && aliveAllies.length > 0) {
-        const lowest = [...aliveAllies]
-          .map((m) => {
-            const st = this.statSystem.getHeroStats(m.hero.id);
-            return { m, st, r: st ? m.hero.hp / Math.max(1, st.maxHp) : 1 };
-          })
-          .sort((a, b) => a.r - b.r)[0];
-        if (lowest && lowest.st) {
-          const bonusHeal = Math.max(1, Math.round(dealtTotalDamage * 0.25));
-          const before = lowest.m.hero.hp;
-          lowest.m.hero.hp = Math.min(lowest.st.maxHp, lowest.m.hero.hp + bonusHeal);
-          const actual = Math.max(0, Math.round(lowest.m.hero.hp - before));
-          if (actual > 0) {
-            this.heroMeters[member.hero.id].healing += actual;
-            this._turnActions?.push({
-              kind: 'heal',
-              targetSide: 'hero',
-              targetId: lowest.m.hero.id,
-              targetName: lowest.m.hero.name,
-              amount: actual,
-              isCrit: false,
-            });
-          }
-        }
-      }
-      // 坦克·壁垒连动：嘲讽/防御状态下施放主动技能自回 6% 生命
-      if (combos.has('tank:bulwark') && ((rtCaster.tauntTimer || 0) > 0 || (rtCaster.defendTimer || 0) > 0)) {
-        const selfHeal = Math.max(1, Math.round((heroStats.maxHp || 100) * 0.06));
-        member.hero.hp = Math.min(heroStats.maxHp, member.hero.hp + selfHeal);
-        this.heroMeters[member.hero.id].healing += selfHeal;
-      }
+    const rt = this._ensureRuntime(member.hero.id);
+    if (skill.type === 'ultimate') {
+      const epCost = skill.epCost ?? EP_CONSTANTS.ULTIMATE_COST;
+      if (consumeEp(rt, epCost) < epCost) return { ok: false, reason: '终极能量不足' };
+    }
+    const consumedResourceAmount = skill.resourceCost ? consumeResource(rt, skill.resourceCost) : 0;
+
+    const effRes = executeSkillEffects(this, state, {
+      member,
+      heroStats,
+      rt,
+      skill,
+      activeMembers,
+      preferredEnemyUid: preferredTargetUid,
+      consumedResourceAmount,
+    });
+
+    return {
+      ok: true,
+      consumedResourceAmount,
+      ...effRes,
     };
-
-    if (skill.targetType === 'lowest_ally') {
-      const injured = aliveAllies
-        .map((m) => {
-          const st = this.statSystem.getHeroStats(m.hero.id);
-          return { member: m, stats: st, ratio: st ? m.hero.hp / st.maxHp : 1 };
-        })
-        .sort((a, b) => a.ratio - b.ratio)[0];
-      if (!injured) return false;
-      const hadShieldBefore = (this.heroRuntime[injured.member.hero.id]?.shield || 0) > 0;
-      if (hasShield) this._applyHeroShield(member, heroStats, injured.member, injured.stats, skill, combos, hadShieldBefore);
-      if (hasHeal) this._applyHeroHeal(member, heroStats, injured.member, injured.stats, skill, combos, injured.ratio);
-      applyPostCastCombos(0, false);
-      return true;
-    }
-
-    if (skill.targetType === 'all_allies') {
-      if (aliveAllies.length === 0) return false;
-      for (const ally of aliveAllies) {
-        const st = this.statSystem.getHeroStats(ally.hero.id);
-        if (!st) continue;
-        const hadShieldBefore = (this.heroRuntime[ally.hero.id]?.shield || 0) > 0;
-        const allyRatio = ally.hero.hp / Math.max(1, st.maxHp);
-        if (hasHeal) this._applyHeroHeal(member, heroStats, ally, st, skill, combos, allyRatio);
-        if (hasShield) this._applyHeroShield(member, heroStats, ally, st, skill, combos, hadShieldBefore);
-      }
-      // 牧师·祷言连动：群体治疗后全队英雄最长冷却技能 CD -1
-      if (combos.has('priest:prayer') && hasHeal) {
-        for (const ally of aliveAllies) {
-          const art = this._ensureRuntime(ally.hero.id);
-          let maxSid = null;
-          let maxCd = 0;
-          for (const [sid, cd] of Object.entries(art.skillCooldowns || {})) {
-            if (cd > maxCd) {
-              maxCd = cd;
-              maxSid = sid;
-            }
-          }
-          if (maxSid && maxCd > 0) art.skillCooldowns[maxSid] = Math.max(0, maxCd - 1);
-        }
-      }
-      applyPostCastCombos(0, false);
-      return true;
-    }
-
-    if (aliveEnemies.length === 0) return false;
-
-    let dealtSum = 0;
-    let anyCrit = false;
-
-    if (skill.targetType === 'all_enemies') {
-      const hits = Math.max(1, skill.hits || 1);
-      for (let i = 0; i < hits; i++) {
-        for (const enemy of aliveEnemies) {
-          if (!enemy.alive) continue;
-          const h = this._heroDealDamage(
-            state,
-            member,
-            heroStats,
-            enemy,
-            {
-              skillMultiplier: skill.damageMultiplier || 1.0,
-              defScaling: skill.defScaling || 0,
-              armorPen: skill.armorPen || 0,
-              hitIndex: i,
-              aliveEnemyCount: aliveEnemies.length,
-              combos,
-            },
-            skill
-          );
-          if (h) {
-            dealtSum += h.damage;
-            if (h.isCrit) anyCrit = true;
-          }
-        }
-      }
-      applyPostCastCombos(dealtSum, anyCrit);
-      return true;
-    }
-
-    if (skill.targetType === 'front_row') {
-      const frontEnemies = aliveEnemies.filter((e) => e.formation.row === 'front');
-      const targets = frontEnemies.length > 0 ? frontEnemies : aliveEnemies;
-      const hits = Math.max(1, skill.hits || 1);
-      for (let i = 0; i < hits; i++) {
-        for (const enemy of targets) {
-          if (!enemy.alive) continue;
-          const h = this._heroDealDamage(
-            state,
-            member,
-            heroStats,
-            enemy,
-            {
-              skillMultiplier: skill.damageMultiplier || 1.0,
-              defScaling: skill.defScaling || 0,
-              armorPen: skill.armorPen || 0,
-              hitIndex: i,
-              aliveEnemyCount: aliveEnemies.length,
-              combos,
-            },
-            skill
-          );
-          if (h) {
-            dealtSum += h.damage;
-            if (h.isCrit) anyCrit = true;
-          }
-        }
-      }
-      applyPostCastCombos(dealtSum, anyCrit);
-      return true;
-    }
-
-    const preferBack = skill.targetType === 'back_row_single';
-    const target = this._resolveHeroTarget(preferredTargetUid, preferBack);
-    if (!target) return false;
-    const hits = Math.max(1, skill.hits || 1);
-    let hit = null;
-    for (let i = 0; i < hits; i++) {
-      if (!target.alive) break;
-      hit = this._heroDealDamage(
-        state,
-        member,
-        heroStats,
-        target,
-        {
-          skillMultiplier: skill.damageMultiplier || 1.0,
-          defScaling: skill.defScaling || 0,
-          armorPen: skill.armorPen || 0,
-          hitIndex: i,
-          aliveEnemyCount: aliveEnemies.length,
-          combos,
-        },
-        skill
-      );
-      if (hit) {
-        dealtSum += hit.damage;
-        if (hit.isCrit) anyCrit = true;
-      }
-    }
-    if (hit && hasShield) {
-      this._applyHeroShield(member, heroStats, member, heroStats, skill, combos, (rtCaster.shield || 0) > 0);
-    }
-    if (hit && skill.tauntSeconds > 0) {
-      rtCaster.tauntTimer = Math.max(rtCaster.tauntTimer || 0, secToTurns(skill.tauntSeconds));
-    }
-    applyPostCastCombos(dealtSum, anyCrit);
-    return true;
   }
 
-  _applyHeroHeal(casterMember, casterStats, targetMember, targetStats, skill, combos = null, preHpRatio = 1) {
+  _applyHeroHeal(state, casterMember, casterStats, targetMember, skill) {
+    const targetStats = this.statSystem.getHeroStats(targetMember.hero.id);
+    if (!targetStats || !targetMember.hero.alive) return 0;
     const res = calcHeal(casterStats, targetStats, skill, this.rng);
-    let amount = res.amount;
-    if (combos?.has('priest:holy') && preHpRatio < 0.5) {
-      amount = Math.round(amount * 1.35);
-      const bonusShield = Math.round((targetStats.maxHp || 100) * 0.1);
-      const trt = this._ensureRuntime(targetMember.hero.id);
-      trt.shield = Math.min(targetStats.maxHp, (trt.shield || 0) + bonusShield);
-      trt.shieldTimer = Math.max(trt.shieldTimer || 0, 2);
-    }
-    if (combos?.has('support:guard') && skill.targetType === 'all_allies') {
-      amount = Math.round(amount * 1.25);
-    }
+    const amount = Math.max(0, Math.round(res.amount));
     const before = targetMember.hero.hp;
     targetMember.hero.hp = Math.min(targetStats.maxHp, targetMember.hero.hp + amount);
     const actualHeal = Math.max(0, Math.round(targetMember.hero.hp - before));
+    const overheal = Math.max(0, amount - actualHeal);
 
     this._ensureRuntime(casterMember.hero.id);
     this.heroMeters[casterMember.hero.id].healing += actualHeal;
+    this.heroMeters[casterMember.hero.id].overheal = (this.heroMeters[casterMember.hero.id].overheal || 0) + overheal;
 
     if (this._turnActions) {
       this._turnActions.push({
@@ -1541,29 +1340,15 @@ export class CombatSystem {
       actualHeal,
       isCrit: res.isCrit,
     });
+    return actualHeal;
   }
 
-  _applyHeroShield(casterMember, casterStats, targetMember, targetStats, skill, combos = null, hadShieldBefore = false) {
-    const atkPart = (casterStats.atk || 0) * (skill.shieldAtkMultiplier || 0) * DAMAGE_SCALE;
-    const hpPart = (targetStats.maxHp || 0) * (skill.shieldMaxHpRatio || 0);
-    let amount = Math.round(atkPart + hpPart);
-    if (amount <= 0) return 0;
-
-    let extraTurns = 0;
-    if (combos?.has('tank:guard') && hadShieldBefore) {
-      amount = Math.round(amount * 1.25);
-      const bonusHeal = Math.max(1, Math.round((targetStats.maxHp || 100) * 0.05));
-      targetMember.hero.hp = Math.min(targetStats.maxHp, targetMember.hero.hp + bonusHeal);
-      this.heroMeters[casterMember.hero.id].healing += bonusHeal;
-    }
-    if (combos?.has('support:guard') && skill.targetType === 'all_allies') {
-      amount = Math.round(amount * 1.25);
-      extraTurns = 1;
-    }
-
+  _applyHeroShieldValue(targetMember, casterMember, amount, durationTurns = 3, skillName = '护盾') {
+    const targetStats = this.statSystem.getHeroStats(targetMember.hero.id);
+    if (!targetStats || !targetMember.hero.alive || amount <= 0) return 0;
     const rt = this._ensureRuntime(targetMember.hero.id);
     rt.shield = Math.min(targetStats.maxHp || amount, (rt.shield || 0) + amount);
-    rt.shieldTimer = Math.max(rt.shieldTimer || 0, secToTurns(skill.shieldSeconds || 8) + extraTurns);
+    rt.shieldTimer = Math.max(rt.shieldTimer || 0, Math.max(1, durationTurns));
 
     if (this._turnActions) {
       this._turnActions.push({
@@ -1579,7 +1364,7 @@ export class CombatSystem {
       side: 'hero',
       casterName: casterMember.hero.name,
       targetName: targetMember.hero.name,
-      skillName: skill.name,
+      skillName,
       amount,
       actualHeal: amount,
       isCrit: false,
@@ -1588,147 +1373,90 @@ export class CombatSystem {
     return amount;
   }
 
-  _applyDebuff(enemy, skill, casterStats = null, casterHeroId = null) {
-    if (!enemy || !enemy.alive) return;
-    if ((skill.defDownPct || 0) > 0) {
-      enemy.defDownPct = Math.max(enemy.defDownPct || 0, skill.defDownPct);
-      enemy.defDownTimer = Math.max(enemy.defDownTimer || 0, secToTurns(skill.defDownSeconds || 6));
-    }
-    if ((skill.atkDownPct || 0) > 0) {
-      enemy.atkDownPct = Math.max(enemy.atkDownPct || 0, skill.atkDownPct);
-      enemy.atkDownTimer = Math.max(enemy.atkDownTimer || 0, secToTurns(skill.atkDownSeconds || 6));
-    }
-    if ((skill.healBlockSeconds || 0) > 0) {
-      enemy.healBlockTimer = Math.max(enemy.healBlockTimer || 0, secToTurns(skill.healBlockSeconds));
-    }
-    if ((skill.dotPctAtk || 0) > 0 && casterStats) {
-      const dps = (casterStats.atk || 0) * skill.dotPctAtk * DAMAGE_SCALE;
-      const dotTurns = secToTurns(skill.dotSeconds || 6);
-      const dots = enemy.dots || (enemy.dots = []);
-      const existing = dots.find((d) => d.heroId === casterHeroId && d.skillName === skill.name);
-      if (existing) {
-        existing.dps = Math.max(existing.dps, dps);
-        existing.timer = Math.max(existing.timer, dotTurns);
-      } else {
-        dots.push({ dps, timer: dotTurns, heroId: casterHeroId, skillName: skill.name });
-      }
-    }
-  }
-
   _heroDealDamage(state, member, heroStats, enemy, opts, skill) {
     if (!enemy || !enemy.alive) return null;
     const rt = this._ensureRuntime(member.hero.id);
-    const combos = opts?.combos || (skill ? this._getComboSet(member.hero) : null);
-    const focusMul = (rt.focusStacks || 0) > 0 ? 1.45 : 1.0;
+    const rtMods = computeHeroRuntimeModifiers(rt);
+    const enemyDebuffs = computeEnemyDebuffModifiers(enemy);
+    const { passive, mods: passiveMods } = getHeroPassiveMeta(member.hero);
+    const charId = member.hero.characterId || member.hero.classId;
+    const isBasic = !skill && (opts?.sourceType || 'action') === 'action';
+
+    const focusMul = (rt.focusStacks || 0) > 0 && opts?.sourceType !== 'counter' ? 1.45 : 1.0;
     const enemyHpRatio = enemy.hp / Math.max(1, enemy.maxHp);
-    const hasDebuff = (enemy.defDownTimer || 0) > 0 || (enemy.atkDownTimer || 0) > 0 || (enemy.healBlockTimer || 0) > 0;
-    const hasDots = (enemy.dots || []).length > 0;
 
-    // 计算同分支路线连动增益
-    let comboDmgMul = 1.0;
-    let extraCritRate = (rt.focusStacks || 0) > 0 ? 0.2 : 0;
+    // 数据驱动被动伤害修正（不含旧 21 分支共振）
+    let passiveDmgMul = 1 + rtMods.dmgAmp;
+    let extraCritRate = ((rt.focusStacks || 0) > 0 && opts?.sourceType !== 'counter' ? 0.2 : 0) + rtMods.critRateFlat;
     let extraCritDmg = 0;
-    let extraArmorPen = 0;
-    let extraDefScale = 0;
-    let extraLifesteal = 0;
 
-    if (skill && combos && combos.size > 0) {
-      if (combos.has('tank:bulwark') && ((rt.tauntTimer || 0) > 0 || (rt.defendTimer || 0) > 0)) {
-        extraDefScale += 0.3;
+    if (charId === 'flame_mage' && (passiveMods.dmgPerHeat || 0) > 0) {
+      passiveDmgMul *= 1 + getResource(rt) * passiveMods.dmgPerHeat;
+    } else if (charId === 'shadow_assassin' && (passiveMods.executeBonus || 0) > 0 && enemyHpRatio < 0.35) {
+      passiveDmgMul *= 1 + passiveMods.executeBonus;
+    } else if (charId === 'combo_fighter') {
+      if (isBasic && (passiveMods.basicBonus || 0) > 0) passiveDmgMul *= 1 + passiveMods.basicBonus;
+      if ((passiveMods.vsDefDownBonus || 0) > 0 && enemyDebuffs.defDownPct > 0) {
+        passiveDmgMul *= 1 + passiveMods.vsDefDownBonus;
       }
-      if (combos.has('tank:suppress') && hasDebuff) {
-        comboDmgMul *= 1.28;
-        if (enemy.defDownTimer > 0) enemy.defDownTimer += 1;
-        if (enemy.atkDownTimer > 0) enemy.atkDownTimer += 1;
-      }
-      if (combos.has('warrior:berserk') && enemyHpRatio < 0.5) {
-        comboDmgMul *= 1.22;
-        extraCritRate += 0.25;
-      }
-      if (combos.has('warrior:bloodlust')) {
-        const missingSteps = Math.floor((1 - member.hero.hp / Math.max(1, heroStats.maxHp)) * 10);
-        if (missingSteps > 0) {
-          comboDmgMul *= 1 + missingSteps * 0.06;
-          extraLifesteal += 0.1;
-        }
-      }
-      if (combos.has('warrior:breaker') && (enemy.defDownTimer || 0) > 0 && (skill.targetType === 'all_enemies' || skill.targetType === 'front_row')) {
-        comboDmgMul *= 1.3;
-        extraArmorPen += 0.15;
-      }
-      if (combos.has('assassin:shadow') && (enemy.formation?.row === 'back' || enemyHpRatio < 0.6)) {
-        extraCritDmg += 0.28;
-        extraArmorPen += 0.2;
-      }
-      if (combos.has('assassin:swift') && (opts?.hitIndex || 0) > 0) {
-        comboDmgMul *= 1 + opts.hitIndex * 0.12;
-      }
-      if (combos.has('archer:snipe') && (enemy.formation?.row === 'back' || this.selectedTargetEnemyUid === enemy.uid)) {
-        extraCritRate += 0.2;
-        extraArmorPen += 0.25;
-      }
-      if (combos.has('archer:rain') && (opts?.aliveEnemyCount || 1) >= 2 && (skill.targetType === 'all_enemies' || skill.targetType === 'front_row')) {
-        comboDmgMul *= 1.2;
-        extraArmorPen += 0.1;
-      }
-      if (combos.has('mage:pyro') && hasDots) {
-        comboDmgMul *= 1.32;
-      }
-      if (combos.has('mage:arcane') && (skill.targetType === 'single_enemy' || skill.targetType === 'back_row_single')) {
-        comboDmgMul *= 1.24;
-        extraArmorPen += 0.2;
-      }
-      if (combos.has('mage:frost') && hasDebuff) {
-        comboDmgMul *= 1.25;
-        extraCritRate += 1.0; // 碎冰必暴
-      }
-      if (combos.has('support:harvest') && (hasDebuff || hasDots)) {
-        comboDmgMul *= 1.25;
-      }
+    } else if (charId === 'frost_mage' && (passiveMods.critBonus || 0) > 0) {
+      extraCritDmg += passiveMods.critBonus;
+    } else if (charId === 'thunder_mage' && (passiveMods.fullChargeCrit || 0) > 0 && getResource(rt) >= 3) {
+      extraCritRate += passiveMods.fullChargeCrit;
+    } else if (charId === 'curse_warlock' && (passiveMods.dmgPerDebuff || 0) > 0 && enemyDebuffs.activeDebuffCount > 0) {
+      passiveDmgMul *= 1 + Math.min(4, enemyDebuffs.activeDebuffCount) * passiveMods.dmgPerDebuff;
+    } else if (charId === 'berserker_guard' && opts?.sourceType === 'counter' && (passiveMods.counterBonus || 0) > 0) {
+      passiveDmgMul *= 1 + passiveMods.counterBonus;
     }
 
     const effAttacker = {
       ...heroStats,
-      critRate: Math.min(1, (heroStats.critRate || 0) + extraCritRate),
+      atk: Math.round((heroStats.atk || 1) * (1 + rtMods.atkPct)),
+      magicAtk: Math.round((heroStats.magicAtk || heroStats.atk || 1) * (1 + rtMods.magicAtkPct)),
+      def: Math.round((heroStats.def || 1) * (1 + rtMods.defPct)),
+      critRate: clamp((heroStats.critRate || 0) + extraCritRate, 0, BALANCE_CONSTANTS.MAX_CRIT_RATE),
       critDmg: (heroStats.critDmg || 1.5) + extraCritDmg,
     };
-    const defender =
-      (enemy.defDownPct || 0) > 0 ? { ...enemy, def: enemy.def * (1 - enemy.defDownPct) } : enemy;
+
+    const defender = {
+      ...enemy,
+      def: Math.max(0, (enemy.def || 0) * (1 - enemyDebuffs.defDownPct)),
+      magicDef: Math.max(0, (enemy.magicDef || enemy.def || 0) * (1 - enemyDebuffs.magicDefDownPct)),
+    };
+
+    const charCfg = CHARACTERS[charId];
+    const resolvedDamageType =
+      opts?.damageType || skill?.damageType || (charCfg?.damageType === 'magic' ? 'magic' : 'physical');
+    const basicMagicScale = 1.0;
+
     const res = calcDamage(
       effAttacker,
       defender,
       {
         ...opts,
-        defScaling: (opts?.defScaling || 0) + extraDefScale,
-        armorPen: Math.min(0.85, (opts?.armorPen || 0) + extraArmorPen),
-        attackerDmgMul: member.formation.dmgDealtMul * focusMul * comboDmgMul,
-        defenderTakenMul: enemy.formation.dmgTakenMul,
+        damageType: resolvedDamageType,
+        skillMultiplier: (opts?.skillMultiplier ?? 1.0) * basicMagicScale,
+        armorPen: clamp((opts?.armorPen || 0), 0, 0.85),
+        attackerDmgMul: member.formation.dmgDealtMul * focusMul * passiveDmgMul,
+        defenderTakenMul: enemy.formation.dmgTakenMul * (1 + enemyDebuffs.dmgTakenUpPct),
         attackerLevel: member.hero.level,
         defenderLevel: enemy.level,
-        executeBonus: skill ? skill.executeBonus || 0 : 0,
         defenderHpRatio: enemyHpRatio,
       },
       this.rng
     );
 
-    // 刺客·剧毒连动：命中已中毒目标立即引爆每层毒素 +22% 额外爆发伤
-    if (skill && combos?.has('assassin:venom') && hasDots) {
-      const detonate = Math.round(res.damage * Math.min(0.88, enemy.dots.length * 0.22));
-      res.damage += detonate;
+    let incoming = res.damage;
+    if ((enemy.shield || 0) > 0) {
+      const abs = Math.min(enemy.shield, incoming);
+      enemy.shield -= abs;
+      incoming -= abs;
     }
 
-    enemy.hp = Math.max(0, enemy.hp - res.damage);
-    if (skill) this._applyDebuff(enemy, skill, heroStats, member.hero.id);
+    enemy.hp = Math.max(0, enemy.hp - incoming);
     state.statsTracker.totalDamageDealt += res.damage;
     this._ensureRuntime(member.hero.id);
     this.heroMeters[member.hero.id].damage += res.damage;
-
-    const totalHealRatio = (skill?.healRatio || 0) + extraLifesteal;
-    if (skill && totalHealRatio > 0) {
-      const healVal = Math.round(res.damage * totalHealRatio);
-      member.hero.hp = Math.min(heroStats.maxHp, member.hero.hp + healVal);
-      this.heroMeters[member.hero.id].healing += healVal;
-    }
 
     if (res.lifestealHeal > 0) {
       member.hero.hp = Math.min(heroStats.maxHp, member.hero.hp + res.lifestealHeal);
@@ -1751,13 +1479,14 @@ export class CombatSystem {
       heroId: member.hero.id,
       heroName: member.hero.name,
       target: enemy.name,
-      skillName: skill ? skill.name : null,
+      skillName: skill ? skill.name : opts?.sourceType === 'counter' ? '血怒反击' : null,
       damage: res.damage,
       isCrit: res.isCrit,
     });
 
     if (enemy.hp <= 0) {
       this._handleEnemyKilled(state, enemy);
+      dispatchHeroPassive(this, state, 'OnKill', { member, rt, enemy });
     }
     return res;
   }
@@ -1875,20 +1604,95 @@ export class CombatSystem {
     });
   }
 
+  /**
+   * 英雄承受最终伤害（含护盾吸收、实际损血产怒/守护值、受击 EP、免死保护）
+   */
+  _applyFinalHeroDamage(state, targetMember, heroStats, rawDamage, killerLabel, isRedirected = false) {
+    const rt = this._ensureRuntime(targetMember.hero.id);
+    let incoming = Math.max(0, Math.round(rawDamage));
+    let absorbed = 0;
+    if (rt.shield > 0 && incoming > 0) {
+      absorbed = Math.min(rt.shield, incoming);
+      rt.shield -= absorbed;
+      incoming -= absorbed;
+      this.heroMeters[targetMember.hero.id].shieldAbsorbed =
+        (this.heroMeters[targetMember.hero.id].shieldAbsorbed || 0) + absorbed;
+      if (rt.shield <= 0) {
+        rt.shield = 0;
+        rt.shieldTimer = 0;
+      }
+    }
+
+    const hpBefore = targetMember.hero.hp;
+    let nextHp = hpBefore - incoming;
+    let deathPrevented = false;
+    // 免死保护：每场战斗每名角色至多触发 1 次
+    if (nextHp <= 0 && (rt.deathPreventionTimer || 0) > 0 && !this.deathPreventedOnce?.[targetMember.hero.id]) {
+      nextHp = 1;
+      rt.deathPreventionTimer = 0;
+      this.deathPreventedOnce = this.deathPreventedOnce || {};
+      this.deathPreventedOnce[targetMember.hero.id] = true;
+      deathPrevented = true;
+    }
+
+    targetMember.hero.hp = Math.max(0, nextHp);
+    const hpLost = Math.max(0, hpBefore - targetMember.hero.hp);
+    this.heroMeters[targetMember.hero.id].taken += hpLost;
+    if (isRedirected) {
+      this.heroMeters[targetMember.hero.id].redirected =
+        (this.heroMeters[targetMember.hero.id].redirected || 0) + hpLost + absorbed;
+    }
+
+    // 每行动周期首次受敌方伤害获得 5 EP；触发受击核心被动（护盾吸收不产怒）
+    if (hpLost > 0 || absorbed > 0) {
+      gainEp(rt, EP_CONSTANTS.GAIN_DAMAGE_TAKEN, 'damage_taken');
+      dispatchHeroPassive(this, state, 'OnDamageTaken', {
+        member: targetMember,
+        rt,
+        hpLost,
+        absorbed,
+        maxHp: heroStats.maxHp || 100,
+      });
+    }
+
+    if (targetMember.hero.hp <= 0 && targetMember.hero.alive) {
+      targetMember.hero.alive = false;
+      state.statsTracker.heroDeaths += 1;
+      this.bus.emit(Events.COMBAT_HERO_DEATH, {
+        heroId: targetMember.hero.id,
+        heroName: targetMember.hero.name,
+        killer: killerLabel,
+      });
+    }
+    return { incoming: hpLost, absorbed, deathPrevented };
+  }
+
   _enemyDealDamage(state, enemy, targetMember, opts, skill) {
     const heroStats = this.statSystem.getHeroStats(targetMember.hero.id);
     if (!heroStats || !targetMember.hero.alive) return null;
 
     const rt = this._ensureRuntime(targetMember.hero.id);
-    const attacker =
-      (enemy.atkDownPct || 0) > 0 ? { ...enemy, atk: enemy.atk * (1 - enemy.atkDownPct) } : enemy;
+    const rtMods = computeHeroRuntimeModifiers(rt);
+    const enemyDebuffs = computeEnemyDebuffModifiers(enemy);
+
+    const attacker = {
+      ...enemy,
+      atk: Math.max(1, (enemy.atk || 1) * (1 - enemyDebuffs.atkDownPct)),
+      magicAtk: Math.max(1, (enemy.magicAtk || enemy.atk || 1) * (1 - enemyDebuffs.atkDownPct)),
+    };
+    const defender = {
+      ...heroStats,
+      def: Math.round((heroStats.def || 1) * (1 + rtMods.defPct)),
+      magicDef: Math.round((heroStats.magicDef || heroStats.def || 1) * (1 + rtMods.magicDefPct)),
+      dmgReduction: clamp((heroStats.dmgReduction || 0) + rtMods.dmgReductionFlat, 0, BALANCE_CONSTANTS.MAX_DMG_REDUCTION),
+    };
 
     const res = calcDamage(
       attacker,
-      heroStats,
+      defender,
       {
         ...opts,
-        attackerDmgMul: enemy.formation.dmgDealtMul,
+        attackerDmgMul: enemy.formation.dmgDealtMul * (1 - enemyDebuffs.dmgDealtDownPct),
         defenderTakenMul: targetMember.formation.dmgTakenMul * ((rt.defendTimer || 0) > 0 ? 0.6 : 1.0),
         attackerLevel: enemy.level,
         defenderLevel: targetMember.hero.level,
@@ -1896,21 +1700,27 @@ export class CombatSystem {
       this.rng
     );
 
-    let incoming = res.damage;
-    let absorbed = 0;
-    if (rt.shield > 0) {
-      absorbed = Math.min(rt.shield, incoming);
-      rt.shield -= absorbed;
-      incoming -= absorbed;
-      if (rt.shield <= 0) {
-        rt.shield = 0;
-        rt.shieldTimer = 0;
+    const killerLabel = skill ? `${enemy.name}【${skill.name}】` : enemy.name;
+    let primaryDamage = res.damage;
+
+    // 伤害分担（不可递归、不重复计算同一份伤害）
+    if (rt.redirectFrom && rt.redirectFrom.protectorId !== targetMember.hero.id && opts?.sourceType !== 'redirect') {
+      const activeMembers = this.party.getActiveMembers(state);
+      const protector = activeMembers.find((m) => m.hero.id === rt.redirectFrom.protectorId && m.hero.alive);
+      if (protector) {
+        const pStats = this.statSystem.getHeroStats(protector.hero.id);
+        const splitAmt = Math.round(primaryDamage * rt.redirectFrom.ratio);
+        primaryDamage = Math.max(0, primaryDamage - splitAmt);
+        if (splitAmt > 0 && pStats) {
+          const pMods = computeHeroRuntimeModifiers(this._ensureRuntime(protector.hero.id));
+          const mitigatedSplit = Math.max(1, Math.round(splitAmt * (1 - pMods.dmgReductionFlat)));
+          this._applyFinalHeroDamage(state, protector, pStats, mitigatedSplit, killerLabel, true);
+        }
       }
     }
-    res.absorbed = absorbed;
 
-    targetMember.hero.hp = Math.max(0, targetMember.hero.hp - incoming);
-    this.heroMeters[targetMember.hero.id].taken += incoming;
+    const applied = this._applyFinalHeroDamage(state, targetMember, heroStats, primaryDamage, killerLabel, false);
+    res.absorbed = applied.absorbed;
 
     if (res.lifestealHeal > 0 && (enemy.healBlockTimer || 0) <= 0) {
       enemy.hp = Math.min(enemy.maxHp, enemy.hp + res.lifestealHeal);
@@ -1922,8 +1732,8 @@ export class CombatSystem {
         targetSide: 'hero',
         targetId: targetMember.hero.id,
         targetName: targetMember.hero.name,
-        amount: incoming,
-        absorbed,
+        amount: applied.incoming,
+        absorbed: applied.absorbed,
         isCrit: res.isCrit,
       });
     }
@@ -1935,20 +1745,33 @@ export class CombatSystem {
       heroName: targetMember.hero.name,
       target: targetMember.hero.name,
       skillName: skill ? skill.name : null,
-      damage: incoming,
-      absorbed,
+      damage: applied.incoming,
+      absorbed: applied.absorbed,
       isCrit: res.isCrit,
     });
 
-    if (targetMember.hero.hp <= 0 && targetMember.hero.alive) {
-      targetMember.hero.alive = false;
-      state.statsTracker.heroDeaths += 1;
-      this.bus.emit(Events.COMBAT_HERO_DEATH, {
-        heroId: targetMember.hero.id,
-        heroName: targetMember.hero.name,
-        killer: skill ? `${enemy.name}【${skill.name}】` : enemy.name,
-      });
+    // 血怒反击（仅对直接攻击触发，每自身行动周期最多 2 次，反击绝不触发反击且不产 EP）
+    if (
+      targetMember.hero.alive &&
+      enemy.alive &&
+      opts?.sourceType !== 'counter' &&
+      rt.counterState &&
+      rt.counterState.charges > 0 &&
+      (rt.countersUsedThisCycle || 0) < BATTLE_GUARDRAILS.MAX_COUNTERS_PER_CYCLE
+    ) {
+      rt.counterState.charges -= 1;
+      rt.countersUsedThisCycle = (rt.countersUsedThisCycle || 0) + 1;
+      this._heroDealDamage(
+        state,
+        targetMember,
+        heroStats,
+        enemy,
+        { skillMultiplier: rt.counterState.multiplier || 1.15, sourceType: 'counter' },
+        null
+      );
+      if (rt.counterState.charges <= 0) rt.counterState = null;
     }
+
     return res;
   }
 
@@ -2113,6 +1936,9 @@ export class CombatSystem {
     const curCfg = getStageConfig(state.stage.current);
 
     this._reviveAndHealParty(state, 1.0);
+    this.heroRuntime = {};
+    this.revivedOnce = {};
+    this.deathPreventedOnce = {};
     this.enemies = [];
     this.respawnTimer = 1.0;
     this.awaitingPlayerAction = false;

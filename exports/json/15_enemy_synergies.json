@@ -14,8 +14,8 @@
   {
     "id": "enemy_ambush",
     "name": "暗影合围",
-    "modifiers": "critRate:flat:0.06 | atkSpeed:pct:0.1",
-    "desc": "敌方含刺客且输出 ≥ 2：敌方全队暴击率 +6%，攻速 +10%"
+    "modifiers": "critRate:flat:0.06 | critDmg:flat:0.1",
+    "desc": "敌方含刺客且输出 ≥ 2：敌方全队暴击率 +6%，爆伤 +10%"
   },
   {
     "id": "enemy_arcane_cabal",

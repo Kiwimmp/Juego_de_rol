@@ -1,1112 +1,1298 @@
 /**
  * ============================================================================
- * 全职业技能库（共 90 个技能）
+ * 放置 RPG V8.0 —— 12 固定角色完整技能配置表
  * ----------------------------------------------------------------------------
- * - 勇者 (novice)：4 主动 + 2 被动
- * - 7 大专精职业（tank / warrior / assassin / archer / mage / priest / support）：
- *   每个职业严格配备【8 个主动技能 + 4 个被动技能】（7 × 12 = 84 个专精技能）
- * - 每名角色最多同时装备【4 个主动技能 + 2 个被动技能】
+ * - 12 个固定职业核心被动（始终生效，不占装配槽）
+ * - 72 个角色专属普通主动技能（每角色 6 个，Lv.1/1/10/20/30/40 解锁，最多装配 4 个）
+ * - 24 个角色专属终极技能（每角色 2 个，Lv.15/40 解锁，最多装配 1 个，消耗 100 EP）
+ * - 冷却统一以角色行动回合 (cooldownTurns) 为单位，不重复换算；
+ * - 技能等级 (Lv.1~10) 与技能树 (talentRanks) 完全解耦：
+ *   基础成长 = base * (1 + 0.06 * (skillLevel - 1))，仅作用于伤害/治疗/护盾/持续治疗倍率。
  * ============================================================================
  */
 
-function active(classId, id, name, cfg) {
-  return {
-    id,
-    classId,
-    name,
-    type: 'active',
-    targetType: cfg.targetType || 'single_enemy',
-    cooldown: cfg.cooldown ?? 6.0,
-    damageMultiplier: cfg.damageMultiplier ?? 0,
-    defScaling: cfg.defScaling ?? 0,
-    armorPen: cfg.armorPen ?? 0,
-    healRatio: cfg.healRatio ?? 0,
-    healAtkMultiplier: cfg.healAtkMultiplier ?? 0,
-    healMaxHpRatio: cfg.healMaxHpRatio ?? 0,
-    // ---- 分支机制（护盾 / 嘲讽 / 削弱）----
-    shieldAtkMultiplier: cfg.shieldAtkMultiplier ?? 0,
-    shieldMaxHpRatio: cfg.shieldMaxHpRatio ?? 0,
-    shieldSeconds: cfg.shieldSeconds ?? 8,
-    tauntSeconds: cfg.tauntSeconds ?? 0,
-    defDownPct: cfg.defDownPct ?? 0,
-    defDownSeconds: cfg.defDownSeconds ?? 0,
-    atkDownPct: cfg.atkDownPct ?? 0,
-    atkDownSeconds: cfg.atkDownSeconds ?? 0,
-    // 斩杀：目标每损失 1% 生命，本次伤害额外提高 executeBonus%
-    executeBonus: cfg.executeBonus ?? 0,
-    // 连击：一次施放命中 N 次（每次按 damageMultiplier 结算）
-    hits: cfg.hits ?? 1,
-    // 持续伤害：每秒造成 dotPctAtk × 施法者攻击的伤害，持续 dotSeconds 秒
-    dotPctAtk: cfg.dotPctAtk ?? 0,
-    dotSeconds: cfg.dotSeconds ?? 0,
-    // 禁疗：命中后目标 N 秒内无法被治疗
-    healBlockSeconds: cfg.healBlockSeconds ?? 0,
-    desc: cfg.desc,
-  };
-}
+import { CHARACTERS } from './characters.js';
+import { EP_CONSTANTS } from './formulas.js';
 
-function passive(classId, id, name, scope, modifiers, desc) {
-  return {
+function passive(characterId, id, name, cfg) {
+  return Object.freeze({
     id,
-    classId,
+    characterId,
+    classId: characterId,
     name,
     type: 'passive',
-    scope, // 'self' | 'party'
-    modifiers,
-    desc,
-  };
+    unlockLevel: 1,
+    scope: 'self',
+    triggerEvent: cfg.triggerEvent || 'OnActionStart',
+    passiveKind: cfg.passiveKind,
+    params: cfg.params || {},
+    modifiers: cfg.modifiers || [],
+    desc: cfg.desc,
+  });
+}
+
+function active(characterId, id, name, unlockLevel, cfg) {
+  const ch = CHARACTERS[characterId];
+  const cdTurns = cfg.cooldownTurns ?? 2;
+  return Object.freeze({
+    id,
+    characterId,
+    classId: characterId,
+    name,
+    type: 'active',
+    unlockLevel,
+    damageType: cfg.damageType ?? ch?.damageType ?? 'physical',
+    targetType: cfg.targetType || 'single_enemy',
+    cooldownTurns: cdTurns,
+    /** 兼容旧估算接口的秒数等价字段，回合制战斗中一律直接读取 cooldownTurns */
+    cooldown: cdTurns * 2.2,
+    isTurnCooldown: true,
+    epCost: 0,
+    epGain: cfg.epGain ?? EP_CONSTANTS.GAIN_SKILL,
+    resourceCost: cfg.resourceCost || null,
+    resourceGain: cfg.resourceGain || 0,
+    noResourceGenOnConsume: Boolean(cfg.noResourceGenOnConsume || cfg.resourceCost),
+    tags: cfg.tags || [],
+    effects: cfg.effects || [],
+    // 供预期 DPS 估算与 UI 摘要直读的规范化主参数
+    damageMultiplier: cfg.damageMultiplier ?? 0,
+    defScaling: cfg.defScaling ?? 0,
+    hits: cfg.hits ?? 1,
+    armorPen: cfg.armorPen ?? 0,
+    healAtkMultiplier: cfg.healAtkMultiplier ?? 0,
+    healMaxHpRatio: cfg.healMaxHpRatio ?? 0,
+    shieldAtkMultiplier: cfg.shieldAtkMultiplier ?? 0,
+    shieldMaxHpRatio: cfg.shieldMaxHpRatio ?? 0,
+    hotMultiplier: cfg.hotMultiplier ?? 0,
+    hotMaxHpRatio: cfg.hotMaxHpRatio ?? 0,
+    hotTurns: cfg.hotTurns ?? 0,
+    desc: cfg.desc,
+  });
+}
+
+function ultimate(characterId, id, name, unlockLevel, cfg) {
+  const ch = CHARACTERS[characterId];
+  return Object.freeze({
+    id,
+    characterId,
+    classId: characterId,
+    name,
+    type: 'ultimate',
+    unlockLevel,
+    damageType: cfg.damageType ?? ch?.damageType ?? 'physical',
+    targetType: cfg.targetType || 'single_enemy',
+    cooldownTurns: cfg.cooldownTurns ?? 0,
+    cooldown: 8.8,
+    isTurnCooldown: true,
+    epCost: EP_CONSTANTS.ULTIMATE_COST,
+    epGain: 0,
+    resourceCost: cfg.resourceCost || null,
+    resourceGain: cfg.resourceGain || 0,
+    noResourceGenOnConsume: true,
+    tags: ['ultimate', ...(cfg.tags || [])],
+    effects: cfg.effects || [],
+    damageMultiplier: cfg.damageMultiplier ?? 0,
+    defScaling: cfg.defScaling ?? 0,
+    hits: cfg.hits ?? 1,
+    armorPen: cfg.armorPen ?? 0,
+    healAtkMultiplier: cfg.healAtkMultiplier ?? 0,
+    healMaxHpRatio: cfg.healMaxHpRatio ?? 0,
+    shieldAtkMultiplier: cfg.shieldAtkMultiplier ?? 0,
+    shieldMaxHpRatio: cfg.shieldMaxHpRatio ?? 0,
+    hotMultiplier: cfg.hotMultiplier ?? 0,
+    hotMaxHpRatio: cfg.hotMaxHpRatio ?? 0,
+    hotTurns: cfg.hotTurns ?? 0,
+    desc: cfg.desc,
+  });
 }
 
 const ALL_SKILLS = [
-  // ==================== 勇者 (novice: 8 主动 + 3 被动 · 开局即有 5 主动 + 2 被动差异化流派可选) ====================
-  active('novice', 'nov_slash', '勇者斩击', {
-    cooldown: 4.5,
-    damageMultiplier: 1.85,
-    desc: '对主目标造成 185% 攻击力伤害，稳定的单体直伤',
+  // ==========================================================================
+  // 1. 圣盾骑士 (shield_knight) — 防御型坦克 · 资源：守护值 (0..5)
+  // ==========================================================================
+  passive('shield_knight', 'sk_passive', '守护誓约', {
+    triggerEvent: 'OnDamageTaken',
+    passiveKind: 'guard_oath',
+    params: { maxPerCycle: 2, gainOnTaken: 1, gainOnProtect: 1 },
+    modifiers: [{ stat: 'def', mode: 'pct', value: 0.08 }],
+    desc: '【核心被动】自身承伤或保护队友时获得 1 点守护值（每自身行动周期最多获取 2 点，上限 5）；常驻物抗 +8%。',
   }),
-  active('novice', 'nov_taunt_guard', '守护架势', {
+  active('shield_knight', 'sk_a1', '盾牌打击', 1, {
     targetType: 'single_enemy',
-    cooldown: 6.5,
-    damageMultiplier: 1.15,
-    defScaling: 0.85,
-    shieldMaxHpRatio: 0.14,
-    shieldSeconds: 6,
-    tauntSeconds: 4,
-    desc: '【初始·守护向】造成 115% 攻 + 85% 防，为自身附加 14% 最大生命护盾并嘲讽敌人 4 秒',
-  }),
-  active('novice', 'nov_pierce_shot', '穿隙毒箭', {
-    targetType: 'back_row_single',
-    cooldown: 5.5,
-    damageMultiplier: 1.4,
-    armorPen: 0.15,
-    dotPctAtk: 0.45,
-    dotSeconds: 6,
-    desc: '【初始·游猎向】狙击敌方后排造成 140% 伤害（无视 15% 防御）并附加持续毒伤',
-  }),
-  active('novice', 'nov_ember_bolt', '余烬火球', {
-    targetType: 'front_row',
-    cooldown: 6.0,
+    cooldownTurns: 1,
+    resourceGain: 1,
     damageMultiplier: 1.25,
-    defDownPct: 0.15,
-    defDownSeconds: 6,
-    desc: '【初始·法术向】轰击敌方前排造成 125% 伤害，并施加 15% 破甲持续 6 秒',
-  }),
-  active('novice', 'nov_battle_hymn', '战地鼓舞', {
-    targetType: 'lowest_ally',
-    cooldown: 6.5,
-    healAtkMultiplier: 1.05,
-    healMaxHpRatio: 0.06,
-    shieldMaxHpRatio: 0.06,
-    shieldSeconds: 6,
-    desc: '【初始·支援向】为血量最低队友回复 105% 攻 + 6% 最大生命，并附加 6% 生命护盾',
-  }),
-  active('novice', 'nov_sweep', '回旋横斩', {
-    targetType: 'all_enemies',
-    cooldown: 7.0,
-    damageMultiplier: 1.25,
-    desc: '横扫全体敌人，造成 125% 攻击力伤害',
-  }),
-  active('novice', 'nov_guard_strike', '护盾突刺', {
-    cooldown: 6.0,
-    damageMultiplier: 1.4,
     defScaling: 0.9,
-    desc: '造成 140% 攻击 + 90% 防御的稳健打击',
+    tags: ['damage', 'shield_gen'],
+    effects: [
+      { type: 'damage', multiplier: 1.25, defScaling: 0.9, scalable: true },
+      { type: 'resource_gain', amount: 1 },
+    ],
+    desc: '对单体造成 125% 物攻 + 90% 物抗伤害，并获得 1 点守护值。',
   }),
-  active('novice', 'nov_first_aid', '战地包扎', {
+  active('shield_knight', 'sk_a2', '强制挑衅', 1, {
+    targetType: 'single_enemy',
+    cooldownTurns: 3,
+    resourceGain: 1,
+    damageMultiplier: 0.7,
+    tags: ['taunt', 'protect'],
+    effects: [
+      { type: 'damage', multiplier: 0.7, scalable: true },
+      { type: 'taunt', duration: 2 },
+      { type: 'resource_gain', amount: 1 },
+    ],
+    desc: '对敌方造成 70% 物攻伤害，强迫敌方集火自身 2 回合，并获得 1 点守护值。',
+  }),
+  active('shield_knight', 'sk_a3', '钢铁壁垒', 10, {
+    targetType: 'self',
+    cooldownTurns: 3,
+    resourceGain: 1,
+    tags: ['def_buff', 'self_defense'],
+    effects: [
+      { type: 'stat_buff', buffId: 'sk_iron_wall', name: '钢铁壁垒', stat: 'def', pct: 0.4, duration: 3 },
+      { type: 'stat_buff', buffId: 'sk_iron_wall_m', name: '钢铁壁垒·魔', stat: 'magicDef', pct: 0.4, duration: 3 },
+      { type: 'resource_gain', amount: 1 },
+    ],
+    desc: '自身物抗与魔抗提高 40%，持续 3 回合，并获得 1 点守护值。',
+  }),
+  active('shield_knight', 'sk_a4', '骑士庇护', 20, {
     targetType: 'lowest_ally',
-    cooldown: 7.5,
-    healAtkMultiplier: 1.4,
-    healMaxHpRatio: 0.08,
-    desc: '为血量比例最低队友回复 140% 攻击 + 8% 目标最大生命',
+    cooldownTurns: 3,
+    resourceGain: 1,
+    tags: ['redirect', 'protect'],
+    effects: [
+      { type: 'damage_redirect', ratio: 0.6, duration: 2, targetScope: 'single_ally' },
+      { type: 'resource_gain', amount: 1 },
+    ],
+    desc: '为指定/最脆队友施加庇护 2 回合，为其分担 60% 可分担伤害，并获得 1 点守护值。',
   }),
-  passive(
-    'novice',
-    'nov_p_resolve',
-    '勇者之心',
-    'self',
-    [
-      { stat: 'atk', mode: 'pct', value: 0.1 },
-      { stat: 'maxHp', mode: 'pct', value: 0.1 },
+  active('shield_knight', 'sk_a5', '圣盾祝福', 30, {
+    targetType: 'lowest_ally',
+    cooldownTurns: 2,
+    shieldMaxHpRatio: 0.16,
+    tags: ['shield', 'protect'],
+    effects: [
+      { type: 'shield', casterMaxHpRatio: 0.16, duration: 3, scalable: true },
     ],
-    '自身攻击 +10%，最大生命 +10%'
-  ),
-  passive(
-    'novice',
-    'nov_p_swift',
-    '灵巧步伐',
-    'self',
-    [
-      { stat: 'critRate', mode: 'flat', value: 0.05 },
-      { stat: 'cdr', mode: 'flat', value: 0.05 },
+    desc: '为一名队友施加相当于圣盾骑士 16% 最大生命的护盾，持续 3 回合。',
+  }),
+  active('shield_knight', 'sk_a6', '坚毅意志', 40, {
+    targetType: 'self',
+    cooldownTurns: 2,
+    resourceCost: { amount: 3 },
+    healMaxHpRatio: 0.15,
+    tags: ['self_heal', 'consume_resource'],
+    effects: [
+      { type: 'heal', targetMaxHpRatio: 0.15, scalable: true },
+      { type: 'damage_reduction', buffId: 'sk_resolve_dr', name: '坚毅减伤', value: 0.15, duration: 2 },
     ],
-    '【初始·敏捷向】自身暴击率 +5%，技能冷却缩减 +5%'
-  ),
-  passive(
-    'novice',
-    'nov_p_bond',
-    '同伴羁绊',
-    'party',
-    [
-      { stat: 'def', mode: 'pct', value: 0.08 },
-      { stat: 'expBonus', mode: 'flat', value: 0.05 },
-    ],
-    '全队光环：防御 +8%，经验获取 +5%'
-  ),
-
-  // ==================== 1. 坦克 (tank: 3 分支 × 3 主动 + 2 被动) ====================
-  // ---- 分支 A：守护（给队友套盾 / 团队减伤）----
-  active('tank', 'tank_fortress_vow', '壁垒誓言', {
+    desc: '消耗 3 点守护值，恢复自身 15% 最大生命，并获得 15% 减伤 2 回合。',
+  }),
+  ultimate('shield_knight', 'sk_u1', '终极·不落之城', 15, {
     targetType: 'all_allies',
-    cooldown: 10.5,
-    shieldMaxHpRatio: 0.1,
-    shieldAtkMultiplier: 0.8,
-    shieldSeconds: 10,
-    desc: '为全体队友套上吸收盾：10% 各自最大生命 + 80% 攻击（持续 10 秒）',
+    shieldMaxHpRatio: 0.24,
+    tags: ['team_shield', 'protect'],
+    effects: [
+      { type: 'shield', casterMaxHpRatio: 0.24, duration: 3, scalable: true },
+      { type: 'stat_buff', buffId: 'sk_citadel_def', name: '不落壁垒', stat: 'def', pct: 0.2, duration: 2 },
+    ],
+    desc: '【终极 100 EP】为全队提供相当于自身 24% 最大生命的护盾（3 回合）与 20% 物抗（2 回合）。',
   }),
-  active('tank', 'tank_aegis_pulse', '圣盾脉动', {
-    targetType: 'lowest_ally',
-    cooldown: 6.0,
-    healAtkMultiplier: 0.9,
-    healMaxHpRatio: 0.1,
+  ultimate('shield_knight', 'sk_u2', '终极·绝对守护', 40, {
+    targetType: 'all_allies',
     shieldMaxHpRatio: 0.12,
-    shieldSeconds: 8,
-    desc: '守护最危急队友：回复 90% 攻 + 10% 最大生命，并附加 12% 最大生命护盾',
-  }),
-  active('tank', 'tank_titan_bulwark', '泰坦神盾', {
-    targetType: 'all_allies',
-    cooldown: 14.0,
-    shieldMaxHpRatio: 0.22,
-    shieldAtkMultiplier: 1.2,
-    shieldSeconds: 12,
-    desc: '【守护·招牌】全队护盾吸收：22% 各自最大生命 + 120% 攻击，持续 12 秒',
+    tags: ['team_redirect', 'protect'],
+    effects: [
+      { type: 'damage_redirect', ratio: 0.45, duration: 2, targetScope: 'all_allies' },
+      { type: 'damage_reduction', buffId: 'sk_abs_guard', name: '绝对守护', value: 0.3, duration: 2, selfOnly: true },
+      { type: 'shield', casterMaxHpRatio: 0.12, duration: 2, scalable: true },
+    ],
+    desc: '【终极 100 EP】2 回合内为全队分担 45% 伤害，自身获得 30% 减伤，并附赠全队 12% 生命护盾。',
   }),
 
-  // ---- 分支 B：壁垒（嘲讽吸仇恨 / 自身防御 / 反击）----
-  active('tank', 'tank_shield_slam', '盾牌猛击', {
-    cooldown: 5.0,
-    damageMultiplier: 1.5,
-    defScaling: 1.35,
-    desc: '造成 150% 攻击 + 135% 防御的单体猛击',
+  // ==========================================================================
+  // 2. 狂战守卫 (berserker_guard) — 反击型坦克 · 资源：怒气 (0..100)
+  // ==========================================================================
+  passive('berserker_guard', 'bg_passive', '狂怒之血', {
+    triggerEvent: 'OnDamageTaken',
+    passiveKind: 'fury_blood',
+    params: { ragePer10PctHpLost: 15, minRageOnHpLoss: 8 },
+    modifiers: [{ stat: 'maxHp', mode: 'pct', value: 0.08 }],
+    desc: '【核心被动】实际损失生命值时积累怒气（每损失 10% 生命获 15 怒气，单次保底 8，护盾吸收不产怒，上限 100）；常驻生命 +8%。',
   }),
-  active('tank', 'tank_iron_recovery', '钢铁复苏', {
-    targetType: 'self_heal',
-    cooldown: 8.0,
-    damageMultiplier: 1.4,
-    defScaling: 1.0,
-    healRatio: 0.45,
-    desc: '重击目标并将 45% 伤害转化为自身生命',
+  active('berserker_guard', 'bg_a1', '重斩', 1, {
+    targetType: 'single_enemy',
+    cooldownTurns: 1,
+    resourceGain: 10,
+    damageMultiplier: 1.95,
+    tags: ['damage'],
+    effects: [
+      { type: 'damage', multiplier: 1.95, scalable: true },
+      { type: 'resource_gain', amount: 10 },
+    ],
+    desc: '对单体造成 195% 物攻伤害，并获得 10 点怒气。',
   }),
-  active('tank', 'tank_bastion_crush', '堡垒碾压', {
-    cooldown: 6.5,
-    damageMultiplier: 1.3,
-    defScaling: 1.85,
-    armorPen: 0.2,
-    tauntSeconds: 6,
-    desc: '【壁垒·招牌】造成 130% 攻 + 185% 防，并强制嘲讽敌方单体目标 6 秒',
-  }),
-
-  // ---- 分支 C：压制（破甲 / 减攻 / 群体削弱）----
-  active('tank', 'tank_shockwave', '震荡盾波', {
-    targetType: 'all_enemies',
-    cooldown: 7.5,
-    damageMultiplier: 1.0,
-    defScaling: 0.95,
-    desc: '以重盾砸地，对全体敌人造成 100% 攻 + 95% 防伤害',
-  }),
-  active('tank', 'tank_earthshatter', '裂地重压', {
+  active('berserker_guard', 'bg_a2', '战吼', 1, {
     targetType: 'front_row',
-    cooldown: 7.0,
-    damageMultiplier: 1.35,
-    defScaling: 1.4,
-    defDownPct: 0.25,
-    defDownSeconds: 8,
-    desc: '重创敌方前排，造成 135% 攻 + 140% 防，并降低其 25% 防御 8 秒',
+    cooldownTurns: 3,
+    resourceGain: 15,
+    damageMultiplier: 0.85,
+    tags: ['taunt', 'front_aoe'],
+    effects: [
+      { type: 'damage', multiplier: 0.85, scalable: true },
+      { type: 'taunt', duration: 2 },
+      { type: 'resource_gain', amount: 15 },
+    ],
+    desc: '震撼敌方前排造成 85% 物攻伤害，嘲讽敌方 2 回合，并获得 15 点怒气。',
   }),
-  active('tank', 'tank_dread_domain', '战栗领域', {
+  active('berserker_guard', 'bg_a3', '血怒反击', 10, {
+    targetType: 'self',
+    cooldownTurns: 3,
+    resourceGain: 10,
+    tags: ['counter'],
+    effects: [
+      { type: 'counter_attack', charges: 2, duration: 2, multiplier: 1.15, scalable: true },
+      { type: 'resource_gain', amount: 10 },
+    ],
+    desc: '进入反击姿态（2 回合）：对后续最多 2 次直接攻击发起 115% 物攻反击（反击不触发反击）。',
+  }),
+  active('berserker_guard', 'bg_a4', '鲜血汲取', 20, {
+    targetType: 'self',
+    cooldownTurns: 2,
+    resourceCost: { amount: 30 },
+    healMaxHpRatio: 0.2,
+    tags: ['self_heal', 'consume_resource'],
+    effects: [
+      { type: 'heal', targetMaxHpRatio: 0.2, scalable: true },
+    ],
+    desc: '消耗 30 怒气，立即恢复自身 20% 最大生命。',
+  }),
+  active('berserker_guard', 'bg_a5', '狂暴姿态', 30, {
+    targetType: 'self',
+    cooldownTurns: 3,
+    resourceCost: { amount: 20 },
+    tags: ['atk_buff', 'consume_resource'],
+    effects: [
+      { type: 'stat_buff', buffId: 'bg_berserk_atk', name: '狂暴战意', stat: 'atk', pct: 0.28, duration: 3 },
+      { type: 'damage_reduction', buffId: 'bg_berserk_dr', name: '狂暴减伤', value: 0.16, duration: 3 },
+    ],
+    desc: '消耗 20 怒气，获得物攻 +28% 与 16% 伤害减免，持续 3 回合。',
+  }),
+  active('berserker_guard', 'bg_a6', '不屈战意', 40, {
+    targetType: 'self',
+    cooldownTurns: 3,
+    resourceCost: { amount: 40 },
+    shieldMaxHpRatio: 0.25,
+    tags: ['self_shield', 'consume_resource'],
+    effects: [
+      { type: 'shield', casterMaxHpRatio: 0.25, duration: 3, scalable: true },
+    ],
+    desc: '消耗 40 怒气，获得相当于自身 25% 最大生命的厚重护盾（3 回合）。',
+  }),
+  ultimate('berserker_guard', 'bg_u1', '终极·战神降临', 15, {
     targetType: 'all_enemies',
-    cooldown: 12.0,
-    damageMultiplier: 1.15,
-    defScaling: 1.0,
-    defDownPct: 0.35,
-    defDownSeconds: 10,
-    atkDownPct: 0.15,
-    atkDownSeconds: 10,
-    desc: '【压制·招牌】全体敌人防御 -35%、攻击 -15%，持续 10 秒',
-  }),
-
-  passive(
-    'tank',
-    'tank_p_aegis_aura',
-    '神盾光环',
-    'party',
-    [
-      { stat: 'def', mode: 'pct', value: 0.18 },
-      { stat: 'maxHp', mode: 'pct', value: 0.1 },
-    ],
-    '全队光环：防御 +18%，最大生命 +10%'
-  ),
-  passive(
-    'tank',
-    'tank_p_phalanx',
-    '不动明王阵',
-    'party',
-    [
-      { stat: 'dmgReduction', mode: 'flat', value: 0.06 },
-      { stat: 'hpRegen', mode: 'pct', value: 0.2 },
-    ],
-    '全队光环：固定减伤 +6%，每秒回血 +20%'
-  ),
-  passive(
-    'tank',
-    'tank_p_adamant',
-    '金刚之躯',
-    'self',
-    [
-      { stat: 'maxHp', mode: 'pct', value: 0.28 },
-      { stat: 'dmgReduction', mode: 'flat', value: 0.1 },
-    ],
-    '自身最大生命 +28%，固定减伤 +10%'
-  ),
-  passive(
-    'tank',
-    'tank_p_regen',
-    '不屈血脉',
-    'self',
-    [
-      { stat: 'hpRegen', mode: 'pct', value: 0.5 },
-      { stat: 'def', mode: 'pct', value: 0.22 },
-    ],
-    '自身每秒回血 +50%，防御 +22%'
-  ),
-  passive(
-    'tank',
-    'tank_p_sunder',
-    '破甲专精',
-    'party',
-    [{ stat: 'armorPen', mode: 'flat', value: 0.1 }],
-    '全队光环：无视目标 10% 防御'
-  ),
-  passive(
-    'tank',
-    'tank_p_intimidate',
-    '战栗威压',
-    'party',
-    [
-      { stat: 'atk', mode: 'pct', value: 0.1 },
-      { stat: 'critRate', mode: 'flat', value: 0.03 },
-    ],
-    '全队光环：攻击 +10%，暴击率 +3%'
-  ),
-
-  // ==================== 2. 战士 (warrior: 8 主动 + 4 被动) ====================
-  active('warrior', 'war_whirlwind', '旋风横扫', {
-    targetType: 'all_enemies',
-    cooldown: 6.0,
-    damageMultiplier: 1.55,
-    desc: '横扫全体敌人，造成 155% 攻击力伤害',
-  }),
-  active('warrior', 'war_blood_cleave', '嗜血重劈', {
-    targetType: 'self_heal',
-    cooldown: 7.0,
-    damageMultiplier: 2.35,
-    healRatio: 0.4,
-    desc: '造成 235% 攻击伤害，40% 伤害转为自身回血',
-  }),
-  active('warrior', 'war_sunder', '破甲猛斩', {
-    cooldown: 5.5,
+    resourceCost: { consumeAll: true, minAmount: 0 },
     damageMultiplier: 2.2,
-    armorPen: 0.35,
-    desc: '劈裂敌甲，无视 35% 防御造成 220% 伤害',
-  }),
-  active('warrior', 'war_front_breaker', '断阵重斧', {
-    targetType: 'front_row',
-    cooldown: 6.5,
-    damageMultiplier: 2.05,
-    armorPen: 0.2,
-    desc: '重创敌方全体前排，造成 205% 伤害（穿防 20%）',
-  }),
-  active('warrior', 'war_execute', '处决风暴', {
-    cooldown: 8.5,
-    damageMultiplier: 3.15,
-    armorPen: 0.25,
-    executeBonus: 0.8,
-    desc: '蓄力处决一击：315% 伤害（穿防 25%），目标每损失 1% 生命额外 +0.8% 伤害',
-  }),
-  active('warrior', 'war_crimson_nova', '血怒震爆', {
-    targetType: 'all_enemies',
-    cooldown: 8.5,
-    damageMultiplier: 1.9,
-    desc: '引爆战意冲击全体敌人，造成 190% 攻击伤害',
-  }),
-  active('warrior', 'war_vampiric_fury', '狂血连斩', {
-    targetType: 'self_heal',
-    cooldown: 9.0,
-    damageMultiplier: 2.85,
-    healRatio: 0.48,
-    desc: '狂暴连斩造成 285% 伤害，并吸取 48% 伤害生命',
-  }),
-  active('warrior', 'war_sky_splitter', '裂空霸斩', {
-    targetType: 'all_enemies',
-    cooldown: 11.0,
-    damageMultiplier: 2.35,
-    armorPen: 0.3,
-    healRatio: 0.22,
-    desc: '【嗜血·招牌】全体 235% 伤害（穿防 30%），并把 22% 伤害转化为自身生命',
-  }),
-  passive(
-    'warrior',
-    'war_p_bloodlust',
-    '狂热血统',
-    'self',
-    [
-      { stat: 'atk', mode: 'pct', value: 0.16 },
-      { stat: 'critDmg', mode: 'flat', value: 0.12 },
-      { stat: 'lifesteal', mode: 'flat', value: 0.05 },
+    tags: ['aoe_damage', 'consume_all_rage'],
+    effects: [
+      { type: 'damage', multiplier: 2.2, bonusPerResource: 0.018, scalable: true },
     ],
-    '自身攻击 +16%，爆伤 +12%，吸血 +5%'
-  ),
-  passive(
-    'warrior',
-    'war_p_battle_hardened',
-    '百战之躯',
-    'self',
-    [
-      { stat: 'maxHp', mode: 'pct', value: 0.22 },
-      { stat: 'def', mode: 'pct', value: 0.16 },
-    ],
-    '自身最大生命 +22%，防御 +16%'
-  ),
-  passive(
-    'warrior',
-    'war_p_berserk_edge',
-    '无双锋芒',
-    'self',
-    [
-      { stat: 'critRate', mode: 'flat', value: 0.09 },
-      { stat: 'critDmg', mode: 'flat', value: 0.3 },
-    ],
-    '自身暴击率 +9%，暴击伤害 +30%'
-  ),
-  passive(
-    'warrior',
-    'war_p_war_banner',
-    '战神战意',
-    'party',
-    [
-      { stat: 'atk', mode: 'pct', value: 0.12 },
-      { stat: 'lifesteal', mode: 'flat', value: 0.025 },
-    ],
-    '全队光环：攻击 +12%，吸血 +2.5%'
-  ),
-  active('warrior', 'war_dread_charge', '崩阵践踏', {
-    targetType: 'all_enemies',
-    cooldown: 9.5,
-    damageMultiplier: 1.7,
-    defScaling: 0.4,
-    armorPen: 0.2,
-    defDownPct: 0.3,
-    defDownSeconds: 8,
-    desc: '【破阵·招牌】踏碎敌阵：全体 170% 伤害，并降低全体敌人 30% 防御 8 秒',
+    desc: '【终极 100 EP】对全体造成 220% 物攻伤害，消耗当前全部怒气（每 10 点怒气额外 +18% 倍率）。',
   }),
-  passive(
-    'warrior',
-    'war_p_breaker',
-    '破阵专精',
-    'party',
-    [{ stat: 'armorPen', mode: 'flat', value: 0.1 }],
-    '全队光环：无视目标 10% 防御'
-  ),
-  passive(
-    'warrior',
-    'war_p_momentum',
-    '乘胜追击',
-    'party',
-    [
-      { stat: 'atk', mode: 'pct', value: 0.08 },
-      { stat: 'critDmg', mode: 'flat', value: 0.06 },
+  ultimate('berserker_guard', 'bg_u2', '终极·浴血重生', 40, {
+    targetType: 'self',
+    resourceCost: { consumeAll: true, minAmount: 0 },
+    healMaxHpRatio: 0.35,
+    tags: ['self_heal', 'emergency_heal'],
+    effects: [
+      { type: 'heal', targetMaxHpRatio: 0.35, bonusMaxHpRatioPerResource: 0.003, scalable: true },
+      { type: 'counter_attack', charges: 2, duration: 2, multiplier: 1.25, scalable: true },
     ],
-    '全队光环：攻击 +8%，爆伤 +6%'
-  ),
+    desc: '【终极 100 EP】消耗全部怒气，恢复 35% + 每点怒气 0.3% 最大生命，并附带 2 次血怒反击。',
+  }),
 
-  // ==================== 3. 刺客 (assassin: 8 主动 + 4 被动) ====================
-  active('assassin', 'asn_shadow_step', '暗影背刺', {
+  // ==========================================================================
+  // 3. 影刃刺客 (shadow_assassin) — 单次高爆发物理输出 · 资源：杀意 (0..3)
+  // ==========================================================================
+  passive('shadow_assassin', 'sa_passive', '猎杀本能', {
+    triggerEvent: 'OnActionEnd',
+    passiveKind: 'hunting_instinct',
+    params: { gainOnAttack: 1 },
+    modifiers: [{ stat: 'critRate', mode: 'flat', value: 0.06 }],
+    desc: '【核心被动】每次主动攻击积累 1 点杀意（上限 3，耗资源技能不同步产杀意）；常驻暴击率 +6%。',
+  }),
+  active('shadow_assassin', 'sa_a1', '暗影突袭', 1, {
+    targetType: 'single_enemy',
+    cooldownTurns: 1,
+    resourceGain: 1,
+    damageMultiplier: 1.3,
+    tags: ['damage', 'builder'],
+    effects: [
+      { type: 'damage', multiplier: 1.3, scalable: true },
+      { type: 'resource_gain', amount: 1 },
+    ],
+    desc: '单次造成 130% 物攻伤害，额外积累 1 点杀意（配合被动共 +2 杀意）。',
+  }),
+  active('shadow_assassin', 'sa_a2', '致命准备', 1, {
+    targetType: 'self',
+    cooldownTurns: 2,
+    resourceGain: 1,
+    tags: ['next_atk_buff'],
+    effects: [
+      { type: 'damage_amplification', buffId: 'sa_prep_amp', name: '致命准备', value: 0.25, duration: 2, consumeOnAttack: true },
+      { type: 'resource_gain', amount: 1 },
+    ],
+    desc: '进入伏击架势：自身下一次主动攻击伤害提高 25%，并获得 1 点杀意。',
+  }),
+  active('shadow_assassin', 'sa_a3', '背刺', 10, {
     targetType: 'back_row_single',
-    cooldown: 5.0,
-    damageMultiplier: 2.45,
-    armorPen: 0.3,
-    desc: '闪现切敌方后排（优先治疗），造成 245% 伤害并穿防 30%',
-  }),
-  active('assassin', 'asn_twin_fang', '双刃连刺', {
-    cooldown: 4.5,
-    damageMultiplier: 2.25,
-    desc: '高速双刺，对目标造成 225% 攻击伤害',
-  }),
-  active('assassin', 'asn_venom_cut', '淬毒割喉', {
-    targetType: 'back_row_single',
-    cooldown: 6.5,
-    damageMultiplier: 2.85,
-    armorPen: 0.4,
-    desc: '直取敌方后排要害，无视 40% 防御造成 285% 伤害',
-  }),
-  active('assassin', 'asn_blade_fan', '暗刃风暴', {
-    targetType: 'all_enemies',
-    cooldown: 7.0,
-    damageMultiplier: 1.55,
-    armorPen: 0.2,
-    desc: '散射暗影飞刃，对全体敌人造成 155% 伤害（穿防 20%）',
-  }),
-  active('assassin', 'asn_siphon_blade', '饮血瞬杀', {
-    targetType: 'self_heal',
-    cooldown: 7.5,
+    cooldownTurns: 3,
     damageMultiplier: 2.6,
-    armorPen: 0.25,
-    healRatio: 0.35,
-    desc: '瞬杀造成 260% 穿防伤害，回复 35% 伤害生命',
+    tags: ['damage', 'backline', 'burst'],
+    effects: [
+      { type: 'damage', multiplier: 2.6, scalable: true },
+    ],
+    desc: '绕后切入敌方后排，单次造成 260% 高额物攻伤害。',
   }),
-  active('assassin', 'asn_phantom_slash', '幻影十字斩', {
+  active('shadow_assassin', 'sa_a4', '暗影隐匿', 20, {
+    targetType: 'self',
+    cooldownTurns: 3,
+    resourceGain: 1,
+    tags: ['stealth', 'crit_buff'],
+    effects: [
+      { type: 'damage_reduction', buffId: 'sa_stealth_dr', name: '暗影隐匿', value: 0.3, duration: 2 },
+      { type: 'stat_buff', buffId: 'sa_stealth_crit', name: '致命潜伏', stat: 'critRate', flat: 0.3, duration: 2, consumeOnAttack: true },
+      { type: 'resource_gain', amount: 1 },
+    ],
+    desc: '潜入暗影获得 30% 减伤（2 回合），下一次主动攻击暴击率提高 30%，并获 1 点杀意。',
+  }),
+  active('shadow_assassin', 'sa_a5', '破绽打击', 30, {
+    targetType: 'single_enemy',
+    cooldownTurns: 2,
+    damageMultiplier: 1.8,
+    armorPen: 0.3,
+    tags: ['damage', 'armor_pen'],
+    effects: [
+      { type: 'damage', multiplier: 1.8, armorPen: 0.3, scalable: true },
+    ],
+    desc: '洞悉敌方弱点，单次造成 180% 物攻伤害（附带 30% 护甲穿透）。',
+  }),
+  active('shadow_assassin', 'sa_a6', '瞬狱杀', 40, {
+    targetType: 'single_enemy',
+    cooldownTurns: 2,
+    resourceCost: { amount: 3 },
+    damageMultiplier: 3.8,
+    armorPen: 0.15,
+    tags: ['damage', 'burst', 'consume_resource'],
+    effects: [
+      { type: 'damage', multiplier: 3.8, armorPen: 0.15, scalable: true },
+    ],
+    desc: '消耗 3 点杀意，单次斩出 380% 极致物攻伤害（15% 穿甲）。',
+  }),
+  ultimate('shadow_assassin', 'sa_u1', '终极·死亡宣判', 15, {
+    targetType: 'single_enemy',
+    damageMultiplier: 4.5,
+    tags: ['damage', 'execute', 'burst'],
+    effects: [
+      { type: 'damage', multiplier: 4.5, executeThreshold: 0.3, executeExtraMul: 0.45, scalable: true },
+    ],
+    desc: '【终极 100 EP】单次 450% 物攻斩杀；目标生命低于 30% 时伤害额外提高 45%。',
+  }),
+  ultimate('shadow_assassin', 'sa_u2', '终极·无影绝杀', 40, {
     targetType: 'back_row_single',
-    cooldown: 8.5,
-    damageMultiplier: 3.4,
-    armorPen: 0.45,
-    desc: '对敌方后排核心发动 340% 致命斩击（穿防 45%）',
-  }),
-  active('assassin', 'asn_death_mark', '死神印记', {
-    cooldown: 9.0,
     damageMultiplier: 3.6,
     armorPen: 0.5,
-    desc: '极高穿甲爆发：无视 50% 防御造成 360% 单体伤害',
+    tags: ['damage', 'backline', 'armor_pen'],
+    effects: [
+      { type: 'damage', multiplier: 3.6, armorPen: 0.5, scalable: true },
+    ],
+    desc: '【终极 100 EP】瞬移切后单次 360% 物攻伤害，附带 50% 高额护甲穿透。',
   }),
-  active('assassin', 'asn_nightmare_dance', '永夜千刃舞', {
-    targetType: 'all_enemies',
-    cooldown: 10.5,
-    damageMultiplier: 2.2,
-    armorPen: 0.35,
-    desc: '终极影舞：穿梭全体敌人造成 220% 伤害（穿防 35%）',
-  }),
-  passive(
-    'assassin',
-    'asn_p_lethal',
-    '致命要害',
-    'self',
-    [
-      { stat: 'critRate', mode: 'flat', value: 0.14 },
-      { stat: 'critDmg', mode: 'flat', value: 0.36 },
-    ],
-    '自身暴击率 +14%，暴击伤害 +36%'
-  ),
-  passive(
-    'assassin',
-    'asn_p_shadow_haste',
-    '影步疾行',
-    'self',
-    [
-      { stat: 'critDmg', mode: 'flat', value: 0.22 },
-      { stat: 'atk', mode: 'pct', value: 0.14 },
-    ],
-    '自身爆伤 +22%，攻击 +14%'
-  ),
-  passive(
-    'assassin',
-    'asn_p_leech',
-    '暗影汲取',
-    'self',
-    [
-      { stat: 'lifesteal', mode: 'flat', value: 0.07 },
-      { stat: 'critDmg', mode: 'flat', value: 0.25 },
-    ],
-    '自身吸血 +7%，暴击伤害 +25%'
-  ),
-  passive(
-    'assassin',
-    'asn_p_ambush_aura',
-    '猎杀直觉',
-    'party',
-    [
-      { stat: 'critRate', mode: 'flat', value: 0.06 },
-      { stat: 'critDmg', mode: 'flat', value: 0.18 },
-    ],
-    '全队光环：暴击率 +6%，暴击伤害 +18%'
-  ),
 
-  active('assassin', 'asn_plague_burst', '瘟疫爆发', {
-    targetType: 'all_enemies',
-    cooldown: 12.0,
-    damageMultiplier: 1.1,
-    dotPctAtk: 0.22,
-    dotSeconds: 10,
-    healBlockSeconds: 6,
-    desc: '【剧毒·招牌】全体 110% 伤害并附加剧毒（每秒 22% 攻击，持续 10 秒），中毒目标 6 秒内无法被治疗',
+  // ==========================================================================
+  // 4. 连击武者 (combo_fighter) — 低频率多段物理输出 · 资源：蓄势 (0..6)
+  // ==========================================================================
+  passive('combo_fighter', 'cf_passive', '蓄势而发', {
+    triggerEvent: 'OnActionEnd',
+    passiveKind: 'build_momentum',
+    params: { gainOnBasic: 1 },
+    modifiers: [{ stat: 'critDmg', mode: 'flat', value: 0.1 }],
+    desc: '【核心被动】普通攻击额外获得 1 点蓄势（上限 6），消耗蓄势驱动高段数连击；常驻爆伤 +10%。',
   }),
-  passive(
-    'assassin',
-    'asn_p_venom',
-    '剧毒专精',
-    'self',
-    [
-      { stat: 'armorPen', mode: 'flat', value: 0.08 },
-      { stat: 'atk', mode: 'pct', value: 0.06 },
+  active('combo_fighter', 'cf_a1', '蓄势', 1, {
+    targetType: 'self',
+    cooldownTurns: 2,
+    resourceGain: 3,
+    tags: ['builder', 'momentum'],
+    effects: [
+      { type: 'resource_gain', amount: 3 },
+      { type: 'damage_reduction', buffId: 'cf_stance_dr', name: '守势蓄力', value: 0.22, duration: 2 },
     ],
-    '自身穿甲 +8%，攻击 +6%'
-  ),
-  passive(
-    'assassin',
-    'asn_p_chronic',
-    '慢性毒发',
-    'self',
-    [
-      { stat: 'critRate', mode: 'flat', value: 0.05 },
-      { stat: 'critDmg', mode: 'flat', value: 0.06 },
-    ],
-    '自身暴击 +5%，爆伤 +6%'
-  ),
-
-  // ==================== 4. 射手 (archer: 8 主动 + 4 被动) ====================
-  active('archer', 'arc_rapid_volley', '疾风连射', {
-    cooldown: 4.5,
-    damageMultiplier: 2.35,
-    desc: '高速连发箭矢，对主目标造成 235% 伤害',
+    desc: '沉心蓄势获得 3 点蓄势，并获得 22% 减伤 2 回合。',
   }),
-  active('archer', 'arc_piercing_arrow', '穿云裂箭', {
-    targetType: 'back_row_single',
-    cooldown: 7.5,
-    damageMultiplier: 3.05,
-    armorPen: 0.4,
-    desc: '优先狙杀敌方后排（治疗/法师），无视 40% 防御造成 305% 伤害',
-  }),
-  active('archer', 'arc_arrow_rain', '漫天箭雨', {
-    targetType: 'all_enemies',
-    cooldown: 7.0,
-    damageMultiplier: 1.65,
-    desc: '箭雨覆盖全体敌人，造成 165% 攻击伤害',
-  }),
-  active('archer', 'arc_headshot', '精准爆头', {
-    cooldown: 6.5,
-    damageMultiplier: 2.9,
-    armorPen: 0.3,
-    desc: '瞄准弱点造成 290% 单体伤害（穿防 30%）',
-  }),
-  active('archer', 'arc_wind_pierce', '飓风贯穿', {
-    targetType: 'front_row',
-    cooldown: 6.5,
-    damageMultiplier: 2.05,
-    armorPen: 0.35,
-    desc: '贯穿敌方整个前排，造成 205% 伤害（穿防 35%）',
-  }),
-  active('archer', 'arc_gale_barrage', '苍穹齐射', {
+  active('combo_fighter', 'cf_a2', '三连击', 1, {
     targetType: 'single_enemy',
-    cooldown: 9.0,
-    damageMultiplier: 0.95,
+    cooldownTurns: 1,
+    resourceCost: { amount: 1 },
+    damageMultiplier: 0.68,
     hits: 3,
-    armorPen: 0.2,
-    desc: '【游猎·招牌】对主目标连射 3 次，每次 95% 伤害（穿防 20%）',
+    tags: ['multi_hit', 'consume_resource'],
+    effects: [
+      { type: 'multi_hit_damage', hits: 3, multiplier: 0.68, scalable: true },
+    ],
+    desc: '消耗 1 点蓄势，连续打出 3×68% 物攻伤害（每段独立判定暴击）。',
   }),
-  active('archer', 'arc_sniper_shot', '星辰狙击', {
-    targetType: 'back_row_single',
-    cooldown: 9.5,
-    damageMultiplier: 3.65,
-    armorPen: 0.5,
-    desc: '超远狙杀敌方后排核心：365% 伤害且无视 50% 防御',
+  active('combo_fighter', 'cf_a3', '破甲拳', 10, {
+    targetType: 'single_enemy',
+    cooldownTurns: 2,
+    resourceCost: { amount: 2 },
+    damageMultiplier: 0.62,
+    hits: 4,
+    tags: ['multi_hit', 'def_down', 'consume_resource'],
+    effects: [
+      { type: 'multi_hit_damage', hits: 4, multiplier: 0.62, scalable: true },
+      { type: 'stat_debuff', debuffId: 'cf_armor_break', name: '破甲拳', stat: 'def', pct: 0.22, duration: 3 },
+    ],
+    desc: '消耗 2 点蓄势，打出 4×62% 物攻伤害，命中后降低目标 22% 物抗 3 回合。',
   }),
-  active('archer', 'arc_tempest_storm', '风暴万箭诀', {
-    targetType: 'all_enemies',
-    cooldown: 11.5,
-    damageMultiplier: 2.45,
-    armorPen: 0.3,
-    desc: '终极箭术：万箭齐发造成全体 245% 伤害（穿防 30%）',
+  active('combo_fighter', 'cf_a4', '疾风连打', 20, {
+    targetType: 'single_enemy',
+    cooldownTurns: 2,
+    resourceCost: { amount: 3 },
+    damageMultiplier: 0.68,
+    hits: 6,
+    tags: ['multi_hit', 'burst', 'consume_resource'],
+    effects: [
+      { type: 'multi_hit_damage', hits: 6, multiplier: 0.68, scalable: true },
+    ],
+    desc: '消耗 3 点蓄势，疾风般轰出 6×68% 高段数连击。',
   }),
-  passive(
-    'archer',
-    'arc_p_eagle_eye',
-    '鹰眼专注',
-    'self',
-    [
-      { stat: 'critRate', mode: 'flat', value: 0.12 },
-      { stat: 'critDmg', mode: 'flat', value: 0.32 },
+  active('combo_fighter', 'cf_a5', '贯穿连击', 30, {
+    targetType: 'same_column',
+    cooldownTurns: 3,
+    resourceCost: { amount: 3 },
+    damageMultiplier: 0.45,
+    hits: 4,
+    tags: ['multi_hit', 'column', 'consume_resource'],
+    effects: [
+      { type: 'multi_hit_damage', hits: 4, multiplier: 0.45, scalable: true },
     ],
-    '自身暴击率 +12%，暴击伤害 +32%'
-  ),
-  passive(
-    'archer',
-    'arc_p_quickdraw',
-    '迅捷拉弦',
-    'self',
-    [
-      { stat: 'critDmg', mode: 'flat', value: 0.28 },
-      { stat: 'atk', mode: 'pct', value: 0.1 },
+    desc: '消耗 3 点蓄势，对同列所有敌人各造成 4×45% 物攻伤害。',
+  }),
+  active('combo_fighter', 'cf_a6', '极限蓄力', 40, {
+    targetType: 'self',
+    cooldownTurns: 3,
+    resourceGain: 4,
+    tags: ['builder', 'momentum', 'next_atk_buff'],
+    effects: [
+      { type: 'resource_gain', amount: 4 },
+      { type: 'damage_amplification', buffId: 'cf_max_focus', name: '极限蓄力', value: 0.28, duration: 2, consumeOnAttack: true },
     ],
-    '自身爆伤 +28%，攻击 +10%'
-  ),
-  passive(
-    'archer',
-    'arc_p_steady_aim',
-    '稳固瞄准',
-    'self',
-    [
-      { stat: 'atk', mode: 'pct', value: 0.24 },
-      { stat: 'critRate', mode: 'flat', value: 0.07 },
+    desc: '凝聚极限斗气获得 4 点蓄势，下一次连击伤害提高 28%。',
+  }),
+  ultimate('combo_fighter', 'cf_u1', '终极·百裂奥义', 15, {
+    targetType: 'single_enemy',
+    resourceCost: { consumeAll: true, minAmount: 0 },
+    damageMultiplier: 0.62,
+    hits: 4,
+    tags: ['multi_hit', 'consume_all_momentum'],
+    effects: [
+      { type: 'multi_hit_damage', hits: 4, extraHitsPerResource: 1, multiplier: 0.62, scalable: true },
     ],
-    '自身攻击 +24%，暴击率 +7%'
-  ),
-  passive(
-    'archer',
-    'arc_p_wind_aura',
-    '疾风行军',
-    'party',
-    [
-      { stat: 'critDmg', mode: 'flat', value: 0.14 },
-      { stat: 'goldBonus', mode: 'flat', value: 0.08 },
+    desc: '【终极 100 EP】消耗全部蓄势，打出 (4 + 蓄势值) 段连击，每段 62% 物攻伤害。',
+  }),
+  ultimate('combo_fighter', 'cf_u2', '终极·武神乱舞', 40, {
+    targetType: 'single_enemy',
+    damageMultiplier: 0.55,
+    hits: 8,
+    armorPen: 0.1,
+    tags: ['multi_hit', 'burst'],
+    effects: [
+      { type: 'multi_hit_damage', hits: 8, multiplier: 0.55, lastHitArmorPen: 0.45, lastHitMulBonus: 0.25, scalable: true },
     ],
-    '全队光环：爆伤 +14%，金币获取 +8%'
-  ),
+    desc: '【终极 100 EP】打出 8×55% 狂风乱舞，最终一击附带 45% 护甲穿透与 +25% 额外倍率。',
+  }),
 
-  passive(
-    'archer',
-    'arc_p_rainmaster',
-    '箭雨专精',
-    'party',
-    [
-      { stat: 'atk', mode: 'pct', value: 0.08 },
-      { stat: 'critDmg', mode: 'flat', value: 0.1 },
+  // ==========================================================================
+  // 5. 冰霜法师 (frost_mage) — 防御削弱与稳定魔法输出 · 资源：寒能 (0..3)
+  // ==========================================================================
+  passive('frost_mage', 'fm_passive', '极寒积蓄', {
+    triggerEvent: 'OnActionEnd',
+    passiveKind: 'frost_accum',
+    params: { gainOnTag: 'ice', amount: 1 },
+    modifiers: [{ stat: 'magicDef', mode: 'pct', value: 0.08 }],
+    desc: '【核心被动】施放冰系伤害技能积累 1 点寒能（上限 3，消耗寒能技能不同步产寒能）；常驻魔抗 +8%。',
+  }),
+  active('frost_mage', 'fm_a1', '冰刺', 1, {
+    targetType: 'single_enemy',
+    cooldownTurns: 1,
+    damageMultiplier: 1.2,
+    tags: ['ice', 'damage'],
+    effects: [
+      { type: 'damage', multiplier: 1.2, scalable: true },
     ],
-    '全队光环：攻击 +8%，爆伤 +10%'
-  ),
-  passive(
-    'archer',
-    'arc_p_quiver',
-    '破空箭袋',
-    'party',
-    [{ stat: 'armorPen', mode: 'flat', value: 0.08 }],
-    '全队光环：无视目标 8% 防御'
-  ),
-
-  // ==================== 5. 法师 (mage: 8 主动 + 4 被动) ====================
-  active('mage', 'mag_arcane_nova', '奥术新星', {
+    desc: '凝聚冰锥造成 120% 法伤，并积累 1 点寒能。',
+  }),
+  active('frost_mage', 'fm_a2', '寒霜领域', 1, {
     targetType: 'all_enemies',
-    cooldown: 6.0,
-    damageMultiplier: 1.85,
-    armorPen: 0.25,
-    desc: '引爆奥术能量，全体 185% 伤害（无视 25% 防御）',
-  }),
-  active('mage', 'mag_meteor_lance', '星陨射线', {
-    cooldown: 7.5,
-    damageMultiplier: 3.3,
-    armorPen: 0.45,
-    desc: '高能奥术贯通，单体 330% 伤害（无视 45% 防御）',
-  }),
-  active('mage', 'mag_frost_burst', '极寒爆裂', {
-    targetType: 'front_row',
-    cooldown: 6.0,
-    damageMultiplier: 2.25,
-    armorPen: 0.3,
-    atkDownPct: 0.18,
-    atkDownSeconds: 7,
-    defDownPct: 0.15,
-    defDownSeconds: 7,
-    desc: '【冰霜·招牌】冰爆重创敌方前排：225% 伤害（穿防 30%），并降低其 18% 攻击与 15% 防御 7 秒',
-  }),
-  active('mage', 'mag_chain_lightning', '雷霆链击', {
-    targetType: 'all_enemies',
-    cooldown: 7.5,
-    damageMultiplier: 2.05,
-    armorPen: 0.3,
-    desc: '连锁闪电轰击全体敌人，造成 205% 穿防伤害',
-  }),
-  active('mage', 'mag_void_lance', '虚空穿刺', {
-    targetType: 'back_row_single',
-    cooldown: 8.0,
-    damageMultiplier: 3.2,
-    armorPen: 0.55,
-    desc: '穿透前排直击敌方后排，无视 55% 防御造成 320% 伤害',
-  }),
-  active('mage', 'mag_solar_flare', '烈阳焚天', {
-    targetType: 'all_enemies',
-    cooldown: 9.5,
-    damageMultiplier: 2.4,
-    armorPen: 0.35,
-    desc: '召唤烈阳灼烧全体敌人，造成 240% 穿防伤害',
-  }),
-  active('mage', 'mag_arcane_disintegrate', '奥术解离', {
-    cooldown: 9.5,
-    damageMultiplier: 3.95,
-    armorPen: 0.6,
-    desc: '单体法术极值：无视 60% 防御造成 395% 毁灭伤害',
-  }),
-  active('mage', 'mag_cataclysm', '末日星陨', {
-    targetType: 'all_enemies',
-    cooldown: 12.0,
-    damageMultiplier: 2.85,
-    armorPen: 0.45,
-    desc: '终极禁咒：陨石雨轰击全体 285% 伤害（无视 45% 防御）',
-  }),
-  passive(
-    'mage',
-    'mag_p_arcane_focus',
-    '奥术洪流',
-    'self',
-    [
-      { stat: 'atk', mode: 'pct', value: 0.25 },
-      { stat: 'critDmg', mode: 'flat', value: 0.24 },
+    cooldownTurns: 3,
+    damageMultiplier: 0.8,
+    tags: ['ice', 'aoe_damage', 'atk_down'],
+    effects: [
+      { type: 'damage', multiplier: 0.8, scalable: true },
+      { type: 'stat_debuff', debuffId: 'fm_chill_atk', name: '寒霜降攻', stat: 'atk', pct: 0.16, duration: 2 },
     ],
-    '自身攻击 +25%，暴击伤害 +24%'
-  ),
-  passive(
-    'mage',
-    'mag_p_mana_surge',
-    '法力涌动',
-    'self',
-    [
-      { stat: 'critDmg', mode: 'flat', value: 0.18 },
-      { stat: 'critRate', mode: 'flat', value: 0.1 },
-    ],
-    '自身爆伤 +18%，暴击率 +10%'
-  ),
-  passive(
-    'mage',
-    'mag_p_elemental_mastery',
-    '元素主宰',
-    'self',
-    [
-      { stat: 'atk', mode: 'pct', value: 0.3 },
-      { stat: 'critRate', mode: 'flat', value: 0.06 },
-    ],
-    '自身攻击 +30%，暴击率 +6%'
-  ),
-  passive(
-    'mage',
-    'mag_p_wisdom_aura',
-    '秘法共鸣',
-    'party',
-    [
-      { stat: 'atk', mode: 'pct', value: 0.14 },
-      { stat: 'expBonus', mode: 'flat', value: 0.1 },
-    ],
-    '全队光环：攻击 +14%，经验获取 +10%'
-  ),
-
-  passive(
-    'mage',
-    'mag_p_pyro',
-    '烈焰专精',
-    'self',
-    [
-      { stat: 'atk', mode: 'pct', value: 0.1 },
-      { stat: 'critDmg', mode: 'flat', value: 0.12 },
-    ],
-    '自身攻击 +10%，爆伤 +12%'
-  ),
-  passive(
-    'mage',
-    'mag_p_permafrost',
-    '永冻领域',
-    'party',
-    [{ stat: 'dmgReduction', mode: 'flat', value: 0.04 }],
-    '全队光环：固定减伤 +4%'
-  ),
-  passive(
-    'mage',
-    'mag_p_shatter',
-    '碎冰',
-    'party',
-    [{ stat: 'critRate', mode: 'flat', value: 0.04 }],
-    '全队光环：暴击率 +4%'
-  ),
-
-  // ==================== 6. 牧师/治疗 (priest: 8 主动 + 4 被动) ====================
-  active('priest', 'pri_holy_mend', '圣光治愈', {
-    targetType: 'lowest_ally',
-    cooldown: 4.0,
-    healAtkMultiplier: 2.4,
-    healMaxHpRatio: 0.13,
-    desc: '为血量最低队友回复 240% 攻击 + 13% 目标最大生命',
+    desc: '寒流席卷全体造成 80% 法伤，并降低敌方 16% 攻击力 2 回合。',
   }),
-  active('priest', 'pri_divine_sanctuary', '神圣庇护', {
-    targetType: 'all_allies',
-    cooldown: 9.0,
-    healAtkMultiplier: 1.55,
-    healMaxHpRatio: 0.14,
-    desc: '群体圣疗：全队回复 155% 攻击 + 14% 各自最大生命',
-  }),
-  active('priest', 'pri_smite', '神圣惩击', {
-    cooldown: 5.5,
+  active('frost_mage', 'fm_a3', '冰晶穿刺', 10, {
+    targetType: 'single_enemy',
+    cooldownTurns: 2,
     damageMultiplier: 2.15,
-    armorPen: 0.25,
-    desc: '释放圣光射线，造成 215% 穿防伤害',
+    armorPen: 0.28,
+    tags: ['ice', 'damage', 'armor_pen'],
+    effects: [
+      { type: 'damage', multiplier: 2.15, armorPen: 0.28, scalable: true },
+    ],
+    desc: '尖锐冰晶造成 215% 法伤，附带 28% 魔抗穿透。',
   }),
-  active('priest', 'pri_flash_heal', '瞬发急救', {
+  active('frost_mage', 'fm_a4', '冰晶爆裂', 20, {
+    targetType: 'single_enemy',
+    cooldownTurns: 2,
+    resourceCost: { consumeAll: true, minAmount: 1 },
+    damageMultiplier: 2.45,
+    tags: ['ice', 'burst', 'consume_resource'],
+    effects: [
+      { type: 'damage', multiplier: 2.45, bonusPerResource: 0.55, scalable: true },
+    ],
+    desc: '消耗当前全部寒能（至少 1 点），造成 245% + 每层寒能 55% 法伤。',
+  }),
+  active('frost_mage', 'fm_a5', '冰墙', 30, {
     targetType: 'lowest_ally',
-    cooldown: 3.0,
-    healAtkMultiplier: 1.75,
-    healMaxHpRatio: 0.09,
-    desc: '极短 CD 急救：为危急队友回复 175% 攻 + 9% 最大生命',
+    cooldownTurns: 3,
+    shieldAtkMultiplier: 1.45,
+    tags: ['shield', 'protect'],
+    effects: [
+      { type: 'shield', casterMagicAtkMultiplier: 1.45, duration: 3, scalable: true },
+    ],
+    desc: '为队友筑起寒冰壁垒，提供基于 145% 法伤的护盾，持续 3 回合。',
   }),
-  active('priest', 'pri_holy_nova', '圣光新星', {
+  active('frost_mage', 'fm_a6', '极寒锁链', 40, {
+    targetType: 'single_enemy',
+    cooldownTurns: 3,
+    damageMultiplier: 1.0,
+    tags: ['ice', 'debuff'],
+    effects: [
+      { type: 'damage', multiplier: 1.0, scalable: true },
+      { type: 'stat_debuff', debuffId: 'fm_chain_dmg', name: '极寒压制', stat: 'dmgDealt', pct: 0.2, duration: 2 },
+    ],
+    desc: '造成 100% 法伤并套上寒冰锁链，使目标造成的伤害降低 20%，持续 2 回合。',
+  }),
+  ultimate('frost_mage', 'fm_u1', '终极·绝对零度', 15, {
     targetType: 'all_enemies',
-    cooldown: 7.5,
-    damageMultiplier: 1.55,
-    armorPen: 0.2,
-    healRatio: 0.25,
-    desc: '【惩戒·招牌】圣光爆发：全体 155% 伤害，并把 25% 伤害转化为自身治疗',
-  }),
-  active('priest', 'pri_prayer_renewal', '生命赞美诗', {
-    targetType: 'all_allies',
-    cooldown: 7.0,
-    healAtkMultiplier: 1.2,
-    healMaxHpRatio: 0.11,
-    desc: '持续群疗：全队回复 120% 攻击 + 11% 最大生命',
-  }),
-  active('priest', 'pri_angelic_touch', '天使之触', {
-    targetType: 'lowest_ally',
-    cooldown: 6.5,
-    healAtkMultiplier: 3.3,
-    healMaxHpRatio: 0.22,
-    desc: '强效单体抬血：回复 330% 攻 + 22% 目标最大生命',
-  }),
-  active('priest', 'pri_miracle', '神迹降临', {
-    targetType: 'all_allies',
-    cooldown: 12.5,
-    healAtkMultiplier: 2.2,
-    healMaxHpRatio: 0.24,
-    desc: '终极群疗神迹：全队回复 220% 攻击 + 24% 最大生命',
-  }),
-  passive(
-    'priest',
-    'pri_p_grace_aura',
-    '恩典光环',
-    'party',
-    [
-      { stat: 'maxHp', mode: 'pct', value: 0.14 },
-      { stat: 'hpRegen', mode: 'pct', value: 0.3 },
-    ],
-    '全队光环：最大生命 +14%，每秒回血 +30%'
-  ),
-  passive(
-    'priest',
-    'pri_p_devotion',
-    '虔诚祷告',
-    'self',
-    [
-      { stat: 'healPower', mode: 'flat', value: 0.35 },
-      { stat: 'atk', mode: 'pct', value: 0.18 },
-    ],
-    '自身治疗加成 +35%，攻击（法强）+18%'
-  ),
-  passive(
-    'priest',
-    'pri_p_sanctified',
-    '圣洁护体',
-    'self',
-    [
-      { stat: 'maxHp', mode: 'pct', value: 0.24 },
-      { stat: 'def', mode: 'pct', value: 0.2 },
-    ],
-    '自身最大生命 +24%，防御 +20%'
-  ),
-  passive(
-    'priest',
-    'pri_p_blessed_shield',
-    '圣光壁垒',
-    'party',
-    [
-      { stat: 'def', mode: 'pct', value: 0.14 },
-      { stat: 'dmgReduction', mode: 'flat', value: 0.05 },
-    ],
-    '全队光环：防御 +14%，固定减伤 +5%'
-  ),
-
-  passive(
-    'priest',
-    'pri_p_mercy',
-    '慈悲',
-    'self',
-    [
-      { stat: 'healPower', mode: 'flat', value: 0.15 },
-      { stat: 'maxHp', mode: 'pct', value: 0.1 },
-    ],
-    '自身治疗 +15%，最大生命 +10%'
-  ),
-  passive(
-    'priest',
-    'pri_p_judgement',
-    '审判',
-    'party',
-    [
-      { stat: 'atk', mode: 'pct', value: 0.1 },
-      { stat: 'armorPen', mode: 'flat', value: 0.05 },
-    ],
-    '全队光环：攻击 +10%，穿甲 +5%'
-  ),
-
-  // ==================== 7. 辅助 (support: 8 主动 + 4 被动) ====================
-  active('support', 'sup_war_hymn', '破阵乐章', {
-    targetType: 'all_enemies',
-    cooldown: 6.0,
-    damageMultiplier: 1.4,
-    desc: '声波震慑全体敌人，造成 140% 攻击伤害',
-  }),
-  active('support', 'sup_soothing_ballad', '治愈小夜曲', {
-    targetType: 'all_allies',
-    cooldown: 8.0,
-    healAtkMultiplier: 1.2,
-    healMaxHpRatio: 0.09,
-    desc: '为全体队友回复 120% 攻击 + 9% 各自最大生命',
-  }),
-  active('support', 'sup_sonic_bolt', '穿心音刃', {
-    targetType: 'back_row_single',
-    cooldown: 6.0,
-    damageMultiplier: 2.25,
-    armorPen: 0.3,
-    desc: '穿透音刃干扰敌方后排，造成 225% 穿防伤害',
-  }),
-  active('support', 'sup_rally_chord', '鼓舞和弦', {
-    targetType: 'lowest_ally',
-    cooldown: 5.0,
-    healAtkMultiplier: 1.85,
-    healMaxHpRatio: 0.12,
-    desc: '振奋危急队友，回复 185% 攻击 + 12% 最大生命',
-  }),
-  active('support', 'sup_dissonance', '破甲不协和音', {
-    targetType: 'front_row',
-    cooldown: 6.5,
     damageMultiplier: 1.8,
-    armorPen: 0.4,
-    desc: '瓦解敌方前排护甲，造成 180% 伤害（穿防 40%）',
+    tags: ['ice', 'aoe_damage', 'debuff'],
+    effects: [
+      { type: 'damage', multiplier: 1.8, scalable: true },
+      { type: 'stat_debuff', debuffId: 'fm_zero_atk', name: '零度降攻', stat: 'atk', pct: 0.18, duration: 3 },
+      { type: 'stat_debuff', debuffId: 'fm_zero_mdef', name: '零度破魔', stat: 'magicDef', pct: 0.22, duration: 3 },
+    ],
+    desc: '【终极 100 EP】全体 180% 法伤，并降低敌方 18% 攻击与 22% 魔抗（3 回合）。',
   }),
-  active('support', 'sup_symphony_heal', '生命交响曲', {
-    targetType: 'all_allies',
-    cooldown: 10.5,
-    healAtkMultiplier: 1.6,
-    healMaxHpRatio: 0.14,
-    desc: '宏大乐章回复全队 160% 攻 + 14% 最大生命',
-  }),
-  active('support', 'sup_crescendo', '狂想高潮', {
-    targetType: 'all_enemies',
-    cooldown: 8.5,
-    damageMultiplier: 1.95,
-    armorPen: 0.25,
-    desc: '音浪轰击全体敌人，造成 195% 穿防伤害',
-  }),
-  active('support', 'sup_heroic_finale', '史诗终章', {
-    targetType: 'all_enemies',
-    cooldown: 11.0,
-    damageMultiplier: 2.35,
-    armorPen: 0.35,
-    desc: '终极战歌爆发：全体 235% 伤害（穿防 35%）',
-  }),
-  passive(
-    'support',
-    'sup_p_war_anthem',
-    '战神颂歌',
-    'party',
-    [
-      { stat: 'atk', mode: 'pct', value: 0.16 },
-      { stat: 'critDmg', mode: 'flat', value: 0.12 },
-      { stat: 'critRate', mode: 'flat', value: 0.05 },
+  ultimate('frost_mage', 'fm_u2', '终极·永恒冰棺', 40, {
+    targetType: 'single_enemy',
+    damageMultiplier: 3.0,
+    armorPen: 0.45,
+    tags: ['ice', 'damage', 'armor_pen'],
+    effects: [
+      { type: 'damage', multiplier: 3.0, armorPen: 0.45, scalable: true },
     ],
-    '全队光环：攻击 +16%，爆伤 +12%，暴击率 +5%'
-  ),
-  passive(
-    'support',
-    'sup_p_guardian_march',
-    '守护进行曲',
-    'party',
-    [
-      { stat: 'def', mode: 'pct', value: 0.16 },
-      { stat: 'maxHp', mode: 'pct', value: 0.12 },
-    ],
-    '全队光环：防御 +16%，最大生命 +12%'
-  ),
-  passive(
-    'support',
-    'sup_p_fortune_tune',
-    '丰饶旋律',
-    'party',
-    [
-      { stat: 'goldBonus', mode: 'flat', value: 0.18 },
-      { stat: 'expBonus', mode: 'flat', value: 0.18 },
-    ],
-    '全队光环：金币获取 +18%，经验获取 +18%'
-  ),
-  passive(
-    'support',
-    'sup_p_crit_symphony',
-    '狂澜协奏',
-    'party',
-    [
-      { stat: 'critDmg', mode: 'flat', value: 0.26 },
-      { stat: 'lifesteal', mode: 'flat', value: 0.03 },
-    ],
-    '全队光环：暴击伤害 +26%，吸血 +3%'
-  ),
-  passive(
-    'support',
-    'sup_p_ward',
-    '守护和弦',
-    'party',
-    [{ stat: 'dmgReduction', mode: 'flat', value: 0.04 }],
-    '全队光环：固定减伤 +4%'
-  ),
-  passive(
-    'support',
-    'sup_p_harvest',
-    '丰收',
-    'party',
-    [
-      { stat: 'goldBonus', mode: 'flat', value: 0.08 },
-      { stat: 'expBonus', mode: 'flat', value: 0.08 },
-    ],
-    '全队光环：金币 +8%，经验 +8%'
-  ),
-  active('support', 'sup_harvest_waltz', '丰收圆舞曲', {
-    targetType: 'all_allies',
-    cooldown: 11.5,
-    healAtkMultiplier: 1.1,
-    healMaxHpRatio: 0.12,
-    shieldMaxHpRatio: 0.1,
-    shieldSeconds: 9,
-    desc: '【丰饶·招牌】全队回复 110% 攻 + 12% 最大生命，并附加 10% 最大生命护盾',
+    desc: '【终极 100 EP】单体 300% 法伤，附带 45% 高额魔抗穿透。',
   }),
 
-  // ==================== 分支补全：射手 / 法师 / 牧师 / 辅助 的招牌主动 ====================
-  active('archer', 'arc_skyfall', '天降箭幕', {
-    targetType: 'all_enemies',
-    cooldown: 11.0,
-    damageMultiplier: 1.05,
-    hits: 2,
-    armorPen: 0.2,
-    desc: '【游猎·招牌】箭幕覆盖全体，连续 2 轮、每轮 105% 伤害（穿防 20%）',
+  // ==========================================================================
+  // 6. 烈焰法师 (flame_mage) — 范围输出与蓄热爆发 · 资源：热能 (0..5)
+  // ==========================================================================
+  passive('flame_mage', 'flm_passive', '永燃之火', {
+    triggerEvent: 'OnActionEnd',
+    passiveKind: 'eternal_flame',
+    params: { gainOnTag: 'fire', amount: 1 },
+    modifiers: [{ stat: 'magicAtk', mode: 'pct', value: 0.06 }],
+    desc: '【核心被动】主动使用火系攻击获得 1 点热能（上限 5，消耗热能的技能不同步产热能）；常驻法伤 +6%。',
   }),
-  active('mage', 'mag_flame_wave', '焰浪', {
-    targetType: 'front_row',
-    cooldown: 7.0,
+  active('flame_mage', 'flm_a1', '火球术', 1, {
+    targetType: 'single_enemy',
+    cooldownTurns: 1,
+    damageMultiplier: 1.4,
+    tags: ['fire', 'damage'],
+    effects: [
+      { type: 'damage', multiplier: 1.4, scalable: true },
+    ],
+    desc: '掷出炽热火球造成 140% 法伤，并积累 1 点热能。',
+  }),
+  active('flame_mage', 'flm_a2', '烈焰冲击', 1, {
+    targetType: 'single_enemy',
+    cooldownTurns: 2,
+    resourceGain: 1,
     damageMultiplier: 1.9,
-    dotPctAtk: 0.15,
-    dotSeconds: 6,
-    desc: '【烈焰·招牌】烈焰浪潮灼烧敌方前排：190% 伤害 + 每秒 15% 攻击的灼烧（6 秒）',
+    tags: ['fire', 'damage', 'builder'],
+    effects: [
+      { type: 'damage', multiplier: 1.9, scalable: true },
+      { type: 'resource_gain', amount: 1 },
+    ],
+    desc: '造成 190% 法伤并额外凝聚 1 点热能（配合被动共 +2 热能）。',
   }),
-  active('priest', 'pri_judgement_day', '末日审判', {
+  active('flame_mage', 'flm_a3', '火焰风暴', 10, {
     targetType: 'all_enemies',
-    cooldown: 12.0,
-    damageMultiplier: 2.2,
-    armorPen: 0.3,
-    healRatio: 0.2,
-    desc: '【惩戒·招牌】审判全体敌人：220% 穿防伤害，并把 20% 伤害转化为治疗',
+    cooldownTurns: 3,
+    damageMultiplier: 1.0,
+    tags: ['fire', 'aoe_damage'],
+    effects: [
+      { type: 'damage', multiplier: 1.0, scalable: true },
+    ],
+    desc: '烈焰风暴吞没敌方全体造成 100% 法伤，并积累 1 点热能。',
   }),
-  active('support', 'sup_aegis_chorus', '圣盾合唱', {
+  active('flame_mage', 'flm_a4', '烈焰蓄积', 20, {
+    targetType: 'self',
+    cooldownTurns: 2,
+    resourceGain: 2,
+    tags: ['fire_buff', 'builder'],
+    effects: [
+      { type: 'resource_gain', amount: 2 },
+      { type: 'damage_amplification', buffId: 'flm_charge_amp', name: '烈焰蓄积', value: 0.25, duration: 2, consumeOnAttack: true },
+    ],
+    desc: '直接获得 2 点热能，并使下一次火系攻击伤害提高 25%。',
+  }),
+  active('flame_mage', 'flm_a5', '爆炎术', 30, {
+    targetType: 'single_enemy',
+    cooldownTurns: 2,
+    resourceCost: { consumeAll: true, minAmount: 1 },
+    damageMultiplier: 1.6,
+    tags: ['fire', 'burst', 'consume_resource'],
+    effects: [
+      { type: 'damage', multiplier: 1.6, bonusPerResource: 0.65, scalable: true },
+    ],
+    desc: '消耗全部热能（至少 1 点），造成 160% + 每层热能 65% 的毁灭法伤。',
+  }),
+  active('flame_mage', 'flm_a6', '地狱之火', 40, {
+    targetType: 'front_row',
+    cooldownTurns: 3,
+    damageMultiplier: 1.4,
+    tags: ['fire', 'row_damage'],
+    effects: [
+      { type: 'damage', multiplier: 1.4, scalable: true },
+    ],
+    desc: '焚烧敌方一整排目标造成 140% 法伤，并积累 1 点热能。',
+  }),
+  ultimate('flame_mage', 'flm_u1', '终极·流星火雨', 15, {
+    targetType: 'all_enemies',
+    damageMultiplier: 2.2,
+    tags: ['fire', 'aoe_damage'],
+    effects: [
+      { type: 'damage', multiplier: 2.2, scalable: true },
+    ],
+    desc: '【终极 100 EP】召唤流星火雨轰击敌方全体，造成 220% 范围法伤。',
+  }),
+  ultimate('flame_mage', 'flm_u2', '终极·焚天爆裂', 40, {
+    targetType: 'single_enemy',
+    resourceCost: { consumeAll: true, minAmount: 0 },
+    damageMultiplier: 3.0,
+    tags: ['fire', 'burst', 'consume_all_heat'],
+    effects: [
+      { type: 'damage', multiplier: 3.0, bonusPerResource: 0.45, scalable: true },
+    ],
+    desc: '【终极 100 EP】单体 300% 法伤，消耗当前全部热能（每层额外 +45% 倍率）。',
+  }),
+
+  // ==========================================================================
+  // 7. 雷霆法师 (thunder_mage) — 连锁输出与追加攻击 · 资源：电荷 (0..3)
+  // ==========================================================================
+  passive('thunder_mage', 'tm_passive', '超载电荷', {
+    triggerEvent: 'OnActionEnd',
+    passiveKind: 'overload_charge',
+    params: { gainOnTag: 'lightning', amount: 1 },
+    modifiers: [{ stat: 'critRate', mode: 'flat', value: 0.05 }],
+    desc: '【核心被动】使用雷系主动攻击积累 1 点电荷（上限 3，消耗电荷技不同步产电荷）；常驻暴击率 +5%。',
+  }),
+  active('thunder_mage', 'tm_a1', '雷击', 1, {
+    targetType: 'single_enemy',
+    cooldownTurns: 1,
+    damageMultiplier: 1.3,
+    tags: ['lightning', 'damage'],
+    effects: [
+      { type: 'damage', multiplier: 1.3, scalable: true },
+    ],
+    desc: '落雷劈击单体造成 130% 法伤，并积累 1 点电荷。',
+  }),
+  active('thunder_mage', 'tm_a2', '连锁闪电', 1, {
+    targetType: 'chain_enemies',
+    cooldownTurns: 2,
+    damageMultiplier: 1.5,
+    tags: ['lightning', 'chain', 'aoe_damage'],
+    effects: [
+      { type: 'damage', multiplier: 1.5, chainTargets: 4, chainDecay: 0.2, scalable: true },
+    ],
+    desc: '首个目标 150% 法伤，随后最多弹射 3 个目标（每次衰减 20%）。',
+  }),
+  active('thunder_mage', 'tm_a3', '电磁冲击', 10, {
+    targetType: 'single_enemy',
+    cooldownTurns: 2,
+    damageMultiplier: 2.35,
+    tags: ['lightning', 'damage'],
+    effects: [
+      { type: 'damage', multiplier: 2.35, scalable: true },
+    ],
+    desc: '高频电磁冲击单体造成 235% 法伤，并积累 1 点电荷。',
+  }),
+  active('thunder_mage', 'tm_a4', '电流充能', 20, {
+    targetType: 'self',
+    cooldownTurns: 2,
+    resourceGain: 2,
+    tags: ['builder', 'charge'],
+    effects: [
+      { type: 'resource_gain', amount: 2 },
+      { type: 'stat_buff', buffId: 'tm_charge_crit', name: '电流充能', stat: 'critRate', flat: 0.15, duration: 2 },
+    ],
+    desc: '快速充能获得 2 点电荷，并获得暴击率 +15%（2 回合）。',
+  }),
+  active('thunder_mage', 'tm_a5', '超载雷击', 30, {
+    targetType: 'single_enemy',
+    cooldownTurns: 2,
+    resourceCost: { amount: 3 },
+    damageMultiplier: 2.6,
+    tags: ['lightning', 'burst', 'follow_up', 'consume_resource'],
+    effects: [
+      { type: 'damage', multiplier: 2.6, scalable: true },
+      { type: 'follow_up_attack', multiplier: 0.8, scalable: true },
+    ],
+    desc: '消耗 3 点电荷，造成 260% 法伤，并对目标追加 1 次 80% 法伤落雷（不递归触发）。',
+  }),
+  active('thunder_mage', 'tm_a6', '雷暴领域', 40, {
+    targetType: 'all_enemies',
+    cooldownTurns: 3,
+    damageMultiplier: 1.0,
+    tags: ['lightning', 'aoe_damage', 'mdef_down'],
+    effects: [
+      { type: 'damage', multiplier: 1.0, scalable: true },
+      { type: 'stat_debuff', debuffId: 'tm_storm_mdef', name: '雷暴破魔', stat: 'magicDef', pct: 0.22, duration: 3 },
+    ],
+    desc: '全体造成 100% 法伤，并降低敌方全体 22% 魔抗 3 回合。',
+  }),
+  ultimate('thunder_mage', 'tm_u1', '终极·天雷降世', 15, {
+    targetType: 'all_enemies',
+    damageMultiplier: 2.0,
+    tags: ['lightning', 'aoe_damage', 'follow_up'],
+    effects: [
+      { type: 'damage', multiplier: 2.0, scalable: true },
+      { type: 'follow_up_attack', multiplier: 1.0, primaryTargetOnly: true, scalable: true },
+    ],
+    desc: '【终极 100 EP】全体 200% 法伤，并对主目标追加 1 次 100% 法伤天雷。',
+  }),
+  ultimate('thunder_mage', 'tm_u2', '终极·审判之雷', 40, {
+    targetType: 'single_enemy',
+    resourceCost: { consumeAll: true, minAmount: 0 },
+    damageMultiplier: 4.2,
+    tags: ['lightning', 'burst', 'consume_all_charge'],
+    effects: [
+      { type: 'damage', multiplier: 4.2, bonusPerResource: 0.45, scalable: true },
+    ],
+    desc: '【终极 100 EP】单体 420% 法伤，消耗全部电荷（每点电荷额外 +45% 倍率）。',
+  }),
+
+  // ==========================================================================
+  // 8. 潮汐法师 (tide_mage) — 功能型魔法输出 · 资源：潮汐值 (0..3)
+  // ==========================================================================
+  passive('tide_mage', 'tdm_passive', '潮汐循环', {
+    triggerEvent: 'OnActionEnd',
+    passiveKind: 'tide_cycle',
+    params: { maxStacks: 3, empowerBonus: 0.3 },
+    modifiers: [{ stat: 'cdr', mode: 'flat', value: 0.05 }],
+    desc: '【核心被动】施放普通主动技能积累 1 点潮汐值（上限 3）；满层时下次技能伤害/护盾/治疗 +30% 并清零；常驻冷却缩减 +5%。',
+  }),
+  active('tide_mage', 'tdm_a1', '水弹', 1, {
+    targetType: 'single_enemy',
+    cooldownTurns: 1,
+    damageMultiplier: 1.1,
+    tags: ['tide', 'damage'],
+    effects: [
+      { type: 'damage', multiplier: 1.1, scalable: true },
+    ],
+    desc: '发射高压水弹造成 110% 法伤，并推进 1 层潮汐循环。',
+  }),
+  active('tide_mage', 'tdm_a2', '巨浪', 1, {
+    targetType: 'all_enemies',
+    cooldownTurns: 3,
+    damageMultiplier: 1.0,
+    tags: ['tide', 'aoe_damage'],
+    effects: [
+      { type: 'damage', multiplier: 1.0, scalable: true },
+    ],
+    desc: '掀起巨浪席卷敌方全体造成 100% 法伤。',
+  }),
+  active('tide_mage', 'tdm_a3', '水流贯穿', 10, {
+    targetType: 'same_column',
+    cooldownTurns: 2,
+    damageMultiplier: 2.0,
+    tags: ['tide', 'column', 'damage'],
+    effects: [
+      { type: 'damage', multiplier: 2.0, scalable: true },
+    ],
+    desc: '激流洞穿同列所有敌人，各造成 200% 法伤。',
+  }),
+  active('tide_mage', 'tdm_a4', '净化之泉', 20, {
     targetType: 'all_allies',
-    cooldown: 12.0,
-    healAtkMultiplier: 0.8,
-    healMaxHpRatio: 0.08,
-    shieldMaxHpRatio: 0.14,
-    shieldSeconds: 10,
-    desc: '【守护·招牌】全队回复 80% 攻 + 8% 最大生命，并获得 14% 最大生命护盾',
+    cooldownTurns: 3,
+    healAtkMultiplier: 0.55,
+    healMaxHpRatio: 0.04,
+    tags: ['tide', 'team_heal'],
+    effects: [
+      { type: 'heal', casterMagicAtkMultiplier: 0.55, targetMaxHpRatio: 0.04, scalable: true },
+    ],
+    desc: '召唤清泉为全队提供轻度即时治疗（55% 法伤 + 4% 最大生命）。',
+  }),
+  active('tide_mage', 'tdm_a5', '潮汐护盾', 30, {
+    targetType: 'lowest_ally',
+    cooldownTurns: 2,
+    shieldAtkMultiplier: 1.55,
+    tags: ['tide', 'shield'],
+    effects: [
+      { type: 'shield', casterMagicAtkMultiplier: 1.55, duration: 3, scalable: true },
+    ],
+    desc: '为队友凝结基于 155% 法伤的水幕护盾，持续 3 回合。',
+  }),
+  active('tide_mage', 'tdm_a6', '深海漩涡', 40, {
+    targetType: 'front_row',
+    cooldownTurns: 3,
+    damageMultiplier: 1.5,
+    tags: ['tide', 'row_damage', 'vulnerable'],
+    effects: [
+      { type: 'damage', multiplier: 1.5, scalable: true },
+      { type: 'stat_debuff', debuffId: 'tdm_vortex_vuln', name: '深海易伤', stat: 'dmgTaken', pct: 0.14, duration: 2 },
+    ],
+    desc: '对一排敌人造成 150% 法伤，并使其受到的伤害提高 14%（2 回合）。',
+  }),
+  ultimate('tide_mage', 'tdm_u1', '终极·海神之怒', 15, {
+    targetType: 'all_enemies',
+    damageMultiplier: 2.0,
+    tags: ['tide', 'aoe_damage', 'vulnerable'],
+    effects: [
+      { type: 'damage', multiplier: 2.0, scalable: true },
+      { type: 'stat_debuff', debuffId: 'tdm_wrath_vuln', name: '海神威压', stat: 'dmgTaken', pct: 0.18, duration: 3 },
+    ],
+    desc: '【终极 100 EP】全体 200% 法伤，并使敌方全体受到的伤害提高 18%（3 回合）。',
+  }),
+  ultimate('tide_mage', 'tdm_u2', '终极·无尽潮汐', 40, {
+    targetType: 'all_enemies',
+    damageMultiplier: 1.4,
+    shieldAtkMultiplier: 1.15,
+    tags: ['tide', 'aoe_damage', 'team_shield'],
+    effects: [
+      { type: 'damage', multiplier: 1.4, scalable: true },
+      { type: 'shield', targetScope: 'all_allies', casterMagicAtkMultiplier: 1.15, duration: 3, scalable: true },
+    ],
+    desc: '【终极 100 EP】对敌方全体造成 140% 法伤，同时为我方全队施加 115% 法伤护盾。',
+  }),
+
+  // ==========================================================================
+  // 9. 生命祭司 (life_priest) — 持续治疗 · 资源：生机 (0..5)
+  // ==========================================================================
+  passive('life_priest', 'lp_passive', '生命循环', {
+    triggerEvent: 'OnHeal',
+    passiveKind: 'life_cycle',
+    params: { maxPerCycle: 2, gainOnHot: 1 },
+    modifiers: [{ stat: 'healPower', mode: 'flat', value: 0.1 }],
+    desc: '【核心被动】有效持续治疗结算时积累 1 点生机（每自身行动周期最多获 2 点，上限 5）；常驻治疗加成 +10%。',
+  }),
+  active('life_priest', 'lp_a1', '生命之触', 1, {
+    targetType: 'lowest_ally',
+    cooldownTurns: 1,
+    healAtkMultiplier: 1.0,
+    tags: ['heal', 'single_heal'],
+    effects: [
+      { type: 'heal', casterMagicAtkMultiplier: 1.0, scalable: true },
+    ],
+    desc: '为生命最低的队友立即恢复 100% 法伤对应的生命值。',
+  }),
+  active('life_priest', 'lp_a2', '自然祝福', 1, {
+    targetType: 'lowest_ally',
+    cooldownTurns: 2,
+    hotMultiplier: 0.7,
+    hotMaxHpRatio: 0.03,
+    hotTurns: 3,
+    tags: ['hot', 'heal'],
+    effects: [
+      { type: 'heal_over_time', hotId: 'lp_nature_blessing', name: '自然祝福', casterMagicAtkMultiplier: 0.7, targetMaxHpRatio: 0.03, duration: 3, scalable: true },
+    ],
+    desc: '赋予持续治疗（3 回合）：每回合结算恢复 70% 法伤 + 目标 3% 最大生命（同名刷新）。',
+  }),
+  active('life_priest', 'lp_a3', '生机扩散', 10, {
+    targetType: 'all_allies',
+    cooldownTurns: 3,
+    tags: ['hot', 'spread_hot'],
+    effects: [
+      { type: 'heal_over_time', mode: 'spread', hotId: 'lp_nature_blessing', name: '自然祝福', casterMagicAtkMultiplier: 0.7, targetMaxHpRatio: 0.03, duration: 3, scalable: true },
+    ],
+    desc: '将我方现有的持续治疗效果复制扩散给另一名尚未持有该效果的受伤队友。',
+  }),
+  active('life_priest', 'lp_a4', '生命绽放', 20, {
+    targetType: 'lowest_ally',
+    cooldownTurns: 2,
+    healAtkMultiplier: 0.6,
+    tags: ['hot', 'bloom'],
+    effects: [
+      { type: 'heal_over_time', mode: 'bloom', bloomRatio: 0.7, fallbackMagicAtkMultiplier: 1.1, scalable: true },
+    ],
+    desc: '提前结算目标身上剩余持续治疗总量的 70% 并移除该效果（若无持续治疗则直接恢复 110% 法伤）。',
+  }),
+  active('life_priest', 'lp_a5', '自然庇护', 30, {
+    targetType: 'lowest_ally',
+    cooldownTurns: 3,
+    tags: ['buff', 'protect'],
+    effects: [
+      { type: 'damage_reduction', buffId: 'lp_ward_dr', name: '自然庇护', value: 0.18, duration: 3 },
+      { type: 'stat_buff', buffId: 'lp_ward_heal', name: '受疗增幅', stat: 'healingReceived', pct: 0.25, duration: 3 },
+    ],
+    desc: '使指定队友获得 18% 减伤与 +25% 受治疗加成，持续 3 回合。',
+  }),
+  active('life_priest', 'lp_a6', '生生不息', 40, {
+    targetType: 'all_allies',
+    cooldownTurns: 2,
+    resourceCost: { amount: 3 },
+    tags: ['hot', 'extend_hot', 'consume_resource'],
+    effects: [
+      { type: 'heal_over_time', mode: 'extend', extraTurns: 1, fallbackMagicAtkMultiplier: 0.65, scalable: true },
+    ],
+    desc: '消耗 3 点生机，延长全队现有持续治疗 1 回合，并附带小额恢复。',
+  }),
+  ultimate('life_priest', 'lp_u1', '终极·生命之树', 15, {
+    targetType: 'all_allies',
+    hotMultiplier: 1.05,
+    hotMaxHpRatio: 0.05,
+    hotTurns: 3,
+    tags: ['hot', 'team_heal'],
+    effects: [
+      { type: 'heal_over_time', hotId: 'lp_tree_of_life', name: '生命之树', casterMagicAtkMultiplier: 1.05, targetMaxHpRatio: 0.05, duration: 3, scalable: true },
+      { type: 'heal', casterMagicAtkMultiplier: 0.65, scalable: true },
+    ],
+    desc: '【终极 100 EP】召唤生命之树：立即微疗全队，并赋予全队 3 回合高额持续治疗（105% 法伤 + 5% 最大生命/回合）。',
+  }),
+  ultimate('life_priest', 'lp_u2', '终极·万物复苏', 40, {
+    targetType: 'all_allies',
+    resourceCost: { consumeAll: true, minAmount: 0 },
+    healAtkMultiplier: 1.35,
+    healMaxHpRatio: 0.06,
+    tags: ['team_heal', 'hot', 'consume_all_vitality'],
+    effects: [
+      { type: 'heal', casterMagicAtkMultiplier: 1.35, targetMaxHpRatio: 0.06, bonusPerResource: 0.12, scalable: true },
+      { type: 'heal_over_time', mode: 'extend', extraTurns: 1 },
+    ],
+    desc: '【终极 100 EP】消耗全部生机，立即大额治疗全队（每点生机 +12% 治疗量）并延长现有持续治疗 1 回合。',
+  }),
+
+  // ==========================================================================
+  // 10. 圣光主教 (holy_bishop) — 单次高额治疗 · 资源：圣辉 (0..3)
+  // ==========================================================================
+  passive('holy_bishop', 'hb_passive', '神圣庇护', {
+    triggerEvent: 'OnHeal',
+    passiveKind: 'divine_grace',
+    params: { lowHpThreshold: 0.35, bonusHealPct: 0.25, gainRadiance: 1 },
+    modifiers: [{ stat: 'healPower', mode: 'flat', value: 0.12 }],
+    desc: '【核心被动】主动治疗生命低于 35% 的队友时，治疗量额外 +25% 并获得 1 点圣辉（上限 3）；常驻治疗加成 +12%。',
+  }),
+  active('holy_bishop', 'hb_a1', '圣光术', 1, {
+    targetType: 'lowest_ally',
+    cooldownTurns: 1,
+    healAtkMultiplier: 1.8,
+    healMaxHpRatio: 0.05,
+    tags: ['burst_heal', 'single_heal'],
+    effects: [
+      { type: 'heal', casterMagicAtkMultiplier: 1.8, targetMaxHpRatio: 0.05, scalable: true },
+    ],
+    desc: '为队友单次恢复 180% 法伤 + 目标 5% 最大生命。',
+  }),
+  active('holy_bishop', 'hb_a2', '神圣治愈', 1, {
+    targetType: 'lowest_ally',
+    cooldownTurns: 3,
+    healAtkMultiplier: 3.5,
+    healMaxHpRatio: 0.1,
+    tags: ['burst_heal', 'emergency_heal'],
+    effects: [
+      { type: 'heal', casterMagicAtkMultiplier: 3.5, targetMaxHpRatio: 0.1, scalable: true },
+    ],
+    desc: '倾注圣光瞬间抬血：恢复 350% 法伤 + 目标 10% 最大生命。',
+  }),
+  active('holy_bishop', 'hb_a3', '群体祷言', 10, {
+    targetType: 'all_allies',
+    cooldownTurns: 3,
+    healAtkMultiplier: 1.2,
+    healMaxHpRatio: 0.03,
+    tags: ['team_heal', 'burst_heal'],
+    effects: [
+      { type: 'heal', casterMagicAtkMultiplier: 1.2, targetMaxHpRatio: 0.03, scalable: true },
+    ],
+    desc: '圣光普照全队，每名队友恢复 120% 法伤 + 3% 最大生命。',
+  }),
+  active('holy_bishop', 'hb_a4', '圣光守护', 20, {
+    targetType: 'lowest_ally',
+    cooldownTurns: 2,
+    healAtkMultiplier: 1.4,
+    tags: ['burst_heal', 'protect'],
+    effects: [
+      { type: 'heal', casterMagicAtkMultiplier: 1.4, scalable: true },
+      { type: 'damage_reduction', buffId: 'hb_guard_dr', name: '圣光守护', value: 0.2, duration: 2 },
+    ],
+    desc: '为队友恢复 140% 法伤生命，并赋予 20% 短期减伤 2 回合。',
+  }),
+  active('holy_bishop', 'hb_a5', '紧急救援', 30, {
+    targetType: 'lowest_ally',
+    cooldownTurns: 2,
+    resourceCost: { amount: 2 },
+    healMaxHpRatio: 0.35,
+    tags: ['emergency_heal', 'consume_resource'],
+    effects: [
+      { type: 'heal', targetMaxHpRatio: 0.35, scalable: true },
+    ],
+    desc: '消耗 2 点圣辉，瞬间恢复目标 35% 最大生命，化险为夷。',
+  }),
+  active('holy_bishop', 'hb_a6', '复活术', 40, {
+    targetType: 'dead_ally',
+    cooldownTurns: 5,
+    tags: ['revive'],
+    effects: [
+      { type: 'revive', hpRatio: 0.25 },
+    ],
+    desc: '复活一名阵亡队友并恢复 25% 最大生命（每名角色每场战斗最多被复活 1 次）。',
+  }),
+  ultimate('holy_bishop', 'hb_u1', '终极·神迹降临', 15, {
+    targetType: 'all_allies',
+    healAtkMultiplier: 2.3,
+    healMaxHpRatio: 0.14,
+    tags: ['team_heal', 'emergency_heal'],
+    effects: [
+      { type: 'heal', casterMagicAtkMultiplier: 2.3, targetMaxHpRatio: 0.14, scalable: true },
+    ],
+    desc: '【终极 100 EP】神迹降临，为全队提供 230% 法伤 + 14% 最大生命的高额即时治疗。',
+  }),
+  ultimate('holy_bishop', 'hb_u2', '终极·圣光奇迹', 40, {
+    targetType: 'lowest_ally',
+    healAtkMultiplier: 4.0,
+    healMaxHpRatio: 0.22,
+    tags: ['emergency_heal', 'death_prevention'],
+    effects: [
+      { type: 'heal', casterMagicAtkMultiplier: 4.0, targetMaxHpRatio: 0.22, scalable: true },
+      { type: 'death_prevention', duration: 3 },
+    ],
+    desc: '【终极 100 EP】单体超高额治疗（400% 法伤 + 22% 最大生命），并赋予 1 次免死保护（3 回合，每场限触发 1 次）。',
+  }),
+
+  // ==========================================================================
+  // 11. 诅咒术士 (curse_warlock) — 敌方削弱 · 资源：咒力 (0..5)
+  // ==========================================================================
+  passive('curse_warlock', 'cw_passive', '诅咒共鸣', {
+    triggerEvent: 'OnActionEnd',
+    passiveKind: 'curse_resonance',
+    params: { gainOnDebuff: 1 },
+    modifiers: [{ stat: 'cdr', mode: 'flat', value: 0.06 }],
+    desc: '【核心被动】成功对敌施加基础属性削弱时获得 1 点咒力（上限 5，诅咒扩散不同步产咒力）；常驻冷却缩减 +6%。',
+  }),
+  active('curse_warlock', 'cw_a1', '虚弱诅咒', 1, {
+    targetType: 'single_enemy',
+    cooldownTurns: 2,
+    damageMultiplier: 0.95,
+    tags: ['debuff', 'atk_down'],
+    effects: [
+      { type: 'damage', multiplier: 0.95, scalable: true },
+      { type: 'stat_debuff', debuffId: 'cw_weak_atk', name: '虚弱诅咒', stat: 'atk', pct: 0.2, duration: 3 },
+    ],
+    desc: '造成 95% 法伤，并降低目标 20% 物理与魔法攻击力（3 回合）。',
+  }),
+  active('curse_warlock', 'cw_a2', '防御侵蚀', 1, {
+    targetType: 'single_enemy',
+    cooldownTurns: 2,
+    damageMultiplier: 0.95,
+    tags: ['debuff', 'def_down'],
+    effects: [
+      { type: 'damage', multiplier: 0.95, scalable: true },
+      { type: 'stat_debuff', debuffId: 'cw_erode_def', name: '防御侵蚀', stat: 'def', pct: 0.25, duration: 3 },
+      { type: 'stat_debuff', debuffId: 'cw_erode_mdef', name: '魔抗侵蚀', stat: 'magicDef', pct: 0.25, duration: 3 },
+    ],
+    desc: '造成 95% 法伤，并同时降低目标 25% 物抗与魔抗（3 回合）。',
+  }),
+  active('curse_warlock', 'cw_a3', '灵魂枷锁', 10, {
+    targetType: 'single_enemy',
+    cooldownTurns: 3,
+    damageMultiplier: 1.0,
+    tags: ['debuff', 'dmg_down'],
+    effects: [
+      { type: 'damage', multiplier: 1.0, scalable: true },
+      { type: 'stat_debuff', debuffId: 'cw_shackle_dmg', name: '灵魂枷锁', stat: 'dmgDealt', pct: 0.22, duration: 3 },
+    ],
+    desc: '造成 100% 法伤，束缚目标使其造成的伤害降低 22%（3 回合）。',
+  }),
+  active('curse_warlock', 'cw_a4', '破灭印记', 20, {
+    targetType: 'single_enemy',
+    cooldownTurns: 2,
+    damageMultiplier: 1.0,
+    tags: ['debuff', 'vulnerable'],
+    effects: [
+      { type: 'damage', multiplier: 1.0, scalable: true },
+      { type: 'stat_debuff', debuffId: 'cw_mark_vuln', name: '破灭印记', stat: 'dmgTaken', pct: 0.15, duration: 3 },
+    ],
+    desc: '造成 100% 法伤，刻下印记使目标受到的伤害提高 15%（3 回合）。',
+  }),
+  active('curse_warlock', 'cw_a5', '黑暗侵袭', 30, {
+    targetType: 'single_enemy',
+    cooldownTurns: 2,
+    damageMultiplier: 0.9,
+    tags: ['damage', 'shield_break'],
+    effects: [
+      { type: 'damage', multiplier: 0.9, shieldBreakRatio: 0.5, scalable: true },
+      { type: 'stat_debuff', debuffId: 'cw_dark_def', name: '暗蚀', stat: 'def', pct: 0.12, duration: 2 },
+    ],
+    desc: '造成 90% 法伤并削减目标 50% 现有护盾，同时附加 12% 降防。',
+  }),
+  active('curse_warlock', 'cw_a6', '诅咒扩散', 40, {
+    targetType: 'all_enemies',
+    cooldownTurns: 3,
+    resourceCost: { amount: 3 },
+    damageMultiplier: 0.6,
+    tags: ['debuff', 'spread_debuff', 'consume_resource'],
+    effects: [
+      { type: 'damage', multiplier: 0.6, scalable: true },
+      { type: 'stat_debuff', mode: 'spread_all' },
+    ],
+    desc: '消耗 3 点咒力，对敌方全体造成 60% 法伤，并将主目标身上的基础属性削弱扩散至其余敌人。',
+  }),
+  ultimate('curse_warlock', 'cw_u1', '终极·深渊降临', 15, {
+    targetType: 'all_enemies',
+    damageMultiplier: 1.15,
+    tags: ['aoe_debuff', 'debuff'],
+    effects: [
+      { type: 'damage', multiplier: 1.15, scalable: true },
+      { type: 'stat_debuff', debuffId: 'cw_abyss_atk', name: '深渊压制·攻', stat: 'atk', pct: 0.2, duration: 3 },
+      { type: 'stat_debuff', debuffId: 'cw_abyss_def', name: '深渊压制·防', stat: 'def', pct: 0.2, duration: 3 },
+      { type: 'stat_debuff', debuffId: 'cw_abyss_mdef', name: '深渊压制·魔', stat: 'magicDef', pct: 0.2, duration: 3 },
+    ],
+    desc: '【终极 100 EP】深渊之力笼罩敌阵：全体 115% 法伤，同时降低全体 20% 攻击与双抗（3 回合）。',
+  }),
+  ultimate('curse_warlock', 'cw_u2', '终极·灵魂崩解', 40, {
+    targetType: 'single_enemy',
+    damageMultiplier: 1.5,
+    tags: ['debuff', 'vulnerable'],
+    effects: [
+      { type: 'damage', multiplier: 1.5, scalable: true },
+      { type: 'stat_debuff', debuffId: 'cw_shatter_vuln', name: '灵魂崩解', stat: 'dmgTaken', pct: 0.3, duration: 3 },
+    ],
+    desc: '【终极 100 EP】对单体造成 150% 法伤，并使其受到的所有伤害提高 30%（3 回合）。',
+  }),
+
+  // ==========================================================================
+  // 12. 战歌吟游者 (war_bard) — 队友增幅 · 资源：音符 (0..3)
+  // ==========================================================================
+  passive('war_bard', 'wb_passive', '旋律共鸣', {
+    triggerEvent: 'OnActionEnd',
+    passiveKind: 'melody_resonance',
+    params: { maxStacks: 3, empowerBonus: 0.25 },
+    modifiers: [{ stat: 'cdr', mode: 'flat', value: 0.06 }],
+    desc: '【核心被动】使用普通辅助技积累 1 枚音符（上限 3）；满层时下次辅助技增益强度 +25% 并清零；常驻冷却缩减 +6%。',
+  }),
+  active('war_bard', 'wb_a1', '激昂战歌', 1, {
+    targetType: 'all_allies',
+    cooldownTurns: 3,
+    tags: ['buff', 'atk_buff', 'support'],
+    effects: [
+      { type: 'stat_buff', buffId: 'wb_song_atk', name: '激昂战歌·物', stat: 'atk', pct: 0.15, duration: 3 },
+      { type: 'stat_buff', buffId: 'wb_song_matk', name: '激昂战歌·法', stat: 'magicAtk', pct: 0.15, duration: 3 },
+    ],
+    desc: '高歌鼓舞全队：全体物攻与法伤提高 15%，持续 3 回合。',
+  }),
+  active('war_bard', 'wb_a2', '守护旋律', 1, {
+    targetType: 'all_allies',
+    cooldownTurns: 3,
+    tags: ['buff', 'def_buff', 'support'],
+    effects: [
+      { type: 'stat_buff', buffId: 'wb_melody_def', name: '守护旋律·物', stat: 'def', pct: 0.2, duration: 3 },
+      { type: 'stat_buff', buffId: 'wb_melody_mdef', name: '守护旋律·魔', stat: 'magicDef', pct: 0.2, duration: 3 },
+    ],
+    desc: '奏响守护旋律：全体物抗与魔抗提高 20%，持续 3 回合。',
+  }),
+  active('war_bard', 'wb_a3', '英勇乐章', 10, {
+    targetType: 'single_ally',
+    cooldownTurns: 2,
+    tags: ['buff', 'crit_buff', 'support'],
+    effects: [
+      { type: 'stat_buff', buffId: 'wb_valor_crit', name: '英勇乐章', stat: 'critRate', flat: 0.25, duration: 3 },
+    ],
+    desc: '为核心输出队友奏响乐章：暴击率提高 25%，持续 3 回合。',
+  }),
+  active('war_bard', 'wb_a4', '回响之曲', 20, {
+    targetType: 'single_ally',
+    cooldownTurns: 3,
+    tags: ['energy_buff', 'support'],
+    effects: [
+      { type: 'energy_gain', amount: 30 },
+    ],
+    desc: '为一名队友注入 30 点终极能量（受单次外部充能上限约束）。',
+  }),
+  active('war_bard', 'wb_a5', '战斗节拍', 30, {
+    targetType: 'single_ally',
+    cooldownTurns: 2,
+    tags: ['cd_reduce', 'support'],
+    effects: [
+      { type: 'cooldown_reduce', turns: 1, maxSkills: 1 },
+    ],
+    desc: '调整输出节拍：使指定队友 1 个冷却中的普通主动技能剩余冷却减少 1 回合。',
+  }),
+  active('war_bard', 'wb_a6', '胜利序曲', 40, {
+    targetType: 'single_ally',
+    cooldownTurns: 2,
+    tags: ['buff', 'next_atk_buff', 'support'],
+    effects: [
+      { type: 'damage_amplification', buffId: 'wb_overture_amp', name: '胜利序曲', value: 0.25, duration: 2, consumeOnAttack: true },
+    ],
+    desc: '使指定队友下一次主动攻击伤害提高 25%。',
+  }),
+  ultimate('war_bard', 'wb_u1', '终极·英雄交响曲', 15, {
+    targetType: 'all_allies',
+    tags: ['team_buff', 'support'],
+    effects: [
+      { type: 'stat_buff', buffId: 'wb_sym_atk', name: '英雄交响·物', stat: 'atk', pct: 0.25, duration: 3 },
+      { type: 'stat_buff', buffId: 'wb_sym_matk', name: '英雄交响·法', stat: 'magicAtk', pct: 0.25, duration: 3 },
+      { type: 'stat_buff', buffId: 'wb_sym_crit', name: '英雄交响·暴', stat: 'critRate', flat: 0.15, duration: 3 },
+    ],
+    desc: '【终极 100 EP】奏响英雄交响曲：全队双攻 +25%、暴击率 +15%，持续 3 回合。',
+  }),
+  ultimate('war_bard', 'wb_u2', '终极·永恒乐章', 40, {
+    targetType: 'other_allies',
+    tags: ['team_energy', 'extend_buff', 'support'],
+    effects: [
+      { type: 'energy_gain', amount: 25 },
+      { type: 'stat_buff', mode: 'extend_all', extraTurns: 1 },
+    ],
+    desc: '【终极 100 EP】其他所有队友获得 25 点终极能量，并延长全队已有普通增益 1 回合。',
   }),
 ];
 
 export const SKILLS = ALL_SKILLS;
-export const SKILLS_MAP = Object.fromEntries(ALL_SKILLS.map((s) => [s.id, s]));
+export const SKILLS_MAP = Object.freeze(Object.fromEntries(ALL_SKILLS.map((s) => [s.id, s])));
 
-export function getSkillsByClass(classId) {
-  return ALL_SKILLS.filter((s) => s.classId === classId);
+export function getSkillsByClass(characterId) {
+  return ALL_SKILLS.filter((s) => s.characterId === characterId);
+}
+
+export function getCharacterSkills(characterId) {
+  return getSkillsByClass(characterId);
+}
+
+export function getActiveSkillsByCharacter(characterId) {
+  return ALL_SKILLS.filter((s) => s.characterId === characterId && s.type === 'active');
+}
+
+export function getUltimateSkillsByCharacter(characterId) {
+  return ALL_SKILLS.filter((s) => s.characterId === characterId && s.type === 'ultimate');
+}
+
+export function getPassiveSkillByCharacter(characterId) {
+  return ALL_SKILLS.find((s) => s.characterId === characterId && s.type === 'passive') || null;
 }
 
 /** 兼容旧函数名 */

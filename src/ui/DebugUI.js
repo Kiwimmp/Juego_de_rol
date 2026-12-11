@@ -6,14 +6,13 @@ import {
   CLASS_STAT_PRIORITY,
   FORMATION_SLOTS,
   MAX_EQUIPPED_ACTIVES,
-  MAX_EQUIPPED_PASSIVES,
+  MAX_EQUIPPED_ULTIMATES,
   MAX_PARTY_DEPLOY,
   RECRUIT_CONFIG,
-  SPECIALIZATION_LIST,
-  SPECIALIZATION_UNLOCK_LEVEL,
 } from '../data/classes.js';
+import { CHARACTERS, CHARACTER_LIST } from '../data/characters.js';
 import { SKILLS_MAP } from '../data/skills.js';
-import { getHeroSkillTreeNodes, getSpecBranches } from '../data/skillTrees.js';
+import { getEffectiveSkillForHero, getHeroSkillTreeNodes, getSpecBranches } from '../data/skillTrees.js';
 import {
   calcCraftRecipe,
   calcEnhanceSpec,
@@ -22,11 +21,13 @@ import {
   MERGE_CONFIG,
 } from '../data/forge.js';
 import {
+  SKILL_LEVEL_REQUIREMENTS,
+  SKILL_MAX_LEVEL,
   calcBaseSkillCooldownTurns,
   calcEffectiveCooldownTurns,
   calcItemScore,
-  calcRecruitCost,
   calcReforgeCost,
+  calcSkillLevelMultiplier,
 } from '../data/formulas.js';
 import { EQUIPMENT_SLOTS, ITEM_RARITIES } from '../data/items.js';
 import {
@@ -392,6 +393,17 @@ export class DebugUI {
     });
 
     document.getElementById('bench-list').addEventListener('click', (e) => {
+      const rec = e.target.closest('button[data-recruit-char]');
+      if (rec) {
+        const res = this.engine.recruitHero(rec.dataset.recruitChar);
+        if (res.ok) {
+          this.selectedHeroId = res.hero.id;
+          this._showToast(`✨ 金币招募成功：【${res.hero.name}】加入队伍！`);
+        } else {
+          this._showToast(res.reason || '招募失败', true);
+        }
+        return;
+      }
       const dep = e.target.closest('button[data-bench-deploy]');
       if (dep) {
         const emptyIdx = this.engine.state.party.slots.indexOf(null);
@@ -404,8 +416,6 @@ export class DebugUI {
         else this._showToast(`已上阵至【${FORMATION_SLOTS[emptyIdx].label}】`);
         return;
       }
-      const dis = e.target.closest('button[data-bench-dismiss]');
-      if (dis) return this.engine.dismissHero(dis.dataset.benchDismiss);
       const ins = e.target.closest('button[data-bench-inspect]');
       if (ins) {
         this.selectedHeroId = ins.dataset.benchInspect;
@@ -432,7 +442,7 @@ export class DebugUI {
       if (!this.selectedHeroId) return;
       const hero = this.engine.state.roster.find((h) => h.id === this.selectedHeroId);
       if (!hero) return;
-      const prio = CLASS_STAT_PRIORITY[hero.classId] || CLASS_STAT_PRIORITY.novice;
+      const prio = CLASS_STAT_PRIORITY[hero.characterId || hero.classId] || ['str', 'vit', 'agi'];
       const weights = [0.5, 0.3, 0.2];
       let remaining = this.engine.party.getStatPointsInfo(hero).available;
       if (remaining <= 0) {
@@ -449,7 +459,7 @@ export class DebugUI {
         if (!res.ok) break;
         remaining -= res.added;
       }
-      this._showToast(`已按【${hero.classId}】倾向推荐分配 ${CLASS_STAT_PRIORITY[hero.classId] ? '' : '（通用）'}`);
+      this._showToast(`已按【${hero.name}】职业定位推荐分配属性点`);
     });
 
     document.getElementById('btn-reset-stat-points').addEventListener('click', () => {
@@ -459,20 +469,20 @@ export class DebugUI {
       }
     });
 
-    // Lv.20 职业专精选择
-    document.getElementById('hero-spec-panel').addEventListener('click', (e) => {
-      const btn = e.target.closest('button[data-choose-spec]');
-      if (!btn || !this.selectedHeroId) return;
-      const res = this.engine.chooseSpecialization(this.selectedHeroId, btn.dataset.chooseSpec);
-      if (res.ok) {
-        this._showToast(`${res.hero.name} 已专精为【${res.specCfg.name}】！专属技能树已展开`);
-      } else {
-        this._showToast(res.reason, true);
-      }
-    });
-
-    // 技能装配切换（最多 4 主动 + 2 被动）
+    // 技能装配切换（4 主动 + 1 终极）与独立金币升级（Lv.1~10）
     document.getElementById('hero-skill-loadout').addEventListener('click', (e) => {
+      const upBtn = e.target.closest('button[data-upgrade-skill]');
+      if (upBtn && this.selectedHeroId) {
+        e.stopPropagation();
+        const sid = upBtn.dataset.upgradeSkill;
+        const res = this.engine.upgradeSkill(this.selectedHeroId, sid);
+        if (res.ok) {
+          this._showToast(`⬆【${SKILLS_MAP[sid]?.name || sid}】升至 Lv.${res.newLevel} (-${formatNum(res.cost, 0)} 金币)`);
+        } else {
+          this._showToast(res.reason || '技能升级失败', true);
+        }
+        return;
+      }
       const btn = e.target.closest('button[data-toggle-skill]');
       if (!btn || !this.selectedHeroId) return;
       const res = this.engine.toggleEquipSkill(this.selectedHeroId, btn.dataset.toggleSkill);
@@ -483,30 +493,13 @@ export class DebugUI {
       }
     });
 
-    // 技能树升级小阶段 & 重置 & 转职
+    // 技能树升级（独立 talentRanks）与免费重置
     document.getElementById('hero-skill-tree').addEventListener('click', (e) => {
-      const jobBtn = e.target.closest('button[data-advance-job]');
-      if (jobBtn) {
-        if (!this.selectedHeroId) return;
-        const res = this.engine.advanceJob(this.selectedHeroId, jobBtn.dataset.advanceJob);
-        this._showToast(
-          res.ok ? `${res.hero.name} 转职为【${res.job.name}】！` : res.reason,
-          !res.ok
-        );
-        return;
-      }
-
       const btn = e.target.closest('button[data-upgrade-node]');
       if (!btn || !this.selectedHeroId) return;
-      const res = this.engine.upgradeSkillNode(this.selectedHeroId, btn.dataset.upgradeNode);
+      const res = this.engine.upgradeTalentNode(this.selectedHeroId, btn.dataset.upgradeNode);
       if (res.ok) {
-        const unlockNames = (res.unlockedSkills || [])
-          .map((id) => SKILLS_MAP[id]?.name)
-          .filter(Boolean)
-          .join(' / ');
-        this._showToast(
-          `【${res.node.name}】升至 ${res.newRank}/${res.node.maxRank} 阶${unlockNames ? `，解锁：${unlockNames}` : ''}`
-        );
+        this._showToast(`【${res.node.name}】升至 ${res.newRank}/${res.node.maxRank} 阶`);
       } else {
         this._showToast(res.reason, true);
       }
@@ -515,7 +508,7 @@ export class DebugUI {
     document.getElementById('btn-reset-skill-tree').addEventListener('click', () => {
       if (!this.selectedHeroId) return;
       if (this.engine.resetSkillTree(this.selectedHeroId)) {
-        this._showToast('已重置技能树并返还全部天赋点');
+        this._showToast('已重置技能树并返还全部点数（不影响技能等级）');
       }
     });
 
@@ -818,16 +811,19 @@ export class DebugUI {
   }
 
   _updateRecruitDesc() {
-    const cfg = CLASSES.novice;
-    const cost = calcRecruitCost(this.engine.state.roster.length);
-    const activeCount = this.engine.party.getActiveCount(this.engine.state);
+    const state = this.engine.state;
+    const permCount = this.engine.party.getPermanentRoster(state).length;
+    const unowned = Math.max(0, CHARACTER_LIST.length - permCount);
+    const cost = this.engine.party.getNextRecruitCost(state);
+    const activeCount = this.engine.party.getActiveCount(state);
+    const gachaCheck = this.engine.gacha.canPull(state);
     document.getElementById('recruit-class-desc').textContent =
-      `${cfg.desc} | 招募费用：${formatNum(cost, 0)} 金币 | 当前九宫格已上阵 ${activeCount}/${MAX_PARTY_DEPLOY} 人`;
+      unowned <= 0
+        ? `全部 ${CHARACTER_LIST.length} 名固定角色已集齐 · 九宫格已上阵 ${activeCount}/${MAX_PARTY_DEPLOY} 人`
+        : `已拥有 ${permCount}/${CHARACTER_LIST.length} 名固定角色 · 下一位指定招募费用：${formatNum(cost, 0)} 金币 · 碎片抽卡绝不重复（剩 ${unowned} 人）`;
     const btn = document.getElementById('btn-recruit');
-    btn.textContent = `招募勇者 (${formatNum(cost, 0)} 金币)`;
-    btn.disabled =
-      this.engine.state.roster.length >= RECRUIT_CONFIG.MAX_ROSTER_SIZE ||
-      this.engine.state.currencies.gold < cost;
+    btn.textContent = unowned <= 0 ? '✓ 全部 12 角色已集齐' : `🎴 碎片抽卡 (10 碎片 · 剩 ${unowned} 人)`;
+    btn.disabled = !gachaCheck.ok;
   }
 
   render(snap, forceRebuild = false) {
@@ -1007,7 +1003,7 @@ export class DebugUI {
         return;
       }
 
-      const { hero, stats, activeSkills, cooldowns, focusStacks } = activeHeroSlot;
+      const { hero, stats, activeSkills, ultimateSkill, cooldowns, focusStacks, ep = 0, resource = 0, resourceMax = 0, resourceName = '' } = activeHeroSlot;
       const cdr = stats?.cdr || 0;
       const targetHint = lockedEnemy
         ? `<span class="tag" style="color:#fca5a5">锁定目标: ${this._escape(lockedEnemy.name)}</span>`
@@ -1016,13 +1012,27 @@ export class DebugUI {
       const skillBtns = activeSkills
         .map((sk) => {
           const cd = cooldowns[sk.id] || 0;
-          const effTurns = calcEffectiveCooldownTurns(sk, cdr);
-          const cdLabel = cd > 0 ? `冷却 ${cd} 回合` : `CD ${effTurns}回合`;
-          return `<button class="btn-xs ${cd <= 0 ? 'accent' : ''}" data-turn-skill="${sk.id}" title="${this._escape(sk.desc)}" ${cd > 0 ? 'disabled' : ''}>
+          const effTurns = sk.isTurnCooldown
+            ? Math.max(1, Math.round((sk.cooldownTurns || 1) * (1 - Math.min(0.6, cdr))))
+            : calcEffectiveCooldownTurns(sk, cdr);
+          const rc = sk.resourceCost;
+          const hasRes = !rc || (rc.consumeAll ? resource >= (rc.minAmount || 0) : resource >= (rc.amount || 0));
+          const cdLabel = cd > 0 ? `冷却 ${cd} 回合` : !hasRes ? `${resourceName}不足` : `CD ${effTurns}回`;
+          return `<button class="btn-xs ${cd <= 0 && hasRes ? 'accent' : ''}" data-turn-skill="${sk.id}" title="${this._escape(sk.desc)}" ${cd > 0 || !hasRes ? 'disabled' : ''}>
             ${sk.name} <span class="mono" style="opacity:0.85">(${cdLabel})</span>
           </button>`;
         })
         .join('');
+
+      const ultBtn = ultimateSkill
+        ? (() => {
+            const epCost = ultimateSkill.epCost || 100;
+            const ready = ep >= epCost;
+            return `<button class="btn-xs ${ready ? 'accent' : ''}" style="border-color:#fbbf24" data-turn-skill="${ultimateSkill.id}" title="${this._escape(ultimateSkill.desc)}" ${ready ? '' : 'disabled'}>
+              ★ ${ultimateSkill.name} <span class="mono">(${Math.round(ep)}/${epCost} EP)</span>
+            </button>`;
+          })()
+        : '';
 
       const itemBtns = CONSUMABLE_LIST.map((c) => {
         const qty = state.consumables?.[c.id] || 0;
@@ -1030,9 +1040,10 @@ export class DebugUI {
       }).join('');
 
       bar.innerHTML = `
-        <span class="tag" style="border-color:var(--amber);color:#fde68a">轮到【${this._escape(hero.name)}】${focusStacks > 0 ? '🔥已蓄力' : ''}</span>
+        <span class="tag" style="border-color:var(--amber);color:#fde68a">轮到【${this._escape(hero.name)}】EP ${Math.round(ep)}/100${resourceMax ? ` · ${resourceName} ${Math.round(resource)}/${resourceMax}` : ''}${focusStacks > 0 ? ' 🔥已蓄力' : ''}</span>
         ${targetHint}
         ${skillBtns}
+        ${ultBtn}
         <button class="btn-xs" data-turn-skill="__basic__">⚔️ 攻击</button>
         <button class="btn-xs" data-turn-skill="__defend__" title="+20%护盾 · -40%承伤 · 技能CD-1">🛡️ 防御</button>
         <button class="btn-xs" data-turn-skill="__focus__" title="下击+45%伤/+20%暴 · 回血8% · 技能CD-1">⚡ 蓄力</button>
@@ -1111,7 +1122,7 @@ export class DebugUI {
         }
         const { hero } = slot;
         const rowCls = fSlot.index === 4 ? 'center' : fSlot.row;
-        const cls = CLASSES[hero.classId] || CLASSES.novice;
+        const cls = CLASSES[hero.classId] || CHARACTERS.shield_knight;
         return `<div class="unit-block clickable" data-select-hero="${hero.id}" data-battle-card="${hero.id}">
           <div class="unit-art">${heroSpriteImg(hero.classId, 40)}</div>
           <div class="unit-head">
@@ -1119,7 +1130,7 @@ export class DebugUI {
             <span class="mono">Lv.${hero.level}</span>
           </div>
           <div class="bar"><div class="bar-fill hp" data-b-hpbar="${hero.id}"></div></div>
-          <div class="unit-sub mono"><span data-b-hp="${hero.id}"></span><span>${cls.name}</span></div>
+          <div class="unit-sub mono"><span data-b-hp="${hero.id}"></span><span data-b-res="${hero.id}">${cls.roleLabel || cls.name}</span></div>
           <div class="skills-row" data-b-skills="${hero.id}"></div>
           <div class="meter-row mono" data-b-meter="${hero.id}"></div>
         </div>`;
@@ -1128,7 +1139,7 @@ export class DebugUI {
 
     // 原地刷新每张出战卡动态数值
     const totalDmg = activeSlots.reduce((sum, s) => sum + (s.meter?.damage || 0), 0);
-    for (const { hero, stats, activeSkills, cooldowns, shield, tauntTimer, meter } of activeSlots) {
+    for (const { hero, stats, activeSkills, cooldowns, shield, tauntTimer, meter, ep = 0, resource = 0, resourceMax = 0, resourceName = '', hots = [] } of activeSlots) {
       if (!hero || !stats) continue;
       const card = document.querySelector(`[data-battle-card="${hero.id}"]`);
       if (!card) continue;
@@ -1138,18 +1149,19 @@ export class DebugUI {
         turnState.activeTurnActor?.side === 'hero' && turnState.activeTurnActor.id === hero.id
       );
       const hpEl = card.querySelector(`[data-b-hp="${hero.id}"]`);
-      const thrEl = card.querySelector(`[data-b-threat="${hero.id}"]`);
+      const resEl = card.querySelector(`[data-b-res="${hero.id}"]`);
       const barEl = card.querySelector(`[data-b-hpbar="${hero.id}"]`);
       const skEl = card.querySelector(`[data-b-skills="${hero.id}"]`);
       const mtEl = card.querySelector(`[data-b-meter="${hero.id}"]`);
       const shieldText = shield > 0 ? ` (+盾${formatNum(shield, 0)})` : '';
       if (hpEl) hpEl.textContent = `HP ${formatNum(hero.hp, 0)}/${formatNum(stats.maxHp, 0)}${shieldText}`;
-      if (thrEl) thrEl.textContent = `CDR ${formatPercent(stats.cdr || 0, 0)}`;
+      if (resEl) resEl.textContent = `EP ${Math.round(ep)}${resourceMax ? ` · ${resourceName}${Math.round(resource)}/${resourceMax}` : ''}`;
       if (barEl) barEl.style.width = `${Math.min(100, (hero.hp / stats.maxHp) * 100)}%`;
       if (skEl) {
         const statusTags = [];
         if (shield > 0) statusTags.push(`<span class="status-tag shield">盾 ${formatNum(shield, 0)}</span>`);
         if (tauntTimer > 0) statusTags.push(`<span class="status-tag taunt">嘲讽 ${tauntTimer}回</span>`);
+        if (hots.length > 0) statusTags.push(`<span class="status-tag" style="color:#6ee7b7">再生×${hots.length}</span>`);
         skEl.innerHTML =
           activeSkills
             .map((sk) => {
@@ -1184,8 +1196,10 @@ export class DebugUI {
   _renderHeroesTab(snap) {
     const { state, activeSlots, bench, heroStatsMap, heroBreakdownMap, partySummary } = snap;
     const activeCount = state.party.slots.filter(Boolean).length;
+    const permCount = this.engine.party.getPermanentRoster(state).length;
+    const catalog = snap.characterCatalog || this.engine.getCharacterCatalog();
     document.getElementById('deploy-count').textContent = `${activeCount}/${MAX_PARTY_DEPLOY}`;
-    document.getElementById('roster-count').textContent = `${state.roster.length}/${RECRUIT_CONFIG.MAX_ROSTER_SIZE}`;
+    document.getElementById('roster-count').textContent = `${permCount}/${CHARACTER_LIST.length}`;
     const gachaBadge = document.getElementById('gacha-shards-badge');
     if (gachaBadge) gachaBadge.textContent = `碎片 ${state.currencies.shards || 0} / 10`;
     this._updateRecruitDesc();
@@ -1195,7 +1209,8 @@ export class DebugUI {
 
     const editorSig = [
       state.party.slots.join(','),
-      state.roster.map((h) => `${h.id}:${h.classId}:${h.level}:${h.name}`).join('|'),
+      state.roster.map((h) => `${h.id}:${h.characterId || h.classId}:${h.level}:${h.name}`).join('|'),
+      Math.floor(state.currencies.gold),
       String(this.swapSourceSlot),
     ].join('#');
 
@@ -1209,16 +1224,17 @@ export class DebugUI {
           ...state.roster.map((h) => {
             const inSlot = state.party.slots.indexOf(h.id);
             const tag = inSlot >= 0 ? `(${FORMATION_SLOTS[inSlot].label})` : '(替补)';
-            const hCls = CLASSES[h.classId] || CLASSES.novice;
-            return `<option value="${h.id}" ${hero && hero.id === h.id ? 'selected' : ''}>${this._escape(h.name)}·${hCls.name} Lv.${h.level} ${tag}</option>`;
+            const hCls = CLASSES[h.classId] || CHARACTERS.shield_knight;
+            return `<option value="${h.id}" ${hero && hero.id === h.id ? 'selected' : ''}>${this._escape(h.name)}·${hCls.roleLabel || hCls.name} Lv.${h.level} ${tag}</option>`;
           }),
         ].join('');
         const tagCls = isCenter ? 'center' : formation.row;
+        const hCfg = hero ? CLASSES[hero.classId] || CHARACTERS.shield_knight : null;
         return `<div class="slot-card ${isCenter ? 'center-cell' : ''} ${hero ? 'occupied' : ''} ${isSwapSrc ? 'swap-source' : ''}">
           <div class="slot-portrait">${hero ? heroSpriteImg(hero.classId, 48) : '<span class="slot-empty-plus">＋</span>'}</div>
           <div class="unit-head">
             <span class="tag ${tagCls}">${formation.label}</span>
-            ${hero ? `<span class="tag role-${(CLASSES[hero.classId] || CLASSES.novice).role}">${(CLASSES[hero.classId] || CLASSES.novice).name} Lv.${hero.level}</span>` : '<span class="row-desc" style="margin:0">空</span>'}
+            ${hero ? `<span class="tag role-${hCfg.role}">${hCfg.roleLabel || hCfg.name} Lv.${hero.level}</span>` : '<span class="row-desc" style="margin:0">空</span>'}
           </div>
           <div class="slot-buff-desc">${formation.buffDesc}</div>
           <div class="slot-controls"><select data-slot-assign="${idx}">${heroOptions}</select></div>
@@ -1229,23 +1245,32 @@ export class DebugUI {
         </div>`;
       }).join('');
 
-      document.getElementById('bench-list').innerHTML =
-        bench.length === 0
-          ? '<div class="empty-hint">暂无替补勇者（招募新勇者后可直接编入九宫格，最多上阵 6 人）</div>'
-          : bench
-              .map((h) => {
-                const cls = CLASSES[h.classId] || CLASSES.novice;
-                return `<div class="row-card hero-row">
-                  <span class="hero-row-art">${heroSpriteImg(h.classId, 40)}</span>
-                  <div class="row-info"><div class="row-title">${this._escape(h.name)} <span class="tag role-${cls.role}">${cls.name}</span> <span class="tag mono">Lv.${h.level}</span></div></div>
-                  <div class="inline-actions">
-                    <button class="btn-xs" data-bench-inspect="${h.id}">培养</button>
-                    <button class="btn-xs accent" data-bench-deploy="${h.id}" ${activeCount >= MAX_PARTY_DEPLOY ? 'disabled' : ''}>上阵</button>
-                    <button class="btn-xs danger" data-bench-dismiss="${h.id}">解雇</button>
-                  </div>
-                </div>`;
-              })
-              .join('');
+      document.getElementById('bench-list').innerHTML = catalog
+        .map((entry) => {
+          const ch = entry.character;
+          const canBuy = !entry.owned && state.currencies.gold >= entry.recruitCost;
+          const statusTag = entry.deployed
+            ? `<span class="tag" style="color:#6ee7b7">已上阵 · Lv.${entry.level}</span>`
+            : entry.owned
+              ? `<span class="tag" style="color:#93c5fd">已拥有 · Lv.${entry.level}</span>`
+              : `<span class="tag">未拥有</span>`;
+          const btns = entry.owned
+            ? `<button class="btn-xs" data-bench-inspect="${entry.hero.id}">培养</button>${
+                !entry.deployed
+                  ? `<button class="btn-xs accent" data-bench-deploy="${entry.hero.id}" ${activeCount >= MAX_PARTY_DEPLOY ? 'disabled' : ''}>上阵</button>`
+                  : ''
+              }`
+            : `<button class="btn-xs accent" data-recruit-char="${ch.id}" ${canBuy ? '' : 'disabled'}>招募 (${formatNum(entry.recruitCost, 0)}金)</button>`;
+          return `<div class="row-card hero-row">
+            <span class="hero-row-art">${heroSpriteImg(ch.id, 40)}</span>
+            <div class="row-info">
+              <div class="row-title">${this._escape(ch.name)} <span class="tag role-${ch.role}">${ch.roleLabel}</span> ${statusTag}</div>
+              <div class="row-desc">${this._escape(ch.description)}${ch.resourceConfig ? ` · 资源：${ch.resourceConfig.name}` : ''}</div>
+            </div>
+            <div class="inline-actions">${btns}</div>
+          </div>`;
+        })
+        .join('');
     });
 
     const synSig = [
@@ -1275,23 +1300,24 @@ export class DebugUI {
 
     const hero = state.roster.find((h) => h.id === this.selectedHeroId);
     if (!hero) return;
-    const cls = CLASSES[hero.classId];
+    const charId = hero.characterId || hero.classId;
+    const ch = CHARACTERS[charId] || CHARACTERS.shield_knight;
+    const cls = CLASSES[charId] || ch;
     const stats = heroStatsMap[hero.id] || {};
     const breakdown = heroBreakdownMap[hero.id] || {};
 
     // 共享经验池面板：余额实时更新，升级按钮按可升档位签名重建
     const expPool = state.currencies.expPool || 0;
-    const jobInfo = this.engine.canAdvanceJob(hero.id);
-    const jobTitle = jobInfo.current ? ` · 【${jobInfo.current.name}】` : '';
+    const resLabel = ch.resourceConfig ? ` · ${ch.resourceConfig.name}(0~${ch.resourceConfig.max})` : '';
 
-    // 角色卡面卡：头像 + 职业 + 战力速览
+    // 角色卡面卡：头像 + 固定职业定位 + 战力速览
     const profileEl = document.getElementById('inspector-hero-card');
     if (profileEl) {
       profileEl.innerHTML = `
-        <div class="hero-profile-art">${heroSpriteImg(hero.classId, 74)}</div>
+        <div class="hero-profile-art">${heroSpriteImg(charId, 74)}</div>
         <div class="hero-profile-body">
-          <div class="hero-profile-name">${this._escape(hero.name)}${jobTitle}</div>
-          <div class="hero-profile-sub">${cls.name} · ${cls.roleLabel} · Lv.${hero.level}</div>
+          <div class="hero-profile-name">${this._escape(hero.name)} <span class="tag role-${ch.role}">${ch.roleLabel}</span></div>
+          <div class="hero-profile-sub">Lv.${hero.level}${resLabel} · ${this._escape(ch.description)}</div>
           <div class="hero-profile-stats">
             <span>⚔ ${formatNum(stats.effectiveDps || 0, 1)}</span>
             <span>🏅 ${formatNum(stats.powerScore || 0, 0)}</span>
@@ -1302,7 +1328,7 @@ export class DebugUI {
     }
     document.getElementById('hero-exp-pool-value').textContent = `经验池: ${formatNum(expPool, 0)}`;
     document.getElementById('inspector-hero-meta').textContent =
-      `${hero.name} · ${cls.name} (${cls.roleLabel})${jobTitle} · Lv.${hero.level} | 有效DPS ${formatNum(stats.effectiveDps || 0, 1)} · 战力 ${formatNum(stats.powerScore || 0, 0)} · 仇恨 ${stats.threat || 0}`;
+      `${hero.name} · ${ch.roleLabel} · Lv.${hero.level} | 有效DPS ${formatNum(stats.effectiveDps || 0, 1)} · 战力 ${formatNum(stats.powerScore || 0, 0)} · 仇恨 ${stats.threat || 0}`;
 
     // 关键属性可视化条（相对全队最大值）
     const partyMax = { atk: 1, magicAtk: 1, maxHp: 1, def: 1, magicDef: 1 };
@@ -1402,208 +1428,132 @@ export class DebugUI {
       }).join('');
     });
 
-    // Lv.20 职业专精面板（签名防抖）
-    const canSpec = hero.level >= SPECIALIZATION_UNLOCK_LEVEL;
-    const specSig = `${hero.id}:${hero.classId}:${canSpec ? 1 : 0}`;
-    this._renderIfChanged('heroSpecPanel', specSig, () => {
-      document.getElementById('hero-spec-status').textContent = cls.isSpecialization
-        ? `当前专精：${cls.name} (${cls.roleLabel})`
-        : canSpec
-          ? `已达 Lv.${SPECIALIZATION_UNLOCK_LEVEL} · 请选择职业专精！`
-          : `当前：勇者（Lv.${SPECIALIZATION_UNLOCK_LEVEL} 解锁专精）`;
-      document.getElementById('hero-spec-panel').innerHTML = SPECIALIZATION_LIST.map((sc) => {
-        const isCurrent = hero.classId === sc.id;
-        return `<div class="spec-card ${isCurrent ? 'current' : ''} ${canSpec ? '' : 'locked'}">
-          <div class="unit-head">
-            <span><strong>${sc.name}</strong> <span class="tag role-${sc.role}">${sc.roleLabel}</span></span>
-            <button class="btn-xs ${isCurrent ? '' : 'accent'}" data-choose-spec="${sc.id}" ${!canSpec || isCurrent ? 'disabled' : ''}>
-              ${isCurrent ? '当前专精' : !canSpec ? `Lv.${SPECIALIZATION_UNLOCK_LEVEL}解锁` : cls.isSpecialization ? '转修专精' : '选择专精'}
-            </button>
-          </div>
-          <div class="row-desc" style="color:#93c5fd">${sc.specFocus}</div>
-          <div class="row-desc">${sc.desc}</div>
-        </div>`;
-      }).join('');
-    });
-
-    // 技能装配面板（最多 4 主动 + 2 被动，签名防抖，展示 CDR 折算后的回合冷却）
-    const unlockedIds = this.engine.party.getUnlockedSkillIds(hero);
+    // 技能装配与独立 Lv.1~10 金币升级（1 核心被动 + 4 主动 + 1 终极）
     const eqAct = hero.equippedActiveIds || [];
-    const eqPas = hero.equippedPassiveIds || [];
+    const eqUlt = hero.equippedUltimateId || null;
     const heroCdr = stats.cdr || 0;
-    const loadoutSig = `${hero.id}:${hero.classId}:${Math.round(heroCdr * 1000)}|${unlockedIds.join(',')}|A:${eqAct.join(',')}|P:${eqPas.join(',')}`;
+    const skillLvSig = Object.entries(hero.skillLevels || {})
+      .map(([k, v]) => `${k}:${v}`)
+      .join(',');
+    const loadoutSig = `${hero.id}:${charId}:${hero.level}:${Math.round(heroCdr * 1000)}:${Math.floor(state.currencies.gold)}|A:${eqAct.join(',')}|U:${eqUlt || ''}|SL:${skillLvSig}`;
     this._renderIfChanged('heroSkillLoadout', loadoutSig, () => {
       document.getElementById('hero-skill-slots-badge').textContent =
-        `主动 ${eqAct.length}/${MAX_EQUIPPED_ACTIVES} · 被动 ${eqPas.length}/${MAX_EQUIPPED_PASSIVES} · CDR ${formatPercent(heroCdr, 0)}`;
-      const unlockedActives = unlockedIds.map((id) => SKILLS_MAP[id]).filter((s) => s && s.type === 'active');
-      const unlockedPassives = unlockedIds.map((id) => SKILLS_MAP[id]).filter((s) => s && s.type === 'passive');
+        `主动 ${eqAct.length}/${MAX_EQUIPPED_ACTIVES} · 终极 ${eqUlt ? 1 : 0}/${MAX_EQUIPPED_ULTIMATES} · CDR ${formatPercent(heroCdr, 0)}`;
 
-      const actHtml = unlockedActives
-        .map((sk) => {
-          const on = eqAct.includes(sk.id);
-          const baseT = calcBaseSkillCooldownTurns(sk);
-          const effT = calcEffectiveCooldownTurns(sk, heroCdr);
-          const cdText = effT < baseT ? `${effT}回合(原${baseT})` : `${effT}回合`;
-          return `<button class="skill-toggle-btn ${on ? 'equipped' : ''}" data-toggle-skill="${sk.id}" title="${this._escape(sk.desc)}">
-            <span>${on ? '✓ ' : ''}${sk.name} <span class="mono" style="opacity:0.8">${cdText}</span></span>
-            <span class="sk-sub">${this._escape(sk.desc)}</span>
-          </button>`;
-        })
-        .join('');
+      const passiveSk = SKILLS_MAP[ch.passiveId];
+      const passiveHtml = passiveSk
+        ? `<div class="sub-card">
+            <div class="sub-title">固定职业核心被动（始终生效，不占槽位）</div>
+            <div class="row-card"><div class="row-info"><div class="row-title">★ ${this._escape(passiveSk.name)}</div><div class="row-desc">${this._escape(passiveSk.desc)}</div></div></div>
+          </div>`
+        : '';
 
-      const pasHtml = unlockedPassives
-        .map((sk) => {
-          const on = eqPas.includes(sk.id);
-          return `<button class="skill-toggle-btn passive ${on ? 'equipped' : ''}" data-toggle-skill="${sk.id}" title="${this._escape(sk.desc)}">
-            <span>${on ? '✓ ' : ''}${sk.name} ${sk.scope === 'party' ? '[光环]' : '[自身]'}</span>
-            <span class="sk-sub">${this._escape(sk.desc)}</span>
-          </button>`;
-        })
-        .join('');
+      const renderSkillRow = (sid, isUlt) => {
+        const baseSk = SKILLS_MAP[sid];
+        if (!baseSk) return '';
+        const effSk = getEffectiveSkillForHero(hero, baseSk);
+        const unlockLv = this.engine.party.getSkillUnlockLevel(charId, sid);
+        const unlocked = hero.level >= unlockLv;
+        const on = isUlt ? eqUlt === sid : eqAct.includes(sid);
+        const curLv = this.engine.party.getSkillLevel(hero, sid);
+        const mulPct = Math.round(calcSkillLevelMultiplier(curLv) * 100);
+        const upCheck = this.engine.canUpgradeSkill(hero.id, sid);
+        const cost = this.engine.party.getSkillUpgradeCost(hero, sid);
+        const meta = isUlt
+          ? `${effSk.epCost || 100} EP`
+          : `CD ${calcEffectiveCooldownTurns(effSk, heroCdr)}回合`;
+        return `<div class="row-card" style="opacity:${unlocked ? 1 : 0.6}">
+          <div class="row-info">
+            <div class="row-title">
+              ${on ? '✓ ' : ''}${this._escape(effSk.name)}
+              <span class="tag mono">Lv.${curLv}/${SKILL_MAX_LEVEL} (${mulPct}%)</span>
+              <span class="tag mono">${meta}</span>
+              ${!unlocked ? `<span class="tag">Lv.${unlockLv}解锁</span>` : ''}
+            </div>
+            <div class="row-desc">${this._escape(effSk.desc)}</div>
+          </div>
+          <div class="inline-actions">
+            ${
+              unlocked && curLv < SKILL_MAX_LEVEL
+                ? `<button class="btn-xs ${upCheck.ok ? 'accent' : ''}" data-upgrade-skill="${sid}" ${upCheck.ok ? '' : 'disabled'} title="${this._escape(upCheck.reason || '')}">升Lv.${curLv + 1} (${formatNum(cost, 0)}金)</button>`
+                : unlocked
+                  ? '<span class="tag">满级</span>'
+                  : ''
+            }
+            <button class="btn-xs ${on ? 'danger' : 'accent'}" data-toggle-skill="${sid}" ${unlocked ? '' : 'disabled'}>${on ? '卸下' : isUlt ? '装备终极' : '装配'}</button>
+          </div>
+        </div>`;
+      };
 
       document.getElementById('hero-skill-loadout').innerHTML = `
+        ${passiveHtml}
         <div class="sub-card">
-          <div class="sub-title">已解锁主动技能（点击装配/卸下，上限 ${MAX_EQUIPPED_ACTIVES} 个）</div>
-          <div class="skill-loadout-chips">${actHtml || '<span class="empty-hint">暂无已解锁主动技能</span>'}</div>
+          <div class="sub-title">专属普通主动技能（6 选 4 · Lv.1/1/10/20/30/40 解锁 · 独立金币升级）</div>
+          <div class="stack-sm">${(ch.activeSkillIds || []).map((id) => renderSkillRow(id, false)).join('')}</div>
         </div>
         <div class="sub-card">
-          <div class="sub-title">已解锁被动技能（点击装配/卸下，上限 ${MAX_EQUIPPED_PASSIVES} 个）</div>
-          <div class="skill-loadout-chips">${pasHtml || '<span class="empty-hint">暂无已解锁被动技能</span>'}</div>
+          <div class="sub-title">专属终极技能（2 选 1 · Lv.15/40 解锁 · 消耗 100 EP）</div>
+          <div class="stack-sm">${(ch.ultimateSkillIds || []).map((id) => renderSkillRow(id, true)).join('')}</div>
         </div>`;
     });
 
-    // 技能树面板（分支树三列 / 旧版线性树平铺，签名防抖）
+    // V8 职业技能树（3 分支 × 5 节点 · 上限 30 点 · 与技能等级完全解耦）
     const tp = this.engine.party.getTalentPointsInfo(hero);
-    const treeNodes = getHeroSkillTreeNodes(hero.classId);
-    const branches = getSpecBranches(hero.classId);
-    const branchProgress = branches.length ? this.engine.getBranchProgress(hero.id) : [];
-    const treeSig = `${hero.id}:${hero.classId}:${hero.level}:${tp.available}|${hero.jobId || ''}|${jobInfo.available.map((j) => j.id).join(',')}|${treeNodes.map((n) => `${n.id}:${hero.skillRanks?.[n.id] || 0}`).join(',')}`;
+    const treeNodes = getHeroSkillTreeNodes(charId);
+    const branchProgress = this.engine.getBranchProgress(hero.id);
+    const treeSig = `${hero.id}:${charId}:${hero.level}:${tp.available}:${tp.spent}|${treeNodes.map((n) => `${n.id}:${hero.talentRanks?.[n.id] || 0}`).join(',')}`;
     this._renderIfChanged('heroSkillTree', treeSig, () => {
-      document.getElementById('hero-talent-points-badge').textContent = `剩余天赋点 ${tp.available} / 总计 ${tp.total}（已投入 ${tp.spent}）`;
+      document.getElementById('hero-talent-points-badge').textContent = `剩余点数 ${tp.available} / 总计 ${tp.total}（已投 ${tp.spent} · 上限 30）`;
       document.getElementById('btn-reset-skill-tree').disabled = tp.spent <= 0;
 
       const treeEl = document.getElementById('hero-skill-tree');
-      treeEl.classList.toggle('branch-mode', branches.length > 0);
+      treeEl.classList.add('branch-mode');
 
-      const jobBanner = (() => {
-        if (hero.jobId && jobInfo.current) {
-          return `<div class="tree-node maxed-node" style="grid-column:1 / -1">
-            <div class="unit-head"><strong>已转职：${jobInfo.current.name}</strong><span class="tag">永久加成</span></div>
-            <div class="row-desc">${jobInfo.current.desc}</div>
-          </div>`;
-        }
-        if (jobInfo.available.length > 0) {
-          return `<div class="tree-node active-node" style="grid-column:1 / -1">
-            <div class="unit-head"><strong>可转职</strong><span class="tag">Lv.${jobInfo.level} 达成</span></div>
-            <div class="skills-row">${jobInfo.available
-              .map((j) => `<button class="btn-xs accent" data-advance-job="${j.id}">转职·${j.name}</button>`)
-              .join(' ')}</div>
-          </div>`;
-        }
-        const all = jobInfo.all || [];
-        if (all.length === 0) return '';
-        const next = all.find((x) => x.tierOk) || all[0];
-        const branchName = branches.find((b) => b.id === next.job.branch)?.name || next.job.branch;
-        return `<div class="tree-node locked-node" style="grid-column:1 / -1">
-          <div class="unit-head"><strong>转职前置</strong><span class="tag">Lv.${jobInfo.level}</span></div>
-          <div class="row-desc">${next.job.name}：分支【${branchName}】点亮 5 阶（${next.capstoneRank > 0 ? '已达成' : '未点亮'}）· 角色 Lv.${hero.level} / ${jobInfo.level}</div>
-        </div>`;
-      })();
-
-      const renderNode = (node, rank, levelOk, branchOk, canUp) => {
-        const maxed = rank >= node.maxRank;
+      const nodeMap = new Map(treeNodes.map((n) => [n.id, n]));
+      const renderNode = (node) => {
+        const rank = node.rank || 0;
+        const maxR = node.maxRank || 3;
+        const maxed = rank >= maxR;
         const cost = node.costPerRank || 1;
-        const pips = Array.from({ length: node.maxRank }, (_, i) => `<span class="rank-pip ${i < rank ? 'filled' : ''}"></span>`).join('');
-        const skillTags = (node.unlockSkills || [])
-          .map((sid) => {
-            const sk = SKILLS_MAP[sid];
-            if (!sk) return '';
-            return `<span class="tag" style="color:${sk.type === 'active' ? '#93c5fd' : '#d8b4fe'}">${sk.type === 'active' ? '主' : '被'}·${sk.name}</span>`;
-          })
-          .join(' ');
-        const stateCls = !levelOk || !branchOk ? 'locked-node' : maxed ? 'maxed-node' : rank > 0 ? 'active-node' : '';
-        const lockHint = !levelOk
-          ? `需要 Lv.${node.unlockLevel}`
-          : !branchOk
-            ? `需【${node.branchLabel}】已投入 ${node.branchReq} 点`
+        const reqLv = node.requiredLevel ?? node.unlockLevel ?? 10;
+        const pips = Array.from({ length: maxR }, (_, i) => `<span class="rank-pip ${i < rank ? 'filled' : ''}"></span>`).join('');
+        const prereqNames = (node.prerequisites || []).map((pid) => nodeMap.get(pid)?.name || pid).join('、');
+        const stateCls = !node.levelOk || !node.prereqOk ? 'locked-node' : maxed ? 'maxed-node' : rank > 0 ? 'active-node' : '';
+        const lockHint = !node.levelOk
+          ? `需角色 Lv.${reqLv}`
+          : !node.prereqOk
+            ? `前置【${prereqNames}】需满阶`
             : maxed
               ? '已满阶'
-              : `消耗 ${cost} 天赋点`;
+              : `消耗 ${cost} 点`;
 
-        return `<div class="tree-node ${stateCls} ${node.isCapstone ? 'capstone-node' : ''}">
+        return `<div class="tree-node ${stateCls} ${node.tier === 5 ? 'capstone-node' : ''}">
           <div class="unit-head">
-            <span><span class="tag mono">Lv.${node.unlockLevel} · ${node.tier || 1}阶</span> <strong>${node.name}</strong></span>
-            <span class="rank-pips">${pips} <span class="mono" style="margin-left:3px">${rank}/${node.maxRank}</span></span>
+            <span><span class="tag mono">Lv.${reqLv} · ${node.tier || 1}层</span> <strong>${this._escape(node.name)}</strong></span>
+            <span class="rank-pips">${pips} <span class="mono" style="margin-left:3px">${rank}/${maxR}</span></span>
           </div>
-          <div class="row-desc">${node.desc}</div>
-          ${skillTags ? `<div class="skills-row" style="margin-top:2px">${skillTags}</div>` : ''}
+          <div class="row-desc">${this._escape(node.desc || '')}</div>
           <div class="unit-head" style="margin-top:auto;padding-top:4px">
-            <span class="row-desc" style="margin:0">${lockHint}</span>
-            <button class="btn-xs ${canUp ? 'accent' : ''}" data-upgrade-node="${node.id}" ${canUp ? '' : 'disabled'}>
-              ${maxed ? '已满阶' : !levelOk ? '未解锁' : !branchOk ? '分支不足' : `+1 阶`}
+            <span class="row-desc" style="margin:0">${this._escape(lockHint)}</span>
+            <button class="btn-xs ${node.canUp ? 'accent' : ''}" data-upgrade-node="${node.id}" ${node.canUp ? '' : 'disabled'}>
+              ${maxed ? '已满阶' : !node.levelOk ? '未解锁' : !node.prereqOk ? '缺前置' : '+1 阶'}
             </button>
           </div>
         </div>`;
       };
 
-      // ---- 通用天赋（单路径主干，Lv.5/10/15）----
-      const generalNodes = treeNodes.filter((n) => !n.branch);
-      const generalSpent = generalNodes.reduce(
-        (s, n) => s + (hero.skillRanks?.[n.id] || 0) * (n.costPerRank || 1),
-        0
-      );
-      const generalMax = generalNodes.reduce((s, n) => s + n.maxRank * (n.costPerRank || 1), 0);
-      const trunkHtml = generalNodes.length
-        ? `<div class="tree-trunk">
-            <div class="tree-trunk-head">
-              <span class="branch-name">🧬 通用天赋 · 单路径</span>
-              <span class="branch-points mono">${generalSpent}/${generalMax}</span>
+      treeEl.innerHTML = branchProgress
+        .map(
+          (bp) => `<div class="tree-branch-col ${bp.capstoneReady ? 'capstone-ready' : ''}">
+            <div class="branch-head">
+              <span class="branch-name">${bp.icon || ''} ${this._escape(bp.name)}</span>
+              <span class="branch-points mono">${bp.points}/${bp.max}</span>
             </div>
-            <div class="branch-desc">Lv.5 / 10 / 15 · 全职业共享主干，所有流派都从这条路开始</div>
-            <div class="tree-trunk-nodes">
-              ${generalNodes
-                .map((n) => {
-                  const rank = hero.skillRanks?.[n.id] || 0;
-                  const levelOk = hero.level >= n.unlockLevel;
-                  const canUp = levelOk && rank < n.maxRank && tp.available >= (n.costPerRank || 1);
-                  return renderNode(n, rank, levelOk, true, canUp);
-                })
-                .join('')}
-            </div>
-          </div>
-          <div class="tree-junction"><span>▼ Lv.20 · ${branches.length ? '三选一流派' : '选择职业专精'} ▼</span></div>`
-        : '';
-
-      if (branches.length) {
-        treeEl.innerHTML =
-          jobBanner +
-          trunkHtml +
-          branchProgress
-            .map((bp) => {
-              const nodesHtml = bp.nodes
-                .map((n) => renderNode(n, n.rank, n.levelOk, n.branchOk, n.canUp))
-                .join('');
-              return `<div class="tree-branch-col ${bp.capstoneReady ? 'capstone-ready' : ''}">
-                <div class="branch-head">
-                  <span class="branch-name">${bp.icon || ''} ${bp.name}</span>
-                  <span class="branch-points mono">${bp.points}/${bp.max}</span>
-                </div>
-                <div class="branch-desc">${bp.desc || ''}</div>
-                ${nodesHtml}
-              </div>`;
-            })
-            .join('');
-        return;
-      }
-
-      const specHint = !cls.isSpecialization
-        ? `<div class="tree-node locked-node" style="grid-column: 1 / -1">
-            <div class="unit-head"><strong>Lv.20 起展开专精分支树</strong><span class="tag">选择专精后展开</span></div>
-            <div class="row-desc">角色达到 Lv.20 并选择 7 大职业专精之一后，展开对应职业的 3 条流派分支（每条 5 阶）。</div>
+            <div class="branch-desc">${this._escape(bp.desc || '')}</div>
+            ${bp.nodes.map((n) => renderNode(n)).join('')}
           </div>`
-        : '';
-
-      treeEl.innerHTML = jobBanner + trunkHtml + specHint;
+        )
+        .join('');
     });
 
 
@@ -2039,7 +1989,7 @@ export class DebugUI {
     return state.roster
       .map((h) => {
         const slotIdx = state.party.slots.indexOf(h.id);
-        const cls = CLASSES[h.classId] || CLASSES.novice;
+        const cls = CLASSES[h.classId] || CHARACTERS.shield_knight;
         const active = h.id === this.selectedHeroId;
         const slotTag = slotIdx >= 0 ? `<span class="hero-chip-slot">${FORMATION_SLOTS[slotIdx].label}</span>` : '';
         return `<button class="hero-chip ${active ? 'active' : ''}" data-tab-hero="${h.id}">

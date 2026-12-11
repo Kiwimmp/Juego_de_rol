@@ -11,4 +11,4 @@ enemy_mend,暗影愈合,active,,lowest_ally,6,3,,,,,2.2,0,,
 enemy_mass_heal,邪能祈祷,active,,all_allies,12,5,,,,,1.15,0,,
 enemy_blessing_aura,血祭祝福,passive,party,,,,,,,,,,maxHp:pct:0.08 | def:pct:0.08,敌方全队最大生命 +8%，防御 +8%
 enemy_war_cry,嗜血战吼,active,,all_enemies,7.5,3,1.15,,,,,,,
-enemy_war_drums_aura,战鼓光环,passive,party,,,,,,,,,,atk:pct:0.14 | atkSpeed:pct:0.1,敌方全队攻击 +14%，攻速 +10%
+enemy_war_drums_aura,战鼓光环,passive,party,,,,,,,,,,atk:pct:0.14 | critDmg:flat:0.1,敌方全队攻击 +14%，爆伤 +10%

@@ -7,17 +7,32 @@
  * ============================================================================
  */
 
+import { CHARACTERS } from '../src/data/characters.js';
 import { resolveEquipVisual } from './gameIcons.js';
 
 export const CLASS_PALETTES = {
-  novice: { bg1: '#1e293b', bg2: '#0f172a', glow: '#38bdf8', accent: '#94a3b8', tier: 'N' },
-  tank: { bg1: '#172554', bg2: '#0b132b', glow: '#3b82f6', accent: '#60a5fa', tier: 'SR' },
-  warrior: { bg1: '#450a0a', bg2: '#1a0b0e', glow: '#ef4444', accent: '#f97316', tier: 'SR' },
-  assassin: { bg1: '#2e1065', bg2: '#0f0720', glow: '#a855f7', accent: '#e879f9', tier: 'SR' },
-  archer: { bg1: '#052e16', bg2: '#071a12', glow: '#10b981', accent: '#34d399', tier: 'SR' },
-  mage: { bg1: '#1e1b4b', bg2: '#0b0a24', glow: '#6366f1', accent: '#38bdf8', tier: 'SR' },
-  priest: { bg1: '#422006', bg2: '#1a1207', glow: '#facc15', accent: '#fde047', tier: 'SR' },
-  support: { bg1: '#083344', bg2: '#071923', glow: '#06b6d4', accent: '#f59e0b', tier: 'SR' },
+  // V8.0 12 固定角色配色
+  shield_knight: { bg1: '#172554', bg2: '#0b132b', glow: '#3b82f6', accent: '#60a5fa', tier: '坦克', sprite: 'tank' },
+  berserker_guard: { bg1: '#450a0a', bg2: '#1a0b0e', glow: '#ef4444', accent: '#f97316', tier: '坦克', sprite: 'warrior' },
+  shadow_assassin: { bg1: '#2e1065', bg2: '#0f0720', glow: '#a855f7', accent: '#e879f9', tier: '物理', sprite: 'assassin' },
+  combo_fighter: { bg1: '#052e16', bg2: '#071a12', glow: '#10b981', accent: '#34d399', tier: '物理', sprite: 'archer' },
+  frost_mage: { bg1: '#0c4a6e', bg2: '#082f49', glow: '#38bdf8', accent: '#7dd3fc', tier: '法术', sprite: 'mage' },
+  flame_mage: { bg1: '#7c2d12', bg2: '#270f07', glow: '#f97316', accent: '#fb923c', tier: '法术', sprite: 'mage' },
+  thunder_mage: { bg1: '#422006', bg2: '#1a1207', glow: '#eab308', accent: '#fde047', tier: '法术', sprite: 'mage' },
+  tide_mage: { bg1: '#083344', bg2: '#071923', glow: '#06b6d4', accent: '#22d3ee', tier: '法术', sprite: 'mage' },
+  life_priest: { bg1: '#14532d', bg2: '#052e16', glow: '#22c55e', accent: '#86efac', tier: '治疗', sprite: 'priest' },
+  holy_bishop: { bg1: '#422006', bg2: '#1a1207', glow: '#facc15', accent: '#fde047', tier: '治疗', sprite: 'priest' },
+  curse_warlock: { bg1: '#3b0764', bg2: '#140524', glow: '#c084fc', accent: '#d8b4fe', tier: '辅助', sprite: 'support' },
+  war_bard: { bg1: '#134e4a', bg2: '#071f1d', glow: '#14b8a6', accent: '#5eead4', tier: '辅助', sprite: 'support' },
+  // 兼容旧键
+  novice: { bg1: '#1e293b', bg2: '#0f172a', glow: '#38bdf8', accent: '#94a3b8', tier: 'N', sprite: 'novice' },
+  tank: { bg1: '#172554', bg2: '#0b132b', glow: '#3b82f6', accent: '#60a5fa', tier: 'SR', sprite: 'tank' },
+  warrior: { bg1: '#450a0a', bg2: '#1a0b0e', glow: '#ef4444', accent: '#f97316', tier: 'SR', sprite: 'warrior' },
+  assassin: { bg1: '#2e1065', bg2: '#0f0720', glow: '#a855f7', accent: '#e879f9', tier: 'SR', sprite: 'assassin' },
+  archer: { bg1: '#052e16', bg2: '#071a12', glow: '#10b981', accent: '#34d399', tier: 'SR', sprite: 'archer' },
+  mage: { bg1: '#1e1b4b', bg2: '#0b0a24', glow: '#6366f1', accent: '#38bdf8', tier: 'SR', sprite: 'mage' },
+  priest: { bg1: '#422006', bg2: '#1a1207', glow: '#facc15', accent: '#fde047', tier: 'SR', sprite: 'priest' },
+  support: { bg1: '#083344', bg2: '#071923', glow: '#06b6d4', accent: '#f59e0b', tier: 'SR', sprite: 'support' },
 };
 
 const VALID_HERO_SPRITES = new Set(['novice', 'tank', 'warrior', 'assassin', 'archer', 'mage', 'priest', 'support']);
@@ -47,6 +62,18 @@ const WEAPON_BY_RARITY = {
 };
 
 const WEAPON_BY_CLASS = {
+  shield_knight: 'iron_sword',
+  berserker_guard: 'battle_axe',
+  shadow_assassin: 'twin_daggers',
+  combo_fighter: 'mithril_katana',
+  frost_mage: 'arcane_staff',
+  flame_mage: 'arcane_staff',
+  thunder_mage: 'arcane_staff',
+  tide_mage: 'arcane_staff',
+  life_priest: 'holy_mace',
+  holy_bishop: 'holy_mace',
+  curse_warlock: 'arcane_staff',
+  war_bard: 'holy_mace',
   warrior: 'battle_axe',
   assassin: 'twin_daggers',
   archer: 'elven_bow',
@@ -87,16 +114,16 @@ export function resolveWeaponSpriteKey(item = null, heroClassId = null) {
 /**
  * 渲染英雄像素立绘卡片（带职业背景光环、SSR 金边与像素缩放保真）
  */
-export function renderHeroPortraitSvg(classId = 'novice', jobId = null, compact = false) {
-  const safeId = VALID_HERO_SPRITES.has(classId) ? classId : 'novice';
-  const p = CLASS_PALETTES[safeId] || CLASS_PALETTES.novice;
-  const isSSR = Boolean(jobId);
-  const borderColor = isSSR ? '#fbbf24' : p.glow;
-  const style = `background:radial-gradient(circle at 50% 45%, ${isSSR ? 'rgba(251,191,36,0.34)' : `${p.glow}44`}, transparent 70%), linear-gradient(180deg, ${p.bg1}, ${p.bg2});border-color:${borderColor};`;
+export function renderHeroPortraitSvg(classId = 'shield_knight', _legacyJobId = null, compact = false) {
+  const ch = CHARACTERS[classId];
+  const p = CLASS_PALETTES[classId] || CLASS_PALETTES.shield_knight;
+  const rawSprite = ch?.visual?.spriteId || p.sprite || classId;
+  const safeSprite = VALID_HERO_SPRITES.has(rawSprite) ? rawSprite : 'tank';
+  const borderColor = p.glow;
+  const style = `background:radial-gradient(circle at 50% 45%, ${p.glow}44, transparent 70%), linear-gradient(180deg, ${p.bg1}, ${p.bg2});border-color:${borderColor};`;
 
-  return `<div class="hero-portrait-svg pixel-portrait ${compact ? 'compact' : ''} ${isSSR ? 'ssr' : ''}" style="${style}">
-    ${isSSR ? '<span class="ssr-crown" aria-hidden="true">👑</span>' : ''}
-    <img class="pixel-sprite" src="../assets/pixel/heroes/${safeId}.png" alt="${safeId}" loading="lazy" />
+  return `<div class="hero-portrait-svg pixel-portrait ${compact ? 'compact' : ''}" style="${style}">
+    <img class="pixel-sprite" src="../assets/pixel/heroes/${safeSprite}.png" alt="${classId}" loading="lazy" />
   </div>`;
 }
 

@@ -133,26 +133,89 @@ export function calcReforgeCost(item) {
   return Math.floor(45 * Math.pow(1.15, lv - 1));
 }
 
+export const SKILL_MAX_LEVEL = 10;
+
+/**
+ * 技能等级对应的角色等级门槛（Lv.1 仅需技能已解锁）
+ */
+export const SKILL_LEVEL_REQUIREMENTS = Object.freeze({
+  1: 1,
+  2: 5,
+  3: 10,
+  4: 15,
+  5: 20,
+  6: 25,
+  7: 30,
+  8: 40,
+  9: 50,
+  10: 60,
+});
+
+/**
+ * 技能升级金币费用（按现有金币产出曲线标定：前期数百金币，满级约数万金币）
+ * @param {number} nextSkillLevel 目标技能等级 (2..10)
+ * @param {boolean} [isUltimate=false]
+ */
+export function calcSkillUpgradeCost(nextSkillLevel, isUltimate = false) {
+  const lv = Math.max(2, Math.min(SKILL_MAX_LEVEL, Math.floor(nextSkillLevel)));
+  const base = Math.round(140 * Math.pow(1.92, lv - 2));
+  return isUltimate ? Math.round(base * 1.45) : base;
+}
+
+/**
+ * 技能等级基础倍率系数：effective = base * (1 + 0.06 * (skillLevel - 1))，Lv.10 = 154%
+ */
+export function calcSkillLevelMultiplier(skillLevel = 1) {
+  const lv = Math.max(1, Math.min(SKILL_MAX_LEVEL, Math.floor(skillLevel || 1)));
+  return 1 + 0.06 * (lv - 1);
+}
+
+/**
+ * 终极能量 (EP) 集中配置常量
+ */
+export const EP_CONSTANTS = Object.freeze({
+  INITIAL: 0,
+  MAX: 100,
+  ULTIMATE_COST: 100,
+  GAIN_BASIC: 15,
+  GAIN_SKILL: 20,
+  GAIN_DEFEND: 10,
+  GAIN_FOCUS: 15,
+  GAIN_DAMAGE_TAKEN: 5,
+  MAX_EXTERNAL_GAIN_PER_ACTION: 35,
+});
+
 export function heroBaseStats(level, classCfg) {
-  const tpl = classCfg || CLASSES.novice;
+  const tpl = classCfg || CLASSES.shield_knight || Object.values(CLASSES)[0];
+  const baseObj = tpl.baseStats || tpl.base;
+  const growthObj = tpl.growth || tpl.perLevel;
   const lv = Math.max(1, level) - 1;
   const expBoost = Math.pow(1.035, lv);
-  const atk = Math.round((tpl.base.atk + tpl.perLevel.atk * lv) * expBoost);
-  const def = Math.round((tpl.base.def + tpl.perLevel.def * lv) * expBoost);
-  const magic = tpl.damageType === 'magic' || ['mage', 'priest', 'support'].includes(tpl.id);
+  const atk = Math.max(1, Math.round(((baseObj.atk || 10) + (growthObj.atk || 2) * lv) * expBoost));
+  const def = Math.max(1, Math.round(((baseObj.def || 6) + (growthObj.def || 1.5) * lv) * expBoost));
+  const isMagic = tpl.damageType === 'magic';
+  const magicAtk =
+    baseObj.magicAtk !== undefined
+      ? Math.max(1, Math.round((baseObj.magicAtk + (growthObj.magicAtk || 1.5) * lv) * expBoost))
+      : Math.max(1, Math.round(atk * (isMagic ? 1.0 : 0.55)));
+  const magicDef =
+    baseObj.magicDef !== undefined
+      ? Math.max(1, Math.round((baseObj.magicDef + (growthObj.magicDef || 1.5) * lv) * expBoost))
+      : Math.max(1, Math.round(def * (isMagic ? 1.1 : 0.85)));
+
   return {
-    maxHp: Math.round((tpl.base.maxHp + tpl.perLevel.maxHp * lv) * expBoost),
+    maxHp: Math.max(1, Math.round(((baseObj.maxHp || 130) + (growthObj.maxHp || 20) * lv) * expBoost)),
     atk,
     def,
-    magicAtk: Math.max(1, Math.round(atk * (magic ? 1.0 : 0.55))),
-    magicDef: Math.max(1, Math.round(def * (magic ? 1.1 : 0.85))),
-    critRate: tpl.base.critRate,
-    critDmg: tpl.base.critDmg,
-    lifesteal: tpl.base.lifesteal,
-    hpRegen: tpl.base.hpRegen + tpl.perLevel.hpRegen * lv,
-    healPower: tpl.base.healPower || 0,
-    dmgReduction: tpl.base.dmgReduction || 0,
-    cdr: tpl.base.cdr || 0,
+    magicAtk,
+    magicDef,
+    critRate: baseObj.critRate ?? 0.08,
+    critDmg: baseObj.critDmg ?? 1.5,
+    lifesteal: baseObj.lifesteal ?? 0,
+    hpRegen: (baseObj.hpRegen ?? 2.0) + (growthObj.hpRegen ?? 0.35) * lv,
+    healPower: baseObj.healPower ?? 0,
+    dmgReduction: baseObj.dmgReduction ?? 0,
+    cdr: baseObj.cdr ?? 0,
     goldBonus: 0,
     expBonus: 0,
   };
@@ -422,14 +485,31 @@ export function calcItemScore(item, classId = null, heroStats = null, heroLevel 
   if (!item) return 0;
 
   if (heroStats) {
-    const cls = CLASSES[classId] || CLASSES.novice;
-    const role = cls.role;
-    const roleDpsW = role === 'tank' ? 0.25 : role === 'healer' ? 0.55 : role === 'support' ? 0.7 : 1.0;
-    const roleEhpW = role === 'tank' ? 1.0 : role === 'healer' ? 0.45 : role === 'support' ? 0.35 : 0.22;
+    const cls = CLASSES[classId] || CLASSES.shield_knight || Object.values(CLASSES)[0];
+    const role = cls?.role || 'physical_dps';
+    const subRole = cls?.subRole || role;
+    const isMagic = cls?.damageType === 'magic';
 
-    const isMagic = cls.damageType === 'magic' || ['mage', 'priest', 'support'].includes(classId);
+    // 区分 12 角色定位权重（确保防御坦克/反击坦克/物爆/多段/法伤/持续治疗/爆发治疗/削弱辅/增益辅各有准确装备评分）
+    const weightBySubRole = {
+      defense_tank: { off: 0.22, ehp: 1.2, heal: 0.15, cdr: 0.65, ls: 0.3, pen: 0.15 },
+      counter_tank: { off: 0.52, ehp: 1.05, heal: 0.15, cdr: 0.55, ls: 1.15, pen: 0.3 },
+      burst_physical: { off: 1.15, ehp: 0.2, heal: 0, cdr: 0.65, ls: 0.7, pen: 1.15 },
+      multi_hit_physical: { off: 1.1, ehp: 0.26, heal: 0, cdr: 0.72, ls: 0.8, pen: 0.9 },
+      frost_mage: { off: 0.95, ehp: 0.28, heal: 0.15, cdr: 0.8, ls: 0.15, pen: 0.9 },
+      flame_mage: { off: 1.18, ehp: 0.18, heal: 0, cdr: 0.7, ls: 0.1, pen: 0.95 },
+      thunder_mage: { off: 1.12, ehp: 0.22, heal: 0, cdr: 0.85, ls: 0.1, pen: 0.9 },
+      tide_mage: { off: 0.88, ehp: 0.35, heal: 0.45, cdr: 0.85, ls: 0.1, pen: 0.65 },
+      hot_healer: { off: 0.68, ehp: 0.55, heal: 1.15, cdr: 1.05, ls: 0, pen: 0 },
+      burst_healer: { off: 0.72, ehp: 0.5, heal: 1.25, cdr: 1.05, ls: 0, pen: 0 },
+      debuff_support: { off: 0.58, ehp: 0.52, heal: 0.1, cdr: 1.2, ls: 0.1, pen: 0.3 },
+      buff_support: { off: 0.5, ehp: 0.56, heal: 0.2, cdr: 1.25, ls: 0.1, pen: 0.1 },
+    };
+    const w = weightBySubRole[subRole] || { off: 1.0, ehp: 0.25, heal: 0, cdr: 0.65, ls: 0.5, pen: 0.6 };
+
     const curAtkStat = isMagic ? heroStats.magicAtk || heroStats.atk || 1 : heroStats.atk || 1;
-    const curMit = calcMitigation(heroStats.def || 1, heroLevel);
+    const curDefEff = (heroStats.def || 1) * 0.6 + (heroStats.magicDef || heroStats.def || 1) * 0.4;
+    const curMit = calcMitigation(curDefEff, heroLevel);
     const curEhp = (heroStats.maxHp || 1) / Math.max(0.15, 1 - curMit);
     const curCritFactor = 1 + clamp(heroStats.critRate || 0, 0, BALANCE_CONSTANTS.MAX_CRIT_RATE) * ((heroStats.critDmg || 1.5) - 1);
     const curOffense = Math.max(1, curAtkStat * curCritFactor);
@@ -438,32 +518,36 @@ export function calcItemScore(item, classId = null, heroStats = null, heroLevel 
     let dHpFlat = 0, dHpPct = 0;
     let dDefFlat = 0, dDefPct = 0;
     let dCritRate = 0, dCritDmg = 0;
-    let dLifesteal = 0, dCdr = 0, dUtil = 0;
+    let dLifesteal = 0, dCdr = 0, dHealPower = 0, dArmorPen = 0, dUtil = 0;
 
     const enhanceMul = 1 + (item.enhanceLevel || 0) * ENHANCE_CONFIG.PRIMARY_BONUS_PER_LEVEL;
     for (const m of item.modifiers || []) {
       const val = m.isPrimary ? m.value * enhanceMul : m.value;
-      if (m.stat === 'atk') m.mode === 'pct' ? (dAtkPct += val) : (dAtkFlat += val);
-      else if (m.stat === 'maxHp') m.mode === 'pct' ? (dHpPct += val) : (dHpFlat += val);
-      else if (m.stat === 'def') m.mode === 'pct' ? (dDefPct += val) : (dDefFlat += val);
-      else if (m.stat === 'magicAtk' && isMagic) m.mode === 'pct' ? (dAtkPct += val) : (dAtkFlat += val);
-      else if (m.stat === 'magicDef') m.mode === 'pct' ? (dDefPct += val * 0.6) : (dDefFlat += val * 0.6);
+      if (m.stat === 'atk') {
+        if (!isMagic) m.mode === 'pct' ? (dAtkPct += val) : (dAtkFlat += val);
+        else if (subRole === 'buff_support') m.mode === 'pct' ? (dAtkPct += val * 0.35) : (dAtkFlat += val * 0.35);
+      } else if (m.stat === 'magicAtk') {
+        if (isMagic) m.mode === 'pct' ? (dAtkPct += val) : (dAtkFlat += val);
+      } else if (m.stat === 'maxHp') m.mode === 'pct' ? (dHpPct += val) : (dHpFlat += val);
+      else if (m.stat === 'def') m.mode === 'pct' ? (dDefPct += val * 0.6) : (dDefFlat += val * 0.6);
+      else if (m.stat === 'magicDef') m.mode === 'pct' ? (dDefPct += val * 0.4) : (dDefFlat += val * 0.4);
       else if (m.stat === 'critRate') dCritRate += val;
       else if (m.stat === 'critDmg') dCritDmg += val;
       else if (m.stat === 'lifesteal') dLifesteal += val;
       else if (m.stat === 'cdr') dCdr += val;
+      else if (m.stat === 'healPower') dHealPower += val;
+      else if (m.stat === 'armorPen') dArmorPen += val;
       else if (m.stat === 'goldBonus' || m.stat === 'expBonus') dUtil += val;
     }
 
     const newAtk = curAtkStat + dAtkFlat + curAtkStat * dAtkPct;
-    // 已达上限的暴击/吸血，边际增量为 0！
     const newCr = clamp((heroStats.critRate || 0) + dCritRate, 0, BALANCE_CONSTANTS.MAX_CRIT_RATE);
     const newCd = (heroStats.critDmg || 1.5) + dCritDmg;
     const newOffense = newAtk * (1 + newCr * (newCd - 1));
     const dpsGainRatio = (newOffense - curOffense) / curOffense;
 
     const newHp = (heroStats.maxHp || 1) + dHpFlat + (heroStats.maxHp || 1) * dHpPct;
-    const newDef = (heroStats.def || 1) + dDefFlat + (heroStats.def || 1) * dDefPct;
+    const newDef = curDefEff + dDefFlat + curDefEff * dDefPct;
     const newMit = calcMitigation(newDef, heroLevel);
     const newEhp = newHp / Math.max(0.15, 1 - newMit);
     const ehpGainRatio = (newEhp - curEhp) / curEhp;
@@ -472,17 +556,20 @@ export function calcItemScore(item, classId = null, heroStats = null, heroLevel 
       clamp((heroStats.lifesteal || 0) + dLifesteal, 0, BALANCE_CONSTANTS.MAX_LIFESTEAL) -
       clamp(heroStats.lifesteal || 0, 0, BALANCE_CONSTANTS.MAX_LIFESTEAL);
 
-    // 冷却缩减边际收益（达 60% 硬上限后自动归零）
     const curCdr = clamp(heroStats.cdr || 0, 0, BALANCE_CONSTANTS.MAX_CDR);
     const newCdr = clamp(curCdr + dCdr, 0, BALANCE_CONSTANTS.MAX_CDR);
     const cdrGainRatio = (1 / (1 - newCdr) - 1 / (1 - curCdr)) / (1 / (1 - curCdr));
 
-    // 归一化为易读的整数评分（基准 1000 * 边际提升 + 装等保底）
+    const curHealFactor = 1 + (heroStats.healPower || 0);
+    const healGainRatio = dHealPower > 0 ? dHealPower / curHealFactor : 0;
+
     const totalValue =
-      dpsGainRatio * roleDpsW +
-      ehpGainRatio * roleEhpW +
-      cdrGainRatio * (role === 'healer' || role === 'support' ? 0.9 : 0.65) +
-      effectiveLsGain * (role === 'dps' ? 1.2 : 0.5) +
+      dpsGainRatio * w.off +
+      ehpGainRatio * w.ehp +
+      healGainRatio * w.heal +
+      cdrGainRatio * w.cdr +
+      effectiveLsGain * w.ls +
+      dArmorPen * w.pen +
       dUtil * 0.22;
 
     return Math.max(1, Math.round(totalValue * 10000 + (item.itemLevel || 1) * 5));
@@ -494,15 +581,19 @@ export function calcItemScore(item, classId = null, heroStats = null, heroLevel 
     maxHp: 0.45,
     def: 2.2,
     magicAtk: 4.5,
-    magicDef: 1.6,
+    magicDef: 1.8,
     critRate: 300,
     critDmg: 100,
     cdr: 260,
     lifesteal: 220,
+    healPower: 300,
+    armorPen: 280,
     hpRegen: 3.0,
     atkPct: 260,
+    magicAtkPct: 260,
     maxHpPct: 160,
     defPct: 140,
+    magicDefPct: 140,
     goldBonus: 80,
     expBonus: 90,
   };

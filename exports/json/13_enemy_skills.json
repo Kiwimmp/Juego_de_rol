@@ -217,7 +217,7 @@
     "healRatio": "",
     "healAtkMultiplier": "",
     "healMaxHpRatio": "",
-    "modifiers": "atk:pct:0.14 | atkSpeed:pct:0.1",
-    "desc": "敌方全队攻击 +14%，攻速 +10%"
+    "modifiers": "atk:pct:0.14 | critDmg:flat:0.1",
+    "desc": "敌方全队攻击 +14%，爆伤 +10%"
   }
 ]

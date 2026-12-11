@@ -86,6 +86,7 @@ export class ProgressionSystem {
     hero.level += preview.canLevels;
     hero.exp = 0;
     hero.expToNext = expToNextLevel(hero.level);
+    this.partySystem.onHeroLevelUp?.(hero);
 
     this.bus.emit(Events.HERO_LEVEL_UP, {
       heroId: hero.id,
@@ -135,6 +136,7 @@ export class ProgressionSystem {
 
     const result = [...upgradedMap.values()];
     for (const item of result) {
+      this.partySystem.onHeroLevelUp?.(item.hero);
       this.bus.emit(Events.HERO_LEVEL_UP, {
         heroId: item.hero.id,
         heroName: item.hero.name,

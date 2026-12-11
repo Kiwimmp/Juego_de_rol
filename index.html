@@ -162,12 +162,12 @@
 
         <div class="card">
           <div class="card-header">
-            <h2>英雄招募（抽卡） & 替补席 (<span id="roster-count">4/16</span>)</h2>
-            <span class="tag">10 碎片 / 抽 · 抽出为 Lv.1 勇者</span>
+            <h2>12 固定角色图鉴、指定招募与抽卡 (<span id="roster-count">4/12</span>)</h2>
+            <span class="tag">10 碎片不重复抽卡 · 金币可指定招募</span>
           </div>
           <div class="recruit-bar">
-            <button id="btn-recruit" class="accent">🎴 招募（10 碎片）</button>
-            <span class="tag mono" id="gacha-shards-badge">碎片 0</span>
+            <button id="btn-recruit" class="accent">🎴 碎片抽卡（10 碎片）</button>
+            <span class="tag mono" id="gacha-shards-badge">碎片 0/10</span>
           </div>
           <div class="row-desc" id="recruit-class-desc" style="margin-bottom: 10px;"></div>
           <div id="bench-list" class="stack-sm"></div>
@@ -224,32 +224,24 @@
               <button class="btn-xs" id="btn-reset-stat-points">洗属性点</button>
             </div>
           </div>
-          <div class="row-desc" style="margin-bottom: 8px;">每升 1 级获得 2 点属性点，每逢 10 级（Lv.10/20/30...）额外多获得 +5 点。8 大维度按你投入的点数在雷达图上成形。</div>
+          <div class="row-desc" style="margin-bottom: 8px;">六维属性自由加点（每升 1 级获得 2 点，每逢 10 级额外 +5 点），可随时免费洗点。</div>
           <div id="hero-stat-radar" class="stat-radar"></div>
           <div id="hero-stat-points" class="stack-sm"></div>
         </div>
 
         <div class="card">
           <div class="card-header">
-            <h2>Lv.20 职业专精（7 大方向）</h2>
-            <span class="tag" id="hero-spec-status">当前：勇者</span>
-          </div>
-          <div id="hero-spec-panel" class="spec-grid"></div>
-        </div>
-
-        <div class="card">
-          <div class="card-header">
-            <h2>技能装配（上限：4 主动 + 2 被动）</h2>
-            <span class="tag mono" id="hero-skill-slots-badge">主动 1/4 · 被动 1/2</span>
+            <h2>技能装配与独立升级（1 核心被动 + 4 主动 + 1 终极）</h2>
+            <span class="tag mono" id="hero-skill-slots-badge">主动 2/4 · 终极 0/1</span>
           </div>
           <div id="hero-skill-loadout" class="stack-sm"></div>
         </div>
 
         <div class="card">
           <div class="card-header">
-            <h2>技能树（每 5 级 1 节点 · 消耗天赋点升级小阶段）</h2>
+            <h2>职业技能树（3 分支 × 5 节点 · 上限 30 点 · 与技能等级解耦）</h2>
             <div class="inline-actions">
-              <span class="tag mono" id="hero-talent-points-badge">天赋点 0 / 0</span>
+              <span class="tag mono" id="hero-talent-points-badge">技能树点数 0 / 0</span>
               <button class="btn-xs" id="btn-reset-skill-tree">重置技能树</button>
             </div>
           </div>

@@ -480,7 +480,11 @@ export class SoundEngine {
 export function triggerHaptic(settings, ms = FEEL_CONSTANTS.HAPTIC_UI_MS) {
   if (!settings?.allowHaptics()) return;
   try {
-    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+    if (
+      typeof navigator !== 'undefined' &&
+      typeof navigator.vibrate === 'function' &&
+      (!navigator.userActivation || navigator.userActivation.hasBeenActive)
+    ) {
       navigator.vibrate(ms);
     }
   } catch {

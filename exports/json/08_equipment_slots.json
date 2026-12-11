@@ -58,5 +58,17 @@
     "nameTier3_rare": "守护徽记",
     "nameTier4_epic": "灵魂晶核",
     "nameTier5_legendary": "神谕圣印"
+  },
+  {
+    "id": "pants",
+    "name": "裤子",
+    "primaryStat": "def",
+    "baseValue": 4,
+    "scalePerLevel": 1.12,
+    "nameTier1_common": "粗布长裤",
+    "nameTier2_uncommon": "皮甲护腿",
+    "nameTier3_rare": "板甲战裤",
+    "nameTier4_epic": "符文腿铠",
+    "nameTier5_legendary": "龙鳞护腿"
   }
 ]

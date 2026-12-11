@@ -2,37 +2,43 @@
   {
     "id": "holy_trinity",
     "name": "经典铁三角",
-    "modifiers": "atk:pct:0.12 | maxHp:pct:0.12",
-    "desc": "出战含【坦克 + 输出 + 治疗】：全队攻击 +12%，最大生命 +12%"
+    "modifiers": "atk:pct:0.12 | magicAtk:pct:0.12 | maxHp:pct:0.12",
+    "desc": "出战含【坦克 + 输出 + 治疗】：全队双攻 +12%，最大生命 +12%"
   },
   {
     "id": "front_phalanx",
     "name": "前排坚阵",
-    "modifiers": "def:pct:0.14 | maxHp:pct:0.08",
-    "desc": "九宫格前排驻守 ≥ 2 人：全队防御 +14%，最大生命 +8%"
+    "modifiers": "def:pct:0.14 | magicDef:pct:0.14 | maxHp:pct:0.08",
+    "desc": "九宫格前排驻守 ≥ 2 人：全队双抗 +14%，最大生命 +8%"
   },
   {
     "id": "diverse_squad",
-    "name": "多元专精团",
+    "name": "多元战团",
     "modifiers": "goldBonus:flat:0.15 | expBonus:flat:0.15",
-    "desc": "出战包含 ≥ 4 种不同专精职业：全队金币 +15%，经验 +15%"
+    "desc": "出战包含 ≥ 4 种不同职业角色：全队金币 +15%，经验 +15%"
   },
   {
     "id": "all_out_offense",
     "name": "狂怒锋刃",
-    "modifiers": "atkSpeed:pct:0.1 | critRate:flat:0.06",
-    "desc": "出战输出专精 ≥ 3 人：全队攻速 +10%，暴击率 +6%"
+    "modifiers": "critDmg:flat:0.1 | critRate:flat:0.06",
+    "desc": "出战输出定位（物理/法术）≥ 3 人：全队爆伤 +10%，暴击率 +6%"
+  },
+  {
+    "id": "dual_offense",
+    "name": "魔武双修",
+    "modifiers": "atk:pct:0.08 | magicAtk:pct:0.08",
+    "desc": "同时上阵【物理输出】与【魔法输出】：全队物攻 +8%，法伤 +8%"
   },
   {
     "id": "harmony_support",
     "name": "双辅永动",
-    "modifiers": "hpRegen:pct:0.2 | atk:pct:0.08",
-    "desc": "同时上阵【牧师】与【辅助】：全队每秒回血 +20%，攻击 +8%"
+    "modifiers": "hpRegen:pct:0.2 | atk:pct:0.08 | magicAtk:pct:0.08",
+    "desc": "同时上阵【治疗】与【辅助】：全队每秒回血 +20%，双攻 +8%"
   },
   {
     "id": "full_six_banner",
     "name": "六人满编战旗",
-    "modifiers": "atk:pct:0.08 | def:pct:0.08",
-    "desc": "九宫格出战满 6 人：全队攻击 +8%，防御 +8%"
+    "modifiers": "atk:pct:0.08 | magicAtk:pct:0.08 | def:pct:0.08 | magicDef:pct:0.08",
+    "desc": "九宫格出战满 6 人：全队双攻 +8%，双抗 +8%"
   }
 ]

@@ -1,5 +1,13 @@
 import { Events } from '../core/EventBus.js';
 import {
+  CHARACTERS,
+  CHARACTER_LIST,
+  getCharacterById,
+  INITIAL_CHARACTER_IDS,
+  INITIAL_FORMATION_SLOTS,
+  isValidCharacterId,
+} from '../data/characters.js';
+import {
   ATTRIBUTE_ALLOCATIONS,
   calcTotalStatPoints,
   calcTotalTalentPoints,
@@ -8,102 +16,152 @@ import {
   FORMATION_SLOTS,
   GRID_SIZE,
   MAX_EQUIPPED_ACTIVES,
-  MAX_EQUIPPED_PASSIVES,
   MAX_PARTY_DEPLOY,
   PARTY_SYNERGIES,
-  RECRUIT_CONFIG,
-  SPECIALIZATION_UNLOCK_LEVEL,
 } from '../data/classes.js';
-import { calcRecruitCost, expToNextLevel, heroBaseStats } from '../data/formulas.js';
-import { HERO_DEFAULT_NAMES } from '../data/heroes.js';
-import { SKILLS_MAP } from '../data/skills.js';
-import { JOB_UNLOCK_LEVEL, getJobsForSpec, getJobById } from '../data/jobs.js';
 import {
-  getHeroSkillTreeNodes,
-  getSpecBranches,
-  getCapstoneSkillIds,
-  SPECIALIZATION_TREES,
-} from '../data/skillTrees.js';
+  calcRecruitCost,
+  calcSkillUpgradeCost,
+  expToNextLevel,
+  heroBaseStats,
+  SKILL_LEVEL_REQUIREMENTS,
+  SKILL_MAX_LEVEL,
+} from '../data/formulas.js';
+import { SKILLS_MAP } from '../data/skills.js';
+import { getHeroSkillTreeNodes, getSpecBranches } from '../data/skillTrees.js';
 
-/** 开局 Lv.1 即免费解锁的多流派差异化初始技能池（5 主动 + 2 被动，可自由装配切换） */
-export const INITIAL_UNLOCKED_SKILL_IDS = [
-  'nov_slash',
-  'nov_taunt_guard',
-  'nov_pierce_shot',
-  'nov_ember_bolt',
-  'nov_battle_hymn',
-  'nov_p_resolve',
-  'nov_p_swift',
-];
+/** 技能解锁等级门槛（对应每角色的 6 个主动技能与 2 个终极技能顺序） */
+export const ACTIVE_SKILL_UNLOCK_LEVELS = Object.freeze([1, 1, 10, 20, 30, 40]);
+export const ULTIMATE_SKILL_UNLOCK_LEVELS = Object.freeze([15, 40]);
 
 /**
- * 小队、九宫格站位（最多 6 人）、属性点、技能树与 20 级职业专精管理系统
+ * V8.0 固定角色小队、九宫格站位（最多 6 人）、六维属性点、独立技能等级与 36 分支技能树管理系统
  */
 export class PartySystem {
   constructor(bus) {
     this.bus = bus;
   }
 
+  // ==================== 永久角色库与唯一性检查 ====================
+
+  getPermanentRoster(state) {
+    return (state.roster || []).filter((h) => !h.isMercenary);
+  }
+
+  getMaxRosterSize() {
+    return CHARACTER_LIST.length;
+  }
+
+  hasCharacter(state, characterId) {
+    if (!characterId) return false;
+    return this.getPermanentRoster(state).some((h) => (h.characterId || h.classId) === characterId);
+  }
+
+  getHeroByCharacterId(state, characterId) {
+    if (!characterId) return null;
+    return this.getPermanentRoster(state).find((h) => (h.characterId || h.classId) === characterId) || null;
+  }
+
+  getUnownedCharacters(state) {
+    const owned = new Set(this.getPermanentRoster(state).map((h) => h.characterId || h.classId));
+    return CHARACTER_LIST.filter((ch) => !owned.has(ch.id));
+  }
+
+  getNextRecruitCost(state) {
+    return calcRecruitCost(this.getPermanentRoster(state).length);
+  }
+
   /**
-   * 创建一名新的「勇者」角色（1 级起步，Lv.20 可选 7 大专精）
+   * 角色图鉴与招募列表（返回全部 12 名固定角色的拥有/上阵/等级/费用状态）
    */
-  createHero(state, customName = null, initialLevel = 1, classId = 'novice') {
-    const classCfg = CLASSES[classId] || CLASSES.novice;
+  getCharacterCatalog(state) {
+    const nextCost = this.getNextRecruitCost(state);
+    return CHARACTER_LIST.map((ch) => {
+      const hero = this.getHeroByCharacterId(state, ch.id);
+      const slotIndex = hero ? state.party.slots.indexOf(hero.id) : -1;
+      return {
+        character: ch,
+        owned: Boolean(hero),
+        hero,
+        deployed: slotIndex >= 0,
+        slotIndex,
+        level: hero?.level || 0,
+        recruitCost: hero ? 0 : nextCost,
+      };
+    });
+  }
+
+  // ==================== 固定角色创建与开局初始化 ====================
+
+  /**
+   * 创建一名固定角色实例（支持临时迷宫佣兵传入自定义名称与等级）
+   * 兼容调用签名：
+   * - createHero(state, 'shadow_assassin', 1)
+   * - createHero(state, '霜刃·维克', 25, 'frost_mage') // 迷宫临时佣兵
+   */
+  createHero(state, characterIdOrName = 'shield_knight', initialLevel = 1, explicitClassId = null) {
+    let charId = null;
+    let customName = null;
+    if (isValidCharacterId(characterIdOrName)) {
+      charId = characterIdOrName;
+    } else if (isValidCharacterId(explicitClassId)) {
+      charId = explicitClassId;
+      customName = typeof characterIdOrName === 'string' && characterIdOrName.trim() ? characterIdOrName.trim() : null;
+    } else {
+      charId = 'shield_knight';
+      customName = typeof characterIdOrName === 'string' && characterIdOrName.trim() ? characterIdOrName.trim() : null;
+    }
+
+    const ch = getCharacterById(charId) || CHARACTERS.shield_knight;
     const uid = ++state.counters.heroUid;
-    const namePool = HERO_DEFAULT_NAMES[classCfg.id] || HERO_DEFAULT_NAMES.novice;
-    const defaultName = namePool[(uid - 1) % namePool.length];
-    const base = heroBaseStats(initialLevel, classCfg);
+    const lv = Math.max(1, Math.floor(initialLevel || 1));
+    const base = heroBaseStats(lv, CLASSES[ch.id]);
 
     const hero = {
       id: `hero_${uid}`,
-      name: (customName || defaultName).trim() || defaultName,
-      classId: classCfg.id,
-      level: initialLevel,
+      characterId: ch.id,
+      classId: ch.id,
+      name: customName || ch.name,
+      level: lv,
       exp: 0,
-      expToNext: expToNextLevel(initialLevel),
+      expToNext: expToNextLevel(lv),
       hp: base.maxHp,
       alive: true,
       statAlloc: createEmptyStatAlloc(),
-      skillRanks: {},
-      jobId: null,
-      equippedActiveIds: ['nov_slash'],
-      equippedPassiveIds: ['nov_p_resolve'],
+      skillLevels: {},
+      talentRanks: {},
+      equippedActiveIds: [],
+      equippedUltimateId: null,
+      equippedPassiveIds: [],
       equipment: {
         weapon: null,
         armor: null,
         helm: null,
+        pants: null,
         ring: null,
         amulet: null,
-        pants: null,
       },
     };
+
+    this._initUnlockedSkillDefaults(hero);
     return hero;
   }
 
   /**
-   * 开局初始化：4 名「勇者」分别站入九宫格前排上(0)、前排中(1)、中心位(4)、后排中(7)
+   * 开局初始化：默认拥有 4 名固定角色（圣盾骑士、影刃刺客、烈焰法师、圣光主教）并按定位入列九宫格
    */
   initDefaultParty(state) {
     state.roster = [];
     state.party.slots = new Array(GRID_SIZE).fill(null);
-    const startSlots = [0, 1, 4, 7];
-    const startLoadouts = [
-      { active: ['nov_taunt_guard', 'nov_slash'], passive: ['nov_p_resolve'] },
-      { active: ['nov_slash', 'nov_ember_bolt'], passive: ['nov_p_resolve'] },
-      { active: ['nov_pierce_shot', 'nov_slash'], passive: ['nov_p_swift'] },
-      { active: ['nov_battle_hymn', 'nov_ember_bolt'], passive: ['nov_p_swift'] },
-    ];
 
-    startSlots.forEach((slotIdx, idx) => {
-      const hero = this.createHero(state, null, 1, 'novice');
-      const load = startLoadouts[idx];
-      if (load) {
-        hero.equippedActiveIds = [...load.active];
-        hero.equippedPassiveIds = [...load.passive];
-      }
+    for (const charId of INITIAL_CHARACTER_IDS) {
+      const hero = this.createHero(state, charId, 1);
       state.roster.push(hero);
-      state.party.slots[slotIdx] = hero.id;
-    });
+      const slotIdx = INITIAL_FORMATION_SLOTS[charId];
+      if (typeof slotIdx === 'number' && !state.party.slots[slotIdx]) {
+        state.party.slots[slotIdx] = hero.id;
+      }
+    }
   }
 
   getHeroById(state, heroId) {
@@ -122,11 +180,13 @@ export class PartySystem {
       if (!heroId) continue;
       const hero = this.getHeroById(state, heroId);
       if (hero) {
+        const ch = getCharacterById(hero.characterId || hero.classId);
         members.push({
           hero,
           slotIndex: i,
           formation: FORMATION_SLOTS[i],
-          classCfg: CLASSES[hero.classId] || CLASSES.novice,
+          classCfg: CLASSES[hero.classId] || CLASSES.shield_knight,
+          characterCfg: ch || CHARACTERS.shield_knight,
         });
       }
     }
@@ -144,37 +204,60 @@ export class PartySystem {
     return PARTY_SYNERGIES.filter((syn) => syn.check(activeHeroes, slotMap));
   }
 
-  // ==================== 招募与九宫格编队 ====================
+  // ==================== 指定角色招募与九宫格编队 ====================
 
-  recruitHero(state, customName = null, free = false) {
-    if (state.roster.length >= RECRUIT_CONFIG.MAX_ROSTER_SIZE) {
-      return { ok: false, reason: `角色库已达上限 (${RECRUIT_CONFIG.MAX_ROSTER_SIZE})` };
+  /**
+   * 指定角色招募（金币招募或由抽卡系统以 free=true 调用）
+   * @param {object} state
+   * @param {string|null} characterId 指定招募的固定角色 ID（缺省时取首个未拥有角色）
+   * @param {boolean} [free=false]
+   */
+  recruitHero(state, characterId = null, free = false) {
+    const unowned = this.getUnownedCharacters(state);
+    if (unowned.length === 0) {
+      return { ok: false, reason: `全部 ${CHARACTER_LIST.length} 名角色已集齐` };
     }
 
-    const cost = free ? 0 : calcRecruitCost(state.roster.length);
+    let targetChar = null;
+    if (characterId && isValidCharacterId(characterId)) {
+      if (this.hasCharacter(state, characterId)) {
+        return { ok: false, reason: `已拥有【${CHARACTERS[characterId].name}】，无法重复招募` };
+      }
+      targetChar = CHARACTERS[characterId];
+    } else if (characterId) {
+      return { ok: false, reason: '无效的角色配置 ID' };
+    } else {
+      targetChar = unowned[0];
+    }
+
+    const cost = free ? 0 : this.getNextRecruitCost(state);
     if (state.currencies.gold < cost) {
       return { ok: false, reason: '金币不足', cost };
     }
 
     state.currencies.gold -= cost;
-    // 新招募角色统一为 1 级勇者（玩家可直接从共享经验池为其灌级并选专精）
-    const hero = this.createHero(state, customName, 1, 'novice');
+    const hero = this.createHero(state, targetChar.id, 1);
     state.roster.push(hero);
 
-    // 若当前上场人数 < 6，自动放入九宫格一个空位
+    // 若当前上场人数 < 6，按角色前后排偏好自动放入九宫格空位
     let deployedSlot = -1;
     if (this.getActiveCount(state) < MAX_PARTY_DEPLOY) {
-      const preferredOrder = [4, 2, 3, 5, 6, 8, 0, 1, 7];
-      const emptySlot = preferredOrder.find((idx) => !state.party.slots[idx]);
+      const prefByRow = {
+        front: [1, 0, 2, 4, 3, 5, 7, 6, 8],
+        mid: [4, 3, 5, 7, 6, 8, 0, 2, 1],
+        back: [7, 6, 8, 4, 3, 5, 2, 0, 1],
+      };
+      const order = prefByRow[targetChar.preferredRow] || prefByRow.mid;
+      const emptySlot = order.find((idx) => !state.party.slots[idx]);
       if (emptySlot !== undefined) {
         state.party.slots[emptySlot] = hero.id;
         deployedSlot = emptySlot;
       }
     }
 
-    this.bus.emit(Events.HERO_RECRUITED, { hero, cost, deployedSlot });
-    this.bus.emit(Events.PARTY_CHANGED, { reason: 'recruit', heroId: hero.id });
-    return { ok: true, hero, cost, deployedSlot };
+    this.bus.emit(Events.HERO_RECRUITED, { hero, character: targetChar, cost, deployedSlot });
+    this.bus.emit(Events.PARTY_CHANGED, { reason: 'recruit', heroId: hero.id, characterId: targetChar.id });
+    return { ok: true, hero, character: targetChar, cost, deployedSlot };
   }
 
   assignToSlot(state, slotIndex, heroId) {
@@ -187,7 +270,6 @@ export class PartySystem {
 
     if (oldSlot === slotIndex) return { ok: true };
 
-    // 新上阵（原本在替补席）且目标格为空：校验 6 人上限
     if (oldSlot < 0 && !previousOccupant && this.getActiveCount(state) >= MAX_PARTY_DEPLOY) {
       return { ok: false, reason: `九宫格最多同时上场 ${MAX_PARTY_DEPLOY} 名角色` };
     }
@@ -223,12 +305,16 @@ export class PartySystem {
     return true;
   }
 
+  /**
+   * 固定角色唯一且不可遣散；仅允许清理临时迷宫佣兵
+   */
   dismissHero(state, heroId) {
     if (state.party.slots.includes(heroId)) return false;
     const idx = state.roster.findIndex((h) => h.id === heroId);
     if (idx < 0) return false;
+    const target = state.roster[idx];
+    if (!target.isMercenary) return false;
     const [removed] = state.roster.splice(idx, 1);
-
     for (const item of Object.values(removed.equipment || {})) {
       if (item) state.inventory.unshift(item);
     }
@@ -236,7 +322,7 @@ export class PartySystem {
     return true;
   }
 
-  // ==================== 属性点分配与洗点 ====================
+  // ==================== 六维属性点分配与免费洗点 ====================
 
   getStatPointsInfo(hero) {
     const total = calcTotalStatPoints(hero.level);
@@ -253,7 +339,6 @@ export class PartySystem {
     const info = this.getStatPointsInfo(hero);
     const n = Math.floor(points);
 
-    // 负数 = 退回该属性的点数（配合 UI 的 − 按钮）
     if (n < 0) {
       const cur = hero.statAlloc?.[attrId] || 0;
       const remove = Math.min(cur, -n);
@@ -277,78 +362,288 @@ export class PartySystem {
     return true;
   }
 
-  // ==================== 20 级职业专精选择 ====================
+  // ==================== 废弃旧转职/专精入口（固定职业保护） ====================
 
-  chooseSpecialization(state, heroId, specId) {
-    const hero = this.getHeroById(state, heroId);
-    const specCfg = CLASSES[specId];
-    if (!hero) return { ok: false, reason: '无效英雄' };
-    if (!specCfg || !specCfg.isSpecialization) return { ok: false, reason: '无效职业专精' };
-    if (hero.level < SPECIALIZATION_UNLOCK_LEVEL) {
-      return { ok: false, reason: `需要角色达到 Lv.${SPECIALIZATION_UNLOCK_LEVEL} 才能选择职业专精` };
-    }
-    if (hero.classId === specId) return { ok: false, reason: '当前已是该专精' };
-
-    const prevClassId = hero.classId;
-    hero.classId = specId;
-    // 转修其他专精时同步清空原专精对应的进阶职业，避免跨职业保留加成或锁死新专精转职
-    hero.jobId = null;
-
-    // 清理旧专精的技能树投入（保留 Lv.5/10/15 勇者通用根基节点投入！）
-    const nextRanks = {};
-    for (const [nodeId, rk] of Object.entries(hero.skillRanks || {})) {
-      if (nodeId.startsWith('nov_')) nextRanks[nodeId] = rk;
-    }
-    hero.skillRanks = nextRanks;
-
-    // 旧版线性树：转职后自动点亮起始节点；分支树（v5）不预设分支，由玩家自己选流派
-    const specBranch = SPECIALIZATION_TREES[specId] || [];
-    const starterNode = specBranch[0];
-    if (starterNode && !starterNode.branch) {
-      const starterCost = starterNode.costPerRank || 1;
-      if (this.getTalentPointsInfo(hero).available >= starterCost) {
-        hero.skillRanks[starterNode.id] = 1;
-      }
-    }
-
-    // 重整已装备技能：移除不属于当前职业/未解锁的旧专精技能，自动补齐新专精基础技能
-    this._sanitizeAndAutoFillEquippedSkills(hero);
-
-    this.bus.emit(Events.HERO_CLASS_CHANGED, { hero, prevClassId, newClassId: specId });
-    this.bus.emit(Events.PARTY_CHANGED, { reason: 'specialize', heroId });
-    return { ok: true, hero, specCfg };
+  /** @deprecated V8.0 固定职业不可更改 */
+  chooseSpecialization() {
+    return { ok: false, reason: 'V8.0 已改为固定角色体系，角色职业不可更改' };
   }
 
-  // ==================== 天赋点、技能树与 4 主 2 被技能装配 ====================
+  /** @deprecated V8.0 已移除进阶转职 */
+  canAdvanceJob() {
+    return { available: [], all: [], level: 0, current: null, reason: 'V8.0 已移除进阶转职' };
+  }
 
-  /** 该角色在指定分支上已投入的天赋点 */
+  /** @deprecated V8.0 已移除进阶转职 */
+  advanceJob() {
+    return { ok: false, reason: 'V8.0 已移除进阶转职，角色职业不可更改' };
+  }
+
+  // ==================== 角色专属技能解锁、独立等级与装配 ====================
+
+  getSkillUnlockLevel(characterId, skillId) {
+    const ch = getCharacterById(characterId);
+    if (!ch) return 999;
+    if (ch.passiveId === skillId) return 1;
+    const aIdx = ch.activeSkillIds.indexOf(skillId);
+    if (aIdx >= 0) return ACTIVE_SKILL_UNLOCK_LEVELS[aIdx] ?? 1;
+    const uIdx = ch.ultimateSkillIds.indexOf(skillId);
+    if (uIdx >= 0) return ULTIMATE_SKILL_UNLOCK_LEVELS[uIdx] ?? 15;
+    return 999;
+  }
+
+  isSkillOwnedByHero(hero, skillId) {
+    const ch = getCharacterById(hero?.characterId || hero?.classId);
+    if (!ch) return false;
+    return (
+      ch.passiveId === skillId ||
+      ch.activeSkillIds.includes(skillId) ||
+      ch.ultimateSkillIds.includes(skillId)
+    );
+  }
+
+  getUnlockedActiveSkillIds(hero) {
+    const ch = getCharacterById(hero?.characterId || hero?.classId);
+    if (!ch) return [];
+    const lv = hero.level || 1;
+    return ch.activeSkillIds.filter((_, idx) => lv >= (ACTIVE_SKILL_UNLOCK_LEVELS[idx] ?? 1));
+  }
+
+  getUnlockedUltimateSkillIds(hero) {
+    const ch = getCharacterById(hero?.characterId || hero?.classId);
+    if (!ch) return [];
+    const lv = hero.level || 1;
+    return ch.ultimateSkillIds.filter((_, idx) => lv >= (ULTIMATE_SKILL_UNLOCK_LEVELS[idx] ?? 15));
+  }
+
+  getUnlockedSkillIds(hero) {
+    const ch = getCharacterById(hero?.characterId || hero?.classId);
+    if (!ch) return [];
+    return [ch.passiveId, ...this.getUnlockedActiveSkillIds(hero), ...this.getUnlockedUltimateSkillIds(hero)];
+  }
+
+  getSkillLevel(hero, skillId) {
+    if (!hero || !skillId) return 1;
+    return Math.max(1, Math.min(SKILL_MAX_LEVEL, Math.floor(hero.skillLevels?.[skillId] || 1)));
+  }
+
+  getSkillUpgradeCost(hero, skillId) {
+    const curLv = this.getSkillLevel(hero, skillId);
+    if (curLv >= SKILL_MAX_LEVEL) return 0;
+    const ch = getCharacterById(hero?.characterId || hero?.classId);
+    const isUlt = Boolean(ch && ch.ultimateSkillIds.includes(skillId));
+    return calcSkillUpgradeCost(curLv + 1, isUlt);
+  }
+
+  canUpgradeSkill(state, heroId, skillId) {
+    const hero = this.getHeroById(state, heroId);
+    if (!hero) return { ok: false, reason: '无效英雄' };
+    const ch = getCharacterById(hero.characterId || hero.classId);
+    if (!ch) return { ok: false, reason: '无效角色配置' };
+    if (ch.passiveId === skillId) return { ok: false, reason: '核心被动无需手动升级' };
+    const isActive = ch.activeSkillIds.includes(skillId);
+    const isUlt = ch.ultimateSkillIds.includes(skillId);
+    if (!isActive && !isUlt) return { ok: false, reason: '该技能不属于当前角色' };
+
+    const unlockLv = this.getSkillUnlockLevel(ch.id, skillId);
+    if (hero.level < unlockLv) {
+      return { ok: false, reason: `需要角色达到 Lv.${unlockLv} 解锁该技能` };
+    }
+    const curLv = this.getSkillLevel(hero, skillId);
+    if (curLv >= SKILL_MAX_LEVEL) {
+      return { ok: false, reason: `技能已达上限 Lv.${SKILL_MAX_LEVEL}` };
+    }
+    const nextLv = curLv + 1;
+    const reqHeroLv = Math.max(unlockLv, SKILL_LEVEL_REQUIREMENTS[nextLv] || 1);
+    if (hero.level < reqHeroLv) {
+      return { ok: false, reason: `升级至 Lv.${nextLv} 需要角色达到 Lv.${reqHeroLv}`, reqHeroLv };
+    }
+    const cost = calcSkillUpgradeCost(nextLv, isUlt);
+    if ((state.currencies.gold || 0) < cost) {
+      return { ok: false, reason: `金币不足（需要 ${cost} 金币）`, cost };
+    }
+    return { ok: true, curLv, nextLv, cost, reqHeroLv, isUlt };
+  }
+
+  upgradeSkill(state, heroId, skillId) {
+    const check = this.canUpgradeSkill(state, heroId, skillId);
+    if (!check.ok) return check;
+    const hero = this.getHeroById(state, heroId);
+    state.currencies.gold -= check.cost;
+    hero.skillLevels = hero.skillLevels || {};
+    hero.skillLevels[skillId] = check.nextLv;
+    this.bus.emit(Events.SKILL_UPGRADED, {
+      heroId: hero.id,
+      characterId: hero.characterId,
+      skillId,
+      level: check.nextLv,
+      cost: check.cost,
+    });
+    return { ok: true, hero, skillId, level: check.nextLv, cost: check.cost };
+  }
+
+  /**
+   * 装配/卸下角色专属技能（最多 4 主动 + 1 终极；禁止跨角色装配与卸下核心被动）
+   */
+  toggleEquipSkill(state, heroId, skillId) {
+    const hero = this.getHeroById(state, heroId);
+    if (!hero) return { ok: false, reason: '无效英雄' };
+    const ch = getCharacterById(hero.characterId || hero.classId);
+    if (!ch) return { ok: false, reason: '无效角色配置' };
+
+    if (ch.passiveId === skillId) {
+      return { ok: false, reason: '职业核心被动始终生效，无需装配或卸下' };
+    }
+    const isActive = ch.activeSkillIds.includes(skillId);
+    const isUlt = ch.ultimateSkillIds.includes(skillId);
+    if (!isActive && !isUlt) {
+      return { ok: false, reason: '禁止跨角色装配技能' };
+    }
+
+    const unlockLv = this.getSkillUnlockLevel(ch.id, skillId);
+    if (hero.level < unlockLv) {
+      return { ok: false, reason: `需要角色达到 Lv.${unlockLv} 解锁该技能` };
+    }
+
+    const sk = SKILLS_MAP[skillId] || { id: skillId, name: skillId, type: isUlt ? 'ultimate' : 'active' };
+
+    if (isUlt) {
+      if (hero.equippedUltimateId === skillId) {
+        hero.equippedUltimateId = null;
+        return { ok: true, equipped: false, skill: sk };
+      }
+      hero.equippedUltimateId = skillId;
+      return { ok: true, equipped: true, skill: sk };
+    }
+
+    hero.equippedActiveIds = Array.isArray(hero.equippedActiveIds) ? hero.equippedActiveIds : [];
+    const idx = hero.equippedActiveIds.indexOf(skillId);
+    if (idx >= 0) {
+      hero.equippedActiveIds.splice(idx, 1);
+      return { ok: true, equipped: false, skill: sk };
+    }
+    if (hero.equippedActiveIds.length >= MAX_EQUIPPED_ACTIVES) {
+      return { ok: false, reason: `最多同时装备 ${MAX_EQUIPPED_ACTIVES} 个普通主动技能，请先卸下一个` };
+    }
+    hero.equippedActiveIds.push(skillId);
+    return { ok: true, equipped: true, skill: sk };
+  }
+
+  _initUnlockedSkillDefaults(hero) {
+    hero.skillLevels = hero.skillLevels || {};
+    hero.equippedActiveIds = [];
+    hero.equippedUltimateId = null;
+    hero.equippedPassiveIds = [];
+    this.onHeroLevelUp(hero);
+  }
+
+  /**
+   * 角色升级后仅在存在空槽时自动填入新解锁技能，绝不覆盖玩家已有装配
+   */
+  onHeroLevelUp(hero) {
+    if (!hero) return;
+    hero.skillLevels = hero.skillLevels || {};
+    hero.equippedActiveIds = Array.isArray(hero.equippedActiveIds) ? hero.equippedActiveIds : [];
+    const unlockedActives = this.getUnlockedActiveSkillIds(hero);
+    for (const sid of unlockedActives) {
+      if (!hero.skillLevels[sid]) hero.skillLevels[sid] = 1;
+      if (!hero.equippedActiveIds.includes(sid) && hero.equippedActiveIds.length < MAX_EQUIPPED_ACTIVES) {
+        hero.equippedActiveIds.push(sid);
+      }
+    }
+    const unlockedUlts = this.getUnlockedUltimateSkillIds(hero);
+    for (const uid of unlockedUlts) {
+      if (!hero.skillLevels[uid]) hero.skillLevels[uid] = 1;
+    }
+    if (!hero.equippedUltimateId && unlockedUlts.length > 0) {
+      hero.equippedUltimateId = unlockedUlts[0];
+    }
+  }
+
+  _sanitizeAndAutoFillEquippedSkills(hero) {
+    if (!hero) return;
+    const ch = getCharacterById(hero.characterId || hero.classId);
+    if (!ch) return;
+    const unlockedActives = new Set(this.getUnlockedActiveSkillIds(hero));
+    const unlockedUlts = new Set(this.getUnlockedUltimateSkillIds(hero));
+    hero.equippedActiveIds = (hero.equippedActiveIds || [])
+      .filter((id) => unlockedActives.has(id))
+      .slice(0, MAX_EQUIPPED_ACTIVES);
+    if (hero.equippedUltimateId && !unlockedUlts.has(hero.equippedUltimateId)) {
+      hero.equippedUltimateId = null;
+    }
+    hero.equippedPassiveIds = [];
+    this.onHeroLevelUp(hero);
+  }
+
+  // ==================== 独立职业技能树（talentRanks，与 skillLevels 完全解耦） ====================
+
+  getTalentRanks(hero) {
+    return hero?.talentRanks || {};
+  }
+
+  getTalentPointsInfo(hero) {
+    const total = calcTotalTalentPoints(hero.level);
+    const charId = hero.characterId || hero.classId;
+    const nodeMap = new Map(getHeroSkillTreeNodes(charId).map((n) => [n.id, n]));
+    let spent = 0;
+    for (const [id, rk] of Object.entries(this.getTalentRanks(hero))) {
+      const node = nodeMap.get(id);
+      if (!node) continue;
+      spent += Math.max(0, Math.min(node.maxRank || 3, rk || 0)) * (node.costPerRank || 1);
+    }
+    return { total, spent, available: Math.max(0, total - spent) };
+  }
+
   getBranchPoints(hero, branchId) {
-    const nodes = getHeroSkillTreeNodes(hero.classId).filter((n) => n.branch === branchId);
+    const charId = hero.characterId || hero.classId;
+    const nodes = getHeroSkillTreeNodes(charId).filter((n) => (n.branchId || n.branch) === branchId);
+    const ranks = this.getTalentRanks(hero);
     let pts = 0;
-    for (const n of nodes) pts += (hero.skillRanks?.[n.id] || 0) * (n.costPerRank || 1);
+    for (const n of nodes) pts += (ranks[n.id] || 0) * (n.costPerRank || 1);
     return pts;
   }
 
-  /** 分支进度（UI 分列 / 转职前置共用） */
+  areNodePrereqsMet(hero, node, nodeMap = null) {
+    if (!node) return false;
+    const ranks = this.getTalentRanks(hero);
+    const prereqs = node.prerequisites || [];
+    if (prereqs.length === 0) return true;
+    const map = nodeMap || new Map(getHeroSkillTreeNodes(hero.characterId || hero.classId).map((n) => [n.id, n]));
+    return prereqs.every((pid) => {
+      const pNode = map.get(pid);
+      if (!pNode) return true;
+      return (ranks[pid] || 0) >= (pNode.maxRank || 3);
+    });
+  }
+
   getBranchProgress(hero) {
-    const branches = getSpecBranches(hero.classId);
-    const all = getHeroSkillTreeNodes(hero.classId);
+    const charId = hero.characterId || hero.classId;
+    const branches = getSpecBranches(charId);
+    const all = getHeroSkillTreeNodes(charId);
+    const nodeMap = new Map(all.map((n) => [n.id, n]));
+    const ranks = this.getTalentRanks(hero);
+    const tp = this.getTalentPointsInfo(hero);
+
     return branches.map((b) => {
       const nodes = all
-        .filter((n) => n.branch === b.id)
+        .filter((n) => (n.branchId || n.branch) === b.id)
+        .sort((a, x) => (a.tier || 0) - (x.tier || 0))
         .map((n) => {
-          const rank = hero.skillRanks?.[n.id] || 0;
-          const invested = this.getBranchPoints(hero, b.id);
+          const rank = ranks[n.id] || 0;
+          const reqLevel = n.requiredLevel ?? n.unlockLevel ?? 10;
+          const levelOk = hero.level >= reqLevel;
+          const prereqOk = this.areNodePrereqsMet(hero, n, nodeMap);
+          const cost = n.costPerRank || 1;
           return {
             ...n,
+            unlockLevel: reqLevel,
+            requiredLevel: reqLevel,
             rank,
-            levelOk: hero.level >= n.unlockLevel,
-            branchOk: invested >= (n.branchReq || 0),
-            canUp:
-              rank < n.maxRank &&
-              hero.level >= n.unlockLevel &&
-              invested >= (n.branchReq || 0) &&
-              this.getTalentPointsInfo(hero).available >= (n.costPerRank || 1),
+            levelOk,
+            prereqOk,
+            branchOk: prereqOk,
+            canUp: rank < (n.maxRank || 3) && levelOk && prereqOk && tp.available >= cost,
           };
         });
       const points = this.getBranchPoints(hero, b.id);
@@ -356,244 +651,87 @@ export class PartySystem {
       return {
         ...b,
         points,
-        max: nodes.reduce((s, n) => s + n.maxRank * (n.costPerRank || 1), 0),
+        max: nodes.reduce((s, n) => s + (n.maxRank || 3) * (n.costPerRank || 1), 0),
         capstoneReady: Boolean(capstone && capstone.rank > 0),
         nodes,
       };
     });
   }
 
-  getTalentPointsInfo(hero) {
-    const total = calcTotalTalentPoints(hero.level);
-    const costMap = new Map(getHeroSkillTreeNodes(hero.classId).map((n) => [n.id, n]));
-    let spent = 0;
-    for (const [id, rk] of Object.entries(hero.skillRanks || {})) {
-      const node = costMap.get(id);
-      if (!node) continue; // 旧版/孤儿节点不计入 → 点数自动返还
-      spent += (rk || 0) * (node.costPerRank || 1);
-    }
-    return { total, spent, available: Math.max(0, total - spent) };
-  }
-
-  /**
-   * 清理不属于当前技能树的孤儿节点（旧版线性树迁移用），点数随之返还
-   */
   pruneOrphanRanks(hero) {
-    const valid = new Set(getHeroSkillTreeNodes(hero.classId).map((n) => n.id));
+    const charId = hero.characterId || hero.classId;
+    const valid = new Set(getHeroSkillTreeNodes(charId).map((n) => n.id));
+    hero.talentRanks = hero.talentRanks || {};
     let removed = 0;
-    for (const id of Object.keys(hero.skillRanks || {})) {
+    for (const id of Object.keys(hero.talentRanks)) {
       if (!valid.has(id)) {
-        delete hero.skillRanks[id];
+        delete hero.talentRanks[id];
         removed++;
       }
     }
-    if (hero.jobId) {
-      const job = getJobById(hero.jobId);
-      if (!job || job.fromSpec !== hero.classId) {
-        hero.jobId = null;
-      }
-    }
+    if ('jobId' in hero) delete hero.jobId;
+    if ('skillRanks' in hero) delete hero.skillRanks;
     return removed;
   }
 
-  upgradeSkillNode(state, heroId, nodeId) {
+  upgradeTalentNode(state, heroId, nodeId) {
     const hero = this.getHeroById(state, heroId);
     if (!hero) return { ok: false, reason: '无效英雄' };
 
-    const nodes = getHeroSkillTreeNodes(hero.classId);
-    const node = nodes.find((n) => n.id === nodeId);
+    const charId = hero.characterId || hero.classId;
+    const nodes = getHeroSkillTreeNodes(charId);
+    const nodeMap = new Map(nodes.map((n) => [n.id, n]));
+    const node = nodeMap.get(nodeId);
     if (!node) return { ok: false, reason: '无效技能树节点' };
-    if (hero.level < node.unlockLevel) {
-      return { ok: false, reason: `需要角色达到 Lv.${node.unlockLevel} 解锁该节点` };
+
+    const reqLevel = node.requiredLevel ?? node.unlockLevel ?? 10;
+    if (hero.level < reqLevel) {
+      return { ok: false, reason: `需要角色达到 Lv.${reqLevel} 解锁该节点` };
+    }
+    if (!this.areNodePrereqsMet(hero, node, nodeMap)) {
+      return { ok: false, reason: '请先将前置节点升至满阶' };
+    }
+
+    hero.talentRanks = hero.talentRanks || {};
+    const curRank = hero.talentRanks[nodeId] || 0;
+    const maxRank = node.maxRank || 3;
+    if (curRank >= maxRank) {
+      return { ok: false, reason: '该节点已升至满阶' };
     }
 
     const cost = node.costPerRank || 1;
-    const branchPoints = this.getBranchPoints(hero, node.branch);
-    if (node.branchReq && branchPoints < node.branchReq) {
-      return {
-        ok: false,
-        reason: `需要【${node.branchLabel || '本分支'}】已投入 ${node.branchReq} 点（当前 ${branchPoints} 点）`,
-      };
-    }
-
-    const curRank = hero.skillRanks?.[nodeId] || 0;
-    if (curRank >= node.maxRank) {
-      return { ok: false, reason: '该节点已升至满阶' };
-    }
     const tp = this.getTalentPointsInfo(hero);
     if (tp.available < cost) {
-      return { ok: false, reason: `可用天赋点不足（需要 ${cost} 点）` };
+      return { ok: false, reason: `可用技能树点数不足（需要 ${cost} 点）` };
     }
 
-    hero.skillRanks = hero.skillRanks || {};
-    hero.skillRanks[nodeId] = curRank + 1;
-
-    // 首次点亮该节点时，若主动/被动槽位尚有空位，自动装配新解锁技能
-    if (curRank === 0 && node.unlockSkills?.length > 0) {
-      this._autoFillSkills(hero, node.unlockSkills);
-    }
-
-    return { ok: true, node, newRank: hero.skillRanks[nodeId], unlockedSkills: curRank === 0 ? node.unlockSkills : [] };
+    hero.talentRanks[nodeId] = curRank + 1;
+    this.bus.emit(Events.TALENT_UPDATED, {
+      heroId: hero.id,
+      characterId: charId,
+      nodeId,
+      newRank: hero.talentRanks[nodeId],
+    });
+    return { ok: true, node, newRank: hero.talentRanks[nodeId], remaining: tp.available - cost };
   }
 
+  /** 兼容旧方法名 */
+  upgradeSkillNode(state, heroId, nodeId) {
+    return this.upgradeTalentNode(state, heroId, nodeId);
+  }
+
+  /**
+   * 免费重置技能树（仅清空 talentRanks，绝不影响 skillLevels 或已装配技能）
+   */
   resetSkillTree(state, heroId) {
     const hero = this.getHeroById(state, heroId);
     if (!hero) return false;
-    hero.skillRanks = {};
-    this._sanitizeAndAutoFillEquippedSkills(hero);
+    hero.talentRanks = {};
+    this.bus.emit(Events.TALENT_UPDATED, {
+      heroId: hero.id,
+      characterId: hero.characterId || hero.classId,
+      reset: true,
+    });
     return true;
-  }
-
-  // ==================== 进阶职业（转职） ====================
-
-  /**
-   * 检查某角色可转职的进阶职业：
-   * 前置 = 角色等级 ≥ JOB_UNLOCK_LEVEL，且该分支 capstone（第 5 阶）已点亮
-   */
-  canAdvanceJob(hero) {
-    if (!hero) return { available: [], all: [], level: JOB_UNLOCK_LEVEL, reason: '无效角色' };
-    if (hero.jobId) {
-      return { available: [], all: [], level: JOB_UNLOCK_LEVEL, current: getJobById(hero.jobId), reason: '已转职' };
-    }
-    const all = getJobsForSpec(hero.classId).map((job) => {
-      const nodes = getHeroSkillTreeNodes(hero.classId).filter((n) => n.branch === job.branch);
-      const capstone = nodes[nodes.length - 1];
-      const capstoneRank = capstone ? hero.skillRanks?.[capstone.id] || 0 : 0;
-      const branchPoints = this.getBranchPoints(hero, job.branch);
-      const tierOk = capstoneRank > 0;
-      const levelOk = hero.level >= JOB_UNLOCK_LEVEL;
-      return { job, capstoneRank, branchPoints, tierOk, levelOk, eligible: tierOk && levelOk };
-    });
-    return {
-      available: all.filter((x) => x.eligible).map((x) => x.job),
-      all,
-      level: JOB_UNLOCK_LEVEL,
-      current: null,
-    };
-  }
-
-  advanceJob(state, heroId, jobId) {
-    const hero = this.getHeroById(state, heroId);
-    if (!hero) return { ok: false, reason: '无效角色' };
-    const info = this.canAdvanceJob(hero);
-    const job = info.available.find((j) => j.id === jobId);
-    if (!job) {
-      const detail = info.all?.find((x) => x.job.id === jobId);
-      if (detail) {
-        const branchLabel =
-          getSpecBranches(hero.classId).find((b) => b.id === detail.job.branch)?.name || detail.job.branch;
-        return {
-          ok: false,
-          reason: !detail.levelOk
-            ? `需要角色达到 Lv.${JOB_UNLOCK_LEVEL}`
-            : `需要【${branchLabel}】分支点满 5 阶（当前未点亮）`,
-        };
-      }
-      return { ok: false, reason: info.reason || '不满足转职条件' };
-    }
-    hero.jobId = job.id;
-    this.bus.emit(Events.HERO_CLASS_CHANGED, { hero, prevClassId: hero.classId, newClassId: hero.classId });
-    this.bus.emit(Events.PARTY_CHANGED, { reason: 'advance_job', heroId, jobId });
-    return { ok: true, hero, job };
-  }
-
-  /**
-   * 获取该角色当前已解锁的全部技能 ID（勇者多流派初始技能池 + 已点亮技能树节点解锁的技能）
-   */
-  getUnlockedSkillIds(hero) {
-    const unlocked = new Set(INITIAL_UNLOCKED_SKILL_IDS);
-    const nodes = getHeroSkillTreeNodes(hero.classId);
-    for (const node of nodes) {
-      const rank = hero.skillRanks?.[node.id] || 0;
-      if (rank >= 1) {
-        for (const sid of node.unlockSkills || []) unlocked.add(sid);
-      }
-    }
-    return [...unlocked];
-  }
-
-  /**
-   * 装配或卸下指定技能（严格限制：最多 4 个主动 + 2 个被动）
-   */
-  toggleEquipSkill(state, heroId, skillId) {
-    const hero = this.getHeroById(state, heroId);
-    const sk = SKILLS_MAP[skillId];
-    if (!hero || !sk) return { ok: false, reason: '无效技能' };
-
-    const unlocked = new Set(this.getUnlockedSkillIds(hero));
-    if (!unlocked.has(skillId)) {
-      return { ok: false, reason: '请先在技能树中投入至少 1 点天赋解锁该技能' };
-    }
-
-    if (sk.type === 'active') {
-      hero.equippedActiveIds = hero.equippedActiveIds || [];
-      const idx = hero.equippedActiveIds.indexOf(skillId);
-      if (idx >= 0) {
-        hero.equippedActiveIds.splice(idx, 1);
-        return { ok: true, equipped: false, skill: sk };
-      }
-      if (hero.equippedActiveIds.length >= MAX_EQUIPPED_ACTIVES) {
-        return { ok: false, reason: `最多同时装备 ${MAX_EQUIPPED_ACTIVES} 个主动技能，请先卸下一个` };
-      }
-      const capstoneSet = new Set(getCapstoneSkillIds(hero.classId));
-      if (capstoneSet.has(skillId) && hero.equippedActiveIds.some((id) => capstoneSet.has(id))) {
-        return { ok: false, reason: '每个角色只能装备 1 个分支招牌技能' };
-      }
-      hero.equippedActiveIds.push(skillId);
-      return { ok: true, equipped: true, skill: sk };
-    }
-
-    hero.equippedPassiveIds = hero.equippedPassiveIds || [];
-    const idx = hero.equippedPassiveIds.indexOf(skillId);
-    if (idx >= 0) {
-      hero.equippedPassiveIds.splice(idx, 1);
-      return { ok: true, equipped: false, skill: sk };
-    }
-    if (hero.equippedPassiveIds.length >= MAX_EQUIPPED_PASSIVES) {
-      return { ok: false, reason: `最多同时装备 ${MAX_EQUIPPED_PASSIVES} 个被动技能，请先卸下一个` };
-    }
-    hero.equippedPassiveIds.push(skillId);
-    return { ok: true, equipped: true, skill: sk };
-  }
-
-  _autoFillSkills(hero, skillIds) {
-    hero.equippedActiveIds = hero.equippedActiveIds || [];
-    hero.equippedPassiveIds = hero.equippedPassiveIds || [];
-    const capstoneSet = new Set(getCapstoneSkillIds(hero.classId));
-    const hasCapstone = () =>
-      [...hero.equippedActiveIds, ...hero.equippedPassiveIds].some((id) => capstoneSet.has(id));
-
-    for (const sid of skillIds) {
-      const sk = SKILLS_MAP[sid];
-      if (!sk) continue;
-      if (sk.type === 'active') {
-        if (capstoneSet.has(sid) && hasCapstone()) continue; // 每人只能带 1 个招牌技能
-        if (!hero.equippedActiveIds.includes(sid) && hero.equippedActiveIds.length < MAX_EQUIPPED_ACTIVES) {
-          hero.equippedActiveIds.push(sid);
-        }
-      } else if (sk.type === 'passive') {
-        if (!hero.equippedPassiveIds.includes(sid) && hero.equippedPassiveIds.length < MAX_EQUIPPED_PASSIVES) {
-          hero.equippedPassiveIds.push(sid);
-        }
-      }
-    }
-  }
-
-  _sanitizeAndAutoFillEquippedSkills(hero) {
-    const unlocked = new Set(this.getUnlockedSkillIds(hero));
-    hero.equippedActiveIds = (hero.equippedActiveIds || [])
-      .filter((id) => unlocked.has(id) && SKILLS_MAP[id]?.type === 'active')
-      .slice(0, MAX_EQUIPPED_ACTIVES);
-    hero.equippedPassiveIds = (hero.equippedPassiveIds || [])
-      .filter((id) => unlocked.has(id) && SKILLS_MAP[id]?.type === 'passive')
-      .slice(0, MAX_EQUIPPED_PASSIVES);
-
-    // 优先补齐当前专精的已解锁技能，再补勇者基础技能
-    const ordered = [...unlocked].sort((a, b) => {
-      const aSpec = SKILLS_MAP[a]?.classId === hero.classId ? 0 : 1;
-      const bSpec = SKILLS_MAP[b]?.classId === hero.classId ? 0 : 1;
-      return aSpec - bSpec;
-    });
-    this._autoFillSkills(hero, ordered);
   }
 }

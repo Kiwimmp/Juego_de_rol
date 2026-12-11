@@ -1,114 +1,109 @@
-﻿id,classId,name,type,scope,targetType,cooldown,baseCooldownTurns,damageMultiplier,defScaling,armorPen,healRatio,healAtkMultiplier,healMaxHpRatio,modifiers,desc
-nov_slash,novice,勇者斩击,active,,single_enemy,4.5,2,1.85,0,0,0,0,0,,对主目标造成 185% 攻击力伤害
-nov_sweep,novice,回旋横斩,active,,all_enemies,7,3,1.25,0,0,0,0,0,,横扫全体敌人，造成 125% 攻击力伤害
-nov_guard_strike,novice,护盾突刺,active,,single_enemy,6,3,1.4,0.9,0,0,0,0,,造成 140% 攻击 + 90% 防御的稳健打击
-nov_first_aid,novice,战地包扎,active,,lowest_ally,7.5,3,0,0,0,0,1.4,0.08,,为血量比例最低队友回复 140% 攻击 + 8% 目标最大生命
-nov_p_resolve,novice,勇者之心,passive,self,,,,,,,,,,atk:pct:0.1 | maxHp:pct:0.1,自身攻击 +10%，最大生命 +10%
-nov_p_bond,novice,同伴羁绊,passive,party,,,,,,,,,,def:pct:0.08 | expBonus:flat:0.05,全队光环：防御 +8%，经验获取 +5%
-tank_fortress_vow,tank,壁垒誓言,active,,all_allies,10.5,5,0,0,0,0,0,0,,为全体队友套上吸收盾：10% 各自最大生命 + 80% 攻击（持续 10 秒）
-tank_aegis_pulse,tank,圣盾脉动,active,,lowest_ally,6,3,0,0,0,0,0.9,0.1,,守护最危急队友：回复 90% 攻 + 10% 最大生命，并附加 12% 最大生命护盾
-tank_titan_bulwark,tank,泰坦神盾,active,,all_allies,14,6,0,0,0,0,0,0,,【守护·招牌】全队护盾吸收：22% 各自最大生命 + 120% 攻击，持续 12 秒
-tank_shield_slam,tank,盾牌猛击,active,,single_enemy,5,2,1.5,1.35,0,0,0,0,,造成 150% 攻击 + 135% 防御的单体猛击
-tank_iron_recovery,tank,钢铁复苏,active,,self_heal,8,4,1.4,1,0,0.45,0,0,,重击目标并将 45% 伤害转化为自身生命
-tank_bastion_crush,tank,堡垒碾压,active,,single_enemy,6.5,3,1.3,1.85,0.2,0,0,0,,【壁垒·招牌】造成 130% 攻 + 185% 防，并强制嘲讽敌方单体目标 6 秒
-tank_shockwave,tank,震荡盾波,active,,all_enemies,7.5,3,1,0.95,0,0,0,0,,以重盾砸地，对全体敌人造成 100% 攻 + 95% 防伤害
-tank_earthshatter,tank,裂地重压,active,,front_row,7,3,1.35,1.4,0,0,0,0,,重创敌方前排，造成 135% 攻 + 140% 防，并降低其 25% 防御 8 秒
-tank_dread_domain,tank,战栗领域,active,,all_enemies,12,5,1.15,1,0,0,0,0,,【压制·招牌】全体敌人防御 -35%、攻击 -15%，持续 10 秒
-tank_p_aegis_aura,tank,神盾光环,passive,party,,,,,,,,,,def:pct:0.18 | maxHp:pct:0.1,全队光环：防御 +18%，最大生命 +10%
-tank_p_phalanx,tank,不动明王阵,passive,party,,,,,,,,,,dmgReduction:flat:0.06 | hpRegen:pct:0.2,全队光环：固定减伤 +6%，每秒回血 +20%
-tank_p_adamant,tank,金刚之躯,passive,self,,,,,,,,,,maxHp:pct:0.28 | dmgReduction:flat:0.1,自身最大生命 +28%，固定减伤 +10%
-tank_p_regen,tank,不屈血脉,passive,self,,,,,,,,,,hpRegen:pct:0.5 | def:pct:0.22,自身每秒回血 +50%，防御 +22%
-tank_p_sunder,tank,破甲专精,passive,party,,,,,,,,,,armorPen:flat:0.1,全队光环：无视目标 10% 防御
-tank_p_intimidate,tank,战栗威压,passive,party,,,,,,,,,,atk:pct:0.1 | critRate:flat:0.03,全队光环：攻击 +10%，暴击率 +3%
-war_whirlwind,warrior,旋风横扫,active,,all_enemies,6,3,1.55,0,0,0,0,0,,横扫全体敌人，造成 155% 攻击力伤害
-war_blood_cleave,warrior,嗜血重劈,active,,self_heal,7,3,2.35,0,0,0.4,0,0,,造成 235% 攻击伤害，40% 伤害转为自身回血
-war_sunder,warrior,破甲猛斩,active,,single_enemy,5.5,3,2.2,0,0.35,0,0,0,,劈裂敌甲，无视 35% 防御造成 220% 伤害
-war_front_breaker,warrior,断阵重斧,active,,front_row,6.5,3,2.05,0,0.2,0,0,0,,重创敌方全体前排，造成 205% 伤害（穿防 20%）
-war_execute,warrior,处决风暴,active,,single_enemy,8.5,4,3.15,0,0.25,0,0,0,,蓄力处决一击：315% 伤害（穿防 25%），目标每损失 1% 生命额外 +0.8% 伤害
-war_crimson_nova,warrior,血怒震爆,active,,all_enemies,8.5,4,1.9,0,0,0,0,0,,引爆战意冲击全体敌人，造成 190% 攻击伤害
-war_vampiric_fury,warrior,狂血连斩,active,,self_heal,9,4,2.85,0,0,0.48,0,0,,狂暴连斩造成 285% 伤害，并吸取 48% 伤害生命
-war_sky_splitter,warrior,裂空霸斩,active,,all_enemies,11,5,2.35,0,0.3,0.22,0,0,,【嗜血·招牌】全体 235% 伤害（穿防 30%），并把 22% 伤害转化为自身生命
-war_p_bloodlust,warrior,狂热血统,passive,self,,,,,,,,,,atk:pct:0.16 | atkSpeed:pct:0.12 | lifesteal:flat:0.05,自身攻击 +16%，攻速 +12%，吸血 +5%
-war_p_battle_hardened,warrior,百战之躯,passive,self,,,,,,,,,,maxHp:pct:0.22 | def:pct:0.16,自身最大生命 +22%，防御 +16%
-war_p_berserk_edge,warrior,无双锋芒,passive,self,,,,,,,,,,critRate:flat:0.09 | critDmg:flat:0.3,自身暴击率 +9%，暴击伤害 +30%
-war_p_war_banner,warrior,战神战意,passive,party,,,,,,,,,,atk:pct:0.12 | lifesteal:flat:0.025,全队光环：攻击 +12%，吸血 +2.5%
-war_dread_charge,warrior,崩阵践踏,active,,all_enemies,9.5,4,1.7,0.4,0.2,0,0,0,,【破阵·招牌】踏碎敌阵：全体 170% 伤害，并降低全体敌人 30% 防御 8 秒
-war_p_breaker,warrior,破阵专精,passive,party,,,,,,,,,,armorPen:flat:0.1,全队光环：无视目标 10% 防御
-war_p_momentum,warrior,乘胜追击,passive,party,,,,,,,,,,atk:pct:0.08 | atkSpeed:pct:0.06,全队光环：攻击 +8%，攻速 +6%
-asn_shadow_step,assassin,暗影背刺,active,,back_row_single,5,2,2.45,0,0.3,0,0,0,,闪现切敌方后排（优先治疗），造成 245% 伤害并穿防 30%
-asn_twin_fang,assassin,双刃连刺,active,,single_enemy,4.5,2,2.25,0,0,0,0,0,,高速双刺，对目标造成 225% 攻击伤害
-asn_venom_cut,assassin,淬毒割喉,active,,back_row_single,6.5,3,2.85,0,0.4,0,0,0,,直取敌方后排要害，无视 40% 防御造成 285% 伤害
-asn_blade_fan,assassin,暗刃风暴,active,,all_enemies,7,3,1.55,0,0.2,0,0,0,,散射暗影飞刃，对全体敌人造成 155% 伤害（穿防 20%）
-asn_siphon_blade,assassin,饮血瞬杀,active,,self_heal,7.5,3,2.6,0,0.25,0.35,0,0,,瞬杀造成 260% 穿防伤害，回复 35% 伤害生命
-asn_phantom_slash,assassin,幻影十字斩,active,,back_row_single,8.5,4,3.4,0,0.45,0,0,0,,对敌方后排核心发动 340% 致命斩击（穿防 45%）
-asn_death_mark,assassin,死神印记,active,,single_enemy,9,4,3.6,0,0.5,0,0,0,,极高穿甲爆发：无视 50% 防御造成 360% 单体伤害
-asn_nightmare_dance,assassin,永夜千刃舞,active,,all_enemies,10.5,5,2.2,0,0.35,0,0,0,,终极影舞：穿梭全体敌人造成 220% 伤害（穿防 35%）
-asn_p_lethal,assassin,致命要害,passive,self,,,,,,,,,,critRate:flat:0.14 | critDmg:flat:0.36,自身暴击率 +14%，暴击伤害 +36%
-asn_p_shadow_haste,assassin,影步疾行,passive,self,,,,,,,,,,atkSpeed:pct:0.22 | atk:pct:0.14,自身攻速 +22%，攻击 +14%
-asn_p_leech,assassin,暗影汲取,passive,self,,,,,,,,,,lifesteal:flat:0.07 | critDmg:flat:0.25,自身吸血 +7%，暴击伤害 +25%
-asn_p_ambush_aura,assassin,猎杀直觉,passive,party,,,,,,,,,,critRate:flat:0.06 | critDmg:flat:0.18,全队光环：暴击率 +6%，暴击伤害 +18%
-asn_plague_burst,assassin,瘟疫爆发,active,,all_enemies,12,5,1.1,0,0,0,0,0,,【剧毒·招牌】全体 110% 伤害并附加剧毒（每秒 22% 攻击，持续 10 秒），中毒目标 6 秒内无法被治疗
-asn_p_venom,assassin,剧毒专精,passive,self,,,,,,,,,,armorPen:flat:0.08 | atk:pct:0.06,自身穿甲 +8%，攻击 +6%
-asn_p_chronic,assassin,慢性毒发,passive,self,,,,,,,,,,critRate:flat:0.05 | atkSpeed:pct:0.06,自身暴击 +5%，攻速 +6%
-arc_rapid_volley,archer,疾风连射,active,,single_enemy,4.5,2,2.35,0,0,0,0,0,,高速连发箭矢，对主目标造成 235% 伤害
-arc_piercing_arrow,archer,穿云裂箭,active,,back_row_single,7.5,3,3.05,0,0.4,0,0,0,,优先狙杀敌方后排（治疗/法师），无视 40% 防御造成 305% 伤害
-arc_arrow_rain,archer,漫天箭雨,active,,all_enemies,7,3,1.65,0,0,0,0,0,,箭雨覆盖全体敌人，造成 165% 攻击伤害
-arc_headshot,archer,精准爆头,active,,single_enemy,6.5,3,2.9,0,0.3,0,0,0,,瞄准弱点造成 290% 单体伤害（穿防 30%）
-arc_wind_pierce,archer,飓风贯穿,active,,front_row,6.5,3,2.05,0,0.35,0,0,0,,贯穿敌方整个前排，造成 205% 伤害（穿防 35%）
-arc_gale_barrage,archer,苍穹齐射,active,,single_enemy,9,4,0.95,0,0.2,0,0,0,,【游猎·招牌】对主目标连射 3 次，每次 95% 伤害（穿防 20%）
-arc_sniper_shot,archer,星辰狙击,active,,back_row_single,9.5,4,3.65,0,0.5,0,0,0,,超远狙杀敌方后排核心：365% 伤害且无视 50% 防御
-arc_tempest_storm,archer,风暴万箭诀,active,,all_enemies,11.5,5,2.45,0,0.3,0,0,0,,终极箭术：万箭齐发造成全体 245% 伤害（穿防 30%）
-arc_p_eagle_eye,archer,鹰眼专注,passive,self,,,,,,,,,,critRate:flat:0.12 | critDmg:flat:0.32,自身暴击率 +12%，暴击伤害 +32%
-arc_p_quickdraw,archer,迅捷拉弦,passive,self,,,,,,,,,,atkSpeed:pct:0.28 | atk:pct:0.1,自身攻速 +28%，攻击 +10%
-arc_p_steady_aim,archer,稳固瞄准,passive,self,,,,,,,,,,atk:pct:0.24 | critRate:flat:0.07,自身攻击 +24%，暴击率 +7%
-arc_p_wind_aura,archer,疾风行军,passive,party,,,,,,,,,,atkSpeed:pct:0.14 | goldBonus:flat:0.08,全队光环：攻速 +14%，金币获取 +8%
-arc_p_rainmaster,archer,箭雨专精,passive,party,,,,,,,,,,atk:pct:0.08 | critDmg:flat:0.1,全队光环：攻击 +8%，爆伤 +10%
-arc_p_quiver,archer,破空箭袋,passive,party,,,,,,,,,,armorPen:flat:0.08,全队光环：无视目标 8% 防御
-mag_arcane_nova,mage,奥术新星,active,,all_enemies,6,3,1.85,0,0.25,0,0,0,,引爆奥术能量，全体 185% 伤害（无视 25% 防御）
-mag_meteor_lance,mage,星陨射线,active,,single_enemy,7.5,3,3.3,0,0.45,0,0,0,,高能奥术贯通，单体 330% 伤害（无视 45% 防御）
-mag_frost_burst,mage,极寒爆裂,active,,front_row,6,3,2.25,0,0.3,0,0,0,,【冰霜·招牌】冰爆重创敌方前排：225% 伤害（穿防 30%），并降低其 18% 攻击与 15% 防御 7 秒
-mag_chain_lightning,mage,雷霆链击,active,,all_enemies,7.5,3,2.05,0,0.3,0,0,0,,连锁闪电轰击全体敌人，造成 205% 穿防伤害
-mag_void_lance,mage,虚空穿刺,active,,back_row_single,8,4,3.2,0,0.55,0,0,0,,穿透前排直击敌方后排，无视 55% 防御造成 320% 伤害
-mag_solar_flare,mage,烈阳焚天,active,,all_enemies,9.5,4,2.4,0,0.35,0,0,0,,召唤烈阳灼烧全体敌人，造成 240% 穿防伤害
-mag_arcane_disintegrate,mage,奥术解离,active,,single_enemy,9.5,4,3.95,0,0.6,0,0,0,,单体法术极值：无视 60% 防御造成 395% 毁灭伤害
-mag_cataclysm,mage,末日星陨,active,,all_enemies,12,5,2.85,0,0.45,0,0,0,,终极禁咒：陨石雨轰击全体 285% 伤害（无视 45% 防御）
-mag_p_arcane_focus,mage,奥术洪流,passive,self,,,,,,,,,,atk:pct:0.25 | critDmg:flat:0.24,自身攻击 +25%，暴击伤害 +24%
-mag_p_mana_surge,mage,法力涌动,passive,self,,,,,,,,,,atkSpeed:pct:0.18 | critRate:flat:0.1,自身攻速 +18%，暴击率 +10%
-mag_p_elemental_mastery,mage,元素主宰,passive,self,,,,,,,,,,atk:pct:0.3 | critRate:flat:0.06,自身攻击 +30%，暴击率 +6%
-mag_p_wisdom_aura,mage,秘法共鸣,passive,party,,,,,,,,,,atk:pct:0.14 | expBonus:flat:0.1,全队光环：攻击 +14%，经验获取 +10%
-mag_p_pyro,mage,烈焰专精,passive,self,,,,,,,,,,atk:pct:0.1 | critDmg:flat:0.12,自身攻击 +10%，爆伤 +12%
-mag_p_permafrost,mage,永冻领域,passive,party,,,,,,,,,,dmgReduction:flat:0.04,全队光环：固定减伤 +4%
-mag_p_shatter,mage,碎冰,passive,party,,,,,,,,,,critRate:flat:0.04,全队光环：暴击率 +4%
-pri_holy_mend,priest,圣光治愈,active,,lowest_ally,4,2,0,0,0,0,2.4,0.13,,为血量最低队友回复 240% 攻击 + 13% 目标最大生命
-pri_divine_sanctuary,priest,神圣庇护,active,,all_allies,9,4,0,0,0,0,1.55,0.14,,群体圣疗：全队回复 155% 攻击 + 14% 各自最大生命
-pri_smite,priest,神圣惩击,active,,single_enemy,5.5,3,2.15,0,0.25,0,0,0,,释放圣光射线，造成 215% 穿防伤害
-pri_flash_heal,priest,瞬发急救,active,,lowest_ally,3,1,0,0,0,0,1.75,0.09,,极短 CD 急救：为危急队友回复 175% 攻 + 9% 最大生命
-pri_holy_nova,priest,圣光新星,active,,all_enemies,7.5,3,1.55,0,0.2,0.25,0,0,,【惩戒·招牌】圣光爆发：全体 155% 伤害，并把 25% 伤害转化为自身治疗
-pri_prayer_renewal,priest,生命赞美诗,active,,all_allies,7,3,0,0,0,0,1.2,0.11,,持续群疗：全队回复 120% 攻击 + 11% 最大生命
-pri_angelic_touch,priest,天使之触,active,,lowest_ally,6.5,3,0,0,0,0,3.3,0.22,,强效单体抬血：回复 330% 攻 + 22% 目标最大生命
-pri_miracle,priest,神迹降临,active,,all_allies,12.5,6,0,0,0,0,2.2,0.24,,终极群疗神迹：全队回复 220% 攻击 + 24% 最大生命
-pri_p_grace_aura,priest,恩典光环,passive,party,,,,,,,,,,maxHp:pct:0.14 | hpRegen:pct:0.3,全队光环：最大生命 +14%，每秒回血 +30%
-pri_p_devotion,priest,虔诚祷告,passive,self,,,,,,,,,,healPower:flat:0.35 | atk:pct:0.18,自身治疗加成 +35%，攻击（法强）+18%
-pri_p_sanctified,priest,圣洁护体,passive,self,,,,,,,,,,maxHp:pct:0.24 | def:pct:0.2,自身最大生命 +24%，防御 +20%
-pri_p_blessed_shield,priest,圣光壁垒,passive,party,,,,,,,,,,def:pct:0.14 | dmgReduction:flat:0.05,全队光环：防御 +14%，固定减伤 +5%
-pri_p_mercy,priest,慈悲,passive,self,,,,,,,,,,healPower:flat:0.15 | maxHp:pct:0.1,自身治疗 +15%，最大生命 +10%
-pri_p_judgement,priest,审判,passive,party,,,,,,,,,,atk:pct:0.1 | armorPen:flat:0.05,全队光环：攻击 +10%，穿甲 +5%
-sup_war_hymn,support,破阵乐章,active,,all_enemies,6,3,1.4,0,0,0,0,0,,声波震慑全体敌人，造成 140% 攻击伤害
-sup_soothing_ballad,support,治愈小夜曲,active,,all_allies,8,4,0,0,0,0,1.2,0.09,,为全体队友回复 120% 攻击 + 9% 各自最大生命
-sup_sonic_bolt,support,穿心音刃,active,,back_row_single,6,3,2.25,0,0.3,0,0,0,,穿透音刃干扰敌方后排，造成 225% 穿防伤害
-sup_rally_chord,support,鼓舞和弦,active,,lowest_ally,5,2,0,0,0,0,1.85,0.12,,振奋危急队友，回复 185% 攻击 + 12% 最大生命
-sup_dissonance,support,破甲不协和音,active,,front_row,6.5,3,1.8,0,0.4,0,0,0,,瓦解敌方前排护甲，造成 180% 伤害（穿防 40%）
-sup_symphony_heal,support,生命交响曲,active,,all_allies,10.5,5,0,0,0,0,1.6,0.14,,宏大乐章回复全队 160% 攻 + 14% 最大生命
-sup_crescendo,support,狂想高潮,active,,all_enemies,8.5,4,1.95,0,0.25,0,0,0,,音浪轰击全体敌人，造成 195% 穿防伤害
-sup_heroic_finale,support,史诗终章,active,,all_enemies,11,5,2.35,0,0.35,0,0,0,,终极战歌爆发：全体 235% 伤害（穿防 35%）
-sup_p_war_anthem,support,战神颂歌,passive,party,,,,,,,,,,atk:pct:0.16 | atkSpeed:pct:0.12 | critRate:flat:0.05,全队光环：攻击 +16%，攻速 +12%，暴击率 +5%
-sup_p_guardian_march,support,守护进行曲,passive,party,,,,,,,,,,def:pct:0.16 | maxHp:pct:0.12,全队光环：防御 +16%，最大生命 +12%
-sup_p_fortune_tune,support,丰饶旋律,passive,party,,,,,,,,,,goldBonus:flat:0.18 | expBonus:flat:0.18,全队光环：金币获取 +18%，经验获取 +18%
-sup_p_crit_symphony,support,狂澜协奏,passive,party,,,,,,,,,,critDmg:flat:0.26 | lifesteal:flat:0.03,全队光环：暴击伤害 +26%，吸血 +3%
-sup_p_ward,support,守护和弦,passive,party,,,,,,,,,,dmgReduction:flat:0.04,全队光环：固定减伤 +4%
-sup_p_harvest,support,丰收,passive,party,,,,,,,,,,goldBonus:flat:0.08 | expBonus:flat:0.08,全队光环：金币 +8%，经验 +8%
-sup_harvest_waltz,support,丰收圆舞曲,active,,all_allies,11.5,5,0,0,0,0,1.1,0.12,,【丰饶·招牌】全队回复 110% 攻 + 12% 最大生命，并附加 10% 最大生命护盾
-arc_skyfall,archer,天降箭幕,active,,all_enemies,11,5,1.05,0,0.2,0,0,0,,【游猎·招牌】箭幕覆盖全体，连续 2 轮、每轮 105% 伤害（穿防 20%）
-mag_flame_wave,mage,焰浪,active,,front_row,7,3,1.9,0,0,0,0,0,,【烈焰·招牌】烈焰浪潮灼烧敌方前排：190% 伤害 + 每秒 15% 攻击的灼烧（6 秒）
-pri_judgement_day,priest,末日审判,active,,all_enemies,12,5,2.2,0,0.3,0.2,0,0,,【惩戒·招牌】审判全体敌人：220% 穿防伤害，并把 20% 伤害转化为治疗
-sup_aegis_chorus,support,圣盾合唱,active,,all_allies,12,5,0,0,0,0,0.8,0.08,,【守护·招牌】全队回复 80% 攻 + 8% 最大生命，并获得 14% 最大生命护盾
+﻿id,characterId,name,type,unlockLevel,damageType,targetType,cooldownTurns,epCost,epGain,resourceCost,resourceGain,damageMultiplier,hits,armorPen,healAtkMultiplier,healMaxHpRatio,shieldAtkMultiplier,shieldMaxHpRatio,hotMultiplier,desc
+sk_passive,shield_knight,守护誓约,passive,1,,,,0,0,,0,,,,,,,,,【核心被动】自身承伤或保护队友时获得 1 点守护值（每自身行动周期最多获取 2 点，上限 5）；常驻物抗 +8%。
+sk_a1,shield_knight,盾牌打击,active,1,physical,single_enemy,1,0,20,,1,1.25,1,0,0,0,0,0,0,对单体造成 125% 物攻 + 90% 物抗伤害，并获得 1 点守护值。
+sk_a2,shield_knight,强制挑衅,active,1,physical,single_enemy,3,0,20,,1,0.7,1,0,0,0,0,0,0,对敌方造成 70% 物攻伤害，强迫敌方集火自身 2 回合，并获得 1 点守护值。
+sk_a3,shield_knight,钢铁壁垒,active,10,physical,self,3,0,20,,1,0,1,0,0,0,0,0,0,自身物抗与魔抗提高 40%，持续 3 回合，并获得 1 点守护值。
+sk_a4,shield_knight,骑士庇护,active,20,physical,lowest_ally,3,0,20,,1,0,1,0,0,0,0,0,0,为指定/最脆队友施加庇护 2 回合，为其分担 60% 可分担伤害，并获得 1 点守护值。
+sk_a5,shield_knight,圣盾祝福,active,30,physical,lowest_ally,2,0,20,,0,0,1,0,0,0,0,0.16,0,为一名队友施加相当于圣盾骑士 16% 最大生命的护盾，持续 3 回合。
+sk_a6,shield_knight,坚毅意志,active,40,physical,self,2,0,20,"{""amount"":3}",0,0,1,0,0,0.15,0,0,0,消耗 3 点守护值，恢复自身 15% 最大生命，并获得 15% 减伤 2 回合。
+sk_u1,shield_knight,终极·不落之城,ultimate,15,physical,all_allies,0,100,0,,0,0,1,0,0,0,0,0.24,0,【终极 100 EP】为全队提供相当于自身 24% 最大生命的护盾（3 回合）与 20% 物抗（2 回合）。
+sk_u2,shield_knight,终极·绝对守护,ultimate,40,physical,all_allies,0,100,0,,0,0,1,0,0,0,0,0.12,0,【终极 100 EP】2 回合内为全队分担 45% 伤害，自身获得 30% 减伤，并附赠全队 12% 生命护盾。
+bg_passive,berserker_guard,狂怒之血,passive,1,,,,0,0,,0,,,,,,,,,【核心被动】实际损失生命值时积累怒气（每损失 10% 生命获 15 怒气，单次保底 8，护盾吸收不产怒，上限 100）；常驻生命 +8%。
+bg_a1,berserker_guard,重斩,active,1,physical,single_enemy,1,0,20,,10,1.95,1,0,0,0,0,0,0,对单体造成 195% 物攻伤害，并获得 10 点怒气。
+bg_a2,berserker_guard,战吼,active,1,physical,front_row,3,0,20,,15,0.85,1,0,0,0,0,0,0,震撼敌方前排造成 85% 物攻伤害，嘲讽敌方 2 回合，并获得 15 点怒气。
+bg_a3,berserker_guard,血怒反击,active,10,physical,self,3,0,20,,10,0,1,0,0,0,0,0,0,进入反击姿态（2 回合）：对后续最多 2 次直接攻击发起 115% 物攻反击（反击不触发反击）。
+bg_a4,berserker_guard,鲜血汲取,active,20,physical,self,2,0,20,"{""amount"":30}",0,0,1,0,0,0.2,0,0,0,消耗 30 怒气，立即恢复自身 20% 最大生命。
+bg_a5,berserker_guard,狂暴姿态,active,30,physical,self,3,0,20,"{""amount"":20}",0,0,1,0,0,0,0,0,0,消耗 20 怒气，获得物攻 +28% 与 16% 伤害减免，持续 3 回合。
+bg_a6,berserker_guard,不屈战意,active,40,physical,self,3,0,20,"{""amount"":40}",0,0,1,0,0,0,0,0.25,0,消耗 40 怒气，获得相当于自身 25% 最大生命的厚重护盾（3 回合）。
+bg_u1,berserker_guard,终极·战神降临,ultimate,15,physical,all_enemies,0,100,0,"{""consumeAll"":true,""minAmount"":0}",0,2.2,1,0,0,0,0,0,0,【终极 100 EP】对全体造成 220% 物攻伤害，消耗当前全部怒气（每 10 点怒气额外 +18% 倍率）。
+bg_u2,berserker_guard,终极·浴血重生,ultimate,40,physical,self,0,100,0,"{""consumeAll"":true,""minAmount"":0}",0,0,1,0,0,0.35,0,0,0,【终极 100 EP】消耗全部怒气，恢复 35% + 每点怒气 0.3% 最大生命，并附带 2 次血怒反击。
+sa_passive,shadow_assassin,猎杀本能,passive,1,,,,0,0,,0,,,,,,,,,【核心被动】每次主动攻击积累 1 点杀意（上限 3，耗资源技能不同步产杀意）；常驻暴击率 +6%。
+sa_a1,shadow_assassin,暗影突袭,active,1,physical,single_enemy,1,0,20,,1,1.3,1,0,0,0,0,0,0,单次造成 130% 物攻伤害，额外积累 1 点杀意（配合被动共 +2 杀意）。
+sa_a2,shadow_assassin,致命准备,active,1,physical,self,2,0,20,,1,0,1,0,0,0,0,0,0,进入伏击架势：自身下一次主动攻击伤害提高 25%，并获得 1 点杀意。
+sa_a3,shadow_assassin,背刺,active,10,physical,back_row_single,3,0,20,,0,2.6,1,0,0,0,0,0,0,绕后切入敌方后排，单次造成 260% 高额物攻伤害。
+sa_a4,shadow_assassin,暗影隐匿,active,20,physical,self,3,0,20,,1,0,1,0,0,0,0,0,0,潜入暗影获得 30% 减伤（2 回合），下一次主动攻击暴击率提高 30%，并获 1 点杀意。
+sa_a5,shadow_assassin,破绽打击,active,30,physical,single_enemy,2,0,20,,0,1.8,1,0.3,0,0,0,0,0,洞悉敌方弱点，单次造成 180% 物攻伤害（附带 30% 护甲穿透）。
+sa_a6,shadow_assassin,瞬狱杀,active,40,physical,single_enemy,2,0,20,"{""amount"":3}",0,3.8,1,0.15,0,0,0,0,0,消耗 3 点杀意，单次斩出 380% 极致物攻伤害（15% 穿甲）。
+sa_u1,shadow_assassin,终极·死亡宣判,ultimate,15,physical,single_enemy,0,100,0,,0,4.5,1,0,0,0,0,0,0,【终极 100 EP】单次 450% 物攻斩杀；目标生命低于 30% 时伤害额外提高 45%。
+sa_u2,shadow_assassin,终极·无影绝杀,ultimate,40,physical,back_row_single,0,100,0,,0,3.6,1,0.5,0,0,0,0,0,【终极 100 EP】瞬移切后单次 360% 物攻伤害，附带 50% 高额护甲穿透。
+cf_passive,combo_fighter,蓄势而发,passive,1,,,,0,0,,0,,,,,,,,,【核心被动】普通攻击额外获得 1 点蓄势（上限 6），消耗蓄势驱动高段数连击；常驻爆伤 +10%。
+cf_a1,combo_fighter,蓄势,active,1,physical,self,2,0,20,,3,0,1,0,0,0,0,0,0,沉心蓄势获得 3 点蓄势，并获得 22% 减伤 2 回合。
+cf_a2,combo_fighter,三连击,active,1,physical,single_enemy,1,0,20,"{""amount"":1}",0,0.68,3,0,0,0,0,0,0,消耗 1 点蓄势，连续打出 3×68% 物攻伤害（每段独立判定暴击）。
+cf_a3,combo_fighter,破甲拳,active,10,physical,single_enemy,2,0,20,"{""amount"":2}",0,0.62,4,0,0,0,0,0,0,消耗 2 点蓄势，打出 4×62% 物攻伤害，命中后降低目标 22% 物抗 3 回合。
+cf_a4,combo_fighter,疾风连打,active,20,physical,single_enemy,2,0,20,"{""amount"":3}",0,0.68,6,0,0,0,0,0,0,消耗 3 点蓄势，疾风般轰出 6×68% 高段数连击。
+cf_a5,combo_fighter,贯穿连击,active,30,physical,same_column,3,0,20,"{""amount"":3}",0,0.45,4,0,0,0,0,0,0,消耗 3 点蓄势，对同列所有敌人各造成 4×45% 物攻伤害。
+cf_a6,combo_fighter,极限蓄力,active,40,physical,self,3,0,20,,4,0,1,0,0,0,0,0,0,凝聚极限斗气获得 4 点蓄势，下一次连击伤害提高 28%。
+cf_u1,combo_fighter,终极·百裂奥义,ultimate,15,physical,single_enemy,0,100,0,"{""consumeAll"":true,""minAmount"":0}",0,0.62,4,0,0,0,0,0,0,【终极 100 EP】消耗全部蓄势，打出 (4 + 蓄势值) 段连击，每段 62% 物攻伤害。
+cf_u2,combo_fighter,终极·武神乱舞,ultimate,40,physical,single_enemy,0,100,0,,0,0.55,8,0.1,0,0,0,0,0,【终极 100 EP】打出 8×55% 狂风乱舞，最终一击附带 45% 护甲穿透与 +25% 额外倍率。
+fm_passive,frost_mage,极寒积蓄,passive,1,,,,0,0,,0,,,,,,,,,【核心被动】施放冰系伤害技能积累 1 点寒能（上限 3，消耗寒能技能不同步产寒能）；常驻魔抗 +8%。
+fm_a1,frost_mage,冰刺,active,1,magic,single_enemy,1,0,20,,0,1.2,1,0,0,0,0,0,0,凝聚冰锥造成 120% 法伤，并积累 1 点寒能。
+fm_a2,frost_mage,寒霜领域,active,1,magic,all_enemies,3,0,20,,0,0.8,1,0,0,0,0,0,0,寒流席卷全体造成 80% 法伤，并降低敌方 16% 攻击力 2 回合。
+fm_a3,frost_mage,冰晶穿刺,active,10,magic,single_enemy,2,0,20,,0,2.15,1,0.28,0,0,0,0,0,尖锐冰晶造成 215% 法伤，附带 28% 魔抗穿透。
+fm_a4,frost_mage,冰晶爆裂,active,20,magic,single_enemy,2,0,20,"{""consumeAll"":true,""minAmount"":1}",0,2.45,1,0,0,0,0,0,0,消耗当前全部寒能（至少 1 点），造成 245% + 每层寒能 55% 法伤。
+fm_a5,frost_mage,冰墙,active,30,magic,lowest_ally,3,0,20,,0,0,1,0,0,0,1.45,0,0,为队友筑起寒冰壁垒，提供基于 145% 法伤的护盾，持续 3 回合。
+fm_a6,frost_mage,极寒锁链,active,40,magic,single_enemy,3,0,20,,0,1,1,0,0,0,0,0,0,造成 100% 法伤并套上寒冰锁链，使目标造成的伤害降低 20%，持续 2 回合。
+fm_u1,frost_mage,终极·绝对零度,ultimate,15,magic,all_enemies,0,100,0,,0,1.8,1,0,0,0,0,0,0,【终极 100 EP】全体 180% 法伤，并降低敌方 18% 攻击与 22% 魔抗（3 回合）。
+fm_u2,frost_mage,终极·永恒冰棺,ultimate,40,magic,single_enemy,0,100,0,,0,3,1,0.45,0,0,0,0,0,【终极 100 EP】单体 300% 法伤，附带 45% 高额魔抗穿透。
+flm_passive,flame_mage,永燃之火,passive,1,,,,0,0,,0,,,,,,,,,【核心被动】主动使用火系攻击获得 1 点热能（上限 5，消耗热能的技能不同步产热能）；常驻法伤 +6%。
+flm_a1,flame_mage,火球术,active,1,magic,single_enemy,1,0,20,,0,1.4,1,0,0,0,0,0,0,掷出炽热火球造成 140% 法伤，并积累 1 点热能。
+flm_a2,flame_mage,烈焰冲击,active,1,magic,single_enemy,2,0,20,,1,1.9,1,0,0,0,0,0,0,造成 190% 法伤并额外凝聚 1 点热能（配合被动共 +2 热能）。
+flm_a3,flame_mage,火焰风暴,active,10,magic,all_enemies,3,0,20,,0,1,1,0,0,0,0,0,0,烈焰风暴吞没敌方全体造成 100% 法伤，并积累 1 点热能。
+flm_a4,flame_mage,烈焰蓄积,active,20,magic,self,2,0,20,,2,0,1,0,0,0,0,0,0,直接获得 2 点热能，并使下一次火系攻击伤害提高 25%。
+flm_a5,flame_mage,爆炎术,active,30,magic,single_enemy,2,0,20,"{""consumeAll"":true,""minAmount"":1}",0,1.6,1,0,0,0,0,0,0,消耗全部热能（至少 1 点），造成 160% + 每层热能 65% 的毁灭法伤。
+flm_a6,flame_mage,地狱之火,active,40,magic,front_row,3,0,20,,0,1.4,1,0,0,0,0,0,0,焚烧敌方一整排目标造成 140% 法伤，并积累 1 点热能。
+flm_u1,flame_mage,终极·流星火雨,ultimate,15,magic,all_enemies,0,100,0,,0,2.2,1,0,0,0,0,0,0,【终极 100 EP】召唤流星火雨轰击敌方全体，造成 220% 范围法伤。
+flm_u2,flame_mage,终极·焚天爆裂,ultimate,40,magic,single_enemy,0,100,0,"{""consumeAll"":true,""minAmount"":0}",0,3,1,0,0,0,0,0,0,【终极 100 EP】单体 300% 法伤，消耗当前全部热能（每层额外 +45% 倍率）。
+tm_passive,thunder_mage,超载电荷,passive,1,,,,0,0,,0,,,,,,,,,【核心被动】使用雷系主动攻击积累 1 点电荷（上限 3，消耗电荷技不同步产电荷）；常驻暴击率 +5%。
+tm_a1,thunder_mage,雷击,active,1,magic,single_enemy,1,0,20,,0,1.3,1,0,0,0,0,0,0,落雷劈击单体造成 130% 法伤，并积累 1 点电荷。
+tm_a2,thunder_mage,连锁闪电,active,1,magic,chain_enemies,2,0,20,,0,1.5,1,0,0,0,0,0,0,首个目标 150% 法伤，随后最多弹射 3 个目标（每次衰减 20%）。
+tm_a3,thunder_mage,电磁冲击,active,10,magic,single_enemy,2,0,20,,0,2.35,1,0,0,0,0,0,0,高频电磁冲击单体造成 235% 法伤，并积累 1 点电荷。
+tm_a4,thunder_mage,电流充能,active,20,magic,self,2,0,20,,2,0,1,0,0,0,0,0,0,快速充能获得 2 点电荷，并获得暴击率 +15%（2 回合）。
+tm_a5,thunder_mage,超载雷击,active,30,magic,single_enemy,2,0,20,"{""amount"":3}",0,2.6,1,0,0,0,0,0,0,消耗 3 点电荷，造成 260% 法伤，并对目标追加 1 次 80% 法伤落雷（不递归触发）。
+tm_a6,thunder_mage,雷暴领域,active,40,magic,all_enemies,3,0,20,,0,1,1,0,0,0,0,0,0,全体造成 100% 法伤，并降低敌方全体 22% 魔抗 3 回合。
+tm_u1,thunder_mage,终极·天雷降世,ultimate,15,magic,all_enemies,0,100,0,,0,2,1,0,0,0,0,0,0,【终极 100 EP】全体 200% 法伤，并对主目标追加 1 次 100% 法伤天雷。
+tm_u2,thunder_mage,终极·审判之雷,ultimate,40,magic,single_enemy,0,100,0,"{""consumeAll"":true,""minAmount"":0}",0,4.2,1,0,0,0,0,0,0,【终极 100 EP】单体 420% 法伤，消耗全部电荷（每点电荷额外 +45% 倍率）。
+tdm_passive,tide_mage,潮汐循环,passive,1,,,,0,0,,0,,,,,,,,,【核心被动】施放普通主动技能积累 1 点潮汐值（上限 3）；满层时下次技能伤害/护盾/治疗 +30% 并清零；常驻冷却缩减 +5%。
+tdm_a1,tide_mage,水弹,active,1,magic,single_enemy,1,0,20,,0,1.1,1,0,0,0,0,0,0,发射高压水弹造成 110% 法伤，并推进 1 层潮汐循环。
+tdm_a2,tide_mage,巨浪,active,1,magic,all_enemies,3,0,20,,0,1,1,0,0,0,0,0,0,掀起巨浪席卷敌方全体造成 100% 法伤。
+tdm_a3,tide_mage,水流贯穿,active,10,magic,same_column,2,0,20,,0,2,1,0,0,0,0,0,0,激流洞穿同列所有敌人，各造成 200% 法伤。
+tdm_a4,tide_mage,净化之泉,active,20,magic,all_allies,3,0,20,,0,0,1,0,0.55,0.04,0,0,0,召唤清泉为全队提供轻度即时治疗（55% 法伤 + 4% 最大生命）。
+tdm_a5,tide_mage,潮汐护盾,active,30,magic,lowest_ally,2,0,20,,0,0,1,0,0,0,1.55,0,0,为队友凝结基于 155% 法伤的水幕护盾，持续 3 回合。
+tdm_a6,tide_mage,深海漩涡,active,40,magic,front_row,3,0,20,,0,1.5,1,0,0,0,0,0,0,对一排敌人造成 150% 法伤，并使其受到的伤害提高 14%（2 回合）。
+tdm_u1,tide_mage,终极·海神之怒,ultimate,15,magic,all_enemies,0,100,0,,0,2,1,0,0,0,0,0,0,【终极 100 EP】全体 200% 法伤，并使敌方全体受到的伤害提高 18%（3 回合）。
+tdm_u2,tide_mage,终极·无尽潮汐,ultimate,40,magic,all_enemies,0,100,0,,0,1.4,1,0,0,0,1.15,0,0,【终极 100 EP】对敌方全体造成 140% 法伤，同时为我方全队施加 115% 法伤护盾。
+lp_passive,life_priest,生命循环,passive,1,,,,0,0,,0,,,,,,,,,【核心被动】有效持续治疗结算时积累 1 点生机（每自身行动周期最多获 2 点，上限 5）；常驻治疗加成 +10%。
+lp_a1,life_priest,生命之触,active,1,magic,lowest_ally,1,0,20,,0,0,1,0,1,0,0,0,0,为生命最低的队友立即恢复 100% 法伤对应的生命值。
+lp_a2,life_priest,自然祝福,active,1,magic,lowest_ally,2,0,20,,0,0,1,0,0,0,0,0,0.7,赋予持续治疗（3 回合）：每回合结算恢复 70% 法伤 + 目标 3% 最大生命（同名刷新）。
+lp_a3,life_priest,生机扩散,active,10,magic,all_allies,3,0,20,,0,0,1,0,0,0,0,0,0,将我方现有的持续治疗效果复制扩散给另一名尚未持有该效果的受伤队友。
+lp_a4,life_priest,生命绽放,active,20,magic,lowest_ally,2,0,20,,0,0,1,0,0.6,0,0,0,0,提前结算目标身上剩余持续治疗总量的 70% 并移除该效果（若无持续治疗则直接恢复 110% 法伤）。
+lp_a5,life_priest,自然庇护,active,30,magic,lowest_ally,3,0,20,,0,0,1,0,0,0,0,0,0,使指定队友获得 18% 减伤与 +25% 受治疗加成，持续 3 回合。
+lp_a6,life_priest,生生不息,active,40,magic,all_allies,2,0,20,"{""amount"":3}",0,0,1,0,0,0,0,0,0,消耗 3 点生机，延长全队现有持续治疗 1 回合，并附带小额恢复。
+lp_u1,life_priest,终极·生命之树,ultimate,15,magic,all_allies,0,100,0,,0,0,1,0,0,0,0,0,1.05,【终极 100 EP】召唤生命之树：立即微疗全队，并赋予全队 3 回合高额持续治疗（105% 法伤 + 5% 最大生命/回合）。
+lp_u2,life_priest,终极·万物复苏,ultimate,40,magic,all_allies,0,100,0,"{""consumeAll"":true,""minAmount"":0}",0,0,1,0,1.35,0.06,0,0,0,【终极 100 EP】消耗全部生机，立即大额治疗全队（每点生机 +12% 治疗量）并延长现有持续治疗 1 回合。
+hb_passive,holy_bishop,神圣庇护,passive,1,,,,0,0,,0,,,,,,,,,【核心被动】主动治疗生命低于 35% 的队友时，治疗量额外 +25% 并获得 1 点圣辉（上限 3）；常驻治疗加成 +12%。
+hb_a1,holy_bishop,圣光术,active,1,magic,lowest_ally,1,0,20,,0,0,1,0,1.8,0.05,0,0,0,为队友单次恢复 180% 法伤 + 目标 5% 最大生命。
+hb_a2,holy_bishop,神圣治愈,active,1,magic,lowest_ally,3,0,20,,0,0,1,0,3.5,0.1,0,0,0,倾注圣光瞬间抬血：恢复 350% 法伤 + 目标 10% 最大生命。
+hb_a3,holy_bishop,群体祷言,active,10,magic,all_allies,3,0,20,,0,0,1,0,1.2,0.03,0,0,0,圣光普照全队，每名队友恢复 120% 法伤 + 3% 最大生命。
+hb_a4,holy_bishop,圣光守护,active,20,magic,lowest_ally,2,0,20,,0,0,1,0,1.4,0,0,0,0,为队友恢复 140% 法伤生命，并赋予 20% 短期减伤 2 回合。
+hb_a5,holy_bishop,紧急救援,active,30,magic,lowest_ally,2,0,20,"{""amount"":2}",0,0,1,0,0,0.35,0,0,0,消耗 2 点圣辉，瞬间恢复目标 35% 最大生命，化险为夷。
+hb_a6,holy_bishop,复活术,active,40,magic,dead_ally,5,0,20,,0,0,1,0,0,0,0,0,0,复活一名阵亡队友并恢复 25% 最大生命（每名角色每场战斗最多被复活 1 次）。
+hb_u1,holy_bishop,终极·神迹降临,ultimate,15,magic,all_allies,0,100,0,,0,0,1,0,2.3,0.14,0,0,0,【终极 100 EP】神迹降临，为全队提供 230% 法伤 + 14% 最大生命的高额即时治疗。
+hb_u2,holy_bishop,终极·圣光奇迹,ultimate,40,magic,lowest_ally,0,100,0,,0,0,1,0,4,0.22,0,0,0,【终极 100 EP】单体超高额治疗（400% 法伤 + 22% 最大生命），并赋予 1 次免死保护（3 回合，每场限触发 1 次）。
+cw_passive,curse_warlock,诅咒共鸣,passive,1,,,,0,0,,0,,,,,,,,,【核心被动】成功对敌施加基础属性削弱时获得 1 点咒力（上限 5，诅咒扩散不同步产咒力）；常驻冷却缩减 +6%。
+cw_a1,curse_warlock,虚弱诅咒,active,1,magic,single_enemy,2,0,20,,0,0.95,1,0,0,0,0,0,0,造成 95% 法伤，并降低目标 20% 物理与魔法攻击力（3 回合）。
+cw_a2,curse_warlock,防御侵蚀,active,1,magic,single_enemy,2,0,20,,0,0.95,1,0,0,0,0,0,0,造成 95% 法伤，并同时降低目标 25% 物抗与魔抗（3 回合）。
+cw_a3,curse_warlock,灵魂枷锁,active,10,magic,single_enemy,3,0,20,,0,1,1,0,0,0,0,0,0,造成 100% 法伤，束缚目标使其造成的伤害降低 22%（3 回合）。
+cw_a4,curse_warlock,破灭印记,active,20,magic,single_enemy,2,0,20,,0,1,1,0,0,0,0,0,0,造成 100% 法伤，刻下印记使目标受到的伤害提高 15%（3 回合）。
+cw_a5,curse_warlock,黑暗侵袭,active,30,magic,single_enemy,2,0,20,,0,0.9,1,0,0,0,0,0,0,造成 90% 法伤并削减目标 50% 现有护盾，同时附加 12% 降防。
+cw_a6,curse_warlock,诅咒扩散,active,40,magic,all_enemies,3,0,20,"{""amount"":3}",0,0.6,1,0,0,0,0,0,0,消耗 3 点咒力，对敌方全体造成 60% 法伤，并将主目标身上的基础属性削弱扩散至其余敌人。
+cw_u1,curse_warlock,终极·深渊降临,ultimate,15,magic,all_enemies,0,100,0,,0,1.15,1,0,0,0,0,0,0,【终极 100 EP】深渊之力笼罩敌阵：全体 115% 法伤，同时降低全体 20% 攻击与双抗（3 回合）。
+cw_u2,curse_warlock,终极·灵魂崩解,ultimate,40,magic,single_enemy,0,100,0,,0,1.5,1,0,0,0,0,0,0,【终极 100 EP】对单体造成 150% 法伤，并使其受到的所有伤害提高 30%（3 回合）。
+wb_passive,war_bard,旋律共鸣,passive,1,,,,0,0,,0,,,,,,,,,【核心被动】使用普通辅助技积累 1 枚音符（上限 3）；满层时下次辅助技增益强度 +25% 并清零；常驻冷却缩减 +6%。
+wb_a1,war_bard,激昂战歌,active,1,magic,all_allies,3,0,20,,0,0,1,0,0,0,0,0,0,高歌鼓舞全队：全体物攻与法伤提高 15%，持续 3 回合。
+wb_a2,war_bard,守护旋律,active,1,magic,all_allies,3,0,20,,0,0,1,0,0,0,0,0,0,奏响守护旋律：全体物抗与魔抗提高 20%，持续 3 回合。
+wb_a3,war_bard,英勇乐章,active,10,magic,single_ally,2,0,20,,0,0,1,0,0,0,0,0,0,为核心输出队友奏响乐章：暴击率提高 25%，持续 3 回合。
+wb_a4,war_bard,回响之曲,active,20,magic,single_ally,3,0,20,,0,0,1,0,0,0,0,0,0,为一名队友注入 30 点终极能量（受单次外部充能上限约束）。
+wb_a5,war_bard,战斗节拍,active,30,magic,single_ally,2,0,20,,0,0,1,0,0,0,0,0,0,调整输出节拍：使指定队友 1 个冷却中的普通主动技能剩余冷却减少 1 回合。
+wb_a6,war_bard,胜利序曲,active,40,magic,single_ally,2,0,20,,0,0,1,0,0,0,0,0,0,使指定队友下一次主动攻击伤害提高 25%。
+wb_u1,war_bard,终极·英雄交响曲,ultimate,15,magic,all_allies,0,100,0,,0,0,1,0,0,0,0,0,0,【终极 100 EP】奏响英雄交响曲：全队双攻 +25%、暴击率 +15%，持续 3 回合。
+wb_u2,war_bard,终极·永恒乐章,ultimate,40,magic,other_allies,0,100,0,,0,0,1,0,0,0,0,0,0,【终极 100 EP】其他所有队友获得 25 点终极能量，并延长全队已有普通增益 1 回合。

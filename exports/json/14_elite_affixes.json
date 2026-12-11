@@ -14,8 +14,8 @@
   {
     "id": "swift",
     "name": "疾行",
-    "modifiers": "atkSpeed:pct:0.2 | atk:pct:0.08",
-    "desc": "敌方全队攻速 +20%，攻击 +8%"
+    "modifiers": "critDmg:flat:0.2 | atk:pct:0.08",
+    "desc": "敌方全队爆伤 +20%，攻击 +8%"
   },
   {
     "id": "sacrificial",

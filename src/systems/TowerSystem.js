@@ -1,5 +1,6 @@
 import { Events } from '../core/EventBus.js';
-import { CLASSES, MAX_PARTY_DEPLOY, SPECIALIZATION_LIST } from '../data/classes.js';
+import { CHARACTERS, CHARACTER_LIST } from '../data/characters.js';
+import { CLASSES, MAX_PARTY_DEPLOY } from '../data/classes.js';
 import { getStageConfig } from '../data/monsters.js';
 import {
   ARTIFACTS,
@@ -30,15 +31,9 @@ const WAGON_NAMES = [
   '破晓·加文', '疾风·莱恩', '炽焰·伊芙', '暮光·诺亚',
 ];
 
-const MERC_STAT_PREFS = {
-  tank: ['vit', 'end', 'wil'],
-  warrior: ['str', 'vit', 'agi'],
-  assassin: ['agi', 'dex', 'per'],
-  archer: ['dex', 'agi', 'per'],
-  mage: ['str', 'per', 'spi'],
-  priest: ['spi', 'vit', 'wil'],
-  support: ['spi', 'agi', 'vit'],
-};
+const MERC_STAT_PREFS = Object.fromEntries(
+  CHARACTER_LIST.map((ch) => [ch.id, ch.statPriority])
+);
 
 /**
  * 异界迷宫系统（原试炼塔升级版 · 剑与远征式 Roguelike 棋盘迷宫）
@@ -562,23 +557,24 @@ export class TowerSystem {
         : 20;
     const mercLevel = Math.max(20, avgLv);
 
-    const specPool = [...SPECIALIZATION_LIST];
+    const specPool = [...CHARACTER_LIST];
     const namePool = [...WAGON_NAMES];
     const choices = [];
     for (let i = 0; i < 3 && specPool.length > 0; i++) {
-      const spec = specPool.splice(this.rng.int(0, specPool.length - 1), 1)[0];
+      const ch = specPool.splice(this.rng.int(0, specPool.length - 1), 1)[0];
       const name =
         namePool.length > 0
           ? namePool.splice(this.rng.int(0, namePool.length - 1), 1)[0]
-          : `佣兵·${spec.name}`;
+          : `佣兵·${ch.name}`;
       choices.push({
         name,
-        classId: spec.id,
-        className: spec.name,
-        roleLabel: spec.roleLabel,
-        specFocus: spec.specFocus,
+        characterId: ch.id,
+        classId: ch.id,
+        className: ch.name,
+        roleLabel: ch.roleLabel,
+        specFocus: ch.mechanicSummary,
         level: mercLevel,
-        desc: spec.desc,
+        desc: ch.description,
       });
     }
     return choices;

@@ -1,7 +1,8 @@
 ﻿id,name,modifiers,desc
-holy_trinity,经典铁三角,atk:pct:0.12 | maxHp:pct:0.12,出战含【坦克 + 输出 + 治疗】：全队攻击 +12%，最大生命 +12%
-front_phalanx,前排坚阵,def:pct:0.14 | maxHp:pct:0.08,九宫格前排驻守 ≥ 2 人：全队防御 +14%，最大生命 +8%
-diverse_squad,多元专精团,goldBonus:flat:0.15 | expBonus:flat:0.15,出战包含 ≥ 4 种不同专精职业：全队金币 +15%，经验 +15%
-all_out_offense,狂怒锋刃,atkSpeed:pct:0.1 | critRate:flat:0.06,出战输出专精 ≥ 3 人：全队攻速 +10%，暴击率 +6%
-harmony_support,双辅永动,hpRegen:pct:0.2 | atk:pct:0.08,同时上阵【牧师】与【辅助】：全队每秒回血 +20%，攻击 +8%
-full_six_banner,六人满编战旗,atk:pct:0.08 | def:pct:0.08,九宫格出战满 6 人：全队攻击 +8%，防御 +8%
+holy_trinity,经典铁三角,atk:pct:0.12 | magicAtk:pct:0.12 | maxHp:pct:0.12,出战含【坦克 + 输出 + 治疗】：全队双攻 +12%，最大生命 +12%
+front_phalanx,前排坚阵,def:pct:0.14 | magicDef:pct:0.14 | maxHp:pct:0.08,九宫格前排驻守 ≥ 2 人：全队双抗 +14%，最大生命 +8%
+diverse_squad,多元战团,goldBonus:flat:0.15 | expBonus:flat:0.15,出战包含 ≥ 4 种不同职业角色：全队金币 +15%，经验 +15%
+all_out_offense,狂怒锋刃,critDmg:flat:0.1 | critRate:flat:0.06,出战输出定位（物理/法术）≥ 3 人：全队爆伤 +10%，暴击率 +6%
+dual_offense,魔武双修,atk:pct:0.08 | magicAtk:pct:0.08,同时上阵【物理输出】与【魔法输出】：全队物攻 +8%，法伤 +8%
+harmony_support,双辅永动,hpRegen:pct:0.2 | atk:pct:0.08 | magicAtk:pct:0.08,同时上阵【治疗】与【辅助】：全队每秒回血 +20%，双攻 +8%
+full_six_banner,六人满编战旗,atk:pct:0.08 | magicAtk:pct:0.08 | def:pct:0.08 | magicDef:pct:0.08,九宫格出战满 6 人：全队双攻 +8%，双抗 +8%

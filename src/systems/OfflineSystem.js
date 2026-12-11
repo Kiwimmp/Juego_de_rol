@@ -234,9 +234,20 @@ export class OfflineSystem {
 
   _canClearMajor(state, stage, eliteStats, partyDps) {
     const timeLimit = calcBossTimeLimit(stage);
-    const estBossTtk = (eliteStats.totalHp * 1.12) / partyDps;
-
     const activeMembers = this.party.getActiveMembers(state);
+
+    // 考虑 V8.0 辅助增益（吟游者/诅咒术士）与终极技能/反击的实战等效输出系数
+    let teamOffenseBonus = 1.0;
+    for (const m of activeMembers) {
+      const charId = m.hero.characterId || m.hero.classId;
+      if (charId === 'war_bard') teamOffenseBonus += 0.14;
+      else if (charId === 'curse_warlock') teamOffenseBonus += 0.16;
+      else if (charId === 'berserker_guard') teamOffenseBonus += 0.04;
+      if (m.hero.equippedUltimateId) teamOffenseBonus += 0.03;
+    }
+    const effectivePartyDps = Math.max(1, partyDps * Math.min(1.45, teamOffenseBonus));
+    const estBossTtk = (eliteStats.totalHp * 1.12) / effectivePartyDps;
+
     let partyEhp = 0;
     let partySustainedHps = 0;
     const avgHeroMaxHp =
@@ -246,22 +257,46 @@ export class OfflineSystem {
     for (const m of activeMembers) {
       const st = this.statSystem.getHeroStats(m.hero.id);
       if (!st) continue;
-      const mit = calcMitigation(st.def, Math.min(stage, m.hero.level));
+      const avgDef = (st.def || 0) * 0.6 + (st.magicDef || st.def || 0) * 0.4;
+      const mit = calcMitigation(avgDef, Math.min(stage, m.hero.level));
       partyEhp += st.maxHp / Math.max(0.25, 1 - mit);
       partySustainedHps += st.hpRegen + st.effectiveDps * (st.lifesteal || 0);
-      for (const sk of this.statSystem.getUnlockedActiveSkills(m.hero)) {
-        if ((sk.targetType === 'lowest_ally' || sk.targetType === 'all_allies') && sk.cooldown > 0) {
-          const targets = sk.targetType === 'all_allies' ? activeMembers.length : 1;
-          const healPerCast =
-            ((st.atk || 0) * (sk.healAtkMultiplier || 0) * DAMAGE_SCALE +
-              avgHeroMaxHp * (sk.healMaxHpRatio || 0)) *
-            (1 + (st.healPower || 0)) *
-            targets;
-          partySustainedHps += healPerCast / sk.cooldown;
+
+      const healAtkStat = Math.max(st.atk || 0, st.magicAtk || 0);
+      const skillsToEval = [
+        ...this.statSystem.getEquippedActiveSkills(m.hero),
+        ...(this.statSystem.getEquippedUltimateSkill(m.hero) ? [this.statSystem.getEquippedUltimateSkill(m.hero)] : []),
+      ];
+      for (const sk of skillsToEval) {
+        const cycleSec = sk.type === 'ultimate' ? 12 : Math.max(2.2, (sk.cooldownTurns || 2) * 2.2);
+        const targets = sk.targetType === 'all_allies' ? activeMembers.length : 1;
+        // 直接治疗 + 持续治疗 (HoT) + 护盾吸收折算
+        const directHeal =
+          (healAtkStat * (sk.healAtkMultiplier || 0) * DAMAGE_SCALE + avgHeroMaxHp * (sk.healMaxHpRatio || 0)) *
+          (1 + (st.healPower || 0));
+        const hotHeal =
+          (healAtkStat * (sk.hotMultiplier || 0) * DAMAGE_SCALE + avgHeroMaxHp * (sk.hotMaxHpRatio || 0)) *
+          Math.max(1, sk.hotTurns || 0) *
+          (1 + (st.healPower || 0)) *
+          0.75;
+        const shieldEquiv =
+          (healAtkStat * (sk.shieldAtkMultiplier || 0) * DAMAGE_SCALE + (st.maxHp || avgHeroMaxHp) * (sk.shieldMaxHpRatio || 0)) *
+          0.65;
+        const sustainPerCast = (directHeal + hotHeal + shieldEquiv) * targets;
+        if (sustainPerCast > 0) {
+          partySustainedHps += sustainPerCast / cycleSec;
         }
       }
     }
-    const estEnemyDps = eliteStats.totalAtk * DAMAGE_SCALE * 1.1;
+    // 诅咒术士/冰霜法师降攻与圣盾骑士保护折算为敌方有效伤害削减
+    let enemyOffenseMul = 1.0;
+    for (const m of activeMembers) {
+      const charId = m.hero.characterId || m.hero.classId;
+      if (charId === 'curse_warlock') enemyOffenseMul *= 0.85;
+      else if (charId === 'frost_mage') enemyOffenseMul *= 0.92;
+      else if (charId === 'shield_knight') enemyOffenseMul *= 0.9;
+    }
+    const estEnemyDps = eliteStats.totalAtk * DAMAGE_SCALE * 1.1 * Math.max(0.65, enemyOffenseMul);
     const netDmgOverFight = Math.max(0, estEnemyDps - partySustainedHps) * estBossTtk;
     const canSurvive = partyEhp * 1.4 >= netDmgOverFight;
     return { canWin: estBossTtk <= timeLimit * 0.85 && canSurvive, estBossTtk };

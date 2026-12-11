@@ -7976,3 +7976,377 @@ body.reduce-motion .to-avatar.current {
   margin-top: 2px;
   line-height: 1.3;
 }
+
+/* =========================================================================
+   v8.0.0：12 固定角色、独立技能等级、3×5 职业技能树、EP 与职业资源 HUD 样式
+   ========================================================================= */
+
+/* ---- 1. 战斗操作台：EP 终极能量 + 职业资源胶囊 + 5 槽技能区（4 主动 + 1 终极） ---- */
+.chv-res-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.chv-ep-pill,
+.chv-res-pill {
+  flex: 1;
+  min-width: 0;
+  font-size: 8.5px;
+  font-weight: 800;
+  padding: 1.5px 5px;
+  border-radius: 6px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.chv-ep-pill {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(251, 191, 36, 0.35);
+  color: #fde68a;
+}
+
+.chv-ep-pill.full {
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.42), rgba(251, 191, 36, 0.28));
+  border-color: #fbbf24;
+  color: #fef3c7;
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.5);
+}
+
+.chv-res-pill {
+  background: rgba(15, 23, 42, 0.72);
+  border-color: color-mix(in srgb, var(--res-col, #38bdf8) 55%, rgba(255, 255, 255, 0.15));
+  color: color-mix(in srgb, var(--res-col, #38bdf8) 85%, #ffffff);
+}
+
+.console-right {
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  gap: 4px !important;
+  align-items: center;
+}
+
+.console-right .skbtn-frame {
+  width: 38px;
+  height: 38px;
+}
+
+.console-right .skbtn-label {
+  font-size: 8.5px;
+}
+
+.skbtn-ult-wrap {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+
+.skbtn-ult-wrap .skbtn-frame {
+  border-color: rgba(251, 191, 36, 0.65) !important;
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.28);
+}
+
+.skbtn-ult-wrap.ep-ready .skbtn-frame {
+  border-color: #fbbf24 !important;
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.68), inset 0 0 8px rgba(251, 191, 36, 0.28);
+}
+
+.skbtn.ult-locked .skbtn-frame {
+  opacity: 0.55;
+  border-style: dashed;
+}
+
+.status-ico-chip.st-hot {
+  background: rgba(16, 185, 129, 0.28);
+  border-color: rgba(52, 211, 153, 0.6);
+  color: #a7f3d0;
+}
+
+.status-ico-chip.st-buff {
+  background: rgba(59, 130, 246, 0.28);
+  border-color: rgba(96, 165, 250, 0.6);
+  color: #bfdbfe;
+}
+
+.status-ico-chip.st-ult {
+  background: rgba(245, 158, 11, 0.34);
+  border-color: rgba(251, 191, 36, 0.72);
+  color: #fde68a;
+}
+
+/* ---- 2. 英雄主界面：固定职业标签、资源胶囊、核心+4主+1终极技能条 ---- */
+.stage-identity.fixed-role {
+  cursor: default;
+}
+
+.stage-role-pill {
+  font-size: 9.5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(59, 130, 246, 0.18);
+  border: 1px solid rgba(96, 165, 250, 0.38);
+  color: #bfdbfe;
+  font-weight: 700;
+}
+
+.stage-res-pill {
+  margin-top: 2px;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.38);
+}
+
+.stage-skill-slot {
+  position: relative;
+}
+
+.stage-skill-slot .sss-lv {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 1;
+  padding: 1px 3px;
+  border-radius: 4px;
+  background: rgba(10, 15, 28, 0.85);
+  color: #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  z-index: 2;
+}
+
+.stage-skill-slot.type-ultimate .sss-ico {
+  border-color: rgba(251, 191, 36, 0.78) !important;
+  box-shadow: 0 0 11px rgba(245, 158, 11, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.stage-skill-slot.type-ultimate .sss-lv {
+  background: rgba(120, 53, 15, 0.92);
+  color: #fde68a;
+  border-color: rgba(251, 191, 36, 0.65);
+}
+
+/* ---- 3. 12 固定角色图鉴与指定招募卡片 ---- */
+.char-catalog-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 54dvh;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.cat-card {
+  border-radius: 11px;
+  padding: 8px 10px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cat-card.owned {
+  border-color: rgba(56, 189, 248, 0.36);
+}
+
+.cat-card.locked {
+  background: rgba(12, 18, 30, 0.72);
+}
+
+.cat-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cat-card-top .hero-portrait-svg {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+}
+
+.cat-card-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.cat-card-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 12px;
+  color: #f8fafc;
+}
+
+.cat-role-tag {
+  font-size: 9.5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(99, 102, 241, 0.2);
+  color: #c7d2fe;
+}
+
+.cat-badge {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  margin-left: auto;
+}
+
+.cat-badge.deployed {
+  background: rgba(16, 185, 129, 0.22);
+  color: #6ee7b7;
+  border: 1px solid rgba(52, 211, 153, 0.45);
+}
+
+.cat-badge.owned {
+  background: rgba(59, 130, 246, 0.2);
+  color: #93c5fd;
+  border: 1px solid rgba(96, 165, 250, 0.4);
+}
+
+.cat-badge.unowned {
+  background: rgba(148, 163, 184, 0.14);
+  color: #94a3b8;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+}
+
+.cat-card-desc {
+  font-size: 10px;
+  color: #94a3b8;
+  margin-top: 2px;
+  line-height: 1.35;
+}
+
+.cat-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.cat-skill-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.cat-sk-row {
+  font-size: 10px;
+  line-height: 1.35;
+  color: #cbd5e1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px 6px;
+  border-radius: 7px;
+  background: rgba(10, 15, 26, 0.6);
+}
+
+.cat-sk-row strong {
+  color: #93c5fd;
+  font-size: 10.5px;
+}
+
+.cat-sk-row.passive strong {
+  color: #d8b4fe;
+}
+
+.cat-sk-row.ult strong {
+  color: #fde68a;
+}
+
+/* ---- 4. 技能仓库与独立 Lv.1~10 金币升级 ---- */
+.sk-gear-slot.ultimate {
+  border-color: rgba(251, 191, 36, 0.6) !important;
+  background: rgba(120, 53, 15, 0.24);
+}
+
+.sk-cell.ult-cell {
+  background: linear-gradient(160deg, rgba(120, 53, 15, 0.26), rgba(15, 23, 42, 0.85));
+}
+
+.sk-cell-badge.lv {
+  background: rgba(59, 130, 246, 0.28);
+  color: #bfdbfe;
+  border: 1px solid rgba(96, 165, 250, 0.45);
+}
+
+.sk-cell-cd.ult {
+  color: #fde68a;
+  background: rgba(120, 53, 15, 0.65);
+}
+
+.sk-upgrade-info {
+  margin-top: 8px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  font-size: 10.5px;
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+}
+
+/* ---- 5. V8 3×5 职业技能树紧凑布局 ---- */
+.tree-graph-wrap.v8-tree {
+  min-height: 448px;
+}
+
+.tree-graph.v8-tree-graph {
+  height: 440px;
+}
+
+.tree-node-lv {
+  font-size: 8.5px;
+  color: #94a3b8;
+  text-align: center;
+  margin-top: 1px;
+}
+
+.tree-rank-scale-pill.next {
+  margin-top: 4px;
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.35);
+  color: #a7f3d0;
+}
+
+.stage-kpi-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.stage-kpi-head span {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.stage-kpi-sub {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 9.5px;
+}
+
+.tree-graph-wrap.v8-tree .tree-links {
+  z-index: 0;
+}
+
+.tree-graph-wrap.v8-tree .tree-graph {
+  position: relative;
+  z-index: 2;
+}

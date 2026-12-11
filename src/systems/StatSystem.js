@@ -1,4 +1,5 @@
 import { clamp } from '../core/NumberUtils.js';
+import { getCharacterById } from '../data/characters.js';
 import { ATTRIBUTE_ALLOCATIONS, CLASSES, FORMATION_SLOTS } from '../data/classes.js';
 import { ENHANCE_CONFIG } from '../data/forge.js';
 import { GEMS } from '../data/items.js';
@@ -9,9 +10,8 @@ import {
   calcStageTypicalMitigation,
   heroBaseStats,
 } from '../data/formulas.js';
-import { getJobById } from '../data/jobs.js';
 import { SKILLS_MAP } from '../data/skills.js';
-import { getEffectiveSkillForHero, getHeroSkillTreeNodes } from '../data/skillTrees.js';
+import { getEffectiveSkillForHero, getHeroTalentEffects } from '../data/skillTrees.js';
 
 /**
  * 小队分层属性计算系统 (九宫格 + 专精 + 自由属性点 + 技能树 + 4主2被装配版)
@@ -146,7 +146,7 @@ export class StatSystem {
     return this.heroBreakdownMap[heroId] || null;
   }
 
-  /** 返回角色当前【已装备】的主动技能（最多 4 个，已按技能树阶数实时强化） */
+  /** 返回角色当前【已装备】的普通主动技能（最多 4 个，已按技能等级与技能树实时修正） */
   getEquippedActiveSkills(hero) {
     return (hero.equippedActiveIds || [])
       .map((id) => SKILLS_MAP[id])
@@ -154,12 +154,25 @@ export class StatSystem {
       .map((sk) => getEffectiveSkillForHero(hero, sk));
   }
 
-  /** 返回角色当前【已装备】的被动技能（最多 2 个，已按技能树阶数实时强化） */
+  /** 返回角色当前【已装备】的终极技能（最多 1 个，已按技能等级与技能树实时修正） */
+  getEquippedUltimateSkill(hero) {
+    if (!hero?.equippedUltimateId) return null;
+    const sk = SKILLS_MAP[hero.equippedUltimateId];
+    if (!sk || sk.type !== 'ultimate') return null;
+    return getEffectiveSkillForHero(hero, sk);
+  }
+
+  /** 返回角色固定的核心被动技能（始终生效，不占装配槽） */
+  getCorePassiveSkill(hero) {
+    const ch = getCharacterById(hero?.characterId || hero?.classId);
+    if (!ch?.passiveId) return null;
+    return SKILLS_MAP[ch.passiveId] || null;
+  }
+
+  /** 返回角色当前生效被动（V8.0：仅固定职业核心被动，移除自由被动槽） */
   getEquippedPassiveSkills(hero) {
-    return (hero.equippedPassiveIds || [])
-      .map((id) => SKILLS_MAP[id])
-      .filter((sk) => sk && sk.type === 'passive')
-      .map((sk) => getEffectiveSkillForHero(hero, sk));
+    const core = this.getCorePassiveSkill(hero);
+    return core ? [core] : [];
   }
 
   /** 兼容旧调用名 */
@@ -172,7 +185,8 @@ export class StatSystem {
   }
 
   _computeHero(state, hero, formation, stage, partyAuraMods, synergyMods, lifeAuraMods = [], towerMods = []) {
-    const classCfg = CLASSES[hero.classId] || CLASSES.novice;
+    const charId = hero.characterId || hero.classId;
+    const classCfg = CLASSES[charId] || CLASSES.shield_knight;
     const base = heroBaseStats(hero.level, classCfg);
 
     const breakdown = {};
@@ -207,12 +221,10 @@ export class StatSystem {
       }
     }
 
-    // 3. 技能树节点小阶段加成
-    for (const node of getHeroSkillTreeNodes(hero.classId)) {
-      const rk = hero.skillRanks?.[node.id] || 0;
-      if (rk <= 0) continue;
-      for (const eff of node.perRankModifiers || []) {
-        applyMod({ stat: eff.stat, mode: eff.mode, value: eff.value * rk });
+    // 3. V8.0 独立技能树节点属性加成（talentRanks，数据驱动 stat_modifier）
+    for (const eff of getHeroTalentEffects(hero)) {
+      if (eff.type === 'stat_modifier') {
+        applyMod({ stat: eff.stat, mode: eff.mode, value: eff.totalValue });
       }
     }
 
@@ -246,15 +258,11 @@ export class StatSystem {
       for (const mod of formation.modifiers) applyMod(mod);
     }
 
-    // 8. 全队光环 + 小队羁绊 + 生活设施光环
+    // 8. 全队光环 + 小队羁绊 + 生活设施光环 + 迷宫圣遗物/神器
     for (const mod of partyAuraMods) applyMod(mod);
     for (const mod of synergyMods) applyMod(mod);
     for (const mod of lifeAuraMods) applyMod(mod);
     for (const mod of towerMods) applyMod(mod);
-
-    // 进阶职业永久加成
-    const jobCfg = hero.jobId ? getJobById(hero.jobId) : null;
-    for (const mod of jobCfg?.modifiers || []) applyMod(mod);
 
     const finalStats = {};
     for (const [stat, b] of Object.entries(breakdown)) {
@@ -284,7 +292,7 @@ export class StatSystem {
       finalStats[stat] = val;
     }
 
-    finalStats.damageType = classCfg.damageType || (['mage', 'priest', 'support'].includes(hero.classId) ? 'magic' : 'physical');
+    finalStats.damageType = classCfg.damageType || 'physical';
 
     const activeSkills = this.getEquippedActiveSkills(hero);
     const dmgDealtMul = formation ? formation.dmgDealtMul : 1.0;
@@ -295,9 +303,9 @@ export class StatSystem {
 
     finalStats.expectedDps = calcExpectedDps(finalStats, activeSkills, dmgDealtMul, 0, 2.2);
     finalStats.effectiveDps = calcExpectedDps(finalStats, activeSkills, dmgDealtMul, stageMit, 2.2);
-    finalStats.threat = Math.round(classCfg.threatWeight * threatMul * 100) / 100;
+    finalStats.threat = Math.round((classCfg.threatWeight || 1.0) * threatMul * 100) / 100;
     finalStats.powerScore = Math.round(
-      finalStats.effectiveDps * 6 + finalStats.maxHp * 0.5 + finalStats.def * 2.5
+      finalStats.effectiveDps * 6 + finalStats.maxHp * 0.5 + (finalStats.def + finalStats.magicDef) * 1.4
     );
 
     return { finalStats, breakdown };

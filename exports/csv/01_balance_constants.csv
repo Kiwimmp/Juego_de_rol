@@ -4,9 +4,9 @@ GRID_SIZE,9,party,九宫格站位格数 (3x3)
 MAX_PARTY_DEPLOY,6,party,最大同时上阵人数
 SPECIALIZATION_UNLOCK_LEVEL,20,class,20级职业专精解锁等级
 MAX_EQUIPPED_ACTIVES,4,skill,单角色最多装配主动技能数
-MAX_EQUIPPED_PASSIVES,2,skill,单角色最多装配被动技能数
+MAX_EQUIPPED_ULTIMATES,1,skill,单角色最多装配终极技能数
 STAT_POINTS_FORMULA,(lv-1)*2 + floor(lv/10)*5,growth,每级+2属性点，每10级额外+5点
-TALENT_POINTS_FORMULA,(lv-1) + (lv>=20?3:0),growth,每级+1天赋点，20级专职赠3点
+TALENT_POINTS_FORMULA,"lv<10?0:min(30,5+floor((lv-10)/2))",growth,V8.0: Lv.10解锁5点，每+2级+1点，上限30点
 DEF_K,92,balance,
 MIN_MITIGATION,0.05,balance,
 MAX_MITIGATION,0.7,balance,
@@ -30,7 +30,7 @@ SWEEP_REWARD_MUL,0.85,balance,
 SWEEP_COOLDOWN_BASE,30,balance,
 SWEEP_COOLDOWN_PER_STAGE,1.5,balance,
 SWEEP_COOLDOWN_MAX,300,balance,
-RECRUIT_MAX_ROSTER_SIZE,16,recruit,
+RECRUIT_MAX_ROSTER_SIZE,12,recruit,
 RECRUIT_BASE_COST,120,recruit,
 RECRUIT_COST_GROWTH,1.75,recruit,
 RECRUIT_BENCH_EXP_RATIO,0.3,recruit,

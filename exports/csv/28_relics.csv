@@ -1,14 +1,14 @@
 ﻿id,name,rarity,desc,modifiers
 iron_oath,铁血誓言,common,全队攻击 +12%,atk:pct:0.12
 hawk_eye,鹰眼徽记,common,全队暴击 +6%,critRate:flat:0.06
-swift_boots,疾风之靴,common,全队攻速 +10%,atkSpeed:pct:0.1
+swift_boots,疾风之靴,common,全队爆伤 +10%,critDmg:flat:0.1
 blood_chalice,血杯,common,全队吸血 +4%,lifesteal:flat:0.04
 hourglass,时之沙漏,rare,全队冷却缩减 +10%,cdr:flat:0.1
 titan_heart,泰坦之心,rare,全队生命 +18%,maxHp:pct:0.18
 sharp_edge,锋芒之刃,rare,全队穿甲 +8%、爆伤 +15%,armorPen:flat:0.08 | critDmg:flat:0.15
 bulwark,不破壁垒,rare,全队防御 +15%、减伤 +3%,def:pct:0.15 | dmgReduction:flat:0.03
 dragon_blood,龙血结晶,epic,全队攻击 +20%、爆伤 +25%,atk:pct:0.2 | critDmg:flat:0.25
-eternal_engine,永动核心,epic,全队冷却缩减 +18%、攻速 +12%,cdr:flat:0.18 | atkSpeed:pct:0.12
+eternal_engine,永动核心,epic,全队冷却缩减 +18%、爆伤 +12%,cdr:flat:0.18 | critDmg:flat:0.12
 aegis_core,圣盾核心,epic,全队生命 +25%、减伤 +5%,maxHp:pct:0.25 | dmgReduction:flat:0.05
 sunstone,烈阳圣石,epic,全队攻击 +16%、生命 +16%、暴击 +8%,atk:pct:0.16 | maxHp:pct:0.16 | critRate:flat:0.08
 moonstone,月华圣石,epic,全队防御 +22%、吸血 +6%、冷却缩减 +10%,def:pct:0.22 | lifesteal:flat:0.06 | cdr:flat:0.1

@@ -30,10 +30,10 @@
     "desc": "单角色最多装配主动技能数"
   },
   {
-    "key": "MAX_EQUIPPED_PASSIVES",
-    "value": 2,
+    "key": "MAX_EQUIPPED_ULTIMATES",
+    "value": 1,
     "category": "skill",
-    "desc": "单角色最多装配被动技能数"
+    "desc": "单角色最多装配终极技能数"
   },
   {
     "key": "STAT_POINTS_FORMULA",
@@ -43,9 +43,9 @@
   },
   {
     "key": "TALENT_POINTS_FORMULA",
-    "value": "(lv-1) + (lv>=20?3:0)",
+    "value": "lv<10?0:min(30,5+floor((lv-10)/2))",
     "category": "growth",
-    "desc": "每级+1天赋点，20级专职赠3点"
+    "desc": "V8.0: Lv.10解锁5点，每+2级+1点，上限30点"
   },
   {
     "key": "DEF_K",
@@ -187,7 +187,7 @@
   },
   {
     "key": "RECRUIT_MAX_ROSTER_SIZE",
-    "value": 16,
+    "value": 12,
     "category": "recruit",
     "desc": ""
   },

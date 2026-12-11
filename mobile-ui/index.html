@@ -147,7 +147,7 @@
             <div class="hero-carousel compact" id="m-hero-carousel"></div>
             <div class="hero-global-actions">
               <button class="hero-global-btn form" data-hoverlay="formation" title="九宫格战术阵型"><span class="hg-ico" data-gicon="maze_compass">🧭</span><span class="hg-lbl">阵型</span></button>
-              <button class="hero-global-btn rec" data-hoverlay="recruit" title="招募与碎片抽卡"><span class="hg-ico" data-gicon="summon">🎴</span><span class="hg-lbl">招募</span></button>
+              <button class="hero-global-btn rec" data-hoverlay="recruit" title="12 角色图鉴、指定招募与碎片抽卡"><span class="hg-ico" data-gicon="summon">🎴</span><span class="hg-lbl">图鉴</span></button>
             </div>
           </div>
 
@@ -402,7 +402,7 @@
         </div>
       </div>
 
-      <!-- ==================== 英雄页半透明毛玻璃浮层（阵型/招募/专精/属性/装备/技能/加点/技能树） ==================== -->
+      <!-- ==================== 英雄页半透明毛玻璃浮层（阵型/图鉴招募/装备/技能/属性/技能树） ==================== -->
       <div class="battle-overlay-backdrop hidden" id="m-hero-overlay">
         <div class="battle-overlay-card hero-overlay-card" id="m-hero-overlay-card">
           <div class="overlay-head">
@@ -423,27 +423,18 @@
             <div class="m-synergy-box" id="m-synergy-list"></div>
           </div>
 
-          <!-- 英雄浮层 2：招募与碎片抽卡 & 替补席 -->
+          <!-- 英雄浮层 2：12 固定角色图鉴、指定招募与不重复碎片抽卡 -->
           <div class="overlay-pane hidden" id="m-hov-pane-recruit">
             <div class="gacha-banner-box" id="m-gacha-box">
               <div class="gacha-info">
-                <div class="gacha-title"><img class="pixel-res-ico" src="../assets/pixel/ui/shard.png" alt="碎片" /> 英雄碎片抽卡 <span class="mono" id="m-gacha-shards-txt">0/10</span></div>
-                <div class="hint-txt">大关 60% / 牧场 / 试炼塔每层必掉碎片，10 碎片招募 1 位 Lv.1 勇者</div>
+                <div class="gacha-title"><img class="pixel-res-ico" src="../assets/pixel/ui/shard.png" alt="碎片" /> 角色碎片抽卡 <span class="mono" id="m-gacha-shards-txt">0/10</span></div>
+                <div class="hint-txt" id="m-gacha-desc">10 碎片随机获取 1 名尚未拥有的固定角色（绝不重复，集齐全部 12 人后自动关闭）</div>
               </div>
               <button class="mini-btn gold-btn" id="m-btn-gacha">🎴 抽卡</button>
             </div>
-            <div class="sub-divider" style="margin-top:6px;"><span>金币紧急招募</span></div>
-            <div class="recruit-row">
-              <input id="m-recruit-name" type="text" placeholder="勇者名字（可选）" maxlength="12" />
-              <button class="mini-btn accent" id="m-btn-recruit">招募勇者</button>
-            </div>
-            <div class="hint-txt" id="m-recruit-hint" style="margin-bottom:4px;"></div>
-            <div id="m-bench-list" class="stack-xs"></div>
-          </div>
-
-          <!-- 英雄浮层 3：职业专精 & 进阶转职 -->
-          <div class="overlay-pane hidden" id="m-hov-pane-spec">
-            <div id="m-spec-body"></div>
+            <div class="sub-divider" style="margin-top:6px;"><span>12 固定角色图鉴 & 金币指定招募</span></div>
+            <div class="hint-txt" id="m-recruit-hint" style="margin-bottom:6px;"></div>
+            <div id="m-char-catalog" class="char-catalog-list"></div>
           </div>
 
           <!-- 英雄浮层 5：装备与共享背包（支持按槽位筛选换装） -->
@@ -473,18 +464,18 @@
             <div id="m-item-detail" class="item-detail hidden"></div>
           </div>
 
-          <!-- 英雄浮层 6：技能装配（4主2被已装槽 + 分类筛选 + 4 列图标网格 + 技能详情二级弹卡） -->
+          <!-- 英雄浮层 6：技能装配与独立升级（1核心被动 + 4主动 + 1终极 + 独立Lv.1~10金币升级） -->
           <div class="overlay-pane hidden" id="m-hov-pane-skills">
             <div class="sk-equipped-zone" id="m-sk-equipped"></div>
             <div class="eq-cap-row sk-cap-row">
-              <div class="eq-cap-info"><span>已装槽位</span><strong id="m-sk-cap-text" class="mono">0/6</strong></div>
+              <div class="eq-cap-info"><span>已装槽位</span><strong id="m-sk-cap-text" class="mono">主 0/4 · 终 0/1</strong></div>
               <div class="eq-cap-track"><div class="eq-cap-fill" id="m-sk-cap-fill"></div></div>
               <span class="sk-cdr-pill mono" id="m-sk-cdr-text">CDR 0%</span>
             </div>
             <div class="sk-cat-tabs" id="m-sk-tabs"></div>
             <div class="eq-grid-wrap"><div class="eq-grid" id="m-sk-grid"></div></div>
             <div class="sk-bottom-bar">
-              <button class="eq-action-btn gold" id="m-btn-jump-tree" style="width:100%;">🌳 打开分支技能树解锁更多技能</button>
+              <button class="eq-action-btn gold" id="m-btn-jump-tree" style="width:100%;">🌳 打开职业技能树强化流派机制</button>
             </div>
           </div>
 

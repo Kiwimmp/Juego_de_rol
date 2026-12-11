@@ -77,8 +77,8 @@
     "fromSpec": "assassin",
     "branch": "swift",
     "unlockLevel": 70,
-    "modifiers": "atkSpeed:pct:0.1 | critRate:flat:0.05",
-    "desc": "疾影流终极形态：攻速与暴击强化，快到看不清。"
+    "modifiers": "critDmg:flat:0.1 | critRate:flat:0.05",
+    "desc": "疾影流终极形态：爆伤与暴击强化，快到看不清。"
   },
   {
     "jobId": "deadeye",
@@ -104,8 +104,8 @@
     "fromSpec": "archer",
     "branch": "hunt",
     "unlockLevel": 70,
-    "modifiers": "atkSpeed:pct:0.12 | atk:pct:0.06",
-    "desc": "游猎流终极形态：攻速与机动强化，多段连射。"
+    "modifiers": "critDmg:flat:0.12 | atk:pct:0.06",
+    "desc": "游猎流终极形态：爆伤与机动强化，多段连射。"
   },
   {
     "jobId": "pyromancer",
@@ -167,8 +167,8 @@
     "fromSpec": "support",
     "branch": "war",
     "unlockLevel": 70,
-    "modifiers": "atk:pct:0.08 | atkSpeed:pct:0.08",
-    "desc": "战歌流终极形态：全队攻击与攻速再强化。"
+    "modifiers": "atk:pct:0.08 | critDmg:flat:0.08",
+    "desc": "战歌流终极形态：全队攻击与爆伤再强化。"
   },
   {
     "jobId": "warden",

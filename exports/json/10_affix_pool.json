@@ -45,12 +45,21 @@
     "weight": 12
   },
   {
-    "id": "atk_speed",
-    "label": "攻击速度",
-    "stat": "atkSpeed",
+    "id": "magic_atk_pct",
+    "label": "法伤",
+    "stat": "magicAtk",
     "mode": "pct",
-    "min": 0.03,
-    "max": 0.12,
+    "min": 0.04,
+    "max": 0.14,
+    "weight": 10
+  },
+  {
+    "id": "magic_def_pct",
+    "label": "魔抗",
+    "stat": "magicDef",
+    "mode": "pct",
+    "min": 0.04,
+    "max": 0.14,
     "weight": 10
   },
   {
