@@ -8,8 +8,8 @@ export const meta = {
   name: "Shield block",
   desc: "A blow is caught on a half-dome of energy in front of the character: its diamond lattice flashes, a ripple runs over it, sparks glance off, then it blinks out cell by cell.",
   tags: ["impact", "block", "shield", "barrier", "energy", "ripple", "actor", "one-shot"],
-  size: [148, 104],
-  origin: [40, 88],
+  size: [96, 96],
+  origin: [36, 48],
   duration: 1.1,
   loop: false,
   fps: 30,
@@ -36,44 +36,41 @@ export const act = {
   dust: [{ t: 0.01, x: -10, n: 6, dir: -1 }],
 };
 
-const CX = 3, RX = 28, RY = 44, GRID = 3.4; // the dome's flat face, its depth and height, lattice density
-const HIT = { lon: 1.18, lat: 0.5 }, GONE = 0.5; // where the blow lands; when the dome starts to blink out
+const CX = 2, RX = 22, RY = 30, GRID = 3.2; // symmetric front-facing energy dome centered on y=0
+const HIT = { lon: 1.05, lat: 0.12 }, GONE = 0.5; // where the blow lands; when the dome starts to blink out
 
-// a point on the dome's surface (lon round from facing us, lat up from the floor) to local space
+// a point on the symmetric half-dome surface (lon round from facing us, lat in [-PI/2, PI/2]) to local space
 const onDome = (lon, lat) => [CX + RX * Math.cos(lat) * Math.sin(lon), -RY * Math.sin(lat)];
 
 export function create(o) {
-  const C = fit(o.palette, 8), S = fit(o.sparks, 4), R = new Rng(o.seed), floor = () => 0;
+  const C = fit(o.palette, 8), S = fit(o.sparks, 4), R = new Rng(o.seed), floor = () => 60;
   const ps = new Particles({ rng: R, ground: floor, sparks: S });
   const lights = new Lights();
   const [hx, hy] = onDome(HIT.lon, HIT.lat), sp = spikes(R, 8, 0.2, { len: [5, 8], w: [1.4, 1.9], fwd: 1.2, back: 0.3 });
 
-  lights.add(hx, hy, 40, S[1], 0.7, 0.2);
+  lights.add(hx, hy, 34, S[1], 0.7, 0.2);
   lights.add(hx, hy, 12, WHITE, 0.7, 0.06);
-  // sparks glance off the dome: out and along its surface, mostly upward
-  const nA = Math.atan2(-Math.sin(HIT.lat) / RY, (Math.cos(HIT.lat) * Math.sin(HIT.lon)) / RX); // the outward normal, roughly
+  // sparks glance off the symmetric dome outward
+  const nA = Math.atan2(-Math.sin(HIT.lat) / RY, (Math.cos(HIT.lat) * Math.sin(HIT.lon)) / RX);
   for (let i = 0; i < 14; i++) {
-    const a = nA + R.range(-1.2, 0.9), v = R.range(130, 300);
-    ps.spawn(P.SPARK, hx + 1, hy, Math.cos(a) * v, Math.sin(a) * v - 30, R.range(0.15, 0.42), WHITE, 1, i > 10 ? R.range(0.01, 0.04) : 0);
+    const a = nA + R.range(-1.1, 1.1), v = R.range(110, 240);
+    ps.spawn(P.SPARK, hx + 1, hy, Math.cos(a) * v, Math.sin(a) * v, R.range(0.15, 0.38), WHITE, 1, i > 10 ? R.range(0.01, 0.04) : 0);
   }
 
   let t = 0;
-  // the dome, front (back = false) or the far side seen through it (back = true): a glassy fill, a diamond
-  // lattice, a bright rim where it turns away, a sheen sweeping up it
+  // symmetric half-dome (y in [-RY, +RY]) facing +X so vertical rotation (-90deg / +90deg) is perfectly centered
   const dome = (p, back) => {
     const fade = 1 - smooth(GONE + 0.35, GONE + 0.55, t);
     if (fade <= 0) return;
-    for (let y = -RY - 1; y < 0; y++)
+    for (let y = -RY - 1; y <= RY + 1; y++)
       for (let x = CX; x <= CX + RX + 1; x++) {
         const u = (x + 0.5 - CX) / RX, v = -(y + 0.5) / RY, q = u * u + v * v;
-        if (q > 1 || u < 0 || v < 0) continue;
-        const z = Math.sqrt(1 - q) * (back ? -1 : 1), lon = Math.atan2(u, z), lat = Math.asin(clamp(v));
-        // the lattice, and which cell this is: each cell keeps its own clock for blinking out
+        if (q > 1 || u < 0) continue;
+        const z = Math.sqrt(1 - q) * (back ? -1 : 1), lon = Math.atan2(u, z), lat = Math.asin(clamp(v, -1, 1));
         const a = (lon + lat) * GRID, b = (lon - lat) * GRID, fa = a - Math.floor(a), fb = b - Math.floor(b);
         const cell = rand(Math.floor(a), Math.floor(b), 31), line = Math.min(fa, 1 - fa, fb, 1 - fb) < 0.13;
         const gone = GONE + cell * 0.35;
         if (t > gone) continue;
-        // how far over the surface from the blow, and the two ripples running out from it
         const d = Math.acos(clamp(Math.cos(lat) * Math.cos(HIT.lat) * Math.cos(lon - HIT.lon) + Math.sin(lat) * Math.sin(HIT.lat), -1, 1));
         let hit = 0;
         for (const [t0, k0] of [[0, 1], [0.12, 0.55]]) {
@@ -87,7 +84,7 @@ export function create(o) {
           if (line) p.dot(x, y, C[3], 0.5 * fade);
           continue;
         }
-        if (q > 0.9) p.dot(x, y, flash || hit > 0.5 ? WHITE : C[6], fade);
+        if (q > 0.88) p.dot(x, y, flash || hit > 0.5 ? WHITE : C[6], fade);
         else if (line) p.dot(x, y, flash || blink || hit > 0.5 ? WHITE : hit > 0.2 || sheen ? C[6] : rim > 0.7 ? C[5] : rim > 0.35 ? C[4] : C[3], fade);
         else p.blend(x, y, flash || hit > 0.35 ? C[6] : C[3], fade * Math.min(0.85, (flash ? 0.35 : 0.1 + 0.25 * rim * rim) + hit * 0.65));
         if (((x * 7 + y * 3) & 15) === 0) p.light(x, y, C[4], 0.15 + 0.5 * hit);

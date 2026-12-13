@@ -8302,11 +8302,12 @@ body.reduce-motion .to-avatar.current {
 
 /* ---- 5. V8 3×5 职业技能树紧凑布局 ---- */
 .tree-graph-wrap.v8-tree {
-  min-height: 448px;
+  height: 520px;
+  min-height: 520px;
 }
 
 .tree-graph.v8-tree-graph {
-  height: 440px;
+  height: 520px;
 }
 
 .tree-node-lv {

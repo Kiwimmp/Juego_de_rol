@@ -1740,10 +1740,11 @@ export class MobileUI {
             (f) => this.pixelVfx?.setFrozen(f)
           );
           triggerHaptic(this.juice, FEEL_CONSTANTS.HAPTIC_KILL_MS);
-          // 在阵亡敌人卡片位置播放像素碎裂/掉落特效
+          // 在阵亡敌人角色立绘中心播放像素碎裂/掉落特效
           const deadCard = e.enemyUid ? document.querySelector(`[data-menemy-uid="${e.enemyUid}"]`) : null;
           if (deadCard && this.pixelVfx && !this.activeBattleOverlay) {
-            const r = deadCard.getBoundingClientRect();
+            const anchorEl = deadCard.querySelector('.unit-avatar-stage') || deadCard;
+            const r = anchorEl.getBoundingClientRect();
             const pt = this.pixelVfx.domPointToFrame(r.left + r.width * 0.5, r.top + r.height * 0.5);
             if (pt) {
               this.pixelVfx.spawnAt(
@@ -2061,11 +2062,16 @@ export class MobileUI {
       this._pulseCardClass(actorCard, e.side === 'hero' ? 'vfx-lunge-up' : 'vfx-lunge-down', 300);
     }
 
-    // 播放 PixelFX 像素帧特效（精准落在目标/施法者/AOE 质心）
+    // 播放 PixelFX 像素帧特效（精准对齐角色立绘正中而非底部血条名牌）
     if (this.pixelVfx && !this.activeBattleOverlay) {
       this.pixelVfx.playTurn(
         e,
-        (side, id) => findCard(side, id)?.getBoundingClientRect() || null,
+        (side, id) => {
+          const card = findCard(side, id);
+          if (!card) return null;
+          const avatarEl = card.querySelector('.unit-avatar-stage') || card;
+          return avatarEl.getBoundingClientRect();
+        },
         this.engine.loop.timeScale || 1
       );
     }
@@ -3119,6 +3125,9 @@ export class MobileUI {
     const tp = this._treeTp || this.engine.party.getTalentPointsInfo(hero);
     const branches = this._treeBranches || this.engine.getBranchProgress(hero.id);
     const bx = [60, 180, 300];
+    const ROW_START = 46;
+    const ROW_STEP = 102;
+    const TREE_HEIGHT = 520;
     const views = [];
 
     branches.forEach((b, bi) => {
@@ -3130,7 +3139,7 @@ export class MobileUI {
           prereqOk: n.prereqOk,
           canUp: n.canUp,
           x: bx[bi],
-          y: 46 + ti * 84,
+          y: ROW_START + ti * ROW_STEP,
           tier: n.tier || ti + 1,
           branchName: b.name,
           branchIcon: b.icon,
@@ -3140,18 +3149,34 @@ export class MobileUI {
     });
     this._treeViewMap = new Map(views.map((v) => [v.node.id, v]));
 
+    // 每节点圆盘中心在 y（占 [y-25, y+25]），名称+等级文字占 [y+28, y+54]，下级圆盘顶在 y+102-25 = y+77
+    // 箭头严格绘制在 [y+57, y+73] 空白间隙内，与 SVG viewBox 360x520 和容器 520px 1:1 严格对齐，绝不穿插图标或文字
     const lines = [];
-    branches.forEach((_, bi) => {
+    branches.forEach((b, bi) => {
       for (let ti = 0; ti < 4; ti++) {
-        lines.push([bx[bi], 46 + ti * 84 + 34, bx[bi], 46 + (ti + 1) * 84 - 26]);
+        const srcNode = b.nodes[ti];
+        const unlocked = srcNode && srcNode.rank >= (srcNode.maxRank || 3);
+        const y1 = ROW_START + ti * ROW_STEP + 57;
+        const y2 = ROW_START + (ti + 1) * ROW_STEP - 29;
+        lines.push({ x1: bx[bi], y1, x2: bx[bi], y2, unlocked });
       }
     });
 
-    const svg = `<svg class="tree-links" viewBox="0 0 360 440" preserveAspectRatio="none">
-      <defs><marker id="tree-arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
-        <path d="M0,0 L6,3 L0,6 z" fill="rgba(255,255,255,.45)"></path>
-      </marker></defs>
-      ${lines.map(([x1, y1, x2, y2]) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="rgba(255,255,255,.26)" stroke-width="1.5" marker-end="url(#tree-arrow)"></line>`).join('')}
+    const svg = `<svg class="tree-links" viewBox="0 0 360 ${TREE_HEIGHT}" preserveAspectRatio="none">
+      <defs>
+        <marker id="tree-arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+          <path d="M0,0 L6,3 L0,6 z" fill="rgba(148,163,184,.58)"></path>
+        </marker>
+        <marker id="tree-arrow-on" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+          <path d="M0,0 L6,3 L0,6 z" fill="rgba(96,165,250,.92)"></path>
+        </marker>
+      </defs>
+      ${lines
+        .map(
+          (l) =>
+            `<line x1="${l.x1}" y1="${l.y1}" x2="${l.x2}" y2="${l.y2}" stroke="${l.unlocked ? 'rgba(96,165,250,.72)' : 'rgba(148,163,184,.34)'}" stroke-width="${l.unlocked ? 2 : 1.5}" marker-end="url(#${l.unlocked ? 'tree-arrow-on' : 'tree-arrow'})"></line>`
+        )
+        .join('')}
     </svg>`;
 
     const branchTabs = branches
@@ -3175,7 +3200,7 @@ export class MobileUI {
         const selected = this._treeSelectedNodeId === node.id ? 'selected' : '';
         const pips = Array.from({ length: maxR }, (_, i) => `<i class="${i < v.rank ? 'on' : ''}"></i>`).join('');
         const tVis = resolveTreeNodeVisual(node, SKILLS_MAP);
-        return `<div class="tree-node-wrap ${selected}" style="left:${((v.x / 360) * 100).toFixed(2)}%;top:${v.y - 24}px" data-tree-node="${node.id}">
+        return `<div class="tree-node-wrap ${selected}" style="left:${((v.x / 360) * 100).toFixed(2)}%;top:${v.y - 25}px" data-tree-node="${node.id}">
         <div class="tree-node ${stateCls} ${lockCls} ${readyCls} ${v.tier === 5 ? 'capstone' : ''}" style="--sk-color:${tVis.color}">
           <span class="tree-node-glyph">${tVis.icon}</span>
           <span class="tree-node-pips">${pips}</span>

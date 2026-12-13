@@ -35,6 +35,10 @@ const BEAM_FX = new Set([
   'fire/fire-breath',
   'fire/flamethrower',
   'ice/frost-breath',
+  'ice/ice-spikes',
+  'nature/thorns',
+  'shadow/life-steal',
+  'shadow/soul-drain',
   'water/water-jet',
   'lightning/chain-lightning',
 ]);
@@ -49,23 +53,104 @@ const SLASH_FX = new Set([
   'melee/claw-swipe',
   'melee/scythe-reap',
   'melee/hammer-smash',
+  'melee/uppercut',
   'melee/whip-crack',
+]);
+
+/** 面向前方的护盾/格挡弧面特效（在手机竖屏战场需朝向敌方：我方朝上 -90°，敌方朝下 +90°） */
+const GUARD_FX = new Set([
+  'impacts/shield-block',
 ]);
 
 export function getFxMotionKind(fxPath) {
   if (PROJECTILE_FX.has(fxPath)) return 'projectile';
   if (BEAM_FX.has(fxPath)) return 'beam';
   if (SLASH_FX.has(fxPath)) return 'slash';
+  if (GUARD_FX.has(fxPath)) return 'guard';
   return 'burst';
 }
 
 export function isDirectionalFx(fxPath) {
   const kind = getFxMotionKind(fxPath);
-  return kind === 'projectile' || kind === 'beam' || kind === 'slash';
+  return kind === 'projectile' || kind === 'beam' || kind === 'slash' || kind === 'guard';
+}
+
+/** 缓存每个 PixelFX 模块在局部坐标系下的真实可见像素质心 (vcx, vcy) 与包围盒，避免因 meta.size 留白导致偏移 */
+const _visualCenterCache = new WeakMap();
+let _probeFrame = null;
+let _probeRgba = null;
+
+function getFxVisualCenter(mod) {
+  if (!mod) return { lcx: 0, lcy: 0, visW: 64, visH: 64 };
+  const cached = _visualCenterCache.get(mod);
+  if (cached) return cached;
+
+  const meta = mod.meta || {};
+  const [mw, mh] = meta.size || [96, 96];
+  const [ox, oy] = meta.origin || [mw / 2, mh / 2];
+  const fallback = { lcx: mw / 2 - ox, lcy: mh / 2 - oy, visW: mw, visH: mh };
+
+  try {
+    const W = 220;
+    const H = 220;
+    const cx = 110;
+    const cy = 110;
+    if (!_probeFrame) {
+      _probeFrame = createFrame(W, H);
+      _probeRgba = new Uint8ClampedArray(W * H * 4);
+    }
+    const fx = createFx(mod, { x: cx, y: cy, seed: 12 });
+    const dur = Math.min(0.9, meta.duration || 0.7);
+    const steps = 6;
+    let minX = W;
+    let maxX = -1;
+    let minY = H;
+    let maxY = -1;
+    let sumX = 0;
+    let sumY = 0;
+    let count = 0;
+
+    for (let i = 1; i <= steps; i++) {
+      clearFrame(_probeFrame);
+      fx.update(dur / steps);
+      fx.draw(_probeFrame, 'back');
+      fx.draw(_probeFrame, 'front');
+      composite(_probeFrame, _probeRgba, null, 1.0);
+      for (let y = 0; y < H; y += 2) {
+        const row = y * W;
+        for (let x = 0; x < W; x += 2) {
+          if (_probeRgba[(row + x) * 4 + 3] > 28) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+            sumX += x;
+            sumY += y;
+            count++;
+          }
+        }
+      }
+    }
+
+    if (count > 4) {
+      const lcx = sumX / count - cx;
+      const lcy = sumY / count - cy;
+      const visW = Math.max(24, Math.min(mw, maxX - minX + 12));
+      const visH = Math.max(24, Math.min(mh, maxY - minY + 12));
+      const res = { lcx, lcy, visW, visH };
+      _visualCenterCache.set(mod, res);
+      return res;
+    }
+  } catch {
+    // fallback to meta bounds
+  }
+
+  _visualCenterCache.set(mod, fallback);
+  return fallback;
 }
 
 /**
- * 计算旋转 + 镜像后将特效局部包围盒中心对齐到 (destX, destY) 所需的 (x, y, flip, angle)
+ * 计算旋转 + 镜像后将特效【真实可见像素质心】对齐到 (destX, destY) 所需的 (x, y, flip, angle)
  * 数学原理：在 Painter 中 toX = tx + lx*fx*cos(a) - ly*sin(a), toY = ty + lx*fx*sin(a) + ly*cos(a)
  * 当沿方向角 theta 发射并启用「左右镜像」时，采用 angle = theta + π 且 flip = true：
  * 发射轴仍严格指向 theta，而垂直于发射轴的横截面（左右纹理/弧线）完整镜像！
@@ -73,7 +158,6 @@ export function isDirectionalFx(fxPath) {
 export function resolveOrientedPlacement(mod, destX, destY, { angle = 0, mirror = false, anchorAtOrigin = false } = {}) {
   const meta = mod?.meta || {};
   const [mw, mh] = meta.size || [96, 96];
-  const [ox, oy] = meta.origin || [mw / 2, mh / 2];
 
   const finalAngle = mirror && angle !== 0 ? angle + Math.PI : angle;
   const flip = Boolean(mirror);
@@ -85,8 +169,7 @@ export function resolveOrientedPlacement(mod, destX, destY, { angle = 0, mirror 
     return { x: Math.round(destX), y: Math.round(destY), flip, angle: finalAngle, outW: mw, outH: mh };
   }
 
-  const lcx = mw / 2 - ox;
-  const lcy = mh / 2 - oy;
+  const { lcx, lcy } = getFxVisualCenter(mod);
   const rotCx = lcx * fx * cs - lcy * sn;
   const rotCy = lcx * fx * sn + lcy * cs;
   const outW = Math.max(24, Math.ceil(Math.abs(mw * cs) + Math.abs(mh * sn)));
@@ -486,7 +569,7 @@ export class BattlePixelVfxStage {
       return side === 'enemy' ? Math.PI : 0;
     }
     const verticalBase = side === 'enemy' ? Math.PI / 2 : -Math.PI / 2;
-    if (this.orientation === 'vertical_90' || !fromPt || !toPt) {
+    if (kind === 'guard' || this.orientation === 'vertical_90' || !fromPt || !toPt) {
       return verticalBase;
     }
     const dx = toPt.x - fromPt.x;
@@ -659,12 +742,16 @@ export class BattlePixelVfxStage {
           { speedMul: Math.min(2.8, speedMul * 1.15), light: 1.15 }
         );
       } else if ((act.absorbed || 0) > 0) {
-        this.spawnAt({ fx: 'impacts/shield-block', pal: 'water' }, pt.x, pt.y, { speedMul });
+        const blockAngle = this._resolveAngle('guard', act.targetSide, null, null);
+        this.spawnAt({ fx: 'impacts/shield-block', pal: 'water' }, pt.x, pt.y, { angle: blockAngle, speedMul });
       }
     }
 
     if (spec.place === 'caster') {
-      if (casterPt) this.spawnAt(spec, casterPt.x, casterPt.y, { angle: 0, speedMul });
+      if (casterPt) {
+        const casterAngle = this._resolveAngle(kind, e.side, casterPt, targetPts[0]?.pt || null);
+        this.spawnAt(spec, casterPt.x, casterPt.y, { angle: casterAngle, speedMul });
+      }
       return;
     }
 
