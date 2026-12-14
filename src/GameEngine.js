@@ -505,8 +505,8 @@ export class GameEngine {
     return res;
   }
 
-  craftEquipment(slotId, tierId) {
-    const res = this.forge.craftEquipment(this.state, slotId, tierId);
+  craftEquipment(slotId, tierId, templateId = null) {
+    const res = this.forge.craftEquipment(this.state, slotId, tierId, templateId);
     if (res.ok) {
       this.stats.recalculateAll(this.state);
       this.bus.emit(Events.STATS_RECALCULATED, { summary: this.stats.partySummary });

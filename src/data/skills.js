@@ -329,14 +329,14 @@ const ALL_SKILLS = [
     targetType: 'single_enemy',
     cooldownTurns: 1,
     resourceGain: 1,
-    damageMultiplier: 1.3,
+    damageMultiplier: 1.43,
     tags: ['damage', 'builder', 'mark'],
     effects: [
-      { type: 'damage', multiplier: 1.3, scalable: true },
+      { type: 'damage', multiplier: 1.43, scalable: true },
       { type: 'apply_status', statusId: 'hunting_mark', duration: 3, guaranteed: true },
       { type: 'resource_gain', amount: 1 },
     ],
-    desc: '单次造成 130% 物攻伤害，为目标施加【猎杀标记】（3 回合），并额外积累 1 点杀意。',
+    desc: '单次造成 143% 物攻伤害，为目标施加【猎杀标记】（3 回合），并额外积累 1 点杀意。',
   }),
   active('shadow_assassin', 'sa_a2', '致命准备', 1, {
     targetType: 'self',
@@ -352,12 +352,12 @@ const ALL_SKILLS = [
   active('shadow_assassin', 'sa_a3', '背刺', 10, {
     targetType: 'back_row_single',
     cooldownTurns: 3,
-    damageMultiplier: 2.6,
+    damageMultiplier: 2.86,
     tags: ['damage', 'backline', 'burst'],
     effects: [
-      { type: 'damage', multiplier: 2.6, scalable: true },
+      { type: 'damage', multiplier: 2.86, scalable: true },
     ],
-    desc: '绕后切入敌方后排，单次造成 260% 高额物攻伤害。',
+    desc: '绕后切入敌方后排，单次造成 286% 高额物攻伤害。',
   }),
   active('shadow_assassin', 'sa_a4', '暗影隐匿', 20, {
     targetType: 'self',
@@ -374,45 +374,45 @@ const ALL_SKILLS = [
   active('shadow_assassin', 'sa_a5', '破绽打击', 30, {
     targetType: 'single_enemy',
     cooldownTurns: 2,
-    damageMultiplier: 1.8,
+    damageMultiplier: 1.98,
     armorPen: 0.3,
     tags: ['damage', 'armor_pen', 'mark'],
     effects: [
-      { type: 'damage', multiplier: 1.8, armorPen: 0.3, scalable: true },
+      { type: 'damage', multiplier: 1.98, armorPen: 0.3, scalable: true },
       { type: 'apply_status', statusId: 'hunting_mark', duration: 3, guaranteed: true },
     ],
-    desc: '洞悉敌方弱点，单次造成 180% 物攻伤害（30% 穿甲），并刷新目标的【猎杀标记】（3 回合）。',
+    desc: '洞悉敌方弱点，单次造成 198% 物攻伤害（30% 穿甲），并刷新目标的【猎杀标记】（3 回合）。',
   }),
   active('shadow_assassin', 'sa_a6', '瞬狱杀', 40, {
     targetType: 'single_enemy',
     cooldownTurns: 2,
     resourceCost: { amount: 3 },
-    damageMultiplier: 3.8,
+    damageMultiplier: 4.18,
     armorPen: 0.15,
     tags: ['damage', 'burst', 'consume_resource'],
     effects: [
-      { type: 'damage', multiplier: 3.8, armorPen: 0.15, scalable: true },
+      { type: 'damage', multiplier: 4.18, armorPen: 0.15, scalable: true },
     ],
-    desc: '消耗 3 点杀意，单次斩出 380% 极致物攻伤害（15% 穿甲）。',
+    desc: '消耗 3 点杀意，单次斩出 418% 极致物攻伤害（15% 穿甲）。',
   }),
   ultimate('shadow_assassin', 'sa_u1', '终极·死亡宣判', 15, {
     targetType: 'single_enemy',
-    damageMultiplier: 4.5,
+    damageMultiplier: 4.95,
     tags: ['damage', 'execute', 'burst'],
     effects: [
-      { type: 'damage', multiplier: 4.5, executeThreshold: 0.3, executeExtraMul: 0.45, scalable: true },
+      { type: 'damage', multiplier: 4.95, executeThreshold: 0.3, executeExtraMul: 0.45, scalable: true },
     ],
-    desc: '【终极 100 EP】单次 450% 物攻斩杀；目标生命低于 30% 时伤害额外提高 45%。',
+    desc: '【终极 100 EP】单次 495% 物攻斩杀；目标生命低于 30% 时伤害额外提高 45%。',
   }),
   ultimate('shadow_assassin', 'sa_u2', '终极·无影绝杀', 40, {
     targetType: 'back_row_single',
-    damageMultiplier: 3.6,
+    damageMultiplier: 3.96,
     armorPen: 0.5,
     tags: ['damage', 'backline', 'armor_pen'],
     effects: [
-      { type: 'damage', multiplier: 3.6, armorPen: 0.5, scalable: true },
+      { type: 'damage', multiplier: 3.96, armorPen: 0.5, scalable: true },
     ],
-    desc: '【终极 100 EP】瞬移切后单次 360% 物攻伤害，附带 50% 高额护甲穿透。',
+    desc: '【终极 100 EP】瞬移切后单次 396% 物攻伤害，附带 50% 高额护甲穿透。',
   }),
 
   // ==========================================================================
@@ -665,7 +665,7 @@ const ALL_SKILLS = [
   active('flame_mage', 'flm_a1', '火球术', 1, {
     element: 'fire',
     targetType: 'single_enemy',
-    cooldownTurns: 1,
+    cooldownTurns: 2,
     damageMultiplier: 1.35,
     tags: ['fire', 'damage', 'burn'],
     effects: [
@@ -677,7 +677,7 @@ const ALL_SKILLS = [
   active('flame_mage', 'flm_a2', '烈焰冲击', 1, {
     element: 'fire',
     targetType: 'single_enemy',
-    cooldownTurns: 2,
+    cooldownTurns: 3,
     resourceGain: 1,
     damageMultiplier: 1.75,
     tags: ['fire', 'damage', 'burn', 'builder'],
@@ -691,7 +691,7 @@ const ALL_SKILLS = [
   active('flame_mage', 'flm_a3', '火焰风暴', 10, {
     element: 'fire',
     targetType: 'all_enemies',
-    cooldownTurns: 3,
+    cooldownTurns: 4,
     damageMultiplier: 1.0,
     tags: ['fire', 'aoe_damage', 'burn'],
     effects: [
@@ -703,7 +703,7 @@ const ALL_SKILLS = [
   active('flame_mage', 'flm_a4', '燃烧蔓延', 20, {
     element: 'fire',
     targetType: 'single_enemy',
-    cooldownTurns: 2,
+    cooldownTurns: 3,
     damageMultiplier: 0.9,
     tags: ['fire', 'burn', 'spread_burn'],
     effects: [
@@ -715,7 +715,7 @@ const ALL_SKILLS = [
   active('flame_mage', 'flm_a5', '爆炎术', 30, {
     element: 'fire',
     targetType: 'single_enemy',
-    cooldownTurns: 2,
+    cooldownTurns: 3,
     noResourceGenOnConsume: true,
     damageMultiplier: 1.55,
     tags: ['fire', 'burst', 'detonate_burn'],
@@ -735,7 +735,7 @@ const ALL_SKILLS = [
   active('flame_mage', 'flm_a6', '地狱之火', 40, {
     element: 'fire',
     targetType: 'front_row',
-    cooldownTurns: 3,
+    cooldownTurns: 4,
     damageMultiplier: 1.4,
     tags: ['fire', 'row_damage', 'burn', 'grievous_wound'],
     effects: [

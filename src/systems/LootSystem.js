@@ -1,10 +1,10 @@
+import { canWear, gearById, mainMods, pickTemplate, rollGear } from '../data/gear.js';
 import { Events } from '../core/EventBus.js';
 import { calcItemScore, calcReforgeCost } from '../data/formulas.js';
 import {
   AFFIX_POOL,
   EQUIPMENT_SLOTS,
   getItemLevelBand,
-  ITEM_NAME_PREFIXES,
   ITEM_RARITIES,
   LOOT_CONFIG,
   SOCKET_COUNT_BY_RARITY,
@@ -68,27 +68,17 @@ export class LootSystem {
 
     const itemLevel = Math.max(1, stage + (isBoss ? 1 : 0));
     const variance = this.rng.range(0.9, 1.12);
-    const primaryVal = Math.max(
-      1,
-      Math.round(slotCfg.baseValue * Math.pow(slotCfg.scalePerLevel, itemLevel - 1) * rarity.statMul * variance)
-    );
-
+    const t = pickTemplate(slotCfg.id, this.partySystem.getActiveMembers(state).map(m => m.hero), this.rng);
+    const scale = slotCfg.scalePerLevel ** (itemLevel - 1) * rarity.statMul * variance;
     const modifiers = [
-      {
-        stat: slotCfg.primaryStat,
-        mode: 'flat',
-        value: primaryVal,
-        isPrimary: true,
-      },
-      ...this._rollAffixes(rarity.affixCount, rarityIndex),
+      ...mainMods(t, slotCfg, scale),
+      ...rollGear(this.rng, t, rarity.affixCount, rarityIndex),
     ];
-
-    const nameList = ITEM_NAME_PREFIXES[slotCfg.id] || ['装备'];
-    const baseName = nameList[Math.min(rarityIndex, nameList.length - 1)];
-
+    const baseName = t.name;
     const itemId = `item_${++state.counters.itemUid}`;
     const item = {
       id: itemId,
+      templateId: t.id,
       name: `${rarity.name}·${baseName} ${getItemLevelBand(itemLevel).label}`,
       slot: slotCfg.id,
       slotName: slotCfg.name,
@@ -148,8 +138,9 @@ export class LootSystem {
     }
 
     state.currencies.gold -= cost;
-    const primary = item.modifiers.filter((m) => m.isPrimary);
-    const newAffixes = this._rollAffixes(rarity.affixCount, rarityIndex + 0.5);
+    const primary = item.modifiers.filter((m) => m.isPrimary || m.isFixed);
+    const t = gearById[item.templateId];
+    const newAffixes = t ? rollGear(this.rng, t, rarity.affixCount, rarityIndex + 0.5) : this._rollAffixes(rarity.affixCount, rarityIndex + 0.5);
     item.modifiers = [...primary, ...newAffixes];
     item.score = calcItemScore(item);
 
@@ -195,7 +186,7 @@ export class LootSystem {
       let bestGainRatio = 0;
 
       for (const m of activeMembers) {
-        if (visited.has(m.hero.id)) continue;
+        if (!canWear(currentItem, m.hero) || visited.has(m.hero.id)) continue;
         const equipped = m.hero.equipment[currentItem.slot];
         const newScore = this._scoreForHero(currentItem, m.hero);
         const oldScore = equipped ? this._scoreForHero(equipped, m.hero) : 0;
@@ -237,7 +228,7 @@ export class LootSystem {
     const hero = this.partySystem.getHeroById(state, heroId);
     if (!hero) return false;
     const idx = state.inventory.findIndex((i) => i.id === itemId);
-    if (idx < 0) return false;
+    if (idx < 0 || !canWear(state.inventory[idx], hero)) return false;
 
     const item = state.inventory.splice(idx, 1)[0];
     const previous = hero.equipment[item.slot] || null;
@@ -281,7 +272,8 @@ export class LootSystem {
         keep.push(item);
         continue;
       }
-      const usefulToAny = activeMembers.some((m) => {
+      const eligible = activeMembers.filter(m => canWear(item, m.hero));
+      const usefulToAny = !eligible.length || eligible.some((m) => {
         const equipped = m.hero.equipment[item.slot];
         if (!equipped) return true;
         return this._scoreForHero(item, m.hero) > this._scoreForHero(equipped, m.hero);
