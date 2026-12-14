@@ -30,6 +30,7 @@ export function calcEnhanceSpec(item) {
 export const SLOT_CRAFT_MATERIALS = {
   weapon: { basic: 'iron_ore', advanced: 'mithril_ore' },
   armor: { basic: 'leather', advanced: 'thick_hide' },
+  pants: { basic: 'leather', advanced: 'thick_hide' },
   helm: { basic: 'leather', advanced: 'thick_hide' },
   ring: { basic: 'iron_ore', advanced: 'pearl' },
   amulet: { basic: 'herb', advanced: 'pearl' },

@@ -1,3 +1,5 @@
+import { gearById, canWear } from '../data/gear.js';
+import { showTemplatePicker, gearLabel, preview } from '../../mobile-ui/gearView.js';
 import { Events } from '../core/EventBus.js';
 import { formatDuration, formatNum, formatPercent } from '../core/NumberUtils.js';
 import {
@@ -622,7 +624,7 @@ export class DebugUI {
     document.getElementById('forge-craft-tiers').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-craft-tier]');
       if (!btn) return;
-      const res = this.engine.craftEquipment(this.selectedCraftSlot, btn.dataset.craftTier);
+      const res = this.engine.craftEquipment(this.selectedCraftSlot, btn.dataset.craftTier, document.getElementById('gear-template')?.value || null);
       if (res.ok) {
         const dest = res.placed.action === 'equipped' ? `自动装备->${res.placed.heroName}` : '放入背包';
         this._showToast(`打造成功：[${res.item.name}] (${dest})`);
@@ -1605,7 +1607,7 @@ export class DebugUI {
         const enhTag = item.enhanceLevel > 0 ? `<span class="tag mono" style="color:var(--amber)">+${item.enhanceLevel}</span>` : '';
         return `<div class="row-card">
           <div class="row-info">
-            <div class="row-title" style="color:${item.color}">[${slot.name}] ${enhTag} ${this._escape(item.name)}</div>
+            <div class="row-title" style="color:${item.color}">[${slot.name}] ${enhTag} ${preview(gearById[item.templateId])} ${this._escape(item.name)} · ${gearLabel(gearById[item.templateId])}</div>
             <div class="row-desc mono">${this._formatMods(item)}</div>
           </div>
           <div class="inline-actions">
@@ -1632,11 +1634,11 @@ export class DebugUI {
                 const diffHtml = diff > 0 ? `<span class="delta-pos">+${formatNum(diff, 0)}</span>` : `<span class="delta-neg">${formatNum(diff, 0)}</span>`;
                 return `<div class="row-card">
                   <div class="row-info">
-                    <div class="row-title" style="color:${item.color}">[${item.slotName}] ${this._escape(item.name)}</div>
+                    <div class="row-title" style="color:${item.color}">[${item.slotName}] ${preview(gearById[item.templateId])} ${this._escape(item.name)} · ${gearLabel(gearById[item.templateId])}</div>
                     <div class="row-desc mono">对${this._escape(hero.name)}评分 ${formatNum(itemScore, 0)} (${diffHtml}) · ${this._formatMods(item)}</div>
                   </div>
                   <div class="inline-actions">
-                    <button class="btn-xs accent" data-equip="${item.id}">穿戴</button>
+                    <button class="btn-xs accent" data-equip="${item.id}" ${canWear(item,hero)?'':'disabled'}>${canWear(item,hero)?'穿戴':'职业不符'}</button>
                     <button class="btn-xs" data-salvage="${item.id}">+${formatNum(item.salvageGold, 0)}</button>
                   </div>
                 </div>`;
@@ -1809,7 +1811,7 @@ export class DebugUI {
           return `<div class="row-card">
             <div class="row-info">
               <div class="row-title" style="color:${item.color}">
-                [${slot.name}] <span class="tag mono" style="color:var(--amber)">+${spec.currentLevel}</span> ${this._escape(item.name)}
+                [${slot.name}] <span class="tag mono" style="color:var(--amber)">+${spec.currentLevel}</span> ${preview(gearById[item.templateId])} ${this._escape(item.name)} · ${gearLabel(gearById[item.templateId])}
               </div>
               <div class="row-desc mono">${this._formatMods(item)}</div>
               <div class="row-desc mono">
@@ -1831,6 +1833,7 @@ export class DebugUI {
 
     // 定向装备打造（签名防抖）
     document.getElementById('forge-craft-ilvl').textContent = `产出装等: Lv.${state.stage.maxUnlocked}`;
+    showTemplatePicker(document.getElementById('forge-craft-tiers'), this.selectedCraftSlot);
     const craftSig =
       `${this.selectedCraftSlot}|${state.stage.maxUnlocked}|${matBarSig}|` +
       CRAFT_TIERS.map((tier) => {
@@ -2040,10 +2043,10 @@ export class DebugUI {
     const enhanceMul = 1 + (item.enhanceLevel || 0) * ENHANCE_CONFIG.PRIMARY_BONUS_PER_LEVEL;
     return (item.modifiers || [])
       .map((m) => {
-        const name = STAT_LABELS[m.stat] || m.stat;
+        const name = (m.isFixed ? '固有·' : '') + (m.label || STAT_LABELS[m.stat] || m.stat);
         const effectiveVal = m.isPrimary && enhanceMul > 1 ? Math.round(m.value * enhanceMul) : m.value;
         const val =
-          m.mode === 'pct' || ['cdr', 'critRate', 'critDmg', 'armorPen', 'lifesteal', 'goldBonus', 'expBonus'].includes(m.stat)
+          m.mode === 'pct' || m.isFixed || m.isPrimary === false || ['cdr', 'critRate', 'critDmg', 'armorPen', 'lifesteal', 'goldBonus', 'expBonus'].includes(m.stat)
             ? `+${formatPercent(effectiveVal, 1)}`
             : `+${formatNum(effectiveVal, 0)}`;
         return `${name}${val}`;

@@ -570,6 +570,12 @@ export function calcItemScore(item, classId = null, heroStats = null, heroLevel 
       else if (m.stat === 'cdr') dCdr += val;
       else if (m.stat === 'healPower') dHealPower += val;
       else if (m.stat === 'armorPen') dArmorPen += val;
+      else if (['effectResist','controlResist','dotDamageReduction'].includes(m.stat)) dUtil += val * w.ehp * 2;
+      else if (['hotPower','shieldPower'].includes(m.stat)) dHealPower += val;
+      else if (['buffPower','buffDurationBonus'].includes(m.stat) && subRole === 'buff_support') dUtil += val * 2;
+      else if (m.stat === 'debuffPower' && subRole === 'debuff_support') dUtil += val * 3;
+      else if (m.stat === 'dotDamageBonus' && subRole === 'flame_mage') dUtil += val * 2;
+      else if (['effectHit','controlPower'].includes(m.stat)) dUtil += val * (['debuff_support','frost_mage'].includes(subRole) ? 3 : 1);
       else if (m.stat === 'goldBonus' || m.stat === 'expBonus') dUtil += val;
     }
 

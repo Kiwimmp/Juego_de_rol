@@ -1,3 +1,5 @@
+import { gearById, canWear, gearAffixes, accepts } from '../src/data/gear.js';
+import { showTemplatePicker, gearLabel, preview } from './gearView.js';
 import { Events } from '../src/core/EventBus.js';
 import { formatDuration, formatNum, formatPercent } from '../src/core/NumberUtils.js';
 import {
@@ -31,7 +33,7 @@ import {
   calcReforgeCost,
   calcSkillLevelMultiplier,
 } from '../src/data/formulas.js';
-import { AFFIX_POOL, EQUIPMENT_SLOTS, GEMS, GEM_LIST, getItemLevelBand, ITEM_RARITIES } from '../src/data/items.js';
+import { EQUIPMENT_SLOTS, GEMS, GEM_LIST, getItemLevelBand, ITEM_RARITIES } from '../src/data/items.js';
 import {
   calcLifeUpgradeCost,
   FORGE_TRADE_MATERIALS,
@@ -1518,7 +1520,7 @@ export class MobileUI {
     document.getElementById('m-forge-craft-list').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-mcraft]');
       if (!btn) return;
-      const res = this.engine.craftEquipment(this.selectedCraftSlot, btn.dataset.mcraft);
+      const res = this.engine.craftEquipment(this.selectedCraftSlot, btn.dataset.mcraft, document.getElementById('gear-template')?.value || null);
       if (res.ok) this._showToast(`打造成功：[${res.item.name}]`);
       else this._showToast(res.reason, true);
     });
@@ -3518,7 +3520,7 @@ export class MobileUI {
   }
 
   _affixQuality(mod) {
-    const cfg = AFFIX_POOL.find((a) => a.stat === mod.stat && a.mode === mod.mode);
+    const cfg = gearAffixes.find((a) => a.stat === mod.stat && a.mode === mod.mode);
     if (!cfg) return { color: '#93c5fd', label: '词条' };
     const ratio = (mod.value - cfg.min) / Math.max(1e-9, cfg.max - cfg.min);
     if (ratio >= 0.7) return { color: '#f59e0b', label: '橙' };
@@ -3546,17 +3548,17 @@ export class MobileUI {
       const diff = sc - curSc;
       const tLevel = Math.max(1, Math.floor((it.itemLevel || 1) / 10) + 1);
       sub = `${it.slotName} · T${tLevel} · ${it.rarityName || it.rarity}`;
-      const primary = (it.modifiers || []).find((m) => m.isPrimary);
-      const affixes = (it.modifiers || []).filter((m) => !m.isPrimary);
+      const template = gearById[it.templateId];
+      const main = it.modifiers.filter(m=>m.isPrimary || m.isFixed);
+      sub += ' · ' + gearLabel(template);
+      const affixes = (it.modifiers || []).filter((m) => !m.isPrimary && !m.isFixed);
       const rarityCfg = ITEM_RARITIES.find((r) => r.id === it.rarity);
       const maxAffix = rarityCfg ? rarityCfg.affixCount : affixes.length;
-      const primaryHtml = primary
-        ? `<div class="item-main-stat"><span>主属性</span><strong>${STAT_LABELS[primary.stat] || primary.stat} +${formatNum(primary.value, 0)}</strong></div>`
-        : '';
+      const primaryHtml = main.map(m=>`<div class="item-main-stat"><span>${m.isFixed?'固有特性':'主属性'}</span><strong>${this._formatMods({...it,modifiers:[m]})}</strong></div>`).join('');
       const affixHtml = affixes
         .map((m) => {
           const q = this._affixQuality(m);
-          const label = `${STAT_LABELS[m.stat] || m.stat} +${m.mode === 'pct' ? formatPercent(m.value, 1) : formatNum(m.value, 0)}`;
+          const label = this._formatMods({...it,modifiers:[m]});
           return `<div class="item-affix"><span class="affix-dot" style="background:${q.color}"></span><span>${label}</span><span class="affix-tag" style="color:${q.color}">[${q.label}]</span></div>`;
         })
         .join('');
@@ -3590,7 +3592,7 @@ export class MobileUI {
         actions = `<button class="item-act accent" data-item-action="claim" data-item-id="${it.id}">领取到仓库</button>
           <button class="item-act" data-item-action="salvage-overflow" data-item-id="${it.id}">分解 +${formatNum(it.salvageGold || 0, 0)}</button>${lockBtn}`;
       } else {
-        actions = `<button class="item-act accent" data-item-action="equip" data-item-id="${it.id}">装备</button>
+        actions = `<button class="item-act accent" data-item-action="equip" data-item-id="${it.id}" ${canWear(it,hero)?'':'disabled'}>${canWear(it,hero)?'装备':'职业不符'}</button>
           <button class="item-act" data-item-action="salvage" data-item-id="${it.id}" ${it.locked ? 'disabled' : ''}>分解 +${formatNum(it.salvageGold || 0, 0)}</button>${lockBtn}`;
       }
     } else if (entry.kind === 'material') {
@@ -4037,6 +4039,7 @@ export class MobileUI {
     }
 
     document.getElementById('m-forge-ilvl').textContent = `装等 Lv.${state.stage.maxUnlocked}`;
+    showTemplatePicker(document.getElementById('m-forge-craft-list'), this.selectedCraftSlot);
     const craftSig =
       `${this.selectedCraftSlot}|${state.stage.maxUnlocked}|${matSig}|` +
       CRAFT_TIERS.map((t) => (state.currencies.gold >= calcCraftRecipe(this.selectedCraftSlot, t.id, state.stage.maxUnlocked).goldCost ? 1 : 0)).join('');
@@ -4203,18 +4206,18 @@ export class MobileUI {
           120 * Math.pow(1.12, Math.max(0, Math.max(baseEntry.it.itemLevel, feedEntry.it.itemLevel) - 1))
         );
         const affixes = [
-          ...(baseEntry.it.modifiers || []).filter((m) => !m.isPrimary).map((m) => ({ m, src: '主' })),
-          ...(feedEntry.it.modifiers || []).filter((m) => !m.isPrimary).map((m) => ({ m, src: '材' })),
+          ...(baseEntry.it.modifiers || []).filter((m) => !m.isPrimary && !m.isFixed).map((m) => ({ m, src: '主' })),
+          ...(feedEntry.it.modifiers || []).filter((m) => !m.isPrimary && !m.isFixed).map((m) => ({ m, src: '材' })),
         ];
         const affixRows = affixes
           .map(({ m, src }, idx) => {
-            const label = STAT_LABELS[m.stat] || m.stat;
+            const label = m.label || STAT_LABELS[m.stat] || m.stat;
             const val =
-              m.mode === 'pct' || ['cdr', 'critRate', 'critDmg', 'armorPen', 'lifesteal', 'goldBonus', 'expBonus'].includes(m.stat)
+              m.mode === 'pct' || m.isFixed || m.isPrimary === false || ['cdr', 'critRate', 'critDmg', 'armorPen', 'lifesteal', 'goldBonus', 'expBonus'].includes(m.stat)
                 ? `+${formatPercent(m.value, 1)}`
                 : `+${formatNum(m.value, 0)}`;
             return `<label class="fusion-affix-opt">
-              <input type="checkbox" data-mfuse-affix="${idx}" ${this.fusionPicks.has(idx) ? 'checked' : ''} />
+              <input type="checkbox" data-mfuse-affix="${idx}" ${accepts(gearById[baseEntry.it.templateId],m)?'':'disabled'} ${this.fusionPicks.has(idx) ? 'checked' : ''} />
               <span class="m-acc-meta">${src}</span>
               <span class="mono">${label} ${val}</span>
             </label>`;
@@ -4733,10 +4736,10 @@ export class MobileUI {
     const enhanceMul = 1 + (item.enhanceLevel || 0) * ENHANCE_CONFIG.PRIMARY_BONUS_PER_LEVEL;
     return (item.modifiers || [])
       .map((m) => {
-        const name = STAT_LABELS[m.stat] || m.stat;
+        const name = (m.isFixed ? '固有·' : '') + (m.label || STAT_LABELS[m.stat] || m.stat);
         const valNum = m.isPrimary && enhanceMul > 1 ? Math.round(m.value * enhanceMul) : m.value;
         const val =
-          m.mode === 'pct' || ['cdr', 'critRate', 'critDmg', 'armorPen', 'lifesteal', 'goldBonus', 'expBonus'].includes(m.stat)
+          m.mode === 'pct' || m.isFixed || m.isPrimary === false || ['cdr', 'critRate', 'critDmg', 'armorPen', 'lifesteal', 'goldBonus', 'expBonus'].includes(m.stat)
             ? `+${formatPercent(valNum, 1)}`
             : `+${formatNum(valNum, 0)}`;
         return `${name}${val}`;

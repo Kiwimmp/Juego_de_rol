@@ -1,7 +1,8 @@
+import { accepts, gearById, mainMods, pickTemplate, rollGear } from '../data/gear.js';
 import { Events } from '../core/EventBus.js';
 import { calcCraftRecipe, calcEnhanceSpec, ENHANCE_CONFIG, MERGE_CONFIG } from '../data/forge.js';
 import { calcItemScore } from '../data/formulas.js';
-import { EQUIPMENT_SLOTS, GEMS, ITEM_NAME_PREFIXES, ITEM_RARITIES } from '../data/items.js';
+import { EQUIPMENT_SLOTS, GEMS, SOCKET_COUNT_BY_RARITY, ITEM_RARITIES } from '../data/items.js';
 
 /**
  * 锻造系统 (ForgeSystem)
@@ -99,7 +100,8 @@ export class ForgeSystem {
   /**
    * 定向打造指定槽位与品质档位的装备（不触发自动分解，防止手工打造装备被吞）
    */
-  craftEquipment(state, slotId, tierId) {
+  craftEquipment(state, slotId, tierId, templateId = null) {
+    if (templateId && gearById[templateId]?.slot !== slotId) return { ok:false, reason:'模板与槽位不符' };
     const slotCfg = EQUIPMENT_SLOTS.find((s) => s.id === slotId);
     if (!slotCfg) return { ok: false, reason: '无效装备槽位' };
 
@@ -114,7 +116,7 @@ export class ForgeSystem {
     state.currencies.gold -= recipe.goldCost;
     this.life.consumeMaterials(state, recipe.materials);
 
-    const item = this._createTargetedItem(state, slotCfg, recipe.itemLevel, recipe.tier.minRarityIndex);
+    const item = this._createTargetedItem(state, slotCfg, recipe.itemLevel, recipe.tier.minRarityIndex, false, templateId);
     const placed = this._deliverForgedItem(state, item);
 
     this.bus.emit(Events.FORGE_CRAFTED, {
@@ -160,9 +162,9 @@ export class ForgeSystem {
     const consumedIds = new Set(consumed.map((c) => c.id));
     state.inventory = state.inventory.filter((it) => !consumedIds.has(it.id));
 
-    const slotCfg = this.rng.pick(EQUIPMENT_SLOTS);
+    const slotCfg = EQUIPMENT_SLOTS.find(s => s.id === consumed[0].slot);
     const newIlvl = Math.min(state.stage.maxUnlocked + 1, avgIlvl + 1);
-    const resultItem = this._createTargetedItem(state, slotCfg, newIlvl, targetRarityIndex, true);
+    const resultItem = this._createTargetedItem(state, slotCfg, newIlvl, targetRarityIndex, true, consumed[0].templateId);
     const placed = this._deliverForgedItem(state, resultItem);
 
     this.bus.emit(Events.FORGE_MERGED, {
@@ -245,6 +247,21 @@ export class ForgeSystem {
     const goldCost = Math.floor(120 * Math.pow(1.12, Math.max(0, Math.max(base.item.itemLevel, feed.item.itemLevel) - 1)));
     if (state.currencies.gold < goldCost) return { ok: false, reason: '金币不足', goldCost };
 
+    const rarityIndex = Math.max(rA, rB);
+    const rarity = ITEM_RARITIES[rarityIndex];
+    const t = gearById[base.item.templateId];
+    const affixes = [...base.item.modifiers, ...feed.item.modifiers].filter(m => !m.isPrimary && !m.isFixed);
+    const chosen = [];
+    const manual = pickedAffixIndexes.length > 0;
+    for (const i of manual ? pickedAffixIndexes : affixes.keys()) {
+      const m = affixes[i];
+      if (!m || !accepts(t,m) || chosen.some(a=>a.stat===m.stat) || chosen.length>=rarity.affixCount) {
+        if (manual) return {ok:false, reason:'词条重复、超出品质容量或不适用于主装备'};
+        continue;
+      }
+      chosen.push({...m});
+    }
+
     const rate = Math.max(0.3, Math.min(0.85, 0.6 - Math.abs(rA - rB) * 0.1));
     state.currencies.gold -= goldCost;
 
@@ -256,33 +273,26 @@ export class ForgeSystem {
       return { ok: false, reason: `融合失败（成功率 ${(rate * 100).toFixed(0)}%）`, lost: feed.item, goldCost };
     }
 
-    const affixes = [
-      ...(base.item.modifiers || []).filter((m) => !m.isPrimary),
-      ...(feed.item.modifiers || []).filter((m) => !m.isPrimary),
-    ];
-    const picks = [...new Set(pickedAffixIndexes)].filter((i) => i >= 0 && i < affixes.length).slice(0, 4);
-    const chosen = picks.length > 0 ? picks.map((i) => ({ ...affixes[i] })) : affixes.slice(0, 4);
-    const primary = (base.item.modifiers || []).find((m) => m.isPrimary) || {
-      stat: 'atk', mode: 'flat', value: 1, isPrimary: true,
-    };
-
-    const rarityIndex = Math.max(rA, rB);
-    const rarity = ITEM_RARITIES[rarityIndex];
     const newItem = {
       id: `item_${++state.counters.itemUid}`,
-      name: `${rarity.name}·融合 ${base.item.slotName} Lv.${Math.max(base.item.itemLevel, feed.item.itemLevel)}`,
+      templateId: base.item.templateId,
+      name: `${rarity.name}·融合 ${t?.name || base.item.slotName} Lv.${Math.max(base.item.itemLevel, feed.item.itemLevel)}`,
       slot: base.item.slot,
       slotName: base.item.slotName,
       rarity: rarity.id,
       rarityName: rarity.name,
       color: rarity.color,
       itemLevel: Math.max(base.item.itemLevel, feed.item.itemLevel),
-      modifiers: [{ ...primary }, ...chosen],
+      modifiers: [
+        ...base.item.modifiers.filter(m=>m.isPrimary || m.isFixed),
+        ...(t ? rollGear(this.rng,t,rarity.affixCount,rarityIndex,chosen) : chosen),
+      ],
       sockets: Math.max(base.item.sockets || 0, feed.item.sockets || 0),
       gems: [],
       salvageGold: Math.round(rarity.salvageGold * Math.pow(1.13, Math.max(0, base.item.itemLevel - 1))),
       score: 0,
     };
+    newItem.score = calcItemScore(newItem);
     this._removeItem(state, base);
     const placed = this._deliverForgedItem(state, newItem);
     this.bus.emit(Events.FORGE_MERGED, { action: 'fuse', success: true, rate, item: newItem });
@@ -299,31 +309,26 @@ export class ForgeSystem {
     }
   }
 
-  _createTargetedItem(state, slotCfg, itemLevel, minRarityIndex, exactRarity = false) {
+  _createTargetedItem(state, slotCfg, itemLevel, minRarityIndex, exactRarity = false, templateId = null) {
     const rarity = exactRarity
       ? ITEM_RARITIES[minRarityIndex]
       : this.rng.weightedPick(ITEM_RARITIES.slice(minRarityIndex));
     const rarityIndex = ITEM_RARITIES.findIndex((r) => r.id === rarity.id);
 
     const variance = this.rng.range(0.95, 1.14);
-    const primaryVal = Math.max(
-      1,
-      Math.round(
-        slotCfg.baseValue * Math.pow(slotCfg.scalePerLevel, Math.max(0, itemLevel - 1)) * rarity.statMul * variance
-      )
-    );
-
+    const t = gearById[templateId] || pickTemplate(slotCfg.id, this.party.getActiveMembers(state).map(m=>m.hero), this.rng);
+    const scale = slotCfg.scalePerLevel ** Math.max(0,itemLevel-1) * rarity.statMul * variance;
     const modifiers = [
-      { stat: slotCfg.primaryStat, mode: 'flat', value: primaryVal, isPrimary: true },
-      ...this.loot._rollAffixes(rarity.affixCount, rarityIndex + 0.35),
+      ...mainMods(t,slotCfg,scale),
+      ...rollGear(this.rng,t,rarity.affixCount,rarityIndex+0.35),
     ];
-
-    const nameList = ITEM_NAME_PREFIXES[slotCfg.id] || ['装备'];
-    const baseName = nameList[Math.min(rarityIndex, nameList.length - 1)];
-
+    const baseName = t.name;
     const item = {
       id: `item_${++state.counters.itemUid}`,
       name: `${rarity.name}·${baseName} Lv.${itemLevel}`,
+      templateId: t.id,
+      gems: [],
+      sockets: SOCKET_COUNT_BY_RARITY[rarityIndex],
       slot: slotCfg.id,
       slotName: slotCfg.name,
       rarity: rarity.id,

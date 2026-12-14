@@ -1,3 +1,4 @@
+import { gearById } from '../src/data/gear.js';
 /**
  * ============================================================================
  * 统一 Game-icons.net 矢量图标引擎 (CC BY 3.0)
@@ -457,6 +458,16 @@ export function resolveWeaponVisual(item = null, heroClassId = null, svgClass = 
   };
 }
 
+// Original silhouettes in the same 512-unit coordinate system as the icon atlas.
+const gearArt = {
+  drum: '<path fill-rule="evenodd" d="M47 186Q235 82 433 186V385Q234 494 47 385ZM87 191Q240 257 393 191Q240 124 87 191ZM74 228L128 365L180 254ZM210 257L270 384L330 249ZM154 413L242 423L195 302ZM303 403L395 369L348 293Z"/><path d="M63 16L236 149L212 162L30 49ZM382 10L219 144L260 158L414 49Z"/>',
+  flute: '<g transform="rotate(43 256 256)"><path fill-rule="evenodd" d="M198 8H314L302 75V424L339 491H173L210 424V75ZM236 37H276V64H236ZM236 126H276V166H236ZM236 212H276V252H236ZM236 298H276V338H236Z"/><path d="M183 78H329V103H183ZM180 386H332V410H180Z"/></g>',
+  bell: '<path d="M200 86A55 55 0 1 1 312 86L268 80A16 16 0 1 0 244 80ZM63 381C176 295 55 119 197 98L256 153L314 98C459 121 336 291 449 381ZM54 402H458V439H54ZM206 452H306Q256 530 206 452Z"/><path d="M256 11L285 63L355 51L319 105L256 131L193 105L157 51L227 63Z"/>',
+  flask: '<path fill-rule="evenodd" d="M161 22H351V77H316V168A168 168 0 1 1 196 168V77H161ZM230 80V190Q134 219 127 306Q189 252 260 296Q330 324 386 283Q364 207 282 190V80Z"/>',
+  tome: '<g transform="rotate(-13 256 256)"><path fill-rule="evenodd" d="M112 50H428V447H102Q58 447 58 400V100Q58 50 112 50ZM109 373Q66 393 109 414H394V373ZM104 86H123V340H104ZM264 90L191 215L264 336L337 215ZM264 157L299 215L264 270L230 215Z"/></g>',
+  orb: '<path fill-rule="evenodd" d="M256 28A178 178 0 1 1 255 28ZM135 200Q170 108 278 89Q146 54 135 200ZM40 260L143 360L256 404L369 360L472 260L416 403L302 447L335 485H177L210 447L96 403Z"/>',
+};
+
 const EQUIP_SLOT_ICON_TIERS = {
   armor: {
     empty: 'eq_armor_empty',
@@ -509,6 +520,18 @@ const EQUIP_SLOT_ICON_TIERS = {
  * 统一解析全部 6 大装备槽位（武器/护甲/头盔/裤子/戒指/护符）的 Game-icons 矢量徽章
  */
 export function resolveEquipVisual(slotId, item = null, heroClassId = null, svgClass = 'gi-wpn-svg') {
+  const t = gearById[item?.templateId];
+  if (t) {
+    // Layer each branch crest over the existing monochrome equipment silhouette.
+    const body = gearArt[t.icon] || GAME_ICON_PATHS[t.icon];
+    const art = t.crest
+      ? `<g transform="translate(6 6) scale(.91)">${body}</g>
+         <path d="M383 241L508 312V443L383 511L258 443V312Z" fill="#10182b" stroke="currentColor" stroke-width="14"/>
+         <g transform="translate(279 270) scale(.41)">${GAME_ICON_PATHS[t.crest]}</g>`
+      : body;
+    return { typeId:t.id, key:t.icon, color:item.color || '#93c5fd', label:t.name,
+      icon:`<svg class="${svgClass}" viewBox="0 0 512 512" fill="currentColor" aria-hidden="true">${art}</svg>` };
+  }
   if (slotId === 'weapon') {
     return resolveWeaponVisual(item, heroClassId, svgClass);
   }
