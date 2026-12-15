@@ -8992,3 +8992,55 @@ body.hero-overlay-open #m-hero-overlay-card {
   position: relative;
   z-index: 2;
 }
+
+/* ================= 结算奖励：掉落图标固定大小，不再随面板拉伸 ================= */
+#m-route.has-loot {
+  grid-template-rows: minmax(0, 1fr) auto clamp(42px, 7vh, 62px);
+}
+.has-loot .route-info {
+  justify-content: flex-start;
+  gap: 6px;
+}
+.reward-grid {
+  grid-template-rows: none;
+  grid-auto-rows: 58px;
+  flex: 0 0 auto;
+  align-content: start;
+  max-height: 126px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+#m-route .reward-grid button {
+  height: 58px;
+  padding: 4px 2px;
+  font-size: 22px;
+  line-height: 1;
+  overflow: hidden;
+}
+.reward-grid button > img,
+.reward-grid button > .eq-emblem,
+.reward-grid .eq-emblem,
+.reward-grid img,
+.reward-grid svg {
+  position: static !important;
+  top: auto !important;
+  width: 32px !important;
+  height: 32px !important;
+  max-width: 32px !important;
+  max-height: 32px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  object-fit: contain;
+  image-rendering: pixelated;
+  margin: 0 auto;
+}
+.reward-grid button > b {
+  bottom: 2px;
+  right: 3px;
+  font-size: 9px;
+  line-height: 1.2;
+}
+.has-loot output {
+  flex: 0 0 auto;
+  margin-top: 0;
+}
