@@ -25,7 +25,15 @@ export function getPassiveFacts(passive, { mods = {}, resourceCfg = null } = {})
     case 'guard_oath': {
       const cap = (p.maxPerCycle || 2) + Math.floor(mods.maxPerCycle || 0);
       triggers.push(`受击或保护队友时获得 1 点${resName}（每行动周期最多 ${cap} 点，上限 ${resMax}）`);
-      if ((mods.counterGuardGain || 0) > 0) triggers.push(`技能树：盾反命中额外获得 ${Math.floor(mods.counterGuardGain)} 点${resName}`);
+      const sb = resourceCfg?.stackBonuses || {};
+      const stackParts = [];
+      if (sb.defPct) stackParts.push(`物抗 +${pct(sb.defPct)}`);
+      if (sb.magicDefPct) stackParts.push(`魔抗 +${pct(sb.magicDefPct)}`);
+      if (sb.dmgReductionPct) stackParts.push(`固定减伤 +${pct(sb.dmgReductionPct)}`);
+      if (sb.shieldBashDmgPct) stackParts.push(`【盾牌打击】伤害 +${pct(sb.shieldBashDmgPct)}`);
+      if (sb.counterDmgPct) stackParts.push(`【盾反】伤害 +${pct(sb.counterDmgPct)}`);
+      if (stackParts.length) triggers.push(`每层${resName}：${stackParts.join('、')}（上限 ${resMax} 层，消耗后加成同步下降）`);
+      triggers.push(`【盾牌打击】命中回复 ${resourceCfg?.shieldBashGain ?? 2} 点${resName}（主要回能）；铁壁分支【盾反】每次消耗 ${resourceCfg?.counterCost ?? 1} 点${resName}，【坚毅意志】消耗 3 点`);
       if ((mods.counterCdReduce || 0) > 0) triggers.push(`技能树：盾反命中缩短【盾牌打击】冷却`);
       if ((mods.shieldCastGuard || 0) > 0) triggers.push(`技能树：施放护盾技能额外获得 ${Math.floor(mods.shieldCastGuard)} 点${resName}`);
       break;
