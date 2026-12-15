@@ -155,9 +155,10 @@ export class OfflineSystem {
         bossCooldown = Math.max(0, bossCooldown - 35);
       }
 
-      // 小关推进（3 波通一小关）
+      // 小关推进（单节点单波）
       state.stage.stageWaves = (state.stage.stageWaves || 0) + wavesCleared;
       if (state.stage.stageWaves >= stageCfg.waves) {
+        if (this.forge) this.forge.rollStageMaterialBundle(state, stage);
         const nextStage = stage + 1;
         if (nextStage > state.stage.maxUnlocked) {
           state.stage.maxUnlocked = nextStage;

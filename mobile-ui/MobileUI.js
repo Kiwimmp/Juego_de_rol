@@ -488,7 +488,10 @@ export class MobileUI {
     const res = this.engine.sweepStage(this.engine.state.stage.current);
     if (res.ok) {
       const dropTxt = res.item ? ` · 掉[${res.item.name}]` : '';
-      this._showToast(`⚡ 扫荡完成：+${formatNum(res.gold, 0)}金 +${formatNum(res.exp, 0)}经${dropTxt}`);
+      const matTxt = res.materials && Object.keys(res.materials).length
+        ? ` · 材料 ${Object.entries(res.materials).map(([id, n]) => `${MATERIALS[id]?.name || id}×${n}`).join(' ')}`
+        : '';
+      this._showToast(`⚡ 扫荡完成：+${formatNum(res.gold, 0)}金 +${formatNum(res.exp, 0)}经${dropTxt}${matTxt}`);
     } else {
       this._showToast(res.reason || '当前无法扫荡', true);
     }
@@ -2421,9 +2424,6 @@ export class MobileUI {
         gainDpsEl: document.getElementById('m-gain-dps'),
         autoBtn: document.getElementById('m-btn-autobattle'),
         sweepBtn: document.getElementById('m-btn-sweep'),
-        bfRoundEl: document.getElementById('m-bf-round'),
-        bfWaveEl: document.getElementById('m-bf-wave'),
-        bfAliveEl: document.getElementById('m-bf-alive'),
       },
       snap,
       { sweepUnlocked: isUnlocked(state, 'sweep') }

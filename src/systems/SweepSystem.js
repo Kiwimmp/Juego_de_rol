@@ -10,13 +10,14 @@ import { isUnlocked } from '../data/unlocks.js';
  * - 大关扫荡额外产出 1 件装备。
  */
 export class SweepSystem {
-  constructor(bus, rng, party, stats, progression, loot) {
+  constructor(bus, rng, party, stats, progression, loot, forge = null) {
     this.bus = bus;
     this.rng = rng;
     this.party = party;
     this.stats = stats;
     this.progression = progression;
     this.loot = loot;
+    this.forge = forge;
   }
 
   getCooldownSeconds(stage) {
@@ -95,6 +96,7 @@ export class SweepSystem {
     if (cfg.isMajor) {
       item = this.loot.rollDrop(state, s, true, true);
     }
+    const materials = this.forge ? this.forge.rollStageMaterialBundle(state, s) : {};
 
     state.sweep = state.sweep || {};
     state.sweep.count = (state.sweep.count || 0) + 1;
@@ -106,6 +108,7 @@ export class SweepSystem {
       expGain,
       goldGain,
       item,
+      materials,
       cooldown: this.getCooldownSeconds(s),
       leveledUp,
     });
@@ -115,6 +118,7 @@ export class SweepSystem {
       exp: expGain,
       gold: goldGain,
       item,
+      materials,
       cooldown: this.getCooldownSeconds(s),
       leveledUp,
     };

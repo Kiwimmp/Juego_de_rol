@@ -181,7 +181,7 @@ export class GameEngine {
       });
     }
     this.gacha = new GachaSystem(this.bus, this.rng, this.party);
-    this.sweep = new SweepSystem(this.bus, this.rng, this.party, this.stats, this.progression, this.loot);
+    this.sweep = new SweepSystem(this.bus, this.rng, this.party, this.stats, this.progression, this.loot, this.forge);
     this.consumables = new ConsumableSystem(this.bus, this.party, this.stats, this.combat);
     this.combat.setConsumables(this.consumables);
     this.tower = new TowerSystem(this.bus, this.rng, this.party, this.stats, this.gacha);

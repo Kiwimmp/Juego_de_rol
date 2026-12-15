@@ -2309,10 +2309,6 @@ export class CombatSystem {
           this.bus.emit(Events.STATS_RECALCULATED, { summary: this.statSystem.partySummary });
         }
       }
-      if (this.forge) {
-        const materials = this.forge.rollMajorMaterialBundle(state, clearedStage);
-        if (result) result.materials = materials;
-      }
       // 英雄碎片：大关通关 60% 掉落 1~2 个（抽卡资源）
       if (this.rng.chance(0.6)) {
         const shards = this.rng.int(1, 2);
@@ -2326,6 +2322,12 @@ export class CombatSystem {
         if (result) result.gem = gemId;
         state.gems[gemId] = (state.gems[gemId] || 0) + 1;
       }
+    }
+
+    // 每个推关节点都会掉落对应档位材料（X-1 基础 / X-2 一阶 / X-3 二阶 / X-4 最高阶）
+    if (this.forge && !this.towerStage) {
+      const materials = this.forge.rollStageMaterialBundle(state, clearedStage);
+      if (result) result.materials = { ...(result.materials || {}), ...materials };
     }
 
     // 主线波次通关自动复活/回血；异界迷宫中保留战损血量与阵亡状态（由温泉/复活圣坛续航）

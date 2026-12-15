@@ -258,7 +258,7 @@ export function renderBattleHeader(els, snap, helpers = {}) {
   const inTower = Boolean(state.tower?.active);
   const onFrontier = state.stage.current >= state.stage.maxUnlocked;
 
-  // 左侧主标题：单行极简核心进度（例如：20-3 猩红堡垒 (2/3) — 显示当前正在打的第 1/3 ~ 3/3 波）
+  // 左侧主标题：单行极简核心进度（单节点单波，通常显示 1/1）
   if (els.titleEl) {
     if (inTower) {
       const nodeTag = towerInfo.activeNode ? ` · ${towerInfo.activeNode.name}` : '';
@@ -330,16 +330,6 @@ export function renderBattleHeader(els, snap, helpers = {}) {
     }
   }
 
-  // 左侧战场情报（回合 / 波次 / 存活）：补齐空旷的战场中段信息
-  if (els.bfRoundEl || els.bfWaveEl || els.bfAliveEl) {
-    const round = turnState?.round || 1;
-    const allyAlive = (snap.activeSlots || []).filter((s) => s.hero?.alive).length;
-    const enemyAlive = (snap.enemies || []).filter((e) => e.alive).length;
-    const waveCur = Math.min(stageConfig.waves || 3, (state.stage.stageWaves || 0) + 1);
-    if (els.bfRoundEl) els.bfRoundEl.textContent = String(round);
-    if (els.bfWaveEl) els.bfWaveEl.textContent = inTower ? `第${towerInfo?.floor || 1}层` : `${waveCur}/${stageConfig.waves || 3}`;
-    if (els.bfAliveEl) els.bfAliveEl.textContent = `${allyAlive}:${enemyAlive}`;
-  }
 }
 
 // ============================================================================

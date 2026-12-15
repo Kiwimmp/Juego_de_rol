@@ -6,7 +6,7 @@ import { getStageConfig } from '../data/monsters.js';
 /**
  * 小队成长与 3+1 关卡推进系统
  * ----------------------------------------------------------------------------
- * - 小关 (X-1 / X-2 / X-3)：清理完 3 波巡逻小队解锁下一节点；
+ * - 小关 (X-1 / X-2 / X-3)：清理完当前节点（单波巡逻队）解锁下一节点；
  *   - 若当前为 X-3 且下一节点 X-4（大关）正在重试冷却中，则留在 X-3 继续刷金币与经验发育，
  *     冷却归零后自动进入 X-4 攻坚。
  * - 大关 (X-4)：击败整支 六人 精英小队即解锁下一完整关卡 (X+1)-1；
@@ -196,7 +196,7 @@ export class ProgressionSystem {
       state.stage.maxUnlocked = nextStage;
     }
 
-    // 开启自动推关：清完 3 波后自动进入下一关；若下一关是大关且关闭了自动挑大关或处于重试冷却中，则留在当前小关发育
+    // 开启自动推关：清完当前节点后自动进入下一关；若下一关是大关且关闭了自动挑大关或处于重试冷却中，则留在当前小关发育
     const blockedByBossGate =
       nextCfg.isMajor &&
       (state.options.autoChallengeBoss === false || (state.stage.bossRetryCooldown || 0) > 0);

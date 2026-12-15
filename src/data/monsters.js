@@ -671,24 +671,29 @@ function buildStageNode(stage, zone, isEndless = false) {
 
   const { baseSquad, eliteSquad: finale, ...patrol } = themedEncounter(zone, chapter, eliteSquad);
 
-  // 3+1 核心资源挂钩规则：
-  // 小关 (X-1/2/3)：高额金币/经验（按小关递增 1.15x / 1.28x / 1.42x），零装备掉落
-  // 大关 (X-4)：专注装备掉落（多件高品装备 + 通关宝箱），金币/经验仅为少量点缀 (0.35x)
+  // 单节点单波：每个节点是一场独立遭遇，不再要求重复刷同一关的 3 波。
+  // 金币/经验保留基础倍率；每个节点额外掉落对应档位材料：
+  // X-1 基础材料 / X-2 一阶材料 / X-3 二阶材料 / X-4 Boss 最高阶材料。
   const minorScale = [1.15, 1.28, 1.42][subStage - 1] || 1.25;
+  const materialLabels = ['基础材料', '一阶材料', '二阶材料', '最高阶材料'];
   const rewardProfile = isMajor
     ? {
-        focusLabel: '装备掉落',
+        focusLabel: '装备 + 最高阶材料',
         expMul: 0.35,
         goldMul: 0.35,
         allowLoot: true,
         clearBonusDrops: 3, // 击败整支大关精英小队额外保底 3 件高品装备箱
+        materialTier: subStage,
+        materialLabel: materialLabels[subStage - 1],
       }
     : {
-        focusLabel: '金币 & 经验',
+        focusLabel: '金币 / 经验 / 材料',
         expMul: minorScale,
         goldMul: minorScale * 1.05,
         allowLoot: false,
         clearBonusDrops: 0,
+        materialTier: subStage,
+        materialLabel: materialLabels[subStage - 1],
       };
 
   return {
@@ -698,7 +703,7 @@ function buildStageNode(stage, zone, isEndless = false) {
     ...patrol,
     baseSquad,
     eliteSquad: isMajor ? finale : baseSquad,
-    waves: isMajor ? 1 : 3, // 小关 3 波巡逻队；大关直面 1 支完整 六人 精英小队
+    waves: 1, // 单节点单波：X-1/2/3 各 1 支巡逻队，X-4 直面 6 人精英小队
     hasBoss: isMajor,
     eliteAffix,
     rewardProfile,

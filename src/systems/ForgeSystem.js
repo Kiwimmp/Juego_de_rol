@@ -20,36 +20,70 @@ export class ForgeSystem {
     this.life = lifeSystem;
   }
 
+  /** 节点内序号对应的材料档位：1 基础 / 2 一阶 / 3 二阶 / 4 最高阶 */
+  getStageMaterialTier(stage) {
+    const s = Math.max(1, Math.floor(stage || 1));
+    return ((s - 1) % 4) + 1;
+  }
+
   /**
-   * 大关 (X-4) 通关附赠的独立「锻造/商贸原料宝箱」（小关与养成产出均不掉落此批原料）
+   * 单个推关节点的材料掉落（基础金币与经验之外的附加产出）：
+   * - X-1：基础材料（铁矿石 / 兽皮 / 草药）
+   * - X-2：一阶材料（基础材料 + 强化石，小概率进阶）
+   * - X-3：二阶材料（秘银 / 硬皮 / 珍珠 / 灵果 + 强化石）
+   * - X-4 Boss：最高阶材料（精炼晶石 + 概率深渊晶核 + 高阶材料）
+   * 材料直接进入 state.materials，同时返回本次所得用于战报展示。
    */
-  rollMajorMaterialBundle(state, stage) {
+  rollStageMaterialBundle(state, stage) {
+    const s = Math.max(1, Math.floor(stage || 1));
+    const tier = this.getStageMaterialTier(s);
+    const chapter = Math.floor((s - 1) / 4) + 1;
     const gained = {};
     const grant = (matId, qty) => {
       if (qty <= 0) return;
       this.life.addMaterial(state, matId, qty);
       gained[matId] = (gained[matId] || 0) + qty;
     };
+    const pickDistinct = (pool, n) => {
+      const arr = [...pool];
+      const out = [];
+      const count = Math.min(n, arr.length);
+      for (let i = 0; i < count; i++) {
+        const idx = this.rng.int(0, arr.length - 1);
+        out.push(arr.splice(idx, 1)[0]);
+      }
+      return out;
+    };
 
-    // 必掉 2 种基础锻造/商贸原料
-    const basicPool = ['iron_ore', 'leather', 'herb', 'wheat', 'fish', 'wool'];
-    for (let i = 0; i < 2; i++) {
-      grant(this.rng.pick(basicPool), this.rng.int(3, 6));
-    }
+    const basicPool = ['iron_ore', 'leather', 'herb'];
+    const advPool = ['mithril_ore', 'thick_hide', 'pearl', 'spirit_fruit'];
 
-    // 中高阶原料（随关卡逐步提高数量与稀有度概率）
-    const advPool = ['mithril_ore', 'thick_hide', 'pearl', 'deep_fish', 'spirit_fruit'];
-    if (stage >= 4 && this.rng.chance(0.75)) {
-      grant(this.rng.pick(advPool), this.rng.int(2, 4));
-    }
-    if (stage >= 8 && this.rng.chance(0.55)) {
+    if (tier === 1) {
+      for (const id of pickDistinct(basicPool, 2)) grant(id, this.rng.int(2, 4));
+      if (this.rng.chance(0.4)) grant('enhance_stone', this.rng.int(1, 2));
+    } else if (tier === 2) {
+      for (const id of pickDistinct(basicPool, 2)) grant(id, this.rng.int(3, 5));
+      grant('enhance_stone', this.rng.int(1, 3));
+      if (this.rng.chance(0.3)) grant(this.rng.pick(advPool), this.rng.int(1, 2));
+    } else if (tier === 3) {
+      for (const id of pickDistinct(advPool, 2)) grant(id, this.rng.int(2, 4));
+      grant('enhance_stone', this.rng.int(2, 4));
+      if (this.rng.chance(0.5)) grant(this.rng.pick(basicPool), this.rng.int(2, 4));
+      if (this.rng.chance(0.15)) grant('refine_crystal', 1);
+    } else {
       grant('refine_crystal', this.rng.int(1, 2));
-    }
-    if (stage >= 16 && this.rng.chance(0.35)) {
-      grant('abyss_core', 1);
+      if (this.rng.chance(Math.min(0.75, 0.2 + chapter * 0.05))) grant('abyss_core', 1);
+      for (const id of pickDistinct(advPool, 2)) grant(id, this.rng.int(2, 4));
+      grant('enhance_stone', this.rng.int(2, 4));
     }
 
     return gained;
+  }
+
+  /** 兼容旧调用：大关/离线/商店宝箱统一使用最高阶材料档 */
+  rollMajorMaterialBundle(state, stage) {
+    const bossStage = Math.ceil(Math.max(1, Math.floor(stage || 1)) / 4) * 4;
+    return this.rollStageMaterialBundle(state, bossStage);
   }
 
   /**

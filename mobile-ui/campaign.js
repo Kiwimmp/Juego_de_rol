@@ -92,7 +92,7 @@ export function renderCampaign(panel,snap) {
   const sweepCd=Math.ceil(snap.sweepCooldown||0);
   const canSweep=sweepUnlocked&&sweepCd<=0&&current<maxUnlocked;
   const sweepLabel=!sweepUnlocked?'🔒 扫荡':sweepCd>0?`⚡ ${sweepCd}s`:'⚡ 扫荡';
-  const prize=cfg.isMajor?'装备 · 原料 · 碎片机会':'金币 · 经验';
+  const prize=cfg.isMajor?'装备 · 最高阶材料 · 碎片机会':`${cfg.rewardProfile?.materialLabel||'材料'} · 金币 · 经验`;
   panel.classList.toggle('has-loot',win && Boolean(r.items.length || Object.keys(r.materials).length || r.shards || r.gem));
   panel.classList.toggle('has-result',result);
   panel.innerHTML=`
@@ -117,7 +117,7 @@ export function renderCampaign(panel,snap) {
     <div class="route-info">
       ${result?(win?rewards(r):
         `<strong>本次未通关</strong><span>${r.outcome==='timeout'?'在回合上限内击败全部敌人':'调整阵型或提升英雄等级后再战'}</span><small>重试将从第一波开始，队伍恢复满血</small>`):
-        `<div class="route-meta"><strong>${cfg.code}　${cfg.isMajor?boss.name:'巡逻遭遇战'}</strong><small>${cfg.isMajor?'精英 · 6 敌':'3 波 · 随机编队'}</small></div>
+        `<div class="route-meta"><strong>${cfg.code}　${cfg.isMajor?boss.name:'巡逻遭遇战'}</strong><small>${cfg.isMajor?'精英 · 6 敌':'单波 · 随机编队'}</small></div>
         <div class="route-lineup">${monsters.map(img).join('')}</div>
         <div class="route-meta"><span>${prize}</span><small>${current<maxUnlocked?'已通关 · 80% 金币经验':'未通关 · 全额收益'}</small></div>`}
     </div>
