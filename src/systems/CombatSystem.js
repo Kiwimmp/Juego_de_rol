@@ -1792,17 +1792,6 @@ export class CombatSystem {
       passiveDmgMul *= 1 + Math.min(4, enemyDebuffs.activeDebuffCount) * passiveMods.dmgPerDebuff;
     } else if (charId === 'berserker_guard' && opts?.sourceType === 'counter' && (passiveMods.counterBonus || 0) > 0) {
       passiveDmgMul *= 1 + passiveMods.counterBonus;
-    } else if (charId === 'shield_knight') {
-      // 守护值维持收益：每层提高盾牌打击 / 盾反伤害；消耗守护值会即时降低后续层数收益
-      const guardStacks = getResource(rt);
-      const stackBonus = CHARACTERS.shield_knight.resourceConfig.stackBonuses || {};
-      if (guardStacks > 0) {
-        if (opts?.sourceType === 'counter') {
-          passiveDmgMul *= 1 + guardStacks * (stackBonus.counterDmgPct || 0);
-        } else if (skill?.id === 'sk_a1') {
-          passiveDmgMul *= 1 + guardStacks * (stackBonus.shieldBashDmgPct || 0);
-        }
-      }
     }
 
     const effAttacker = {
@@ -2162,9 +2151,6 @@ export class CombatSystem {
     const rt = this._ensureRuntime(targetMember.hero.id);
     const rtMods = computeHeroRuntimeModifiers(rt, this.statusSystem, targetMember.hero.id);
     const enemyDebuffs = computeEnemyDebuffModifiers(enemy, this.statusSystem);
-    const targetCharId = targetMember.hero.characterId || targetMember.hero.classId;
-    // 记录受击前的守护值：盾反必须消耗「受击前已有」的守护值，避免本次承伤新获得的 1 点直接白嫖盾反
-    const guardBeforeHit = targetCharId === 'shield_knight' ? getResource(rt) : 0;
 
     const attacker = {
       ...enemy,
@@ -2177,20 +2163,6 @@ export class CombatSystem {
       magicDef: Math.round((heroStats.magicDef || heroStats.def || 1) * (1 + rtMods.magicDefPct) * Math.max(0.25, 1 - (rtMods.magicDefDownPct || 0))),
       dmgReduction: clamp((heroStats.dmgReduction || 0) + rtMods.dmgReductionFlat, 0, BALANCE_CONSTANTS.MAX_DMG_REDUCTION),
     };
-    // 圣盾骑士：每层守护值提供物抗 / 魔抗加成，保留层数越久越能抗；消耗后加成同步下降
-    if (targetCharId === 'shield_knight') {
-      const guardStacks = getResource(rt);
-      const stackBonus = CHARACTERS.shield_knight.resourceConfig.stackBonuses || {};
-      if (guardStacks > 0) {
-        defender.def = Math.round(defender.def * (1 + guardStacks * (stackBonus.defPct || 0)));
-        defender.magicDef = Math.round(defender.magicDef * (1 + guardStacks * (stackBonus.magicDefPct || 0)));
-        defender.dmgReduction = clamp(
-          defender.dmgReduction + guardStacks * (stackBonus.dmgReductionPct || 0),
-          0,
-          BALANCE_CONSTANTS.MAX_DMG_REDUCTION
-        );
-      }
-    }
 
     const res = calcDamage(
       attacker,
@@ -2306,7 +2278,7 @@ export class CombatSystem {
       isCrit: res.isCrit,
     });
 
-    // 反击姿态（仅对直接攻击触发，每自身行动周期最多 2 次；血怒免费反击，圣盾骑士的盾反消耗 1 点守护值）
+    // 血怒反击（仅对直接攻击触发，每自身行动周期最多 2 次，反击绝不触发反击且不产 EP）
     const { mods: targetPassiveMods } = getHeroPassiveMeta(targetMember.hero);
     if (
       targetMember.hero.alive &&
@@ -2316,48 +2288,43 @@ export class CombatSystem {
       rt.counterState.charges > 0 &&
       (rt.countersUsedThisCycle || 0) < BATTLE_GUARDRAILS.MAX_COUNTERS_PER_CYCLE
     ) {
-      const isShieldKnight = targetCharId === 'shield_knight';
-      let guardReady = true;
-      if (isShieldKnight) {
-        // 铁壁流：盾反不再是免费反击；每次触发消耗 1 点守护值，没有守护值则无法盾反
-        const cost = CHARACTERS.shield_knight.resourceConfig.counterCost ?? 1;
-        if (guardBeforeHit < cost) {
-          guardReady = false;
-        } else {
-          consumeResource(rt, { amount: cost });
-        }
+      rt.counterState.charges -= 1;
+      rt.countersUsedThisCycle = (rt.countersUsedThisCycle || 0) + 1;
+      // 铁壁流满阶【不动要塞】：盾反变为对全体敌人的范围反击
+      const counterTargets =
+        targetPassiveMods.counterAoe > 0
+          ? this.enemies.filter((e) => e.alive)
+          : [enemy];
+      for (const counterTarget of counterTargets) {
+        if (!counterTarget.alive) continue;
+        this._heroDealDamage(
+          state,
+          targetMember,
+          heroStats,
+          counterTarget,
+          {
+            skillMultiplier: rt.counterState.multiplier || 1.15,
+            sourceType: 'counter',
+            skillName: targetMember.hero.characterId === 'shield_knight' ? '盾反' : '血怒反击',
+          },
+          null
+        );
       }
-      if (guardReady) {
-        rt.counterState.charges -= 1;
-        rt.countersUsedThisCycle = (rt.countersUsedThisCycle || 0) + 1;
-        // 铁壁流满阶【不动要塞】：盾反变为对全体敌人的范围反击
-        const counterTargets =
-          targetPassiveMods.counterAoe > 0
-            ? this.enemies.filter((e) => e.alive)
-            : [enemy];
-        for (const counterTarget of counterTargets) {
-          if (!counterTarget.alive) continue;
-          this._heroDealDamage(
-            state,
-            targetMember,
-            heroStats,
-            counterTarget,
-            {
-              skillMultiplier: rt.counterState.multiplier || 1.15,
-              sourceType: 'counter',
-              skillName: isShieldKnight ? '盾反' : '血怒反击',
-            },
-            null
-          );
-        }
-        if ((targetPassiveMods.counterCdReduce || 0) > 0 && (rt.skillCooldowns?.sk_a1 || 0) > 0) {
-          rt.skillCooldowns.sk_a1 = Math.max(
-            0,
-            rt.skillCooldowns.sk_a1 - Math.max(1, Math.floor(targetPassiveMods.counterCdReduce))
-          );
-        }
-        if (rt.counterState.charges <= 0) rt.counterState = null;
+      // 铁壁流：盾反命中回馈守护值，并缩短【盾牌打击】冷却
+      if ((targetPassiveMods.counterGuardGain || 0) > 0) {
+        gainResource(
+          rt,
+          targetMember.hero.characterId || targetMember.hero.classId,
+          Math.max(1, Math.floor(targetPassiveMods.counterGuardGain))
+        );
       }
+      if ((targetPassiveMods.counterCdReduce || 0) > 0 && (rt.skillCooldowns?.sk_a1 || 0) > 0) {
+        rt.skillCooldowns.sk_a1 = Math.max(
+          0,
+          rt.skillCooldowns.sk_a1 - Math.max(1, Math.floor(targetPassiveMods.counterCdReduce))
+        );
+      }
+      if (rt.counterState.charges <= 0) rt.counterState = null;
     }
 
     return res;

@@ -84,18 +84,7 @@ export const CHARACTERS = Object.freeze({
       max: 5,
       icon: 'shield',
       color: '#60a5fa',
-      desc: '承伤或保护队友积累，每自身行动周期最多获取 2 点，上限 5；每层提供物抗/魔抗 +5%、固定减伤 +2%、盾牌打击与盾反伤害 +8%，可保留享受加成或消耗换取主动效果。',
-      /** 维持收益：每层守护值提供的属性与伤害加成 */
-      stackBonuses: {
-        defPct: 0.05,
-        magicDefPct: 0.05,
-        dmgReductionPct: 0.02,
-        shieldBashDmgPct: 0.08,
-        counterDmgPct: 0.08,
-      },
-      /** 主要回能：盾牌打击回复 2 点；盾反每次消耗 1 点 */
-      shieldBashGain: 2,
-      counterCost: 1,
+      desc: '承伤或保护队友积累，每自身行动周期最多获取 2 点，上限 5。',
     },
     aiProfile: 'shield_knight',
     visual: {

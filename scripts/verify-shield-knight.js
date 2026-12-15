@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';
+﻿import assert from 'node:assert/strict';
 import { GameEngine } from '../src/GameEngine.js';
 import { SKILLS_MAP } from '../src/data/skills.js';
 import { getEffectiveSkillForHero, getSpecBranches, getHeroSkillTreeNodes } from '../src/data/skillTrees.js';
@@ -57,7 +57,7 @@ function makeEngine(seed = 101, talents = {}, active = [], ult = null) {
   check('圣盾 T3 护盾追伤比例（3阶 0.65）', Math.abs((shieldDmg?.bonusFromSelfShieldRatio || 0) - 0.65) < 1e-6, String(shieldDmg?.bonusFromSelfShieldRatio));
 }
 
-// 2. 铁壁：盾反消耗守护值、冷却缩短、满阶范围反击
+// 2. 铁壁：盾反、守护值回馈、冷却缩短、满阶范围反击
 {
   const { eng, knight, members, member, stats, rt } = makeEngine(
     120,
@@ -76,7 +76,6 @@ function makeEngine(seed = 101, talents = {}, active = [], ult = null) {
   const effA1 = getEffectiveSkillForHero(knight, SKILLS_MAP.sk_a1);
   const cast = eng.combat._tryCastHeroSkill(eng.state, member, stats, effA1, members, enemies[0].uid);
   check('铁壁：【盾牌打击】施放成功', cast.ok);
-  check('铁壁：盾牌打击回复 2 点 + T3 额外 3 点 = 5 点守护值', getResource(rt) === 5, `res=${getResource(rt)}`);
   check('铁壁：施放后进入盾反姿态', Boolean(rt.counterState) && rt.counterState.charges === 1);
   check('铁壁：反伤与逐阶成长 ' + (rt.counterState?.multiplier || 0), Math.abs((rt.counterState?.multiplier || 0) - 0.94) < 1e-6);
 
@@ -89,18 +88,9 @@ function makeEngine(seed = 101, talents = {}, active = [], ult = null) {
   const counterDeltas = enemies.map((e, i) => hpBefore[i] - e.hp);
   check('铁壁：盾反命中攻击者并对其造成伤害', counterDeltas[0] > 0, JSON.stringify(counterDeltas));
   check('铁壁：满阶【不动要塞】盾反覆盖全体敌人', counterDeltas.every((d) => d > 0), JSON.stringify(counterDeltas));
-  check('铁壁：盾反消耗 1 点守护值', getResource(rt) === guardBefore - 1, `${guardBefore} -> ${getResource(rt)}`);
+  check('铁壁：盾反后守护值增加', getResource(rt) > guardBefore, `${guardBefore} -> ${getResource(rt)}`);
   check('铁壁：盾反缩短【盾牌打击】冷却', rt.skillCooldowns.sk_a1 === 2, `cd=${rt.skillCooldowns.sk_a1}`);
   check('铁壁：盾反不递归、次数受限', (rt.countersUsedThisCycle || 0) === 1);
-
-  // 没有守护值时无法盾反：不扣次数、不造成反击伤害
-  rt.resource = 0;
-  rt.counterState = { charges: 1, duration: 2, multiplier: 0.94, skillName: '盾牌打击' };
-  rt.countersUsedThisCycle = 0;
-  const hpNoGuard = enemies[0].hp;
-  eng.combat._enemyDealDamage(eng.state, enemies[0], member, { skillMultiplier: 1 }, null);
-  check('铁壁：无守护值时无法盾反', enemies[0].hp === hpNoGuard && (rt.countersUsedThisCycle || 0) === 0, `hpDelta=${hpNoGuard - enemies[0].hp}`);
-  rt.counterState = null;
 }
 
 // 3. 守护：誓约链接治疗/驱散/回馈守护值，终极可替队友承受致死伤害
@@ -214,72 +204,6 @@ function makeEngine(seed = 101, talents = {}, active = [], ult = null) {
   const castU = eng.combat._tryCastHeroSkill(eng.state, member, stats, effU1, members, null);
   check('圣盾：【终极·不落之城】施放成功', castU.ok);
   check('圣盾：终极为全队护盾附加爆裂', Math.abs((allyRt.shieldBurst?.ratio || 0) - 0.9) < 1e-6, String(allyRt.shieldBurst?.ratio));
-}
-
-// 5. 守护值「维持 vs 消耗」：每层提供防御与盾牌打击/盾反增伤，消耗后收益即时下降
-{
-  const talents = { sk_ironwall_01: 3, sk_ironwall_02: 3, sk_ironwall_03: 3, sk_ironwall_04: 3, sk_ironwall_05: 3 };
-  const a = makeEngine(155, talents, ['sk_a1']);
-  const b = makeEngine(155, talents, ['sk_a1']);
-  for (const box of [a, b]) {
-    for (const e of box.eng.combat.enemies) {
-      e.hp = 999999; e.maxHp = 999999; e.def = 0; e.magicDef = 0; e.shield = 0;
-    }
-    box.knight.hp = box.stats.maxHp;
-    box.rt.counterState = null;
-    box.rt.shield = 0;
-  }
-  a.rt.resource = 0;
-  b.rt.resource = 5;
-  const enemyA = a.eng.combat.enemies.find((e) => e.alive);
-  const enemyB = b.eng.combat.enemies.find((e) => e.alive);
-  a.eng.combat._heroDealDamage(a.eng.state, a.member, a.stats, enemyA, { skillMultiplier: 1.25, sourceType: 'action' }, SKILLS_MAP.sk_a1);
-  b.eng.combat._heroDealDamage(b.eng.state, b.member, b.stats, enemyB, { skillMultiplier: 1.25, sourceType: 'action' }, SKILLS_MAP.sk_a1);
-  const dmgA = 999999 - enemyA.hp;
-  const dmgB = 999999 - enemyB.hp;
-  check('守护值维持收益：5 层时盾牌打击伤害高于 0 层', dmgB > dmgA, `${dmgA} vs ${dmgB}`);
-
-  // 防御：5 层守护值的物抗/魔抗加成应明显降低同一击的损血
-  const c = makeEngine(156, talents, ['sk_a1']);
-  const d = makeEngine(156, talents, ['sk_a1']);
-  for (const box of [c, d]) {
-    box.knight.hp = box.stats.maxHp;
-    box.rt.counterState = null;
-    box.rt.shield = 0;
-    const enemy = box.eng.combat.enemies.find((e) => e.alive);
-    enemy.hp = 99999; enemy.maxHp = 99999; enemy.atk = 3000; enemy.magicAtk = 3000; enemy.def = 0; enemy.magicDef = 0;
-    enemy.level = 60;
-  }
-  c.rt.resource = 0;
-  d.rt.resource = 5;
-  c.eng.combat._enemyDealDamage(c.eng.state, c.eng.combat.enemies.find((e) => e.alive), c.member, { skillMultiplier: 1 }, null);
-  d.eng.combat._enemyDealDamage(d.eng.state, d.eng.combat.enemies.find((e) => e.alive), d.member, { skillMultiplier: 1 }, null);
-  const takenC = c.stats.maxHp - c.knight.hp;
-  const takenD = d.stats.maxHp - d.knight.hp;
-  check('守护值维持收益：5 层时承伤低于 0 层', takenD < takenC && takenD >= 0, `${takenC} vs ${takenD}`);
-
-  // 消耗选择：同样触发盾反，持有 5 层比只持有 1 层（消耗后剩 0/4 层）反击伤害更高
-  const e = makeEngine(157, talents, ['sk_a1']);
-  const f = makeEngine(157, talents, ['sk_a1']);
-  for (const box of [e, f]) {
-    box.knight.hp = box.stats.maxHp;
-    box.rt.shield = 0;
-    for (const en of box.eng.combat.enemies) { en.hp = 99999; en.maxHp = 99999; en.def = 0; en.magicDef = 0; en.atk = 120; }
-    box.rt.counterState = { charges: 1, duration: 2, multiplier: 1, skillName: '盾牌打击' };
-    box.rt.countersUsedThisCycle = 0;
-  }
-  e.rt.resource = 1;
-  f.rt.resource = 5;
-  const eEnemy = e.eng.combat.enemies.find((x) => x.alive);
-  const fEnemy = f.eng.combat.enemies.find((x) => x.alive);
-  const eBefore = e.eng.combat.enemies.map((x) => x.hp);
-  const fBefore = f.eng.combat.enemies.map((x) => x.hp);
-  e.eng.combat._enemyDealDamage(e.eng.state, eEnemy, e.member, { skillMultiplier: 1 }, null);
-  f.eng.combat._enemyDealDamage(f.eng.state, fEnemy, f.member, { skillMultiplier: 1 }, null);
-  const eCounter = e.eng.combat.enemies.map((x, i) => eBefore[i] - x.hp).reduce((s, n) => s + n, 0);
-  const fCounter = f.eng.combat.enemies.map((x, i) => fBefore[i] - x.hp).reduce((s, n) => s + n, 0);
-  check('消耗选择：高守护值层数下盾反伤害更高（维持收益）', fCounter > eCounter, `${eCounter} vs ${fCounter}`);
-  check('盾反消耗 1 点：5 层起手承伤触发后剩 4 层', getResource(f.rt) === 4, `res=${getResource(f.rt)}`);
 }
 
 if (failures.length) {
