@@ -94,7 +94,7 @@ import {
 
 // 与实战战场 ALLY_MOBILE_ORDER 严格同步：上排=前排(0/1/2) · 中排(3/4/5) · 下排=后排(6/7/8)
 const NINE_GRID_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8];
-const SPEEDS = [1, 2, 5, 10];
+const SPEEDS = [1, 2, 3];
 
 const OPTION_META = [
   { key: 'autoBattle', label: '全自动托管出招' },
@@ -493,7 +493,7 @@ export class MobileUI {
 
     // 顶栏倍速循环按钮
     document.getElementById('m-btn-speed').addEventListener('click', () => {
-      const cur = this.engine.loop.timeScale || 1;
+      const cur = this.engine.battleSpeed || 1;
       const next = SPEEDS[(SPEEDS.indexOf(cur) + 1) % SPEEDS.length];
       this.engine.setTimeScale(next);
       document.getElementById('m-btn-speed').textContent = `${next}x`;
@@ -1733,7 +1733,7 @@ export class MobileUI {
         this._bumpKillStreak();
         this.sound?.kill(this._killStreak);
         if (this.vfxEnabled) {
-          const spd = this.engine.loop.timeScale || 1;
+          const spd = this.engine.battleSpeed || 1;
           this.shaker?.addTrauma(e.isBoss ? FEEL_CONSTANTS.TRAUMA_BOSS : FEEL_CONSTANTS.TRAUMA_MEDIUM);
           this._triggerImpactFlash('kill');
           this.hitStop?.trigger(
@@ -2006,7 +2006,7 @@ export class MobileUI {
     if (this.activeBattleOverlay) return;
     const banner = document.getElementById('m-round-banner');
     if (!banner) return;
-    const spd = this.engine.loop.timeScale || 1;
+    const spd = this.engine.battleSpeed || 1;
     const durMs = spd >= 10 ? 340 : spd >= 5 ? 480 : 760;
     banner.style.setProperty('--rb-dur', `${durMs}ms`);
     banner.innerHTML = `
@@ -2050,7 +2050,7 @@ export class MobileUI {
   _playTurnVfx(e) {
     if (!this.vfxEnabled || this.activeTab !== 'battle') return;
     const now = performance.now();
-    const minGap = (this.engine.loop.timeScale || 1) >= 10 ? 90 : 35;
+    const minGap = (this.engine.battleSpeed || 1) >= 3 ? 55 : 35;
     if (now - this._lastVfxTime < minGap) return;
     this._lastVfxTime = now;
 
@@ -2074,12 +2074,12 @@ export class MobileUI {
           const avatarEl = card.querySelector('.unit-avatar-stage') || card;
           return avatarEl.getBoundingClientRect();
         },
-        this.engine.loop.timeScale || 1
+        this.engine.battleSpeed || 1
       );
     }
 
     const actions = Array.isArray(e.actions) ? e.actions : [];
-    const spd = this.engine.loop.timeScale || 1;
+    const spd = this.engine.battleSpeed || 1;
     let hasCrit = false;
     let hasDamage = false;
     let hasHeal = false;

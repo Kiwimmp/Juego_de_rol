@@ -4,6 +4,24 @@
 
 ---
 
+## [v8.0.5] - 2026-12-15
+
+### 变更 (Changed)
+- **战斗加速改为仅战斗生效，最高 3x**：
+  - 顶栏/战斗设置倍速循环与按钮改为 `1x / 2x / 3x`，移除 5x/10x。
+  - `GameEngine.setTimeScale()` 现在只写入 `battleSpeed`（1~3 钳制）并仅乘入 `CombatSystem.update`；`LifeSystem`、离线收益、游戏时间、自动存档保持真实速度。
+  - `GameLoop.timeScale` 固定为 1；`getSnapshot().timeScale` 返回战斗倍速，供 UI/VFX 读取。
+  - 切换倍速时立即广播 `STATE_CHANGED`，修复按钮文字/渲染与实际速度短暂不同步。
+- **资源图标更新**：导出 LibreSprite 新源文件 `assets/libresprite/ui/{gold,stone,shard}.ase` 为成品 PNG，更新 `assets/pixel/ui/{gold,stone,shard}.png`；`exp` 无变化。HUD 金币/经验/强化石/碎片图标同步生效。
+
+### 验证 (Verified)
+- 同 300 tick：1x 与 3x 的 `playTimeSeconds`、生活任务进度完全一致；3x 战斗伤害/击杀约为 3 倍。
+- `setTimeScale(10)` 钳制为 3；`loop.timeScale` 保持 1。
+- 移动端顶栏循环：2x → 3x → 1x，按钮文字与 `battleSpeed` 一致；设置面板只有 1/2/3 三个选项。
+- 4 个资源图标 `naturalWidth=32`，HUD 正常显示；`verify-v7.js` 63/65（2 项 V8 既有基线失败）；`verify-combat-lab.js` 23/23。
+
+---
+
 ## [v8.0.4] - 2026-12-11
 
 ### 修复 (Fixed)

@@ -157,7 +157,7 @@ flowchart LR
 `GameLoop`（`src/core/GameLoop.js`）：
 
 - `setInterval(50ms)`，固定步长 `fixedStep = 0.1s`（10 TPS）
-- 真实 Δt 上限 `maxDelta = 2s`，乘 `timeScale`（1/2/5/10）
+- 真实 Δt 上限 `maxDelta = 2s`；`battleSpeed` 仅乘入战斗更新（1/2/3x），生活/离线/游戏时间保持真实速度
 - 单帧最多 200 步，防止卡顿后雪崩
 - 真实间隔 >30s 时调用 `onLongGap(elapsedSec)`，**不再补 tick**，直接走离线结算
 
@@ -675,7 +675,7 @@ subStage === 4  → 大关
 
 - `index.html` + `src/ui/DebugUI.js`。
 - 6 个页签：战斗、英雄、生活、工坊、商店、迷宫。
-- 调试能力：1/2/5/10 倍速、离线 +1h、导出/导入/重置存档、战斗日志、属性明细表、六维雷达、推荐加点。
+- 调试能力：战斗 1/2/3 倍速、离线 +1h、导出/导入/重置存档、战斗日志、属性明细表、六维雷达、推荐加点。
 - 主要渲染函数：`_renderBattleTab / _renderHeroesTab / _renderLifeTab / _renderForgeTab / _renderShopTab / _renderTowerTab`。
 - 桌面端部分新系统（批量分解/溢出领取/锁定）尚未接 UI。
 
@@ -711,7 +711,7 @@ subStage === 4  → 大关
 - 技能栏：左栏立绘 + 攻击/防御/蓄力/托管；右栏 4 个技能槽（ready/cooldown/no_mana）。
 - 敌人意图：attack/aoe/debuff/shield/heal 五类，`predictEnemyIntent` 写入。
 - 波次：`1/3 → 2/3 → 3/3`，大关带 ★。
-- 战斗菜单：日志、统计、章节、设置；倍速 1/2/5/10；托管 auto/semi/manual。
+- 战斗菜单：日志、统计、章节、设置；战斗倍速 1/2/3；托管 auto/semi/manual。
 - 敌方详情卡：属性、减伤、下回合意图、主动技能、减益、精英词缀，可一键集火。
 
 ### 13.5 图标与美术

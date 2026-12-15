@@ -143,6 +143,8 @@ export class GameEngine {
     this.saveManager = new SaveManager(config.storageKey);
     this.autoSaveInterval = config.autoSaveInterval ?? 15;
     this._saveAccumulator = 0;
+    /** 战斗倍速（1~3x）；仅影响 CombatSystem，不影响生活产出/离线/游戏时间 */
+    this.battleSpeed = 1;
 
     // 组装子系统
     this.party = new PartySystem(this.bus);
@@ -250,13 +252,27 @@ export class GameEngine {
     this.loop.stop();
   }
 
+  /**
+   * 设置战斗倍速（仅战斗加速，最多 3x）。
+   * 历史方法名保留兼容；不再缩放整个 GameLoop，生活产出/离线/游戏时间保持真实速度。
+   */
   setTimeScale(scale) {
-    this.loop.setTimeScale(scale);
+    const raw = Number(scale);
+    const s = Number.isFinite(raw) ? Math.min(3, Math.max(1, raw)) : 1;
+    this.battleSpeed = s;
+    this.loop.setTimeScale(1);
+    this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
+    return this.battleSpeed;
+  }
+
+  getBattleSpeed() {
+    return this.battleSpeed || 1;
   }
 
   tick(dt) {
+    const battleSpeed = this.battleSpeed || 1;
     this.state.meta.playTimeSeconds += dt;
-    this.combat.update(this.state, dt);
+    this.combat.update(this.state, dt * battleSpeed);
     this.life.update(this.state, dt);
 
     if (this.enablePersistence) {
@@ -1084,7 +1100,7 @@ export class GameEngine {
         battleMode: this.state.options.autoBattle ? 'auto' : this.state.options.semiAuto ? 'semi' : 'manual',
         turnOrder: this.combat.getTurnOrderPreview(this.state, 8),
       },
-      timeScale: this.loop.timeScale,
+      timeScale: this.battleSpeed || 1,
       unlocks: this.getUnlocks(),
       sweepCooldown: this.sweep.getCooldownLeft(this.state),
       sweepCount: this.state.sweep?.count || 0,
