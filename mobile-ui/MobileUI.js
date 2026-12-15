@@ -50,6 +50,7 @@ import {
   SHOP_GOLD_GOODS,
 } from '../src/data/shop.js';
 import { SKILLS_MAP } from '../src/data/skills.js';
+import { getPassiveFactsForHero } from '../src/data/passiveFacts.js';
 import {
   getEffectiveSkillForHero,
   getHeroSkillTreeNodes,
@@ -3936,6 +3937,7 @@ export class MobileUI {
     const heroCdr = stats.cdr || 0;
     const isPassive = sk.type === 'passive';
     const isUlt = sk.type === 'ultimate';
+    const passiveFacts = isPassive ? getPassiveFactsForHero(hero, sk, ch.resourceConfig) : null;
     const unlockLv = this.engine.party.getSkillUnlockLevel(charId, sk.id);
     const unlocked = isPassive || hero.level >= unlockLv;
     const eqAct = hero.equippedActiveIds || [];
@@ -4038,6 +4040,17 @@ export class MobileUI {
       }
     }
 
+    // 核心被动：把「一段描写」拆成常驻属性 / 触发规则 / 职业资源，避免看不出具体作用
+    const passiveFactsHtml = passiveFacts
+      ? `<div class="sk-passive-facts">
+          ${passiveFacts.stats.length
+            ? `<div class="sk-pf-row"><span class="sk-pf-tag stat">常驻</span><div class="sk-pf-vals">${passiveFacts.stats.map((s) => `<span class="sk-mech-chip buff">${this._escape(s)}</span>`).join('')}</div></div>`
+            : ''}
+          ${passiveFacts.triggers.map((t) => `<div class="sk-pf-row"><span class="sk-pf-tag trigger">触发</span><div class="sk-pf-text">${this._escape(t)}</div></div>`).join('')}
+          ${passiveFacts.resource ? `<div class="sk-pf-row"><span class="sk-pf-tag resource">资源</span><div class="sk-pf-text">${this._escape(passiveFacts.resource)}</div></div>` : ''}
+        </div>`
+      : '';
+
     // 升级与解锁提示
     let lockHintHtml = '';
     if (!unlocked) {
@@ -4102,6 +4115,7 @@ export class MobileUI {
           </div>
           <div class="item-score-row">${statusHtml}${lvBadgeHtml}${scoreRowExtra}<span class="mono">${slotUsage}</span></div>
           <div class="item-detail-desc">${this._escape(sk.desc || '')}</div>
+          ${passiveFactsHtml}
           ${chips.length ? `<div class="sk-detail-tags">${chips.map((c) => `<span class="sk-mech-chip ${c.cls}">${this._escape(c.txt)}</span>`).join('')}</div>` : ''}
           ${lockHintHtml}
           ${slotWarnHtml}
@@ -4109,7 +4123,12 @@ export class MobileUI {
         <div class="item-detail-actions">${upgradeActionHtml}${primaryActionHtml}<button class="item-act" data-skill-close>关闭</button></div>
       </div>`;
     el.classList.remove('hidden');
-    this._refreshSkillPreview(sk.id);
+    if (isPassive) {
+      // 核心被动没有施放动作，不需要像素特效预览；改为突出常驻/触发/资源说明
+      el.querySelector('.sk-preview-stage')?.remove();
+    } else {
+      this._refreshSkillPreview(sk.id);
+    }
   }
 
   _refreshSkillPreview(skillId) {
