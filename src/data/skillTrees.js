@@ -66,37 +66,37 @@ const TREE_DEFINITIONS = [
     {
       id: 'ironwall',
       name: '铁壁',
-      desc: '强化双抗、嘲讽承伤与钢铁壁垒覆盖率，化作坚不可摧的钢铁防线。',
+      desc: '以【盾反】为核心：用盾牌打击/钢铁壁垒进入反击姿态，嘲讽承伤、叠守护值并缩短盾击冷却，满阶化为范围盾反。',
       nodes: [
-        { name: '重甲精通', desc: '每阶物抗 +4%、魔抗 +3%、效抗/控抗 +4%', effects: [{ type: 'stat_modifier', stat: 'def', mode: 'pct', valuePerRank: 0.04 }, { type: 'stat_modifier', stat: 'magicDef', mode: 'pct', valuePerRank: 0.03 }, { type: 'stat_modifier', stat: 'effectResist', mode: 'flat', valuePerRank: 0.04 }, { type: 'control_resist', valuePerRank: 0.04 }] },
-        { name: '壁垒深化', desc: '每阶【钢铁壁垒】双防增益强度 +8%', effects: [{ type: 'buff_strength', skillIds: ['sk_a3'], valuePerRank: 0.08 }] },
-        { name: '坚定誓约', desc: '每阶受击/保护每周期守护值获取上限 +1（3阶额外 +1 基础获取）', effects: [{ type: 'passive_modifier', passiveId: 'sk_passive', key: 'maxPerCycle', valuePerRank: 1 }] },
-        { name: '铁壁回响', desc: '每阶【钢铁壁垒】【强制挑衅】增益持续 +0.34 回合（满阶 +1 回合），3阶【强制挑衅】冷却 -1', effects: [{ type: 'buff_duration', skillIds: ['sk_a3'], valuePerRank: 0.34 }, { type: 'skill_cooldown', skillIds: ['sk_a2'], valuePerRank: 0.34 }] },
-        { name: '不动要塞', desc: '每阶固定减伤 +2.5%，【盾牌打击】防御系数倍率 +12%', effects: [{ type: 'stat_modifier', stat: 'dmgReduction', mode: 'flat', valuePerRank: 0.025 }, { type: 'skill_multiplier', skillIds: ['sk_a1'], valuePerRank: 0.12 }] },
+        { name: '重甲精通', desc: '每阶物抗 +4%、魔抗 +3%、效抗/控抗 +4%；使用【盾牌打击】后获得 1 层【盾反】（2 回合，受击时反击 70% 物攻，每阶 +12%）', effects: [{ type: 'stat_modifier', stat: 'def', mode: 'pct', valuePerRank: 0.04 }, { type: 'stat_modifier', stat: 'magicDef', mode: 'pct', valuePerRank: 0.03 }, { type: 'stat_modifier', stat: 'effectResist', mode: 'flat', valuePerRank: 0.04 }, { type: 'control_resist', valuePerRank: 0.04 }, { type: 'skill_effect', skillIds: ['sk_a1'], effect: { type: 'counter_attack', charges: 1, duration: 2, multiplier: 0.7 }, perRank: { multiplier: 0.12 } }] },
+        { name: '壁垒深化', desc: '每阶【钢铁壁垒】双防增益强度 +8%；施放【钢铁壁垒】时获得 1 层【盾反】（2 回合，反击 70% 物攻，每阶 +12%）', effects: [{ type: 'buff_strength', skillIds: ['sk_a3'], valuePerRank: 0.08 }, { type: 'skill_effect', skillIds: ['sk_a3'], effect: { type: 'counter_attack', charges: 1, duration: 2, multiplier: 0.7 }, perRank: { multiplier: 0.12 } }] },
+        { name: '坚定誓约', desc: '每阶受击/保护每周期守护值获取上限 +1；每次【盾反】命中额外获得 1 点守护值（每阶 +1）', effects: [{ type: 'passive_modifier', passiveId: 'sk_passive', key: 'maxPerCycle', valuePerRank: 1 }, { type: 'passive_modifier', passiveId: 'sk_passive', key: 'counterGuardGain', valuePerRank: 1 }] },
+        { name: '铁壁回响', desc: '每阶【钢铁壁垒】【强制挑衅】增益持续 +0.34 回合（满阶 +1 回合），3阶【强制挑衅】冷却 -1；【盾反】触发时使【盾牌打击】冷却 -1 回合（每阶 +1）', effects: [{ type: 'buff_duration', skillIds: ['sk_a3'], valuePerRank: 0.34 }, { type: 'skill_cooldown', skillIds: ['sk_a2'], valuePerRank: 0.34 }, { type: 'passive_modifier', passiveId: 'sk_passive', key: 'counterCdReduce', valuePerRank: 1 }] },
+        { name: '不动要塞', desc: '每阶固定减伤 +2.5%，【盾牌打击】防御系数倍率 +12%；【盾反】变为对全体敌人的范围反击', effects: [{ type: 'stat_modifier', stat: 'dmgReduction', mode: 'flat', valuePerRank: 0.025 }, { type: 'skill_multiplier', skillIds: ['sk_a1'], valuePerRank: 0.12 }, { type: 'passive_modifier', passiveId: 'sk_passive', key: 'counterAoe', valuePerRank: 1 }] },
       ],
     },
     {
       id: 'guardian',
       name: '守护',
-      desc: '专注队友伤害分担与战地自我续航，将团队减员风险降至最低。',
+      desc: '以【誓约链接】为核心：庇护队友时，替伤会治疗、驱散并回馈守护值，终极可替队友承受致死伤害。',
       nodes: [
-        { name: '骑士体魄', desc: '每阶最大生命 +4.5%', effects: [{ type: 'stat_modifier', stat: 'maxHp', mode: 'pct', valuePerRank: 0.045 }] },
-        { name: '援护技艺', desc: '每阶【骑士庇护】与【终极·绝对守护】分担期间自身额外减伤 +4%', effects: [{ type: 'buff_strength', skillIds: ['sk_a4', 'sk_u2'], valuePerRank: 0.04 }] },
-        { name: '守护流转', desc: '每阶【坚毅意志】守护值消耗降低（满阶 -1），回血 +10%，满阶额外驱散 +1 负面状态', effects: [{ type: 'resource_cost', skillIds: ['sk_a6'], valuePerRank: -0.34 }, { type: 'heal_multiplier', skillIds: ['sk_a6'], valuePerRank: 0.1 }, { type: 'status_dispel_count', skillIds: ['sk_a6'], valuePerRank: 0.34 }] },
-        { name: '长效庇护', desc: '每阶【骑士庇护】冷却降低（满阶 -1 回合），每阶受疗与回血 +8%', effects: [{ type: 'skill_cooldown', skillIds: ['sk_a4'], valuePerRank: 0.34 }, { type: 'stat_modifier', stat: 'hpRegen', mode: 'pct', valuePerRank: 0.08 }] },
-        { name: '绝对壁垒', desc: '每阶【终极·绝对守护】护盾量 +18%，自身减伤上限内额外 +3%', effects: [{ type: 'shield_multiplier', skillIds: ['sk_u2'], valuePerRank: 0.18 }, { type: 'stat_modifier', stat: 'dmgReduction', mode: 'flat', valuePerRank: 0.02 }] },
+        { name: '骑士体魄', desc: '每阶最大生命 +4.5%；【骑士庇护】与【终极·绝对守护】的誓约链接使被庇护队友在被分担伤害时回复相当于分担量 8% 的生命（每阶 +4%）', effects: [{ type: 'stat_modifier', stat: 'maxHp', mode: 'pct', valuePerRank: 0.045 }, { type: 'skill_effect', skillIds: ['sk_a4', 'sk_u2'], effect: { type: 'guardian_oath', healRatio: 0.08, duration: 2 }, perRank: { healRatio: 0.04 } }] },
+        { name: '援护技艺', desc: '每阶【骑士庇护】【终极·绝对守护】分担期间自身减伤 +4%；每次替队友分担伤害获得 1 点守护值（满阶 2 点）', effects: [{ type: 'skill_effect', skillIds: ['sk_a4', 'sk_u2'], effect: { type: 'guardian_oath', protectorDr: 0.04, guardGain: 1, duration: 2 }, perRank: { protectorDr: 0.02, guardGain: 0.5 } }] },
+        { name: '守护流转', desc: '每阶【坚毅意志】守护值消耗降低（满阶 -1），回血 +10%，满阶额外驱散 +1 负面状态；誓约链接每次替队友分担时驱散其 1 个负面状态（满阶 2 个）', effects: [{ type: 'resource_cost', skillIds: ['sk_a6'], valuePerRank: -0.34 }, { type: 'heal_multiplier', skillIds: ['sk_a6'], valuePerRank: 0.1 }, { type: 'status_dispel_count', skillIds: ['sk_a6'], valuePerRank: 0.34 }, { type: 'skill_effect', skillIds: ['sk_a4', 'sk_u2'], effect: { type: 'guardian_oath', dispel: 1, duration: 2 }, perRank: { dispel: 0.5 } }] },
+        { name: '长效庇护', desc: '每阶【骑士庇护】冷却降低（满阶 -1 回合），每阶受疗与回血 +8%；誓约链接的治疗量额外 +6%（每阶 +4%）', effects: [{ type: 'skill_cooldown', skillIds: ['sk_a4'], valuePerRank: 0.34 }, { type: 'stat_modifier', stat: 'hpRegen', mode: 'pct', valuePerRank: 0.08 }, { type: 'skill_effect', skillIds: ['sk_a4', 'sk_u2'], effect: { type: 'guardian_oath', healRatio: 0.06, duration: 2 }, perRank: { healRatio: 0.04 } }] },
+        { name: '绝对壁垒', desc: '每阶【终极·绝对守护】护盾量 +18%，自身减伤 +2%；终极持续期间，被庇护队友受到致死伤害时由骑士代替承受（每次链接每名队友限 1 次），并回复相当于被分担伤害 10% 的生命', effects: [{ type: 'shield_multiplier', skillIds: ['sk_u2'], valuePerRank: 0.18 }, { type: 'stat_modifier', stat: 'dmgReduction', mode: 'flat', valuePerRank: 0.02 }, { type: 'skill_effect', skillIds: ['sk_u2'], effect: { type: 'guardian_oath', lethalGuard: true, healRatio: 0.1, duration: 2 } }] },
       ],
     },
     {
       id: 'aegis',
       name: '圣盾',
-      desc: '放大单体与全队护盾厚度，构筑不落之城护盾体系。',
+      desc: '以【圣盾爆裂】为核心：护盾被击破时造成圣光范围伤害；盾牌打击将护盾转化为额外伤害，终极全队护盾同样可爆裂。',
       nodes: [
-        { name: '圣盾亲和', desc: '每阶最大生命 +3%、护盾强度 +5%、冷却缩减 +2%', effects: [{ type: 'stat_modifier', stat: 'maxHp', mode: 'pct', valuePerRank: 0.03 }, { type: 'stat_modifier', stat: 'shieldPower', mode: 'flat', valuePerRank: 0.05 }, { type: 'stat_modifier', stat: 'cdr', mode: 'flat', valuePerRank: 0.02 }] },
-        { name: '圣光护膜', desc: '每阶【圣盾祝福】护盾量 +12%', effects: [{ type: 'shield_multiplier', skillIds: ['sk_a5'], valuePerRank: 0.12 }] },
-        { name: '盾击充能', desc: '每阶【盾牌打击】伤害 +10%，满阶额外 +1 守护值获取', effects: [{ type: 'skill_multiplier', skillIds: ['sk_a1'], valuePerRank: 0.1 }, { type: 'resource_gain', skillIds: ['sk_a1'], valuePerRank: 0.34 }] },
-        { name: '圣盾连护', desc: '每阶【圣盾祝福】护盾持续 +0.34 回合（满阶 +1），冷却 -0.34 回合', effects: [{ type: 'buff_duration', skillIds: ['sk_a5'], valuePerRank: 0.34 }, { type: 'skill_cooldown', skillIds: ['sk_a5'], valuePerRank: 0.34 }] },
-        { name: '不落圣城', desc: '每阶【终极·不落之城】全队护盾量 +18%、物抗增益 +6%', effects: [{ type: 'shield_multiplier', skillIds: ['sk_u1'], valuePerRank: 0.18 }, { type: 'buff_strength', skillIds: ['sk_u1'], valuePerRank: 0.06 }] },
+        { name: '圣盾亲和', desc: '每阶最大生命 +3%、护盾强度 +5%、冷却缩减 +2%；每次施放【圣盾祝福】或【终极·不落之城】为队友施加护盾时，自身获得 1 点守护值（每阶 +1）', effects: [{ type: 'stat_modifier', stat: 'maxHp', mode: 'pct', valuePerRank: 0.03 }, { type: 'stat_modifier', stat: 'shieldPower', mode: 'flat', valuePerRank: 0.05 }, { type: 'stat_modifier', stat: 'cdr', mode: 'flat', valuePerRank: 0.02 }, { type: 'passive_modifier', passiveId: 'sk_passive', key: 'shieldCastGuard', valuePerRank: 1 }] },
+        { name: '圣光护膜', desc: '每阶【圣盾祝福】护盾量 +12%；护盾被击破时对全体敌人造成相当于本次吸收量 35% 的圣光伤害（每阶 +10%）', effects: [{ type: 'shield_multiplier', skillIds: ['sk_a5'], valuePerRank: 0.12 }, { type: 'skill_effect', skillIds: ['sk_a5'], effect: { type: 'shield_burst', ratio: 0.35, element: 'holy' }, perRank: { ratio: 0.1 } }] },
+        { name: '盾击充能', desc: '每阶【盾牌打击】伤害 +10%，满阶额外 +1 守护值获取；同时追加一道相当于当前护盾量 35% 的圣光伤害（每阶 +15%）', effects: [{ type: 'skill_multiplier', skillIds: ['sk_a1'], valuePerRank: 0.1 }, { type: 'resource_gain', skillIds: ['sk_a1'], valuePerRank: 0.34 }, { type: 'skill_effect', skillIds: ['sk_a1'], effect: { type: 'damage', multiplier: 0, bonusFromSelfShieldRatio: 0.35, element: 'holy' }, perRank: { bonusFromSelfShieldRatio: 0.15 } }] },
+        { name: '圣盾连护', desc: '每阶【圣盾祝福】护盾持续 +0.34 回合（满阶 +1），冷却 -0.34 回合；护盾被击破时的圣光伤害额外 +15%（每阶 +5%）', effects: [{ type: 'buff_duration', skillIds: ['sk_a5'], valuePerRank: 0.34 }, { type: 'skill_cooldown', skillIds: ['sk_a5'], valuePerRank: 0.34 }, { type: 'skill_effect', skillIds: ['sk_a5'], effect: { type: 'shield_burst', ratio: 0.15, element: 'holy' }, perRank: { ratio: 0.05 } }] },
+        { name: '不落圣城', desc: '每阶【终极·不落之城】全队护盾量 +18%、物抗增益 +6%；终极护盾被击破时对全体敌人造成相当于吸收量 60% 的圣光伤害（每阶 +15%）', effects: [{ type: 'shield_multiplier', skillIds: ['sk_u1'], valuePerRank: 0.18 }, { type: 'buff_strength', skillIds: ['sk_u1'], valuePerRank: 0.06 }, { type: 'skill_effect', skillIds: ['sk_u1'], effect: { type: 'shield_burst', ratio: 0.6, element: 'holy' }, perRank: { ratio: 0.15 } }] },
       ],
     },
   ]),
@@ -659,6 +659,20 @@ export function getEffectiveSkillForHero(hero, baseSkill) {
     else if (eff.type === 'status_consumption_bonus') statusConsumptionBonusAdd += eff.totalValue;
     else if (eff.type === 'status_dispel_count') statusDispelCountAdd += eff.totalValue;
     else if (eff.type === 'status_spread_count') statusSpreadCountAdd += eff.totalValue;
+    else if (eff.type === 'skill_effect' && eff.effect) {
+      // 技能树向技能注入新机制（盾反 / 誓约链接 / 圣盾爆裂 / 盾击追加圣光伤害）。
+      // effect 为 1 阶基准值，perRank 为每多 1 阶的增量。
+      const injected = { ...eff.effect };
+      const extraRanks = Math.max(0, (eff.rank || 1) - 1);
+      if (eff.perRank) {
+        for (const [key, delta] of Object.entries(eff.perRank)) {
+          if (typeof delta === 'number') {
+            injected[key] = (Number(injected[key]) || 0) + delta * extraRanks;
+          }
+        }
+      }
+      extraEffects.push({ ...injected, fromTalentNode: eff.nodeId });
+    }
     else if (eff.type === 'status_trigger_modifier' && eff.statusId) {
       extraEffects.push({
         type: 'apply_status',

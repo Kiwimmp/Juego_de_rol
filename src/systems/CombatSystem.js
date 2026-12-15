@@ -30,6 +30,7 @@ import {
   dispatchHeroPassive,
   executeSkillEffects,
   gainEp,
+  gainResource,
   getHeroPassiveMeta,
   getResource,
   resetEp,
@@ -1089,6 +1090,7 @@ export class CombatSystem {
       if (rt.shieldTimer <= 0) {
         rt.shield = 0;
         rt.shieldTimer = 0;
+        rt.shieldBurst = null;
       }
     }
     if (rt.tauntTimer > 0) rt.tauntTimer = Math.max(0, rt.tauntTimer - 1);
@@ -1109,6 +1111,10 @@ export class CombatSystem {
     if (rt.redirectFrom) {
       rt.redirectFrom.duration -= 1;
       if (rt.redirectFrom.duration <= 0) rt.redirectFrom = null;
+    }
+    if (rt.oathLink) {
+      rt.oathLink.duration -= 1;
+      if (rt.oathLink.duration <= 0) rt.oathLink = null;
     }
 
     // 常规自然回血（受重伤减疗影响）
@@ -1888,7 +1894,7 @@ export class CombatSystem {
       heroName: member.hero.name,
       target: enemy.name,
       targetId: enemy.uid,
-      skillName: skill ? skill.name : opts?.sourceType === 'counter' ? '血怒反击' : null,
+      skillName: skill ? skill.name : opts?.skillName || (opts?.sourceType === 'counter' ? '血怒反击' : null),
       damage: res.damage,
       damageType: resolvedDamageType,
       element: resolvedElement,
@@ -2050,6 +2056,49 @@ export class CombatSystem {
       }
     }
 
+    // 圣盾流「圣盾爆裂」：护盾被击破时，按本次吸收量对全体敌人造成圣光伤害（伤害归因于施盾者）
+    if (rt.shield <= 0 && absorbed > 0 && rt.shieldBurst) {
+      const burst = rt.shieldBurst;
+      rt.shieldBurst = null;
+      const burstRatio = burst.ratio || 0;
+      if (burstRatio > 0) {
+        const activeMembers = this.party.getActiveMembers(state);
+        const sourceMember =
+          activeMembers.find((m) => m.hero.id === burst.sourceHeroId && m.hero.alive) || targetMember;
+        const sourceStats = this.statSystem.getHeroStats(sourceMember.hero.id) || heroStats;
+        const burstDamage = Math.max(1, Math.round(absorbed * burstRatio));
+        const atkBase = Math.max(1, sourceStats.atk || 1);
+        const burstMul = burstDamage / atkBase / DAMAGE_SCALE;
+        for (const enemy of this.enemies.filter((e) => e.alive)) {
+          if (!enemy.alive) continue;
+          this._heroDealDamage(
+            state,
+            sourceMember,
+            sourceStats,
+            enemy,
+            {
+              skillMultiplier: burstMul,
+              damageType: 'physical',
+              element: burst.element || 'holy',
+              sourceType: 'shield_burst',
+              skillName: burst.name || '圣盾爆裂',
+            },
+            null
+          );
+        }
+        if (this._turnActions) {
+          this._turnActions.push({
+            kind: 'buff',
+            targetSide: 'hero',
+            targetId: targetMember.hero.id,
+            targetName: targetMember.hero.name,
+            amount: burstDamage,
+            note: '圣盾爆裂',
+          });
+        }
+      }
+    }
+
     const hpBefore = targetMember.hero.hp;
     let nextHp = hpBefore - incoming;
     let deathPrevented = false;
@@ -2137,12 +2186,63 @@ export class CombatSystem {
       const protector = activeMembers.find((m) => m.hero.id === rt.redirectFrom.protectorId && m.hero.alive);
       if (protector) {
         const pStats = this.statSystem.getHeroStats(protector.hero.id);
-        const splitAmt = Math.round(primaryDamage * rt.redirectFrom.ratio);
-        primaryDamage = Math.max(0, primaryDamage - splitAmt);
+        const pRt = this._ensureRuntime(protector.hero.id);
+        const pMods = computeHeroRuntimeModifiers(pRt);
+        const oath = rt.oathLink && rt.oathLink.protectorId === protector.hero.id ? rt.oathLink : null;
+        const splitReduction = clamp(
+          pMods.dmgReductionFlat + (oath?.protectorDr || 0),
+          0,
+          BALANCE_CONSTANTS.MAX_DMG_REDUCTION
+        );
+        // 守护流终极：誓约链接中的队友受到致死伤害时，由保护者代替承受本次伤害（每次链接每名队友限 1 次）
+        const lethalGuard =
+          Boolean(oath?.lethalGuard) &&
+          !oath.lethalUsed &&
+          targetMember.hero.hp - primaryDamage <= 0;
+        let splitAmt;
+        if (lethalGuard) {
+          oath.lethalUsed = true;
+          splitAmt = primaryDamage;
+          primaryDamage = 0;
+        } else {
+          splitAmt = Math.round(primaryDamage * rt.redirectFrom.ratio);
+          primaryDamage = Math.max(0, primaryDamage - splitAmt);
+        }
         if (splitAmt > 0 && pStats) {
-          const pMods = computeHeroRuntimeModifiers(this._ensureRuntime(protector.hero.id));
-          const mitigatedSplit = Math.max(1, Math.round(splitAmt * (1 - pMods.dmgReductionFlat)));
+          const mitigatedSplit = Math.max(1, Math.round(splitAmt * (1 - splitReduction)));
           this._applyFinalHeroDamage(state, protector, pStats, mitigatedSplit, killerLabel, true);
+        }
+        // 誓约链接：替伤时治疗 / 驱散被庇护队友，并为守护者回馈守护值
+        if (oath && splitAmt > 0) {
+          if (oath.guardGain > 0) {
+            gainResource(pRt, protector.hero.characterId || protector.hero.classId, Math.max(1, Math.floor(oath.guardGain)));
+          }
+          if (oath.healRatio > 0 && targetMember.hero.alive) {
+            const maxHp = heroStats.maxHp || 1;
+            const before = targetMember.hero.hp;
+            const heal = Math.max(1, Math.round(splitAmt * oath.healRatio));
+            targetMember.hero.hp = Math.min(maxHp, targetMember.hero.hp + heal);
+            const actualHeal = Math.max(0, Math.round(targetMember.hero.hp - before));
+            if (actualHeal > 0) {
+              this.heroMeters[targetMember.hero.id].healing =
+                (this.heroMeters[targetMember.hero.id].healing || 0) + actualHeal;
+              this._turnActions?.push({
+                kind: 'heal',
+                targetSide: 'hero',
+                targetId: targetMember.hero.id,
+                targetName: targetMember.hero.name,
+                amount: actualHeal,
+                note: '誓约链接',
+              });
+            }
+          }
+          if (oath.dispel > 0) {
+            this.statusSystem.dispelStatuses(targetMember.hero.id, {
+              maxCount: Math.max(1, Math.floor(oath.dispel)),
+              harmfulOnly: true,
+              sourceUnitId: protector.hero.id,
+            });
+          }
         }
       }
     }
@@ -2179,6 +2279,7 @@ export class CombatSystem {
     });
 
     // 血怒反击（仅对直接攻击触发，每自身行动周期最多 2 次，反击绝不触发反击且不产 EP）
+    const { mods: targetPassiveMods } = getHeroPassiveMeta(targetMember.hero);
     if (
       targetMember.hero.alive &&
       enemy.alive &&
@@ -2189,14 +2290,40 @@ export class CombatSystem {
     ) {
       rt.counterState.charges -= 1;
       rt.countersUsedThisCycle = (rt.countersUsedThisCycle || 0) + 1;
-      this._heroDealDamage(
-        state,
-        targetMember,
-        heroStats,
-        enemy,
-        { skillMultiplier: rt.counterState.multiplier || 1.15, sourceType: 'counter' },
-        null
-      );
+      // 铁壁流满阶【不动要塞】：盾反变为对全体敌人的范围反击
+      const counterTargets =
+        targetPassiveMods.counterAoe > 0
+          ? this.enemies.filter((e) => e.alive)
+          : [enemy];
+      for (const counterTarget of counterTargets) {
+        if (!counterTarget.alive) continue;
+        this._heroDealDamage(
+          state,
+          targetMember,
+          heroStats,
+          counterTarget,
+          {
+            skillMultiplier: rt.counterState.multiplier || 1.15,
+            sourceType: 'counter',
+            skillName: targetMember.hero.characterId === 'shield_knight' ? '盾反' : '血怒反击',
+          },
+          null
+        );
+      }
+      // 铁壁流：盾反命中回馈守护值，并缩短【盾牌打击】冷却
+      if ((targetPassiveMods.counterGuardGain || 0) > 0) {
+        gainResource(
+          rt,
+          targetMember.hero.characterId || targetMember.hero.classId,
+          Math.max(1, Math.floor(targetPassiveMods.counterGuardGain))
+        );
+      }
+      if ((targetPassiveMods.counterCdReduce || 0) > 0 && (rt.skillCooldowns?.sk_a1 || 0) > 0) {
+        rt.skillCooldowns.sk_a1 = Math.max(
+          0,
+          rt.skillCooldowns.sk_a1 - Math.max(1, Math.floor(targetPassiveMods.counterCdReduce))
+        );
+      }
       if (rt.counterState.charges <= 0) rt.counterState = null;
     }
 

@@ -633,14 +633,21 @@ export function executeSkillEffects(combat, state, ctx) {
       case 'damage': {
         const enemies = resolved.side === 'enemy' ? resolved.targets : combat.enemies.filter((e) => e.alive).slice(0, 1);
         if (enemies.length === 0) break;
+        // 圣盾骑士·圣盾流：把当前护盾按比例换算为追加伤害倍率（1 点护盾 = ratio 点伤害 / 物攻）
+        const selfShieldValue = rt.shield || 0;
+        const selfShieldMulBonus = ef.bonusFromSelfShieldRatio
+          ? (selfShieldValue * ef.bonusFromSelfShieldRatio) / Math.max(1, heroStats.atk || 1) / DAMAGE_SCALE
+          : 0;
         const baseMul =
-          (ef.multiplier || 1.0) +
+          (ef.multiplier ?? 1.0) +
           (ef.bonusPerResource || 0) * (consumedResourceAmount || 0) +
+          selfShieldMulBonus +
           (charId === 'frost_mage' && consumedResourceAmount > 0 ? (passiveMods.frostBurstBonus || 0) * consumedResourceAmount : 0) +
           (charId === 'flame_mage' && consumedResourceAmount > 0 ? (passiveMods.heatBurstBonus || 0) * consumedResourceAmount : 0) +
           (charId === 'thunder_mage' && skill.id === 'tm_u2' && consumedResourceAmount > 0
             ? (passiveMods.ultChargeBonus || 0) * consumedResourceAmount
             : 0);
+        if (baseMul <= 0) break;
         const chainDecay = Math.max(0.05, (ef.chainDecay || 0) - (passiveMods.chainDecayReduce || 0));
 
         enemies.forEach((enemy, idx) => {
@@ -674,9 +681,9 @@ export function executeSkillEffects(combat, state, ctx) {
               skillMultiplier: (baseMul + statusBonusMul) * extraMul,
               defScaling: (ef.defScaling || 0) * tideEmpowerMul,
               armorPen: ef.armorPen || 0,
-              damageType: skill.damageType,
+              damageType: ef.damageType || skill.damageType,
               element: ef.element || skillElement,
-              sourceType: 'action',
+              sourceType: ef.sourceType || 'action',
             },
             skill
           );
@@ -926,10 +933,17 @@ export function executeSkillEffects(combat, state, ctx) {
         const shieldAmount = calcShieldAmount(heroStats, ef, tideEmpowerMul);
         for (const tm of targets) {
           if (!tm.hero.alive) continue;
+          // 新护盾覆盖旧的圣盾爆裂标记；若技能树注入 shield_burst，会在后续效果中重新标记
+          const tRt = combat._ensureRuntime(tm.hero.id);
+          tRt.shieldBurst = null;
           combat._applyHeroShieldValue(tm, member, shieldAmount, ef.duration || 3, skill.name);
           if (tm.hero.id !== member.hero.id) {
             dispatchHeroPassive(combat, state, 'OnProtectAlly', { member, rt });
           }
+        }
+        // 圣盾亲和：为队友施加护盾时获得守护值
+        if (targets.length > 0 && charId === 'shield_knight' && (passiveMods.shieldCastGuard || 0) > 0) {
+          gainResource(rt, charId, Math.max(1, Math.floor(passiveMods.shieldCastGuard)));
         }
         break;
       }
@@ -967,12 +981,59 @@ export function executeSkillEffects(combat, state, ctx) {
             : resolved.targets.filter((m) => m.hero.id !== member.hero.id);
         for (const tm of targets) {
           const tRt = combat._ensureRuntime(tm.hero.id);
+          tRt.oathLink = null;
           tRt.redirectFrom = {
             protectorId: member.hero.id,
             ratio: clamp(ef.ratio || 0.5, 0.1, 0.75),
             duration: ef.duration || 2,
           };
           dispatchHeroPassive(combat, state, 'OnProtectAlly', { member, rt });
+        }
+        break;
+      }
+
+      // 8.5 守护流「誓约链接」：在伤害分担基础上，替伤时治疗 / 驱散 / 回馈守护值 / 致命守护
+      case 'guardian_oath': {
+        const targets =
+          ef.targetScope === 'all_allies'
+            ? activeMembers.filter((m) => m.hero.alive && m.hero.id !== member.hero.id)
+            : resolved.targets.filter((m) => m.hero.id !== member.hero.id);
+        for (const tm of targets) {
+          if (!tm.hero.alive) continue;
+          const tRt = combat._ensureRuntime(tm.hero.id);
+          const prev = tRt.oathLink && tRt.oathLink.protectorId === member.hero.id ? tRt.oathLink : {};
+          tRt.oathLink = {
+            protectorId: member.hero.id,
+            healRatio: (prev.healRatio || 0) + (ef.healRatio || 0),
+            protectorDr: (prev.protectorDr || 0) + (ef.protectorDr || 0),
+            guardGain: (prev.guardGain || 0) + (ef.guardGain || 0),
+            dispel: Math.max(prev.dispel || 0, Math.floor(ef.dispel || 0)),
+            lethalGuard: Boolean(prev.lethalGuard || ef.lethalGuard),
+            duration: Math.max(prev.duration || 0, ef.duration || 2),
+            lethalUsed: prev.lethalUsed || false,
+          };
+        }
+        break;
+      }
+
+      // 8.6 圣盾流「圣盾爆裂」：标记护盾；护盾被击破时对全体敌人造成圣光伤害
+      case 'shield_burst': {
+        const targets =
+          ef.targetScope === 'all_allies'
+            ? activeMembers.filter((m) => m.hero.alive)
+            : resolved.side === 'hero'
+              ? resolved.targets
+              : [member];
+        for (const tm of targets) {
+          if (!tm.hero.alive) continue;
+          const tRt = combat._ensureRuntime(tm.hero.id);
+          const prev = tRt.shieldBurst || {};
+          tRt.shieldBurst = {
+            ratio: (prev.ratio || 0) + (ef.ratio || 0),
+            element: ef.element || 'holy',
+            sourceHeroId: member.hero.id,
+            name: ef.name || skill.name,
+          };
         }
         break;
       }
@@ -1172,9 +1233,10 @@ export function executeSkillEffects(combat, state, ctx) {
       // 17. 反击姿态
       case 'counter_attack': {
         rt.counterState = {
-          charges: Math.min(BATTLE_GUARDRAILS.MAX_COUNTERS_PER_CYCLE, ef.charges || 2),
+          charges: Math.min(BATTLE_GUARDRAILS.MAX_COUNTERS_PER_CYCLE, Math.max(1, Math.floor(ef.charges || 2))),
           duration: ef.duration || 2,
           multiplier: ef.multiplier || 1.15,
+          aoe: Boolean(ef.aoe),
           skillName: skill.name,
         };
         break;
