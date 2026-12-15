@@ -1,5 +1,6 @@
-import { gearById, canWear, gearAffixes, accepts } from '../src/data/gear.js';
-import { showTemplatePicker, gearLabel, preview } from './gearView.js';
+import { renderCampaign } from './campaign.js';
+import { gearById, canWear, gearAffixes, accepts, affixTemplate, affixLevel, templates, fixedValue } from '../src/data/gear.js';
+import { gearLabel } from './gearView.js';
 import { Events } from '../src/core/EventBus.js';
 import { formatDuration, formatNum, formatPercent } from '../src/core/NumberUtils.js';
 import {
@@ -40,7 +41,7 @@ import {
   LIFE_ACTIVITY_LIST,
   MATERIALS,
 } from '../src/data/lifeSkills.js';
-import { parseStageIndex } from '../src/data/monsters.js';
+import { getStageConfig, parseStageIndex } from '../src/data/monsters.js';
 import { ARTIFACT_LIST, ARTIFACTS, RELIC_RARITIES, RELICS } from '../src/data/relics.js';
 import {
   calcMaterialSellPrice,
@@ -57,6 +58,7 @@ import {
 import { UNLOCK_LIST, getUnlockInfo, isUnlocked } from '../src/data/unlocks.js';
 import { GACHA_COST_SHARDS } from '../src/systems/GachaSystem.js';
 import {
+  MAT_ICON,
   CLASS_PALETTES,
   renderConsumableIcon,
   renderEnemyEmblem,
@@ -100,8 +102,6 @@ const OPTION_META = [
   { key: 'autoBattle', label: '全自动托管出招' },
   { key: 'semiAuto', label: '半自动(仅手操技能)' },
   { key: 'autoEquip', label: '边际自动换装' },
-  { key: 'autoChallengeBoss', label: '自动挑战大关' },
-  { key: 'autoAdvance', label: '自动推关' },
   { key: 'autoLevelUp', label: '经验池自动均分' },
 ];
 
@@ -158,14 +158,25 @@ const SMART_ALLOC_WEIGHTS = {
 export class MobileUI {
   constructor(engine) {
     this.engine = engine;
+    this._holdUntil = 0;
+    engine.combat.presentationPaused = () => !engine.combat.towerStage &&
+      engine.combat.campaign?.phase === 'battle' && this.activeTab === 'battle' &&
+      performance.now() < this._holdUntil;
     this.activeTab = 'battle';
     this.selectedHeroId = null;
     this.selectedGridSlot = null;
+    this.smithView = 'enhance';
+    this.mergeIds = [];
+    this.mergePage = 0;
     this.selectedCraftSlot = 'weapon';
+    this.craftTemplateId = null;
+    this.craftTier = CRAFT_TIERS[0];
     this.selectedBranchIdx = 0;
     this.allocStep = 1; // 1 | 5 | 10 | 'max'
     this.meterMode = 'damage'; // damage | healing | taken
     this.selectedGemId = 'ruby';
+    this.gemGroup = 'weapon';
+    this.gemPage = 0;
     this.fusionBaseId = null;
     this.fusionFeedId = null;
     this.fusionPicks = new Set();
@@ -200,7 +211,6 @@ export class MobileUI {
     /** 默认展开的折叠卡，其余折叠保持竖屏清爽 */
     this.openAcc = new Set([
       'hero_alloc',
-      'forge_enhance',
       'shop_buy',
       'life_farming',
       'tower_relics',
@@ -310,6 +320,7 @@ export class MobileUI {
     if (isOpen('m-skill-detail')) { this._closeSkillDetail(); return true; }
     if (isOpen('m-item-detail')) { this._closeItemDetail(); return true; }
     if (isOpen('m-tree-detail')) { this._closeTreeNodeDetail(); return true; }
+    if (isOpen('m-forge-overlay')) { this._closeForgeOverlay(); return true; }
     if (this.activeHeroOverlay) { this._closeHeroOverlay(); return true; }
     if (this.activeBattleOverlay) { this._closeBattleOverlay(); return true; }
     if (isOpen('m-settings-backdrop')) {
@@ -327,7 +338,16 @@ export class MobileUI {
     return false;
   }
 
+  _inCombat() {
+    const tower = this.engine.state.tower;
+    return tower?.active ? Boolean(tower.inBattle) : this.engine.combat.campaign?.phase === 'battle';
+  }
+
   _switchTab(tabId) {
+    if (tabId !== 'battle' && this._inCombat()) return;
+    this._closeForgeOverlay();
+    this.smithView = 'enhance';
+    this.mergeIds = [];
     this.activeTab = tabId;
     if (tabId !== 'battle') {
       this.pixelVfx?.clear();
@@ -342,6 +362,7 @@ export class MobileUI {
     const shell = document.getElementById('m-app-shell');
     if (shell) {
       shell.classList.toggle('battle-mode', tabId === 'battle');
+      shell.classList.toggle('forge-mode', tabId === 'forge');
       shell.classList.toggle('heroes-mode', tabId === 'heroes');
     }
     document.querySelectorAll('#m-bottom-nav .bnav-btn').forEach((b) => {
@@ -461,6 +482,17 @@ export class MobileUI {
     document.body.classList.remove('hero-overlay-open');
     const backdrop = document.getElementById('m-hero-overlay');
     if (backdrop) backdrop.classList.add('hidden');
+  }
+
+  _doSweep() {
+    const res = this.engine.sweepStage(this.engine.state.stage.current);
+    if (res.ok) {
+      const dropTxt = res.item ? ` · 掉[${res.item.name}]` : '';
+      this._showToast(`⚡ 扫荡完成：+${formatNum(res.gold, 0)}金 +${formatNum(res.exp, 0)}经${dropTxt}`);
+    } else {
+      this._showToast(res.reason || '当前无法扫荡', true);
+    }
+    return res;
   }
 
   _bindEvents() {
@@ -737,28 +769,36 @@ export class MobileUI {
     });
 
     // ---- 冒险页事件 ----
-    document.getElementById('m-stage-prev').addEventListener('click', () => {
-      if (this.engine.state.stage.current > 1) this.engine.setStage(this.engine.state.stage.current - 1);
+    const select = stage => {
+      this._closeBattleOverlay();
+      this._toggleGainPopover(false);
+      this.engine.selectNode(stage);
+    };
+    document.getElementById('m-route').addEventListener('click', e => {
+      const btn = e.target.closest('[data-route]');
+      if (!btn || btn.disabled) return;
+      const action = btn.dataset.route;
+      if (action === 'formation') {
+        this._switchTab('heroes');
+        this._openHeroOverlay('formation');
+      } else if (['start','next','retry'].includes(action)) {
+        this._toggleGainPopover(false);
+        if (!this.engine.challengeNode(this.engine.state.stage.current + Number(action === 'next')))
+          this._showToast('请检查关卡解锁状态和出战阵型');
+      } else if (action === 'sweep') {
+        this._doSweep();
+      } else select(Number(action));
     });
-    document.getElementById('m-stage-next').addEventListener('click', () => {
-      const { current, maxUnlocked } = this.engine.state.stage;
-      if (current < maxUnlocked) this.engine.setStage(current + 1);
-    });
-    document.getElementById('m-btn-major').addEventListener('click', () => this.engine.challengeBossNow());
-
-    document.getElementById('m-btn-frontier').addEventListener('click', () => {
-      const stage = this.engine.challengeFrontier();
-      this._showToast(`⚔️ 向最高前沿 ${parseStageIndex(stage).code} 发起挑战！`);
-    });
+    document.getElementById('m-stage-prev').onclick = () => select(this.engine.state.stage.current-1);
+    document.getElementById('m-stage-next').onclick = () => select(this.engine.state.stage.current+1);
+    document.getElementById('m-btn-major').onclick = () => select(Math.ceil(this.engine.state.stage.current/4)*4);
+    document.getElementById('m-btn-frontier').onclick = () => select(this.engine.state.stage.maxUnlocked);
+    document.getElementById('m-retreat').onclick = () => {
+      if (confirm('退出本次挑战？本关进度和未结算奖励将清空。')) select(this.engine.state.stage.current);
+    };
 
     document.getElementById('m-btn-sweep').addEventListener('click', () => {
-      const res = this.engine.sweepStage(this.engine.state.stage.current);
-      if (res.ok) {
-        const dropTxt = res.item ? ` · 掉[${res.item.name}]` : '';
-        this._showToast(`⚡ 扫荡完成：+${formatNum(res.gold, 0)}金 +${formatNum(res.exp, 0)}经${dropTxt}`);
-      } else {
-        this._showToast(res.reason || '当前无法扫荡', true);
-      }
+      this._doSweep();
     });
 
     document.getElementById('m-battle-tower-banner').addEventListener('click', (e) => {
@@ -808,15 +848,8 @@ export class MobileUI {
       if (!res.ok) this._showToast(res.reason || '无法执行', true);
     });
 
-    // 底部 4 枚大圆角技能按钮交互（手操态直接施放，自动态查看技能说明，空槽跳转装配）
+    // 战斗中只处理已装配的技能，空槽不打开养成界面。
     document.getElementById('m-battle-skill-bar').addEventListener('click', (e) => {
-      const emptyBtn = e.target.closest('button[data-bsk-empty]');
-      if (emptyBtn) {
-        if (emptyBtn.dataset.bskHero) this.selectedHeroId = emptyBtn.dataset.bskHero;
-        this._switchTab('heroes');
-        this._openHeroOverlay('skills', { category: 'active' });
-        return;
-      }
       const btn = e.target.closest('button[data-bsk-id]');
       if (!btn) return;
       const sid = btn.dataset.bskId;
@@ -880,16 +913,9 @@ export class MobileUI {
       }
     });
 
-    document.getElementById('m-party-grid').addEventListener('click', (e) => {
-      const card = e.target.closest('[data-mhero-id]');
-      if (!card) return;
-      this.selectedHeroId = card.dataset.mheroId;
-      this._switchTab('heroes');
-    });
-
     document.getElementById('m-chapter-stepper').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-mjump]');
-      if (btn && !btn.disabled) this.engine.setStage(Number(btn.dataset.mjump));
+      if (btn && !btn.disabled) select(Number(btn.dataset.mjump));
     });
 
     document.getElementById('m-meter-tabs').addEventListener('click', (e) => {
@@ -1486,9 +1512,83 @@ export class MobileUI {
     });
 
     // ---- 工坊页事件 ----
+    const forge = document.getElementById('mtab-forge');
+    const overlay = document.getElementById('m-forge-overlay');
+    const selectCraftSlot = (slot) => {
+      if (slot !== this.selectedCraftSlot) this.craftTemplateId = null;
+      this.selectedCraftSlot = slot;
+      forge.querySelectorAll('[data-craft-slot]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.craftSlot === slot);
+      });
+      this._renderForgeTab(this.engine.getSnapshot());
+    };
+    const enhance = (slot) => {
+      const res = this.engine.enhanceEquippedItem(this.selectedHeroId, slot);
+      if (!res.ok) this._showToast(res.reason, true);
+      else if (res.success) this._showToast(`强化成功！+${res.newLevel}`);
+      else this._showToast(`强化失败，保底祝福 +${formatPercent(ENHANCE_CONFIG.PITY_BONUS_PER_FAIL, 0)}`, true);
+    };
+    forge.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn || btn.disabled) return;
+      const { forgeOpen: key, slot, turn, bagId, wear, strike } = btn.dataset;
+      if (e.composedPath().some(el => el.id === 'smith-craft' || el.id === 'smith-gems')) return;
+      if (btn.closest('.smith-tools') || key === 'craft' || key === 'gems' || btn.dataset.back) {
+        this.smithView = btn.dataset.back || key;
+        if (key === 'merge') return this._handleMerge(btn);
+        if (key === 'craft' && slot) return selectCraftSlot(slot);
+        if (key === 'gems' && btn.dataset.target) {
+          this.gemTargetId = btn.dataset.target;
+          this.gemGroup = slot === 'weapon' ? 'weapon' : 'other';
+          this.gemPage = null;
+        }
+        this._renderForgeTab(this.engine.getSnapshot());
+        return;
+      }
+      if (this.smithView === 'merge') return this._handleMerge(btn);
+      if (strike) {
+        enhance(strike);
+        return;
+      }
+      if (wear) {
+        const ok = this.engine.equipItem(this.selectedHeroId, wear);
+        this._showToast(ok ? '已穿戴，可在铁砧上强化' : '无法穿戴该装备', !ok);
+        if (!ok) return;
+      }
+      if (!key) {
+        if (turn) this.forgePage += Number(turn);
+        this.forgeBagId = bagId || null;
+        if (slot) this.forgeSlot = slot;
+        this._renderForgeTab(this.engine.getSnapshot());
+        return;
+      }
+      const titles = {
+        mats: '锻造原料库存', heroes: '选择英雄', enhance: '装备强化与洗练',
+        fusion: '装备融合 · 保留词条',
+      };
+      document.getElementById('m-forge-title').textContent = titles[key];
+      overlay.querySelectorAll('[data-forge-pane]').forEach((pane) => {
+        pane.classList.toggle('hidden', pane.dataset.forgePane !== key);
+        pane.scrollTop = 0;
+      });
+      forge.dataset.tool = key;
+      this.forgeTrigger = btn;
+      forge.inert = true;
+      overlay.classList.remove('hidden');
+      overlay.querySelector('.overlay-close-btn').focus();
+      if (key === 'enhance' && slot) {
+        overlay.querySelector(`[data-menh="${slot}"]`)?.closest('.m-row-card')
+          .scrollIntoView({ block: 'center' });
+      }
+    });
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay || e.target.closest('.overlay-close-btn')) this._closeForgeOverlay();
+    });
     document.getElementById('m-forge-hero-tabs').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-mforge-hero]');
       if (btn) {
+        this._closeForgeOverlay();
+        this.forgeSlot = this.forgeBagId = null;
         this.selectedHeroId = btn.dataset.mforgeHero;
         this.render(this.engine.getSnapshot(), true);
       }
@@ -1496,10 +1596,9 @@ export class MobileUI {
     document.getElementById('m-forge-enhance-list').addEventListener('click', (e) => {
       const enh = e.target.closest('button[data-menh]');
       if (enh && this.selectedHeroId) {
-        const res = this.engine.enhanceEquippedItem(this.selectedHeroId, enh.dataset.menh);
-        if (!res.ok) this._showToast(res.reason, true);
-        else if (res.success) this._showToast(`强化成功！+${res.newLevel}`);
-        else this._showToast(`强化失败，保底祝福 +${formatPercent(ENHANCE_CONFIG.PITY_BONUS_PER_FAIL, 0)}`, true);
+        this.forgeSlot = enh.dataset.menh;
+        this.forgeBagId = null;
+        enhance(this.forgeSlot);
         return;
       }
       const rf = e.target.closest('button[data-mrf]');
@@ -1511,48 +1610,53 @@ export class MobileUI {
     document.getElementById('m-craft-slot-tabs').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-craft-slot]');
       if (!btn) return;
-      this.selectedCraftSlot = btn.dataset.craftSlot;
-      document.querySelectorAll('#m-craft-slot-tabs .seg-btn').forEach((b) => {
-        b.classList.toggle('active', b.dataset.craftSlot === this.selectedCraftSlot);
-      });
-      this.render(this.engine.getSnapshot(), true);
+      selectCraftSlot(btn.dataset.craftSlot);
+    });
+    document.getElementById('craft-picker').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-template]');
+      if (!btn) return;
+      this.craftTemplateId = btn.dataset.template || null;
+      this._renderForgeTab(this.engine.getSnapshot());
     });
     document.getElementById('m-forge-craft-list').addEventListener('click', (e) => {
-      const btn = e.target.closest('button[data-mcraft]');
-      if (!btn) return;
-      const res = this.engine.craftEquipment(this.selectedCraftSlot, btn.dataset.mcraft, document.getElementById('gear-template')?.value || null);
-      if (res.ok) this._showToast(`打造成功：[${res.item.name}]`);
-      else this._showToast(res.reason, true);
-    });
-    document.getElementById('m-forge-merge-list').addEventListener('click', (e) => {
-      const btn = e.target.closest('button[data-mmerge]');
-      if (!btn) return;
-      const res = this.engine.mergeInventoryByRarity(btn.dataset.mmerge);
-      if (res.ok) this._showToast(`升品成功：[${res.item.name}]`);
-      else this._showToast(res.reason, true);
-    });
-
-    // 工坊 v7.1：宝石钻孔 & 镶嵌
-    document.getElementById('m-gem-inventory').addEventListener('click', (e) => {
-      const btn = e.target.closest('button[data-mgem-pick]');
-      if (!btn) return;
-      this.selectedGemId = btn.dataset.mgemPick;
-      this.render(this.engine.getSnapshot(), true);
-    });
-    document.getElementById('m-forge-gems-list').addEventListener('click', (e) => {
-      const drill = e.target.closest('button[data-mdrill]');
-      if (drill) {
-        const res = this.engine.drillItem(drill.dataset.mdrill);
-        if (res.ok) this._showToast(`钻孔成功！当前孔位：${res.sockets}/3`);
-        else this._showToast(res.reason || '钻孔失败', true);
+      const tier = e.target.closest('[data-tier]');
+      if (tier) {
+        this.craftTier = CRAFT_TIERS.find(t => t.id === tier.dataset.tier);
+        this._renderForgeTab(this.engine.getSnapshot());
         return;
       }
-      const sock = e.target.closest('button[data-msocket]');
-      if (sock) {
-        const res = this.engine.socketGem(sock.dataset.msocket, this.selectedGemId);
-        if (res.ok) this._showToast(`💎 镶嵌【${res.gem.name}】成功 (${res.socketsUsed}/${res.sockets})`);
-        else this._showToast(res.reason || '镶嵌失败', true);
+      const btn = e.target.closest('button[data-mcraft]');
+      if (!btn || btn.disabled) return;
+      const res = this.engine.craftEquipment(this.selectedCraftSlot, this.craftTier.id, this.craftTemplateId);
+      if (res.ok) {
+        const destination = res.placed.action === 'equipped' ? `${res.placed.heroName}已穿戴` : '已放入背包';
+        this._showToast(`打造成功 · ${res.item.name} · ${destination}`);
+      } else this._showToast(res.reason, true);
+    });
+    document.getElementById('smith-gems').addEventListener('click', e => {
+      const btn = e.target.closest('button');
+      if (!btn || btn.disabled) return;
+      const { group, gemPage, target, inspect, drill, hole, eject, socket } = btn.dataset;
+      let res;
+      if (group) {
+        this.gemGroup = group;
+        this.gemPage = 0;
+        this.gemTargetId = null;
+      } else if (gemPage) {
+        this.gemPage += Number(gemPage);
+        this.gemTargetId = null;
+      } else if (target) this.gemTargetId = target;
+      else if (inspect) this.selectedGemId = inspect;
+      else if (drill) res = this.engine.drillItem(drill);
+      else if (eject !== undefined) res = this.engine.unsocketGem(this.gemTargetId, Number(eject));
+      else if (socket || hole !== undefined) {
+        res = this.engine.socketGem(this.gemTargetId, this.selectedGemId, hole === undefined ? null : Number(hole));
       }
+      if (res) {
+        const msg = drill ? '钻孔成功' : eject !== undefined ? '已卸下并返还' : '镶嵌成功';
+        this._showToast(res.ok ? msg + (res.gem?.name || '') : res.reason, !res.ok);
+      }
+      this._renderForgeTab(this.engine.getSnapshot());
     });
 
     // 工坊 v7.1：同部位装备融合
@@ -1694,11 +1798,12 @@ export class MobileUI {
   _subscribeEvents() {
     const { bus } = this.engine;
     bus.on(Events.STATE_CHANGED, (snap) => {
+      this._latestSnapshot = snap;
       if (this._renderPending) return;
       this._renderPending = true;
       requestAnimationFrame(() => {
         this._renderPending = false;
-        this.render(snap, false);
+        this.render(this._latestSnapshot, false);
       });
     });
 
@@ -1717,13 +1822,22 @@ export class MobileUI {
     bus.on(Events.COMBAT_SPAWN, (e) => {
       const label = e.isBoss ? `★ 精英首领战 · ${e.squadName || ''}` : `⚔️ 新波次：${e.squadName || '敌方小队'}`;
       this._pushRoundEvent(label, e.isBoss ? 'warn' : '');
-      this._triggerRoundBanner(1, e.isBoss ? '★ 精英首领来袭' : e.squadName || '新波次来袭', Boolean(e.isBoss));
+      const opening = !this.engine.combat.towerStage && this.engine.combat.campaign?.phase === 'battle'
+        && !this.engine.state.stage.stageWaves;
+      this._holdUntil = 0;
+      this._triggerRoundBanner(1, e.isBoss ? '★ 精英首领来袭' : e.squadInfo?.name || '新波次来袭',
+        Boolean(e.isBoss), opening ? getStageConfig(e.stage) : null);
       if (this.activeTab === 'battle') {
         this.sound?.roundTick(Boolean(e.isBoss));
         if (e.isBoss) this.shaker?.addTrauma(FEEL_CONSTANTS.TRAUMA_MEDIUM);
       }
     });
     bus.on(Events.COMBAT_TURN, (e) => {
+      if (this.activeTab === 'battle' && !this.engine.combat.towerStage && this.engine.combat.campaign) {
+        const speed = this.engine.battleSpeed || 1;
+        const skill = this.vfxEnabled && (e.actionType === 'skill' || e.skillId);
+        this._holdUntil = performance.now() + (skill ? 650 : 170) / Math.sqrt(speed);
+      }
       this._recordRoundActor(e);
       this._playTurnVfx(e);
     });
@@ -1796,7 +1910,7 @@ export class MobileUI {
     });
     bus.on(Events.COMBAT_PARTY_WIPE, ({ reason, killer }) => {
       this._pushRoundEvent(
-        reason === 'timeout' ? `⏳ 超过最大回合数，退回小关发育` : `☠️ 全队不敌【${killer}】，重整旗鼓`,
+        reason === 'timeout' ? `⏳ 超过最大回合数，挑战失败` : `☠️ 全队不敌【${killer}】，重整旗鼓`,
         'danger'
       );
     });
@@ -1995,7 +2109,7 @@ export class MobileUI {
     }
   }
 
-  _triggerRoundBanner(roundNum, subtitle = '', isBoss = false) {
+  _triggerRoundBanner(roundNum, subtitle = '', isBoss = false, opening = null) {
     if (!this.vfxEnabled || this.activeTab !== 'battle') return;
     const roundPill = document.getElementById('m-turn-round');
     const clashBar = document.getElementById('m-clash-divider');
@@ -2007,13 +2121,17 @@ export class MobileUI {
     const banner = document.getElementById('m-round-banner');
     if (!banner) return;
     const spd = this.engine.battleSpeed || 1;
-    const durMs = spd >= 10 ? 340 : spd >= 5 ? 480 : 760;
+    const durMs = opening ? 1450 : spd >= 10 ? 400 : spd >= 5 ? 540 : 820;
+    if (!this.engine.combat.towerStage && this.engine.combat.campaign?.phase === 'battle') {
+      this._holdUntil = Math.max(performance.now(), this._holdUntil) + durMs;
+    }
+    banner.classList.toggle('stage-opening', Boolean(opening));
     banner.style.setProperty('--rb-dur', `${durMs}ms`);
     banner.innerHTML = `
       <div class="rb-beam"></div>
       <div class="rb-core">
-        <span class="rb-eyebrow mono">— ROUND ${roundNum} —</span>
-        <span class="rb-title">第 ${roundNum} 回合</span>
+        <span class="rb-eyebrow mono">${opening ? '◆　'+opening.code+'　·　'+opening.zoneName+'　◆' : '— ROUND '+roundNum+' —'}</span>
+        <span class="rb-title">${opening ? (isBoss ? '精英决战' : '挑战开始') : '第 '+roundNum+' 回合'}</span>
         ${subtitle ? `<span class="rb-sub">${this._escape(subtitle)}</span>` : ''}
       </div>`;
     banner.classList.remove('hidden', 'play', 'boss');
@@ -2271,7 +2389,17 @@ export class MobileUI {
 
   // ==================== 1. 冒险页（5 层沉浸毛玻璃战斗界面：组件化委托 battleView.js） ====================
   _renderBattleTab(snap) {
+    // Let the final impact finish before hiding the battle canvas.
+    if (snap.campaign?.phase === 'result' && this._routeRef !== snap.campaign) {
+      const remaining = this._holdUntil - performance.now();
+      if (remaining > 0 || (remaining > -950 && this.vfxEnabled && this.pixelVfx?.active.length)) {
+        document.getElementById('m-action-console').inert = true;
+        document.getElementById('m-retreat').classList.add('hidden');
+        return;
+      }
+    }
     const { state, stageConfig, activeSlots, enemySquadInfo, isBossEncounter, turnState, towerInfo } = snap;
+    document.getElementById('m-app-shell').classList.toggle('in-combat', this._inCombat());
     const inTower = Boolean(state.tower?.active);
 
     // 底层全屏动态场景背景（支持 grassland / forest / fortress / abyss / auto 或外部图片 URL）
@@ -2293,16 +2421,47 @@ export class MobileUI {
         gainDpsEl: document.getElementById('m-gain-dps'),
         autoBtn: document.getElementById('m-btn-autobattle'),
         sweepBtn: document.getElementById('m-btn-sweep'),
+        bfRoundEl: document.getElementById('m-bf-round'),
+        bfWaveEl: document.getElementById('m-bf-wave'),
+        bfAliveEl: document.getElementById('m-bf-alive'),
       },
       snap,
       { sweepUnlocked: isUnlocked(state, 'sweep') }
     );
 
-    document.getElementById('m-stage-prev').disabled = inTower || state.stage.current <= 1;
-    document.getElementById('m-stage-next').disabled = inTower || state.stage.current >= state.stage.maxUnlocked;
-    document.getElementById('m-btn-major').disabled = inTower;
+    const phase = inTower ? 'tower' : snap.campaign?.phase;
+    const choosing = phase === 'map' || phase === 'result';
+    const blocked = inTower || phase === 'battle';
+    const route = document.getElementById('m-route');
+    route.parentElement.classList.toggle('route-mode', choosing);
+    route.classList.toggle('hidden', !choosing);
+    document.getElementById('m-retreat').classList.toggle('hidden', phase !== 'battle');
+    document.getElementById('m-stage-prev').disabled = blocked || state.stage.current <= 1;
+    document.getElementById('m-stage-next').disabled = blocked || state.stage.current >= state.stage.maxUnlocked;
+    document.getElementById('m-btn-major').disabled = blocked || stageConfig.chapter*4 > state.stage.maxUnlocked;
+    const frontier = document.getElementById('m-btn-frontier');
+    frontier.disabled ||= blocked;
+    frontier.textContent = '前往最高关卡 ' + parseStageIndex(state.stage.maxUnlocked).code;
+    document.getElementById('m-btn-sweep').classList.toggle('hidden',phase !== 'map');
+    if (choosing) {
+      document.getElementById('m-stage-title').textContent = phase === 'map' ? '选关' : '结算';
+      if (phase === 'result' && this._routeRef !== snap.campaign) {
+        this._closeEnemyDetail();
+        this._closeBattleOverlay();
+        this._toggleGainPopover(false);
+      }
+      const key = [phase,state.stage.current,state.stage.maxUnlocked,Math.ceil(snap.sweepCooldown||0), ...activeSlots.map(s=>s.hero?.id)].join('|');
+      if (this._routeRef !== snap.campaign || this._routeKey !== key) {
+        this._routeRef = snap.campaign;
+        this._routeKey = key;
+        renderCampaign(route,snap);
+      }
+    }
 
-    if (enemySquadInfo) {
+    if (choosing) {
+      document.getElementById('m-enemy-squad-name').textContent = stageConfig.factionName;
+      document.getElementById('m-enemy-buffs').textContent = stageConfig.eliteAffix?.name || '无特殊词缀';
+    } else if (enemySquadInfo) {
       document.getElementById('m-enemy-squad-name').textContent =
         `${enemySquadInfo.isElite ? '★ ' : ''}${enemySquadInfo.name}`;
       const buffTxt = [
@@ -2356,7 +2515,7 @@ export class MobileUI {
 
     // 检测回合推进并触发回合切换斩击横幅特效
     const roundKey = `${inTower ? `T${towerInfo.floor}:${towerInfo.nodesCleared}` : `${state.stage.current}:${state.stage.stageWaves || 0}`}:R${turnState.round}`;
-    if (this._lastBannerKey && this._lastBannerKey !== roundKey && turnState.round > 1) {
+    if (!choosing && this._lastBannerKey && this._lastBannerKey !== roundKey && turnState.round > 1) {
       const sub = isBossEncounter
         ? `★ 剩余 ${Math.max(0, (turnState.bossMaxRounds || 0) - turnState.round + 1)} 回合`
         : `${inTower ? `迷宫 ${towerInfo.floor}层` : stageConfig.code} · 回合推进`;
@@ -2391,6 +2550,7 @@ export class MobileUI {
     renderBattleLogTicker(document.getElementById('m-last-action'), turnState.lastActionSummary, turnState.round);
 
     // 层 4：ActionConsole + SkillButton（底部磨砂玻璃双栏操作台 + 3 态去文字化矢量技能按钮）
+    document.getElementById('m-action-console').inert = Boolean(this.engine.combat.presentationPaused());
     const consoleState = renderActionConsole(
       {
         consoleEl: document.getElementById('m-action-console'),
@@ -2412,18 +2572,20 @@ export class MobileUI {
     document.getElementById('m-acc-chapter-meta').textContent = `最高 ${maxCode}`;
     const chapBadge = document.getElementById('m-fab-chap-badge');
     if (chapBadge) chapBadge.textContent = maxCode;
-    const chapSig = `${state.stage.current}|${state.stage.maxUnlocked}`;
+    const chapSig = `${state.stage.current}|${state.stage.maxUnlocked}|${phase}`;
     this._renderIfChanged('mChapter', chapSig, () => {
+      document.getElementById('m-chapter-faction').textContent = stageConfig.factionName;
       const baseStage = (stageConfig.chapter - 1) * 4 + 1;
+      const captain = getStageConfig(baseStage + 3).eliteSquad.members.find(m => m.isCaptain);
       document.getElementById('m-chapter-stepper').innerHTML = `<div class="m-chapter-grid">${[1, 2, 3, 4]
         .map((sub) => {
           const sIdx = baseStage + sub - 1;
           const isMaj = sub === 4;
           const cur = sIdx === state.stage.current;
           const unl = sIdx <= state.stage.maxUnlocked;
-          return `<button class="m-chap-node ${isMaj ? 'major' : ''} ${cur ? 'current' : ''}" data-mjump="${sIdx}" ${unl ? '' : 'disabled'}>
+          return `<button class="m-chap-node ${isMaj ? 'major' : ''} ${cur ? 'current' : ''}" data-mjump="${sIdx}" ${unl && !blocked ? '' : 'disabled'}>
             <span>${isMaj ? `★${stageConfig.chapter}-4` : `${stageConfig.chapter}-${sub}`}</span>
-            <small>${unl ? (isMaj ? '掉装备' : '钱/经') : '锁定'}</small>
+            <small>${isMaj ? captain.name : (unl ? '钱/经' : '锁定')}</small>
           </button>`;
         })
         .join('')}</div>`;
@@ -2839,7 +3001,7 @@ export class MobileUI {
     const eqSig = [
       hero.id,
       hero.level,
-      state.inventory.map((i) => `${i.id}:${i.enhanceLevel || 0}:${(i.gems || []).length}`).join(','),
+      state.inventory.map((i) => `${i.id}:${i.enhanceLevel || 0}:${(i.gems || []).join('/')}`).join(','),
       (state.overflow || []).map((i) => i.id).join(','),
       warehouse.cap,
       this.invCategory || 'all',
@@ -3459,11 +3621,6 @@ export class MobileUI {
     claimAll.classList.toggle('hidden', info.overflow === 0);
     claimAll.textContent = `领取全部 (${info.overflow})`;
 
-    const MAT_ICON = {
-      enhance_stone: '💠', iron_ore: '⛏️', mithril_ore: '🔩', leather: '🟫', thick_hide: '🟤',
-      wheat: '🌾', herb: '🌿', spirit_fruit: '🍎', fish: '🐟', deep_fish: '🐠',
-      pearl: '⚪', wool: '🧶', refine_crystal: '💎', abyss_core: '🌌',
-    };
     const entries = [];
     for (const it of state.inventory) {
       entries.push({ kind: 'equip', key: `eq:${it.id}`, item: it, name: it.name.replace(/ Lv\..*$/, ''), sub: it.slotName, icon: renderItemIcon(it.slot, it), color: it.color, qty: 1, locked: Boolean(it.locked) });
@@ -3520,12 +3677,9 @@ export class MobileUI {
   }
 
   _affixQuality(mod) {
-    const cfg = gearAffixes.find((a) => a.stat === mod.stat && a.mode === mod.mode);
-    if (!cfg) return { color: '#93c5fd', label: '词条' };
-    const ratio = (mod.value - cfg.min) / Math.max(1e-9, cfg.max - cfg.min);
-    if (ratio >= 0.7) return { color: '#f59e0b', label: '橙' };
-    if (ratio >= 0.4) return { color: '#a855f7', label: '紫' };
-    return { color: '#3b82f6', label: '蓝' };
+    const level = affixLevel(mod);
+    if (!level) return {color:'#93c5fd', label:'词条'};
+    return {color:ITEM_RARITIES[level - 1].color, label:`Lv.${level}`};
   }
 
   _openItemDetail(entry) {
@@ -3562,10 +3716,10 @@ export class MobileUI {
           return `<div class="item-affix"><span class="affix-dot" style="background:${q.color}"></span><span>${label}</span><span class="affix-tag" style="color:${q.color}">[${q.label}]</span></div>`;
         })
         .join('');
-      const gems = (it.gems || []).length
-        ? (it.gems || []).map((g) => GEMS[g]?.name || g).join(' / ')
+      const gems = (it.gems || []).filter(Boolean).length
+        ? (it.gems || []).filter(Boolean).map((g) => GEMS[g]?.name || g).join(' / ')
         : '<span class="hint-txt">空槽</span>';
-      const socketHtml = `<div class="item-sockets"><span>宝石槽</span><div>${gems}</div><span class="mono">${(it.gems || []).length}/${it.sockets || 0}</span></div>`;
+      const socketHtml = `<div class="item-sockets"><span>宝石槽</span><div>${gems}</div><span class="mono">${(it.gems || []).filter(Boolean).length}/${it.sockets || 0}</span></div>`;
       const compareHtml =
         cur && cur.id !== it.id
           ? `<div class="item-compare">
@@ -3980,6 +4134,349 @@ export class MobileUI {
   }
 
   // ==================== 4. 工坊页（锻造 + 宝石钻孔 + 装备融合） ====================
+  _closeForgeOverlay() {
+    if (!this.forgeTrigger) return;
+    document.getElementById('m-forge-overlay').classList.add('hidden');
+    const forge = document.getElementById('mtab-forge');
+    delete forge.dataset.tool;
+    forge.inert = false;
+    this.forgeTrigger.focus({ preventScroll: true });
+    this.forgeTrigger = null;
+  }
+
+  _handleMerge(btn) {
+    const { forgeOpen, material, remove, rarity, page, combine } = btn.dataset;
+    const state = this.engine.state;
+    const available = state.inventory.filter(it => !it.locked);
+    if (forgeOpen) {
+      this.mergeFocus = 0;
+      this.mergeIds = [];
+      this.mergePage = 0;
+      const options = ITEM_RARITIES.slice(0, -1);
+      const count = r => available.filter(it => it.rarity === r.id).length;
+      this.mergeRarity = (options.find(r => count(r) >= MERGE_CONFIG.REQUIRED_COUNT)
+        || options.find(r => count(r)) || options[0]).id;
+    } else if (rarity && rarity !== this.mergeRarity) {
+      this.mergeRarity = rarity;
+      this.mergeIds = [];
+      this.mergePage = 0;
+    } else if (btn.dataset.focus !== undefined) {
+      this.mergeFocus = Number(btn.dataset.focus);
+    } else if (material || remove) {
+      const id = material || remove;
+      const index = this.mergeIds.indexOf(id);
+      if (index >= 0) {
+        this.mergeIds[index] = null;
+        this.mergeFocus = index;
+      } else if (this.mergeFocus >= 0) {
+        this.mergeIds[this.mergeFocus] = id;
+        this.mergeFocus = -1;
+      }
+    } else if (page) {
+      this.mergePage += Number(page);
+    } else if (combine) {
+      const result = this.engine.mergeInventoryByRarity(this.mergeRarity, this.mergeIds);
+      if (result.ok) {
+        this.mergeIds = [];
+        this._showToast(`升品成功 · ${result.item.name} · ${result.placed.heroName || '已放入背包'}`);
+      } else this._showToast(result.reason, true);
+    }
+    this._renderForgeTab(this.engine.getSnapshot());
+  }
+
+  _renderMerge(state) {
+    const options = ITEM_RARITIES.slice(0,-1);
+    const available = state.inventory.filter(it => !it.locked);
+    const items = available.filter(it => it.rarity === this.mergeRarity);
+    const selected = Array.from({length:MERGE_CONFIG.REQUIRED_COUNT}, (_,i) =>
+      items.find(it => it.id === this.mergeIds[i]));
+    this.mergeIds = selected.map(it => it?.id || null);
+    if (this.mergeFocus < 0 || selected[this.mergeFocus]) this.mergeFocus = selected.findIndex(it => !it);
+    const plan = this.engine.forge.previewMerge(state, this.mergeRarity, this.mergeIds.filter(Boolean));
+    const canPay = plan.ok && state.currencies.gold >= plan.goldCost;
+    const size = 6;
+    const pages = Math.max(1, Math.ceil(items.length / size));
+    this.mergePage = Math.max(0, Math.min(this.mergePage, pages - 1));
+    const page = items.slice(this.mergePage * size, (this.mergePage+1) * size);
+    const counts = options.map(r => available.filter(it => it.rarity === r.id).length);
+    const sig = [this.mergeRarity, this.mergeFocus, this.mergePage, counts, this.mergeIds, plan.newIlvl, plan.goldCost, canPay,
+      ...page.map(it => it.id)].join('|');
+    this._renderIfChanged('smithTarget', 'merge|' + sig, () => {
+      const first = selected[0];
+      const next = ITEM_RARITIES[options.findIndex(r => r.id === this.mergeRarity) + 1];
+      const title = first ? gearById[first.templateId]?.name || (first.slotName + ' · 随机款式') : '';
+      const circles = Array.from({length:MERGE_CONFIG.REQUIRED_COUNT}, (_, i) => {
+        const it = selected[i];
+        const tag = ['主装备','材料Ⅰ','材料Ⅱ'][i];
+        return `<button class="merge-node" aria-pressed="${this.mergeFocus === i}"
+          ${it ? `data-remove="${it.id}"` : `data-focus="${i}"`} aria-label="${it ? '移除' + this._escape(it.name) : '选择' + tag}">
+          ${it ? renderItemIcon(it.slot,it) : '＋'}<small>${tag}${it ? ' Lv.' + it.itemLevel : ''}</small>
+        </button>`;
+      }).join('');
+      document.getElementById('smith-anvil').innerHTML = `
+        <svg class="merge-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M50 20 L18 73 H82 Z" vector-effect="non-scaling-stroke"/>
+        </svg>
+        ${circles}
+        <div class="merge-result">
+          <b>${first ? this._escape(title) : '三合一升品'}</b>
+          <span>${options.find(r => r.id === this.mergeRarity).name} → <em style="color:${next.color}">${next.name}</em>${plan.ok ? ' Lv.' + plan.newIlvl : ''}</span>
+        </div>`;
+      document.getElementById('smith-cost').innerHTML = `
+        <div>${plan.ok ? `消耗三件 · 不继承强化、宝石及词条 <span class="${canPay ? '' : 'short'}">金币 ${formatNum(plan.goldCost,0)}</span>`
+          : '主装备决定款式 · 点圆圈选位或移除'}</div>
+        <div class="smith-actions">
+          <button class="smith-action" data-combine="1" ${canPay ? '' : 'disabled'}>${plan.ok ? '确认升品' : '选择材料'} ${selected.filter(Boolean).length}/3</button>
+          <button data-back="enhance">返回</button>
+        </div>`;
+      document.getElementById('merge-rack').innerHTML = `
+        <div class="merge-filters">${options.map((r,i) => `<button data-rarity="${r.id}" style="color:${r.color}"
+          aria-pressed="${r.id === this.mergeRarity}">${r.name} ×${counts[i]}</button>`).join('')}</div>
+        <div class="smith-grid">${page.map(it => {
+          const index = this.mergeIds.indexOf(it.id);
+          return `<button data-material="${it.id}" aria-pressed="${index >= 0}" title="${this._escape(it.name)}"
+            style="--quality:${it.color}" ${plan.ok && index < 0 ? 'disabled' : ''}>
+            ${renderItemIcon(it.slot,it)}<b>${this._escape(gearById[it.templateId]?.name || it.slotName)}</b><small>${index >= 0 ? '✓ ' + (index + 1) : 'Lv.' + it.itemLevel}</small></button>`;
+        }).join('') || '<span class="merge-empty">暂无该品质的可用装备</span>'}</div>
+        <div class="smith-pages">
+          <span>背包 · ${items.length} 件</span>
+          <button data-page="-1" ${this.mergePage ? '' : 'disabled'}>‹</button>
+          <span>${this.mergePage+1} / ${pages}</span>
+          <button data-page="1" ${this.mergePage+1 >= pages ? 'disabled' : ''}>›</button>
+        </div>`;
+    });
+  }
+
+  _renderSmith(state, hero) {
+    const charId = hero.characterId || hero.classId;
+    const size = EQUIPMENT_SLOTS.length;
+    const pages = Math.max(1, Math.ceil(state.inventory.length / size));
+    this.forgePage = Math.max(0, Math.min(this.forgePage || 0, pages - 1));
+    const bag = state.inventory.slice(this.forgePage * size, (this.forgePage + 1) * size);
+    const previewItem = bag.find(it => it.id === this.forgeBagId);
+    if (!previewItem) this.forgeBagId = null;
+    const slot = EQUIPMENT_SLOTS.find(s => s.id === (previewItem?.slot || this.forgeSlot))
+      || EQUIPMENT_SLOTS.find(s => hero.equipment[s.id]) || EQUIPMENT_SLOTS[0];
+    const item = previewItem || hero.equipment[slot.id];
+    const spec = calcEnhanceSpec(item);
+    const maxed = spec.currentLevel >= ENHANCE_CONFIG.MAX_LEVEL;
+    const gold = state.currencies.gold >= spec.goldCost;
+    const stones = (state.materials.enhance_stone || 0) >= spec.stoneCost;
+    const rackSig = [hero.id, this.forgePage, state.inventory.length, slot.id, previewItem?.id,
+      ...EQUIPMENT_SLOTS.map(s => hero.equipment[s.id]), ...bag]
+      .map(x => x?.id ? `${x.id}:${x.enhanceLevel}` : x).join('|');
+    this._renderIfChanged('smithRack', rackSig, () => {
+      document.getElementById('smith-hero').textContent = hero.name + ' ▾';
+      document.getElementById('smith-count').textContent = `背包 · ${state.inventory.length} 件`;
+      document.getElementById('smith-page').textContent = `${this.forgePage + 1} / ${pages}`;
+      document.querySelector('#mtab-forge [data-turn="-1"]').disabled = this.forgePage === 0;
+      document.querySelector('#mtab-forge [data-turn="1"]').disabled = this.forgePage + 1 >= pages;
+      const cell = (s, it, fromBag) => {
+        if (!it && fromBag) return '<span></span>';
+        const selected = fromBag ? it === previewItem : !previewItem && s.id === slot.id;
+        return `<button data-slot="${s.id}" ${fromBag ? `data-bag-id="${it.id}"` : ''}
+          aria-pressed="${selected}" aria-label="${this._escape(it?.name || s.name + '空位')}"
+          style="--quality:${it?.color || '#82756b'}">
+          ${renderItemIcon(s.id, it, charId)}<small>${it ? '+' + (it.enhanceLevel || 0) : s.name}</small>
+        </button>`;
+      };
+      document.getElementById('smith-worn').innerHTML = EQUIPMENT_SLOTS.map(s => cell(s, hero.equipment[s.id], false)).join('');
+      document.getElementById('smith-bag').innerHTML = EQUIPMENT_SLOTS.map((_, i) => cell({id:bag[i]?.slot}, bag[i], true)).join('');
+    });
+
+    const sig = [hero.id, slot.id, item?.id, !!previewItem, spec.currentLevel, item?.enhancePity,
+      item?.sockets, item?.gems, item?.modifiers?.find(m => m.isPrimary)?.value, gold, stones, state.materials.enhance_stone].join('|');
+    this._renderIfChanged('smithTarget', sig, () => {
+      const stats = (item?.modifiers || []).filter(m => m.isPrimary).map(m => {
+        const value = lv => Math.round(m.value * (1 + lv * ENHANCE_CONFIG.PRIMARY_BONUS_PER_LEVEL));
+        return `<span>${m.label || STAT_LABELS[m.stat] || m.stat} ${value(spec.currentLevel)}
+          ${maxed ? '' : '<b> → ' + value(spec.nextLevel) + '</b>'}</span>`;
+      }).join('');
+      document.getElementById('smith-anvil').innerHTML = `
+        <svg class="smith-hammer" viewBox="0 0 96 96" aria-hidden="true">
+          <g transform="rotate(35 48 48)" stroke="#0b1730" stroke-width="2" stroke-linejoin="round">
+            <path fill="#c69764" d="M42 25H54L56 88H40Z"/>
+            <path fill="#734839" d="M40 55H56V87H40Z"/>
+            <path stroke="#d79960" d="M41 60L55 56M41 68L55 64M41 76L55 72M41 84L55 80"/>
+            <path fill="#8099c3" d="M11 9H31L37 14H61L68 9H85V42H68L61 37H37L31 42H11Z"/>
+            <path fill="#cce4ff" d="M11 9H31L37 14H61L68 9H85L80 18H16Z"/>
+            <path fill="#435780" d="M11 42L16 34H80L85 42H68L61 37H37L31 42Z"/>
+            <path fill="#ffd077" d="M48 15L58 25L48 35L38 25Z"/>
+          </g>
+        </svg>
+        <button class="smith-target" data-forge-open="${item ? 'gems' : 'craft'}" data-target="${item?.id || ''}" data-slot="${slot.id}">
+          ${renderItemIcon(slot.id,item,charId)}
+          <strong>${item ? this._escape(item.name) + ' +' + spec.currentLevel : slot.name + ' · 未穿戴'}</strong>
+          <div>${stats || '点击选择打造款式'}</div>
+          ${item ? `<small>${previewItem ? '背包' : this._escape(hero.name)} · 查看孔位 ›</small>` : ''}
+        </button>`;
+      const cost = document.getElementById('smith-cost');
+      if (!item) {
+        cost.innerHTML = `<div>从背包选择${slot.name}穿戴后强化，或定向打造</div>
+          <button class="smith-action" data-forge-open="craft" data-slot="${slot.id}">打造${slot.name}</button>`;
+        return;
+      }
+      const rate = Math.min(1, spec.baseRate + (item.enhancePity || 0));
+      const action = previewItem
+        ? `<button class="smith-action" data-wear="${item.id}" data-slot="${slot.id}" ${canWear(item,hero) ? '' : 'disabled'}>${canWear(item,hero) ? (hero.equipment[slot.id] ? '替换' : '穿戴') + ' · ' + this._escape(hero.name) : '职业不符'}</button>`
+        : `<button class="smith-action" data-strike="${slot.id}" ${maxed || !gold || !stones ? 'disabled' : ''}>${maxed ? '已满级' : '强化至 +' + spec.nextLevel}</button>
+           <button data-forge-open="enhance" data-slot="${slot.id}">洗练</button>`;
+      cost.innerHTML = `<div class="smith-stats">${maxed ? '已达强化上限' : `
+        <span>成功率 ${formatPercent(rate,0)}</span>
+        <span class="${gold ? '' : 'short'}">金币 ${formatNum(spec.goldCost,0)}</span>
+        <span class="${stones ? '' : 'short'}">强化石 ${spec.stoneCost} / ${formatNum(state.materials.enhance_stone || 0,0)}</span>`}</div>
+        <div class="smith-actions">${action}</div>`;
+    });
+  }
+
+  _renderGemPage(state) {
+    const unlocked = isUnlocked(state,'sockets');
+    const weapons = this.gemGroup === 'weapon';
+    const targets = [];
+    const add = (it, owner) => {
+      if (it && (it.slot === 'weapon') === weapons) targets.push({it,owner});
+    };
+    for (const h of state.roster) {
+      for (const {id} of EQUIPMENT_SLOTS) add(h.equipment[id],h.name);
+    }
+    for (const it of state.inventory) add(it,'背包');
+    const size = 4;
+    const pages = Math.max(1,Math.ceil(targets.length/size));
+    const index = targets.findIndex(x => x.it.id === this.gemTargetId);
+    this.gemPage = index >= 0 ? Math.floor(index/size) : Math.max(0,Math.min(this.gemPage || 0,pages-1));
+    const visible = targets.slice(this.gemPage*size,(this.gemPage+1)*size);
+    const item = (targets[index] || visible[0])?.it;
+    this.gemTargetId = item?.id;
+    const gem = GEMS[this.selectedGemId];
+    const holes = item?.sockets || 0;
+    const gems = item?.gems || [];
+    const used = gems.filter(Boolean).length;
+    const stone = 3 + holes * 2;
+    const gold = Math.floor(80 * Math.pow(1.12, Math.max(0,(item?.itemLevel || 1)-1)));
+    const drill = unlocked && item && !item.socketsLocked && holes < 3;
+    const enough = (state.materials.enhance_stone || 0) >= stone && state.currencies.gold >= gold;
+    const qty = state.gems?.[gem.id] || 0;
+    const reason = !unlocked ? '5-1 解锁' : !item ? '未选装备' : gems.includes(gem.id) ? '已镶嵌'
+      : !qty ? '库存不足' : used >= holes ? '无空孔' : '';
+    const sig = [unlocked, weapons, this.gemPage, pages, item?.id, holes, gems.join('.'), drill, enough,
+      gem.id, ...GEM_LIST.map(g => state.gems?.[g.id]), ...visible.map(x => x.it.id + x.owner)].join('|');
+    this._renderIfChanged('smithGems', sig, () => {
+      const colors = {ruby:'#ff5264',sapphire:'#4faaff',emerald:'#35e5b4',topaz:'#ffc24a',amethyst:'#c27aff',diamond:'#cbf2ff'};
+      const jewel = id => `<svg viewBox="0 0 42 46" class="cut-gem" style="color:${colors[id]}" aria-hidden="true">
+        <path fill="currentColor" d="M21 1L39 13V32L21 45L3 32V13Z"/>
+        <path fill="#fff" opacity=".58" d="M3 13L21 1L12 17L3 32ZM12 17L30 17L21 1Z"/>
+        <path fill="#09143e" opacity=".42" d="M3 32L12 17L21 45L30 17L39 32L21 45ZM39 13L30 17L39 32Z"/>
+        <path fill="#fff" opacity=".32" d="M21 45L12 17L30 17Z"/>
+      </svg>`;
+      document.getElementById('smith-gems').innerHTML = `
+        <section class="gem-source">
+          <div class="gem-heading">
+            <button data-group="weapon" aria-pressed="${weapons}">武器</button>
+            <button data-group="other" aria-pressed="${!weapons}">防具与饰品</button>
+            <button data-gem-page="-1" aria-label="上一页" ${this.gemPage ? '' : 'disabled'}>‹</button>
+            <span>${this.gemPage+1}/${pages}</span>
+            <button data-gem-page="1" aria-label="下一页" ${this.gemPage+1 < pages ? '' : 'disabled'}>›</button>
+          </div>
+          <div class="gem-strip">${visible.map(({it,owner}) => `
+            <button data-target="${it.id}" aria-pressed="${it === item}">
+              ${renderItemIcon(it.slot,it)}
+              <b>${this._escape(gearById[it.templateId]?.name || it.slotName)}</b>
+              <small>${this._escape(owner)} · ${it.itemLevel}级</small>
+            </button>`).join('') || '<span>暂无可选装备</span>'}</div>
+        </section>
+        <section class="gem-sockets">
+          <strong>${item ? this._escape(item.name) + ' · 孔位 ' + used + '/' + holes : '宝石孔位'}</strong>
+          <div class="gem-holes">${Array.from({length:3},(_,i) => {
+            const id = gems[i];
+            const open = i < holes;
+            const label = id ? '卸下' + GEMS[id].name : open ? '空孔 ' + (i+1) : '未钻孔';
+            return `<button ${id ? 'data-eject' : 'data-hole'}="${i}" ${!open || !unlocked ? 'disabled' : ''}>
+              <i>${id ? jewel(id) : open ? '＋' : '—'}</i><small>${label}</small>
+            </button>`;
+          }).join('')}</div>
+          ${drill ? `<button data-drill="${item.id}" ${enough ? '' : 'disabled'}>钻孔 · 强化石 ${stone} · 金币 ${formatNum(gold,0)}</button>`
+            : `<small>${!unlocked ? '推关至 5-1 解锁钻孔与镶嵌' : item ? '点空孔镶嵌，点已镶嵌的宝石卸下' : '先选择上方装备'}</small>`}
+        </section>
+        <section class="gem-store">
+          <strong>宝石仓库 <small>点选查看详情</small></strong>
+          <div class="gem-strip">${GEM_LIST.map(g => `
+            <button data-inspect="${g.id}" aria-label="${g.name}" aria-pressed="${g.id === gem.id}">
+              ${jewel(g.id)}<small>×${state.gems?.[g.id] || 0}</small>
+            </button>`).join('')}</div>
+          <div class="gem-detail" aria-live="polite">${jewel(gem.id)}
+            <div><b style="color:${colors[gem.id]}">${gem.name}</b> · 持有 ${qty}<br>${gem.desc}</div>
+            <button data-socket="1" ${reason ? 'disabled' : ''}>${reason || '镶嵌'}</button>
+          </div>
+        </section>`;
+    });
+  }
+
+  _renderCraftPicker(state, hero) {
+    const slot = this.selectedCraftSlot;
+    const chosen = gearById[this.craftTemplateId];
+    const currentClass = hero?.characterId || hero?.classId;
+    const level = state.stage.maxUnlocked;
+    const pickerSig = [slot, chosen?.id, currentClass, level].join('|');
+    this._renderIfChanged('craftPicker', pickerSig, () => {
+      const options = templates.filter(t => t.slot === slot);
+      const owners = [...new Set(options.map(t => t.owner).filter(Boolean))];
+      const owner = chosen?.owner || (owners.includes(currentClass) ? currentClass : owners[0]);
+      const shown = options.filter(t => t.owner === owner);
+      const categories = owners.length ? `
+        <div class="craft-label">专属职业 <strong>${CHARACTERS[owner].name}</strong></div>
+        <div class="craft-owners">${owners.map(id => {
+          const first = options.find(t => t.owner === id);
+          return `<button class="eq-cell sk-cell" aria-pressed="${id === owner}"
+            data-template="${id === owner && chosen ? chosen.id : first.id}" title="${CHARACTERS[id].name}">
+            ${renderHeroPortraitSvg(id, null, true)}<span>${CHARACTERS[id].name}</span></button>`;
+        }).join('')}</div>` : '';
+      const cards = shown.map(t => `
+        <button class="eq-cell sk-cell ${chosen === t ? 'equipped' : ''}" data-template="${t.id}" aria-pressed="${chosen === t}">
+          <span class="eq-cell-ico">${renderItemIcon(slot, {templateId:t.id}, t.owner)}</span>
+          <b class="eq-cell-name">${t.name}</b>
+          <small>${t.branch || t.family || t.pool}</small>
+        </button>`).join('');
+      const fixed = chosen?.fixed && gearAffixes.find(a => a.stat === chosen.fixed);
+      const stats = chosen && Object.keys(chosen.shares).map(id => STAT_LABELS[id] || id).join(' / ');
+      const preferred = gearAffixes.find(a => a.stat === chosen?.extra);
+      const detail = chosen
+        ? `${stats}${preferred ? ' · 偏好' + preferred.label + ' · 词条 Lv.1–5' : ''}${fixed ? ' · ' + fixed.label + ' +' + formatPercent(fixedValue(fixed.stat), 0) : ''}`
+        : '随机款式 · 优先出战角色';
+      document.getElementById('craft-picker').innerHTML = `
+        ${categories}
+        <div class="craft-label">装备款式
+          <button class="mini-btn" data-template="" aria-pressed="${!chosen}">随机款式</button>
+        </div>
+        <div class="eq-grid craft-cards" style="grid-template-columns:repeat(${shown.length},1fr)">${cards}</div>
+        <div class="craft-detail" aria-live="polite">
+          <span class="sk-cdr-pill">装等 Lv.${level}</span>
+          <strong>${chosen ? gearLabel(chosen) + ' · ' + chosen.name : '随机打造'}</strong>
+          <div>${detail}</div>
+        </div>`;
+    });
+
+    const tier = this.craftTier;
+    const rec = calcCraftRecipe(slot, tier.id, level);
+    const enoughGold = state.currencies.gold >= rec.goldCost;
+    const materials = Object.entries(rec.materials);
+    const recipeSig = [pickerSig, tier.id, enoughGold, ...materials.map(([id]) => state.materials[id] || 0)].join('|');
+    this._renderIfChanged('mForgeCraft', recipeSig, () => {
+      const ok = enoughGold && this.engine.life.hasMaterials(state, rec.materials);
+      const mats = materials.map(([id, need]) => {
+        const have = state.materials[id] || 0;
+        return `<span class="${have >= need ? 'delta-pos' : 'delta-neg'}">${MATERIALS[id].name} ${have}/${need}</span>`;
+      }).join('');
+      document.getElementById('m-forge-craft-list').innerHTML = `
+        <div class="craft-tiers">${CRAFT_TIERS.map(t => `
+          <button class="mini-btn" style="--tier:${ITEM_RARITIES[t.minRarityIndex].color}"
+            aria-pressed="${t === tier}" data-tier="${t.id}">${t.name}</button>`).join('')}</div>
+        <div class="craft-materials">${mats}<span class="${enoughGold ? '' : 'delta-neg'}">金币 ${rec.goldCost}</span></div>
+        <button class="eq-action-btn gold" data-mcraft="${tier.id}" ${ok ? '' : 'disabled'}>
+          ${chosen ? '打造 · ' + chosen.name : '随机打造'} · 保底${ITEM_RARITIES[tier.minRarityIndex].name}
+        </button>`;
+    });
+  }
+
   _renderForgeTab(snap) {
     const { state } = snap;
     this._renderUnlockBanner('m-forge-lock-banner', state, 'forge');
@@ -3988,7 +4485,7 @@ export class MobileUI {
       document.getElementById('m-forge-mat-bar').innerHTML = FORGE_KEY_MATS.map((id) => {
         const m = MATERIALS[id];
         const qty = state.materials[id] || 0;
-        return `<div class="mat-chip"><span>${m.name}</span><strong style="color:${qty > 0 ? '#93c5fd' : 'var(--muted)'}">${formatNum(qty, 0)}</strong></div>`;
+        return `<div class="forge-material"><span>${m.name}</span><strong style="color:${qty > 0 ? '#93c5fd' : 'var(--muted)'}">${formatNum(qty, 0)}</strong></div>`;
       }).join('');
     });
 
@@ -3996,13 +4493,28 @@ export class MobileUI {
     this._renderIfChanged('mForgeHeroTabs', heroTabSig, () => {
       document.getElementById('m-forge-hero-tabs').innerHTML = state.roster
         .map(
-          (h) => `<button class="mini-btn ${h.id === this.selectedHeroId ? 'accent' : ''}" data-mforge-hero="${h.id}">${this._escape(h.name)}</button>`
+          (h) => `<button class="mini-btn ${h.id === this.selectedHeroId ? 'accent' : ''}" data-mforge-hero="${h.id}">${renderHeroPortraitSvg(h.characterId || h.classId, null, true)}${this._escape(h.name)} · Lv.${h.level}</button>`
         )
         .join('');
     });
 
     const hero = state.roster.find((h) => h.id === this.selectedHeroId);
     if (hero) {
+      const view = this.smithView;
+      const forge = document.getElementById('mtab-forge');
+      forge.dataset.view = view;
+      forge.querySelectorAll('.smith-tools button').forEach(b =>
+        b.setAttribute('aria-pressed', String(b.dataset.forgeOpen === view)));
+      for (const [id, show] of Object.entries({
+        'smith-anvil': view === 'enhance' || view === 'merge',
+        'smith-cost': view === 'enhance' || view === 'merge',
+        'smith-standard': view === 'enhance', 'merge-rack': view === 'merge',
+        'smith-craft': view === 'craft', 'smith-gems': view === 'gems',
+      })) document.getElementById(id).classList.toggle('hidden', !show);
+      if (view === 'merge') return this._renderMerge(state);
+      if (view === 'craft') return this._renderCraftPicker(state, hero);
+      if (view === 'gems') return this._renderGemPage(state);
+      this._renderSmith(state, hero);
       const enhSig =
         `${hero.id}|${state.materials.enhance_stone || 0}|` +
         EQUIPMENT_SLOTS.map((slot) => {
@@ -4010,7 +4522,7 @@ export class MobileUI {
           if (!it) return `${slot.id}:e`;
           const sp = calcEnhanceSpec(it);
           const rf = calcReforgeCost(it);
-          return `${it.id}:${sp.currentLevel}:${it.enhancePity || 0}:${state.currencies.gold >= sp.goldCost && (state.materials.enhance_stone || 0) >= sp.stoneCost ? 1 : 0}:${state.currencies.gold >= rf ? 1 : 0}`;
+          return `${it.id}:${it.modifiers.map(m=>m.stat+m.value)}:${sp.currentLevel}:${it.enhancePity || 0}:${state.currencies.gold >= sp.goldCost && (state.materials.enhance_stone || 0) >= sp.stoneCost ? 1 : 0}:${state.currencies.gold >= rf ? 1 : 0}`;
         }).join('|');
 
       this._renderIfChanged('mForgeEnh', enhSig, () => {
@@ -4028,129 +4540,19 @@ export class MobileUI {
             <div class="m-row-info">
               <div class="m-row-title" style="color:${it.color}">${renderItemIcon(slot.id, it, hero.classId)}[${slot.name}] +${sp.currentLevel} ${this._escape(it.name)}${this._renderSocketPips(it)}</div>
               <div class="m-row-desc mono">${getItemLevelBand(it.itemLevel).label} · ${maxed ? '已满级 (+20)' : `石×${sp.stoneCost} 金${formatNum(sp.goldCost, 0)} · 率${formatPercent(rate, 0)}`}</div>
+              <div class="smith-affixes">${it.modifiers.filter(m => !m.isPrimary && !m.isFixed).map(m => {
+                const q = this._affixQuality(m);
+                return `<span style="color:${q.color}">${q.label} ${this._formatMods({...it,modifiers:[m]})}</span>`;
+              }).join('')}</div>
             </div>
             <div class="inline-gap">
               <button class="mini-btn accent" data-menh="${slot.id}" ${canEnh ? '' : 'disabled'}>+1</button>
-              <button class="mini-btn" data-mrf="${slot.id}" ${canRf ? '' : 'disabled'}>洗练</button>
+              <button class="mini-btn" data-mrf="${slot.id}" ${canRf ? '' : 'disabled'}>洗练<br>${formatNum(rf,0)}金</button>
             </div>
           </div>`;
         }).join('');
       });
     }
-
-    document.getElementById('m-forge-ilvl').textContent = `装等 Lv.${state.stage.maxUnlocked}`;
-    showTemplatePicker(document.getElementById('m-forge-craft-list'), this.selectedCraftSlot);
-    const craftSig =
-      `${this.selectedCraftSlot}|${state.stage.maxUnlocked}|${matSig}|` +
-      CRAFT_TIERS.map((t) => (state.currencies.gold >= calcCraftRecipe(this.selectedCraftSlot, t.id, state.stage.maxUnlocked).goldCost ? 1 : 0)).join('');
-    this._renderIfChanged('mForgeCraft', craftSig, () => {
-      document.getElementById('m-forge-craft-list').innerHTML = CRAFT_TIERS.map((tier) => {
-        const rec = calcCraftRecipe(this.selectedCraftSlot, tier.id, state.stage.maxUnlocked);
-        const ok = this.engine.life.hasMaterials(state, rec.materials) && state.currencies.gold >= rec.goldCost;
-        const mats = Object.entries(rec.materials)
-          .map(([id, need]) => `<span class="${(state.materials[id] || 0) >= need ? 'delta-pos' : 'delta-neg'}">${MATERIALS[id].name}${state.materials[id] || 0}/${need}</span>`)
-          .join(' ');
-        return `<div class="m-row-card">
-          <div class="m-row-info">
-            <div class="m-row-title">${tier.name}</div>
-            <div class="m-row-desc mono">${mats} · 金${formatNum(rec.goldCost, 0)}</div>
-          </div>
-          <button class="mini-btn accent" data-mcraft="${tier.id}" ${ok ? '' : 'disabled'}>打造</button>
-        </div>`;
-      }).join('');
-    });
-
-    const mergeSig = ITEM_RARITIES.slice(0, -1)
-      .map((r, idx) => {
-        const list = state.inventory.filter((it) => it.rarity === r.id);
-        const avg = list.length ? Math.round(list.reduce((s, it) => s + it.itemLevel, 0) / list.length) : state.stage.maxUnlocked;
-        const cost = Math.floor(MERGE_CONFIG.GOLD_MULTIPLIER * Math.pow(1.13, Math.max(0, avg - 1)) * (idx + 1));
-        return `${r.id}:${list.length}:${state.currencies.gold >= cost ? 1 : 0}`;
-      })
-      .join('|');
-    this._renderIfChanged('mForgeMerge', mergeSig, () => {
-      document.getElementById('m-forge-merge-list').innerHTML = ITEM_RARITIES.slice(0, -1)
-        .map((r, idx) => {
-          const next = ITEM_RARITIES[idx + 1];
-          const list = state.inventory.filter((it) => it.rarity === r.id);
-          const avg = list.length ? Math.round(list.reduce((s, it) => s + it.itemLevel, 0) / list.length) : state.stage.maxUnlocked;
-          const cost = Math.floor(MERGE_CONFIG.GOLD_MULTIPLIER * Math.pow(1.13, Math.max(0, avg - 1)) * (idx + 1));
-          const ok = list.length >= MERGE_CONFIG.REQUIRED_COUNT && state.currencies.gold >= cost;
-          return `<div class="m-row-card">
-            <div class="m-row-info">
-              <div class="m-row-title"><span style="color:${r.color}">${r.name}×3</span> → <span style="color:${next.color}">${next.name}</span> <span class="m-acc-meta mono">${list.length}件</span></div>
-              <div class="m-row-desc mono">消耗金币 ${formatNum(cost, 0)}</div>
-            </div>
-            <button class="mini-btn accent" data-mmerge="${r.id}" ${ok ? '' : 'disabled'}>合成</button>
-          </div>`;
-        })
-        .join('');
-    });
-
-    // v7.1 宝石钻孔与镶嵌
-    const sockUnlocked = isUnlocked(state, 'sockets');
-    const totalGems = GEM_LIST.reduce((s, g) => s + (state.gems?.[g.id] || 0), 0);
-    document.getElementById('m-forge-gems-meta').textContent = sockUnlocked ? `宝石 ×${totalGems}` : '第5章(5-1)解锁';
-
-    const gemInvSig = `${this.selectedGemId}|${GEM_LIST.map((g) => state.gems?.[g.id] || 0).join(',')}`;
-    this._renderIfChanged('mGemInv', gemInvSig, () => {
-      document.getElementById('m-gem-inventory').innerHTML = GEM_LIST.map((g) => {
-        const cnt = state.gems?.[g.id] || 0;
-        return `<button class="gem-pick-btn ${g.id === this.selectedGemId ? 'active' : ''}" data-mgem-pick="${g.id}" title="${g.desc}">
-          <span>💎 ${g.name.replace('宝石', '')}</span>
-          <strong class="mono" style="color:${cnt > 0 ? '#e879f9' : 'var(--muted)'}">×${cnt}</strong>
-          <small class="hint-txt">${g.desc}</small>
-        </button>`;
-      }).join('');
-    });
-
-    const gemTargets = [];
-    if (hero) {
-      for (const s of EQUIPMENT_SLOTS) {
-        if (hero.equipment[s.id]) gemTargets.push({ it: hero.equipment[s.id], tag: hero.name });
-      }
-    }
-    for (const it of state.inventory.slice(0, 8)) gemTargets.push({ it, tag: '背包' });
-
-    const gemListSig =
-      `${sockUnlocked ? 1 : 0}|${this.selectedGemId}:${state.gems?.[this.selectedGemId] || 0}|${state.materials.enhance_stone || 0}|` +
-      gemTargets.map(({ it }) => `${it.id}:${it.sockets || 0}:${(it.gems || []).join('.')}`).join('|');
-    this._renderIfChanged('mForgeGemsList', gemListSig, () => {
-      const listEl = document.getElementById('m-forge-gems-list');
-      if (!sockUnlocked) {
-        listEl.innerHTML = `<div class="empty-hint">🔒 推关至第 5 章 (5-1) 解锁宝石钻孔与镶嵌</div>`;
-        return;
-      }
-      if (gemTargets.length === 0) {
-        listEl.innerHTML = `<div class="empty-hint">暂无可操作装备</div>`;
-        return;
-      }
-      const selGem = GEMS[this.selectedGemId];
-      const ownSelGem = state.gems?.[this.selectedGemId] || 0;
-      listEl.innerHTML = gemTargets
-        .map(({ it, tag }) => {
-          const sockets = it.sockets || 0;
-          const gems = it.gems || [];
-          const canDrill = sockets < 3 && !it.socketsLocked;
-          const drillStone = 3 + sockets * 2;
-          const drillGold = Math.floor(80 * Math.pow(1.12, Math.max(0, (it.itemLevel || 1) - 1)));
-          const drillAffordable =
-            canDrill && (state.materials.enhance_stone || 0) >= drillStone && state.currencies.gold >= drillGold;
-          const canSocket = gems.length < sockets && ownSelGem > 0 && !gems.includes(this.selectedGemId);
-          const gemNames = gems.map((gid) => GEMS[gid]?.name || gid).join(' · ');
-          return `<div class="m-row-card">
-            <div class="m-row-info">
-              <div class="m-row-title" style="color:${it.color}">${renderItemIcon(it.slot, it)}[${tag}] ${this._escape(it.name)}${this._renderSocketPips(it)}</div>
-              <div class="m-row-desc mono">${gemNames ? `已嵌: ${gemNames}` : `孔位 ${gems.length}/${sockets}`} ${canDrill ? `· 钻孔:${drillStone}石/${formatNum(drillGold, 0)}金` : '· 孔满'}</div>
-            </div>
-            <div class="inline-gap">
-              <button class="mini-btn" data-mdrill="${it.id}" ${drillAffordable ? '' : 'disabled'}>钻孔</button>
-              <button class="mini-btn accent" data-msocket="${it.id}" ${canSocket ? '' : 'disabled'}>嵌${selGem?.name.slice(0, 2) || ''}</button>
-            </div>
-          </div>`;
-        })
-        .join('');
-    });
 
     // v7.1 同部位装备融合
     const fuseUnlocked = isUnlocked(state, 'fusion');
@@ -4217,9 +4619,9 @@ export class MobileUI {
                 ? `+${formatPercent(m.value, 1)}`
                 : `+${formatNum(m.value, 0)}`;
             return `<label class="fusion-affix-opt">
-              <input type="checkbox" data-mfuse-affix="${idx}" ${accepts(gearById[baseEntry.it.templateId],m)?'':'disabled'} ${this.fusionPicks.has(idx) ? 'checked' : ''} />
+              <input type="checkbox" data-mfuse-affix="${idx}" ${accepts(affixTemplate(baseEntry.it),m)?'':'disabled'} ${this.fusionPicks.has(idx) ? 'checked' : ''} />
               <span class="m-acc-meta">${src}</span>
-              <span class="mono">${label} ${val}</span>
+              <span class="mono">${label} ${val} · ${this._affixQuality(m).label}</span>
             </label>`;
           })
           .join('');
@@ -4556,8 +4958,8 @@ export class MobileUI {
   _renderSocketPips(item) {
     const total = item?.sockets || 0;
     if (total <= 0) return '';
-    const used = (item.gems || []).length;
-    const pips = Array.from({ length: total }, (_, i) => (i < used ? '●' : '○')).join('');
+    const used = (item.gems || []).filter(Boolean).length;
+    const pips = Array.from({ length: total }, (_, i) => (item.gems?.[i] ? '●' : '○')).join('');
     return `<span class="socket-pips" style="color:${used > 0 ? '#e879f9' : '#94a3b8'}" title="宝石孔位 ${used}/${total}">${pips}</span>`;
   }
 
@@ -4643,7 +5045,7 @@ export class MobileUI {
       <div class="item-detail-backdrop" data-enemy-close></div>
       <div class="item-detail-card enemy-detail-card">
         <div class="item-detail-head">
-          ${renderEnemyEmblem(enemy.role, enemy.isBoss, enemy.classId)}
+          ${renderEnemyEmblem(enemy.role, enemy.isBoss, enemy.classId, enemy.theme, enemy.eliteId)}
           <div class="item-detail-title">
             <strong style="color:${enemy.isBoss ? '#fde047' : '#fca5a5'}">${enemy.isBoss || enemy.isCaptain ? '★ ' : ''}${this._escape(cleanName)}</strong>
             <small>Lv.${enemy.level || Math.max(1, (enemy.stage || 1) * 2)} · ${this._escape(enemy.className || enemy.roleLabel || '敌军')} · ${this._escape(formLabel)}</small>

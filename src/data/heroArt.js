@@ -1,3 +1,4 @@
+import { monsterSprite } from './monsterThemes.js';
 /**
  * 角色卡面：按职业生成的内联 SVG 头像（零依赖、随职业配色与徽记变化）
  */
@@ -64,25 +65,15 @@ export function classColor(classId) {
 
 /**
  * 像素立绘（由本机 LibreSprite 绘制的 32×32 PNG）
- * 文件位于 assets/sprites/，CSS 使用 image-rendering: pixelated 放大。
+ * 文件位于 assets/pixel/，CSS 使用 image-rendering: pixelated 放大。
  */
 export function heroSpriteImg(classId, size = 48) {
   const ch = CHARACTERS[classId];
   const spriteId = ch?.visual?.spriteId || PALETTE[classId]?.sprite || 'tank';
-  return `<img class="pixel-portrait" src="assets/sprites/hero_${spriteId}.png" width="${size}" height="${size}" alt="" draggable="false" />`;
+  return `<img class="pixel-portrait" src="assets/pixel/heroes/${spriteId}.png" width="${size}" height="${size}" alt="" draggable="false" />`;
 }
 
-const ENEMY_SPRITE_MAP = {
-  vanguard: 'enemy_boar',
-  bruiser: 'enemy_goblin',
-  assassin: 'enemy_wolf',
-  arcanist: 'enemy_treant',
-  acolyte: 'enemy_slime',
-  warlord: 'enemy_skeleton',
-  frenzied: 'enemy_wolf',
-};
-
-export function enemySpriteImg(classId, size = 44) {
-  const file = ENEMY_SPRITE_MAP[classId] || 'enemy_goblin';
-  return `<img class="pixel-portrait" src="assets/sprites/${file}.png" width="${size}" height="${size}" alt="" draggable="false" />`;
+export function enemySpriteImg(classId, size = 44, theme = null, eliteId = null) {
+  const file = monsterSprite(theme, classId, eliteId);
+  return `<img class="pixel-portrait" src="assets/pixel/enemies/${file}.png" width="${size}" height="${size}" alt="" draggable="false" />`;
 }

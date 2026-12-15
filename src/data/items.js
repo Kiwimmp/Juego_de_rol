@@ -8,7 +8,7 @@ export const EQUIPMENT_SLOTS = [
   { id: 'helm', name: '头盔', primaryStat: 'def', baseValue: 5, scalePerLevel: 1.12 },
   { id: 'ring', name: '戒指', primaryStat: 'atk', baseValue: 5, scalePerLevel: 1.12 },
   { id: 'amulet', name: '护符', primaryStat: 'maxHp', baseValue: 35, scalePerLevel: 1.12 },
-  { id: 'pants', name: '裤子', primaryStat: 'def', baseValue: 4, scalePerLevel: 1.12 },
+  { id: 'pants', name: '腿甲', primaryStat: 'def', baseValue: 4, scalePerLevel: 1.12 },
 ];
 
 export const ITEM_RARITIES = [

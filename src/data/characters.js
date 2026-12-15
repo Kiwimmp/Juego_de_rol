@@ -89,7 +89,7 @@ export const CHARACTERS = Object.freeze({
     aiProfile: 'shield_knight',
     visual: {
       portraitId: 'shield_knight',
-      spriteId: 'tank',
+      spriteId: 'shield_knight',
       iconId: 'shield',
       weaponIcon: 'iron_sword',
       palette: { bg1: '#172554', bg2: '#0b132b', glow: '#3b82f6', accent: '#60a5fa' },
@@ -160,7 +160,7 @@ export const CHARACTERS = Object.freeze({
     aiProfile: 'berserker_guard',
     visual: {
       portraitId: 'berserker_guard',
-      spriteId: 'warrior',
+      spriteId: 'berserker_guard',
       iconId: 'axe',
       weaponIcon: 'battle_axe',
       palette: { bg1: '#450a0a', bg2: '#1a0b0e', glow: '#ef4444', accent: '#f97316' },
@@ -229,7 +229,7 @@ export const CHARACTERS = Object.freeze({
     aiProfile: 'shadow_assassin',
     visual: {
       portraitId: 'shadow_assassin',
-      spriteId: 'assassin',
+      spriteId: 'shadow_assassin',
       iconId: 'dagger',
       weaponIcon: 'twin_daggers',
       palette: { bg1: '#2e1065', bg2: '#0f0720', glow: '#a855f7', accent: '#e879f9' },
@@ -298,7 +298,7 @@ export const CHARACTERS = Object.freeze({
     aiProfile: 'combo_fighter',
     visual: {
       portraitId: 'combo_fighter',
-      spriteId: 'archer',
+      spriteId: 'combo_fighter',
       iconId: 'crossed_swords',
       weaponIcon: 'mithril_katana',
       palette: { bg1: '#052e16', bg2: '#071a12', glow: '#10b981', accent: '#34d399' },
@@ -368,7 +368,7 @@ export const CHARACTERS = Object.freeze({
     aiProfile: 'frost_mage',
     visual: {
       portraitId: 'frost_mage',
-      spriteId: 'mage',
+      spriteId: 'frost_mage',
       iconId: 'snowflake',
       weaponIcon: 'arcane_staff',
       palette: { bg1: '#0c4a6e', bg2: '#082f49', glow: '#38bdf8', accent: '#7dd3fc' },
@@ -437,7 +437,7 @@ export const CHARACTERS = Object.freeze({
     aiProfile: 'flame_mage',
     visual: {
       portraitId: 'flame_mage',
-      spriteId: 'mage',
+      spriteId: 'flame_mage',
       iconId: 'fire',
       weaponIcon: 'arcane_staff',
       palette: { bg1: '#7c2d12', bg2: '#270f07', glow: '#f97316', accent: '#fb923c' },
@@ -506,7 +506,7 @@ export const CHARACTERS = Object.freeze({
     aiProfile: 'thunder_mage',
     visual: {
       portraitId: 'thunder_mage',
-      spriteId: 'mage',
+      spriteId: 'thunder_mage',
       iconId: 'lightning',
       weaponIcon: 'arcane_staff',
       palette: { bg1: '#422006', bg2: '#1a1207', glow: '#eab308', accent: '#fde047' },
@@ -576,7 +576,7 @@ export const CHARACTERS = Object.freeze({
     aiProfile: 'tide_mage',
     visual: {
       portraitId: 'tide_mage',
-      spriteId: 'mage',
+      spriteId: 'tide_mage',
       iconId: 'droplet',
       weaponIcon: 'arcane_staff',
       palette: { bg1: '#083344', bg2: '#071923', glow: '#06b6d4', accent: '#22d3ee' },
@@ -646,7 +646,7 @@ export const CHARACTERS = Object.freeze({
     aiProfile: 'life_priest',
     visual: {
       portraitId: 'life_priest',
-      spriteId: 'priest',
+      spriteId: 'life_priest',
       iconId: 'leaf',
       weaponIcon: 'holy_mace',
       palette: { bg1: '#14532d', bg2: '#052e16', glow: '#22c55e', accent: '#86efac' },
@@ -716,7 +716,7 @@ export const CHARACTERS = Object.freeze({
     aiProfile: 'holy_bishop',
     visual: {
       portraitId: 'holy_bishop',
-      spriteId: 'priest',
+      spriteId: 'holy_bishop',
       iconId: 'sun',
       weaponIcon: 'holy_mace',
       palette: { bg1: '#422006', bg2: '#1a1207', glow: '#facc15', accent: '#fde047' },
@@ -786,7 +786,7 @@ export const CHARACTERS = Object.freeze({
     aiProfile: 'curse_warlock',
     visual: {
       portraitId: 'curse_warlock',
-      spriteId: 'support',
+      spriteId: 'curse_warlock',
       iconId: 'skull',
       weaponIcon: 'arcane_staff',
       palette: { bg1: '#3b0764', bg2: '#140524', glow: '#c084fc', accent: '#d8b4fe' },
@@ -856,7 +856,7 @@ export const CHARACTERS = Object.freeze({
     aiProfile: 'war_bard',
     visual: {
       portraitId: 'war_bard',
-      spriteId: 'support',
+      spriteId: 'war_bard',
       iconId: 'music',
       weaponIcon: 'holy_mace',
       palette: { bg1: '#134e4a', bg2: '#071f1d', glow: '#14b8a6', accent: '#5eead4' },

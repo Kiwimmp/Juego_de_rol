@@ -1,3 +1,4 @@
+import { themedEncounter } from './monsterThemes.js';
 import { ELITE_AFFIXES } from './enemyClasses.js';
 
 /**
@@ -11,7 +12,7 @@ import { ELITE_AFFIXES } from './enemyClasses.js';
  *
  * 产出解耦规则：
  * - 小关 (X-1 / X-2 / X-3)：挂钩【金币与经验产出】（高额金币/经验倍率，不掉落装备）；
- * - 大关 (X-4)：挂钩【装备掉落】（直面 4v4 精英小队，成员高掉率 + 队长必掉 + 通关装备箱；
+ * - 大关 (X-4)：挂钩【装备掉落】（直面 六人 精英小队，成员高掉率 + 队长必掉 + 通关装备箱；
  *   金币与经验仅少量点缀）。
  * ============================================================================
  */
@@ -668,6 +669,8 @@ function buildStageNode(stage, zone, isEndless = false) {
   const eliteSquad = zone.eliteSquads[(chapter - 1) % zone.eliteSquads.length];
   const eliteAffix = isMajor ? ELITE_AFFIXES[(chapter - 1) % ELITE_AFFIXES.length] : null;
 
+  const { baseSquad, eliteSquad: finale, ...patrol } = themedEncounter(zone, chapter, eliteSquad);
+
   // 3+1 核心资源挂钩规则：
   // 小关 (X-1/2/3)：高额金币/经验（按小关递增 1.15x / 1.28x / 1.42x），零装备掉落
   // 大关 (X-4)：专注装备掉落（多件高品装备 + 通关宝箱），金币/经验仅为少量点缀 (0.35x)
@@ -678,7 +681,7 @@ function buildStageNode(stage, zone, isEndless = false) {
         expMul: 0.35,
         goldMul: 0.35,
         allowLoot: true,
-        clearBonusDrops: 3, // 击败整支大关精英小队额外保底 3 件高品装备箱（配合击杀掉落 ≈ 6 件/大关）
+        clearBonusDrops: 3, // 击败整支大关精英小队额外保底 3 件高品装备箱
       }
     : {
         focusLabel: '金币 & 经验',
@@ -692,11 +695,11 @@ function buildStageNode(stage, zone, isEndless = false) {
     ...pos,
     zoneId: zone.id,
     zoneName: isEndless ? `${zone.name}·无尽` : zone.name,
-    factionName: zone.factionName,
-    waves: isMajor ? 1 : 3, // 小关 3 波巡逻队；大关直面 1 支完整 4v4 精英小队
+    ...patrol,
+    baseSquad,
+    eliteSquad: isMajor ? finale : baseSquad,
+    waves: isMajor ? 1 : 3, // 小关 3 波巡逻队；大关直面 1 支完整 六人 精英小队
     hasBoss: isMajor,
-    patrolPool: zone.patrolSquads,
-    eliteSquad,
     eliteAffix,
     rewardProfile,
   };

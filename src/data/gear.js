@@ -1,8 +1,12 @@
 import { AFFIX_POOL } from './items.js';
 
-// Legacy equipment keeps its original pool. Templates opt in to extended combat stats.
+// Template and armor-slot pools share the combat stat definitions below.
 export const gearAffixes = [
   ...AFFIX_POOL,
+  { stat: 'dmgReduction', label: '伤害减免', mode: 'flat', min: 0.01, max: 0.03 },
+  { stat: 'controlDurationReduction', label: '受控时长缩减', mode: 'flat', min: 0.02, max: 0.05 },
+  { stat: 'debuffResist', label: '减益抵抗', mode: 'flat', min: 0.02, max: 0.05 },
+  { stat: 'hpRegen', label: '生命恢复', mode: 'pct', min: 0.05, max: 0.15 },
   { stat: 'effectResist', label: '效果抵抗', mode: 'flat', min: 0.02, max: 0.05 },
   { stat: 'controlResist', label: '控制抵抗', mode: 'flat', min: 0.02, max: 0.05 },
   { stat: 'armorPen', label: '穿透', mode: 'flat', min: 0.01, max: 0.03 },
@@ -99,9 +103,9 @@ const weapons = {
 
 const armor = [
   ['plate', '重甲', 0.8, ['堡垒甲','铁壁盔','坚守腿甲'], ['shieldPower','controlPower','dotDamageReduction'], ['plate','iron','greaves']],
-  ['mail', '战甲', 0.6, ['征战甲','战冠','行军腿甲'], ['lifesteal','critRate','cdr'], ['mail','crest','steel']],
-  ['hide', '轻甲', 0.4, ['夜行甲','鹰眼兜帽','游猎腿甲'], ['critRate','critDmg','effectHit'], ['leather','hood','leather']],
-  ['robe', '法袍', 0.2, ['织星袍','灵纹冠','秘纹长裤'], ['magicAtk','cdr','healPower'], ['rune','abyss','cloth']],
+  ['mail', '战甲', 0.6, ['征战甲','战冠','行军腿甲'], ['hpRegen','controlResist','cdr'], ['mail','crest','steel']],
+  ['hide', '轻甲', 0.4, ['夜行甲','鹰眼兜帽','游猎腿甲'], ['debuffResist','effectResist','controlDurationReduction'], ['leather','hood','leather']],
+  ['robe', '法袍', 0.2, ['织星袍','灵纹冠','秘纹长裤'], ['magicDef','healPower','cdr'], ['rune','abyss','cloth']],
 ];
 
 export const templates = [];
@@ -159,11 +163,35 @@ export function mainMods(t, slot, scale) {
 }
 
 const economy = AFFIX_POOL.filter(a=>['goldBonus','expBonus'].includes(a.stat));
-const defense = ['maxHp','def','magicDef','effectResist','controlResist'];
+const defense = ['maxHp','def','magicDef','effectResist','controlResist','dotDamageReduction'];
+const slotDefense = {
+  armor: ['shieldPower','dmgReduction','hpRegen','debuffResist'],
+  helm: ['healPower','controlPower','cdr','debuffResist'],
+  pants: ['controlDurationReduction','hpRegen','cdr','debuffResist'],
+};
+
+// Older saves can lack a template. Their next roll still respects the armor slot.
+export function affixTemplate(item) {
+  return gearById[item.templateId] || (slotDefense[item.slot] ? {slot:item.slot} : null);
+}
+
+// Five equal strength bands across the attainable range, independent of the source.
+export function affixLevel(mod) {
+  const cfg = gearAffixes.find(a => a.stat === mod.stat && a.mode === mod.mode);
+  if (!cfg || mod.isPrimary || mod.isFixed) return null;
+  const min = cfg.min * 0.97; // first rarity with random affixes
+  const max = cfg.max * 1.39; // legendary reforge
+  return Math.max(1, Math.min(5, 1 + Math.floor(5 * (mod.value - min) / (max - min))));
+}
 export function candidates(t) {
   if (!t) return AFFIX_POOL;
-  const stats = t.extra ? [t.extra,...defense] : pools[t.pool];
-  return stats.map((stat,i)=>({...gearAffixes.find(a=>a.stat===stat), weight:i<(t.extra?1:3)?3:1}))
+  if (slotDefense[t.slot]) {
+    const allowed = new Set([...defense, ...slotDefense[t.slot]]);
+    return gearAffixes.filter(a => allowed.has(a.stat))
+      .map(a => ({...a, weight:a.stat === t.extra ? 3 : 1}));
+  }
+  const stats = pools[t.pool];
+  return stats.map((stat,i)=>({...gearAffixes.find(a=>a.stat===stat), weight:i<3?3:1}))
     .filter(a=>a.stat!==t.fixed);
 }
 export function accepts(t, mod) {
@@ -175,7 +203,7 @@ export function rollGear(rng, t, count, tier, kept=[]) {
   const result = [...kept];
   const old = AFFIX_POOL.filter(a=>!kept.some(m=>m.stat===a.stat));
   const options = candidates(t).filter(a=>!kept.some(m=>m.stat===a.stat));
-  let first = true;
+  let first = !slotDefense[t.slot]; // Armor specialties are weighted, never guaranteed.
   while (result.length<count) {
     const token = rng.weightedPick(old);
     old.splice(old.indexOf(token),1);

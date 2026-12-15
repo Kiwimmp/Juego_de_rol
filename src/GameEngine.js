@@ -173,6 +173,13 @@ export class GameEngine {
       this.life,
       this.forge
     );
+    if (config.campaign) {
+      this.combat.campaign = { phase: 'map' };
+      this.offline.productionOnly = true;
+      this.bus.on(Events.COMBAT_WAVE_CLEARED, () => {
+        if (this.combat.campaign.phase === 'result') this.save();
+      });
+    }
     this.gacha = new GachaSystem(this.bus, this.rng, this.party);
     this.sweep = new SweepSystem(this.bus, this.rng, this.party, this.stats, this.progression, this.loot);
     this.consumables = new ConsumableSystem(this.bus, this.party, this.stats, this.combat);
@@ -228,7 +235,16 @@ export class GameEngine {
     }
 
     this.stats.recalculateAll(this.state);
+    this._restoreEncounter();
+    this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
+    return { offlineReport };
+  }
+
+  _restoreEncounter() {
+    this.combat.towerStage = null;
+    this.combat.towerWaitingMap = false;
     if (this.state.tower?.active && Array.isArray(this.state.tower.board)) {
+      if (this.combat.campaign) this.combat.campaign = { phase: 'map', pending: [] };
       this.state.tower.inBattle = false;
       this.combat.towerStage = this.tower.getFloorStage(this.state);
       this.combat.towerWaitingMap = true;
@@ -240,8 +256,6 @@ export class GameEngine {
         this.combat.resetEncounter(this.state, false);
       }
     }
-    this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
-    return { offlineReport };
   }
 
   start() {
@@ -531,8 +545,8 @@ export class GameEngine {
     return res;
   }
 
-  mergeInventoryByRarity(rarityId) {
-    const res = this.forge.mergeInventoryByRarity(this.state, rarityId);
+  mergeInventoryByRarity(rarityId, itemIds = null) {
+    const res = this.forge.mergeInventoryByRarity(this.state, rarityId, itemIds);
     if (res.ok) {
       this.stats.recalculateAll(this.state);
       this.bus.emit(Events.STATS_RECALCULATED, { summary: this.stats.partySummary });
@@ -552,8 +566,17 @@ export class GameEngine {
   }
 
   /** 镶嵌宝石 */
-  socketGem(itemId, gemId) {
-    const res = this.forge.socketGem(this.state, itemId, gemId);
+  socketGem(itemId, gemId, hole = null) {
+    const res = this.forge.socketGem(this.state, itemId, gemId, hole);
+    if (res.ok) {
+      this.stats.recalculateAll(this.state);
+      this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
+    }
+    return res;
+  }
+
+  unsocketGem(itemId, hole) {
+    const res = this.forge.unsocketGem(this.state, itemId, hole);
     if (res.ok) {
       this.stats.recalculateAll(this.state);
       this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
@@ -740,7 +763,29 @@ export class GameEngine {
     return { ok: take.length > 0, claimed: take.length, remaining: list.length };
   }
 
+  // The mobile campaign selects a node without starting an encounter.
+  selectNode(stage) {
+    if (!this.combat.campaign || this.state.tower?.active || !Number.isInteger(stage)
+        || stage < 1 || stage > this.state.stage.maxUnlocked) return false;
+    this.progression.setStage(this.state, stage);
+    this.combat.resetEncounter(this.state);
+    this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
+    return true;
+  }
+
+  challengeNode(stage = this.state.stage.current) {
+    if (!this.combat.campaign || this.combat.campaign.phase === 'battle' ||
+        this.state.tower?.active || !this.party.getActiveMembers(this.state).length ||
+        !Number.isInteger(stage) || stage < 1 || stage > this.state.stage.maxUnlocked) return false;
+    this.progression.setStage(this.state, stage);
+    this.combat.resetMeters();
+    this.combat.resetEncounter(this.state, false, true, true);
+    this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
+    return true;
+  }
+
   challengeBossNow() {
+    if (this.combat.campaign) return this.challengeNode(Math.ceil(this.state.stage.current / 4) * 4);
     const curCfg = getStageConfig(this.state.stage.current);
     const chapterMajorStage = curCfg.chapter * 4;
     // 若当前章节的大关 (X-4) 已解锁，直接切入 X-4 开打；否则原地强制试炼当前章大关精英小队
@@ -755,6 +800,7 @@ export class GameEngine {
   }
 
   setStage(stageNumber) {
+    if (this.combat.campaign) return this.selectNode(stageNumber);
     const s = this.progression.setStage(this.state, stageNumber);
     this.combat.resetEncounter(this.state, false, false);
     this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
@@ -763,6 +809,7 @@ export class GameEngine {
 
   /** 手动挑战当前已解锁但尚未通关的最高节点（自动推关只刷已通关卡） */
   challengeFrontier() {
+    if (this.combat.campaign) return this.challengeNode(this.state.stage.maxUnlocked);
     const frontier = this.state.stage.maxUnlocked;
     this.progression.setStage(this.state, frontier);
     this.state.stage.bossRetryCooldown = 0;
@@ -773,6 +820,8 @@ export class GameEngine {
 
   /** 一键扫荡（仅限已通关节点） */
   sweepStage(stage) {
+    if (this.combat.campaign && (this.state.tower?.active || this.combat.campaign.phase !== 'map'))
+      return { ok:false, reason:'请先返回选关页' };
     const res = this.sweep.sweep(this.state, stage ?? this.state.stage.current);
     if (res.ok) {
       this.stats.recalculateAll(this.state);
@@ -815,6 +864,7 @@ export class GameEngine {
   // ==================== 试炼塔 ====================
 
   enterTower() {
+    if (this.combat.campaign?.phase === 'battle') return { ok:false, reason:'请先结束主线挑战' };
     const res = this.tower.enter(this.state);
     if (res.ok) {
       this.stats.recalculateAll(this.state);
@@ -985,7 +1035,7 @@ export class GameEngine {
     }
     this.stats.recalculateAll(this.state);
     this.combat.resetMeters();
-    this.combat.resetEncounter(this.state, false);
+    this._restoreEncounter();
     this.save();
     this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
     return true;
@@ -993,6 +1043,7 @@ export class GameEngine {
 
   resetSave() {
     this.saveManager.clear();
+    this.combat.towerStage = null;
     this.state = createInitialState();
     this.party.initDefaultParty(this.state);
     this.stats.recalculateAll(this.state);
@@ -1069,6 +1120,7 @@ export class GameEngine {
 
     return {
       state: this.state,
+      campaign: this.combat.campaign,
       zone,
       stageConfig,
       activeSlots,

@@ -247,7 +247,7 @@ function runTrace() {
   const wp = bossRuns.filter((b) => b.result === 'wipe');
   const avg = (arr, f) => (arr.length ? arr.reduce((s, x) => s + f(x), 0) / arr.length : 0);
 
-  console.log('-- 关底 Boss 战（4 人精英小队）成败分布 --');
+  console.log('-- 关底 Boss 战（6 人精英小队）成败分布 --');
   console.table([
     {
       尝试次数: bossRuns.length,

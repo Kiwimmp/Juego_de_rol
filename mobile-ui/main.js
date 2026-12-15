@@ -3,6 +3,7 @@ import { MobileUI } from './MobileUI.js';
 
 const engine = new GameEngine({
   enablePersistence: true,
+  campaign: true,
   autoSaveInterval: 15,
 });
 

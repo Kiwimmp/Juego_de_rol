@@ -49,6 +49,7 @@
           <div class="hud-actions">
             <button class="pill-btn auto-pill on" id="m-btn-autobattle" title="切换全自动/半自动/全手动">全自动</button>
             <button class="pill-btn mono" id="m-btn-speed" title="切换战斗倍速">1x</button>
+            <button class="pill-btn hidden battle-only" id="m-retreat">撤退</button>
             <button class="pill-btn sweep-pill" id="m-btn-sweep" title="一键扫荡已通关卡">扫荡</button>
             <div class="fab-menu-anchor hud-fab-anchor battle-only" id="m-battle-fab-anchor">
               <button class="pill-btn icon-btn fab-hamburger-btn" id="m-battle-fab-toggle" aria-expanded="false" title="战场日志/统计/章节/设置">
@@ -99,6 +100,7 @@
 
         <!-- ========== 页签 1：冒险（5 层无框沉浸毛玻璃战斗架构） ========== -->
         <section class="m-tab active" id="mtab-battle">
+          <div class="hidden" id="m-route"></div>
           <!-- 层 2：沉浸式主战场（敌我无框阵型 + 地面光圈 + 右侧悬浮头像行动条） -->
           <div class="battle-stage-canvas immersive-arena">
             <!-- 回合过渡斩击横幅 + 边缘闪光保护层 + PixelFX 像素画布层 + 飘字特效层（pointer-events: none） -->
@@ -109,6 +111,29 @@
 
             <!-- 异界迷宫进行中紧凑浮条（仅迷宫内显示） -->
             <div class="tower-live-banner hidden" id="m-battle-tower-banner"></div>
+
+            <!-- 战场装饰层：中央符文阵 + 流萤粒子 + 前景草丛（纯背景，不拦截点击） -->
+            <div class="battle-field-decor" aria-hidden="true">
+              <div class="battle-sigil"><i></i><i></i><i></i><b></b></div>
+              <span class="bf-ember" style="--x:12%;--d:9s;--dl:0s;--s:3px"></span>
+              <span class="bf-ember" style="--x:27%;--d:12s;--dl:2s;--s:2px"></span>
+              <span class="bf-ember" style="--x:43%;--d:10s;--dl:4s;--s:4px"></span>
+              <span class="bf-ember" style="--x:58%;--d:14s;--dl:1s;--s:2px"></span>
+              <span class="bf-ember" style="--x:71%;--d:11s;--dl:3s;--s:3px"></span>
+              <span class="bf-ember" style="--x:86%;--d:13s;--dl:5s;--s:2px"></span>
+              <span class="bf-ember" style="--x:34%;--d:16s;--dl:7s;--s:2px"></span>
+              <span class="bf-ember" style="--x:64%;--d:15s;--dl:6s;--s:3px"></span>
+              <div class="bf-grass bf-grass-l"></div>
+              <div class="bf-grass bf-grass-r"></div>
+            </div>
+
+            <!-- 左侧战场情报：回合 / 波次 / 存活 / 目标 -->
+            <div class="battlefield-info" id="m-battlefield-info">
+              <div class="bfi-card"><small>回合</small><b id="m-bf-round">1</b></div>
+              <div class="bfi-card"><small>波次</small><b id="m-bf-wave">1/3</b></div>
+              <div class="bfi-card"><small>存活</small><b id="m-bf-alive">4:3</b></div>
+              <div class="bfi-obj"><span>目标</span><strong>击败全部敌人</strong></div>
+            </div>
 
             <!-- 敌我同屏无框主战区（空位透出背景，存活单位脚下光圈） -->
             <div class="arena-formations-col">
@@ -173,73 +198,38 @@
         <!-- ========== 页签 4：工坊（锻造 + 宝石钻孔 + 装备融合） ========== -->
         <section class="m-tab" id="mtab-forge">
           <div class="unlock-gate-banner hidden" id="m-forge-lock-banner"></div>
-          <div class="m-acc" data-acc-box="forge_mats">
-            <button class="m-acc-head" data-acc-toggle="forge_mats">
-              <span class="m-acc-title">🎒 锻造原料库存</span>
-              <span class="m-acc-meta mono" id="m-forge-mats-meta">展开查看</span>
-              <span class="m-acc-chevron">▾</span>
-            </button>
-            <div class="m-acc-body">
-              <div class="mat-chip-grid mono" id="m-forge-mat-bar"></div>
+          <div class="forge-board">
+            <div class="smith-tools">
+              <button data-forge-open="enhance">强化</button>
+              <button data-forge-open="craft">打造</button>
+              <button data-forge-open="merge">升品</button>
+              <button data-forge-open="gems">镶嵌</button>
             </div>
+          <div id="smith-craft" class="hidden">
+            <div class="sk-cat-tabs" id="m-craft-slot-tabs"></div>
+            <div id="craft-picker"></div>
+            <div id="m-forge-craft-list" class="stack-xs"></div>
           </div>
-
-          <div class="m-acc" data-acc-box="forge_enhance">
-            <button class="m-acc-head" data-acc-toggle="forge_enhance">
-              <span class="m-acc-title">🔥 装备强化 (+1~+20) & 洗练</span>
-              <span class="m-acc-meta" id="m-forge-enh-meta">不降级叠保底</span>
-              <span class="m-acc-chevron">▾</span>
-            </button>
-            <div class="m-acc-body">
-              <div class="hero-pill-scroll" id="m-forge-hero-tabs"></div>
-              <div id="m-forge-enhance-list" class="stack-xs"></div>
+            <div id="smith-gems" class="hidden"></div>
+            <div id="smith-anvil"></div>
+            <div id="smith-cost"></div>
+            <div id="merge-rack" class="smith-rack hidden"></div>
+            <div id="smith-standard" class="smith-rack">
+              <div class="smith-owner">
+                <button data-forge-open="heroes" id="smith-hero"></button>
+                <span>已穿戴</span>
+                <button data-forge-open="fusion">融合</button>
+                <button data-forge-open="mats">原料库 ›</button>
+              </div>
+              <div id="smith-worn" class="smith-grid"></div>
+              <div class="smith-pages">
+                <span id="smith-count"></span>
+                <button data-turn="-1" aria-label="上一页">‹</button>
+                <span id="smith-page"></span>
+                <button data-turn="1" aria-label="下一页">›</button>
+              </div>
+              <div id="smith-bag" class="smith-grid"></div>
             </div>
-          </div>
-
-          <div class="m-acc" data-acc-box="forge_craft">
-            <button class="m-acc-head" data-acc-toggle="forge_craft">
-              <span class="m-acc-title">⚒️ 定向装备打造</span>
-              <span class="m-acc-meta mono" id="m-forge-ilvl">Lv.1</span>
-              <span class="m-acc-chevron">▾</span>
-            </button>
-            <div class="m-acc-body">
-              <div class="seg-group wrap-seg" id="m-craft-slot-tabs" style="margin-bottom:8px;"></div>
-              <div id="m-forge-craft-list" class="stack-xs"></div>
-            </div>
-          </div>
-
-          <div class="m-acc" data-acc-box="forge_merge">
-            <button class="m-acc-head" data-acc-toggle="forge_merge">
-              <span class="m-acc-title">✨ 背包装备三合一升品</span>
-              <span class="m-acc-meta">3件 → 高1阶</span>
-              <span class="m-acc-chevron">▾</span>
-            </button>
-            <div class="m-acc-body">
-              <div id="m-forge-merge-list" class="stack-xs"></div>
-            </div>
-          </div>
-
-          <!-- v7.1 折叠卡：宝石钻孔与镶嵌 -->
-          <div class="m-acc" data-acc-box="forge_gems">
-            <button class="m-acc-head" data-acc-toggle="forge_gems">
-              <span class="m-acc-title">💎 宝石钻孔与镶嵌</span>
-              <span class="m-acc-meta mono" id="m-forge-gems-meta">第5章解锁</span>
-              <span class="m-acc-chevron">▾</span>
-            </button>
-            <div class="m-acc-body">
-              <div class="gem-chip-grid" id="m-gem-inventory"></div>
-              <div id="m-forge-gems-list" class="stack-xs" style="margin-top:8px;"></div>
-            </div>
-          </div>
-
-          <!-- v7.1 折叠卡：同部位装备融合 -->
-          <div class="m-acc" data-acc-box="forge_fusion">
-            <button class="m-acc-head" data-acc-toggle="forge_fusion">
-              <span class="m-acc-title">🔗 装备融合 (自选保留词条)</span>
-              <span class="m-acc-meta mono" id="m-forge-fusion-meta">第7章解锁</span>
-              <span class="m-acc-chevron">▾</span>
-            </button>
-            <div class="m-acc-body" id="m-fusion-panel"></div>
           </div>
         </section>
 
@@ -382,7 +372,7 @@
           <!-- 浮层内容 3：章节进度 (3+1) + 玩法解锁路线 -->
           <div class="overlay-pane hidden" id="m-ov-pane-chapter">
             <div class="overlay-section-head">
-              <span>🗺️ 章节进度 (3+1 关卡) · <span class="mono" id="m-acc-chapter-meta">最高 1-1</span></span>
+              <span>🗺️ <span id="m-chapter-faction"></span> · <span class="mono" id="m-acc-chapter-meta">最高 1-1</span></span>
               <div class="inline-gap">
                 <button class="mini-btn" id="m-stage-prev">◀</button>
                 <button class="mini-btn" id="m-stage-next">▶</button>
@@ -402,7 +392,27 @@
         </div>
       </div>
 
-      <!-- ==================== 英雄页半透明毛玻璃浮层（阵型/图鉴招募/装备/技能/属性/技能树） ==================== -->
+      <!-- 工坊二级窗口 -->
+      <div class="battle-overlay-backdrop hidden" id="m-forge-overlay">
+        <div class="battle-overlay-card" role="dialog" aria-modal="true" aria-labelledby="m-forge-title">
+          <div class="overlay-head">
+            <strong id="m-forge-title"></strong>
+            <button class="mini-btn overlay-close-btn" aria-label="关闭工坊详情">✕</button>
+          </div>
+          <div class="overlay-pane" data-forge-pane="mats" id="m-forge-mat-bar"></div>
+          <div class="overlay-pane" data-forge-pane="heroes" id="m-forge-hero-tabs"></div>
+          <div class="overlay-pane" data-forge-pane="enhance">
+            <div class="hint-txt">最高 +20 · 失败不降级，累积保底祝福</div>
+            <div id="m-forge-enhance-list" class="stack-xs"></div>
+          </div>
+          <div class="overlay-pane" data-forge-pane="fusion">
+            <span class="hint-txt" id="m-forge-fusion-meta"></span>
+            <div class="stack-xs" id="m-fusion-panel"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 英雄详情 -->
       <div class="battle-overlay-backdrop hidden" id="m-hero-overlay">
         <div class="battle-overlay-card hero-overlay-card" id="m-hero-overlay-card">
           <div class="overlay-head">

@@ -243,7 +243,7 @@ export class CombatSystem {
     this.heroMeters = {};
   }
 
-  resetEncounter(state, forceEliteSquad = false, healParty = true) {
+  resetEncounter(state, forceEliteSquad = false, healParty = true, challenge = false) {
     this.enemies = [];
     this.enemySquadInfo = null;
     this.respawnTimer = 0;
@@ -267,6 +267,14 @@ export class CombatSystem {
     // 仅开局/读档/进塔时回满；手动切关不再白嫖治疗
     if (healParty) this._reviveAndHealParty(state, 1.0);
     const stageCfg = getStageConfig(state.stage.current);
+    if (this.campaign && !this.towerStage) {
+      state.stage.stageWaves = 0;
+      state.stage.bossPending = false;
+      state.stage.bossRetryCooldown = 0;
+      this.isBossEncounter = false;
+      this.campaign = { phase: challenge ? 'battle' : 'map', pending: [] };
+      if (!challenge) return;
+    }
     this.spawnWave(state, forceEliteSquad || stageCfg.isMajor);
   }
 
@@ -279,7 +287,7 @@ export class CombatSystem {
 
     let templateSquad;
     if (isEliteSquad) {
-      templateSquad = stageCfg.eliteSquad;
+      templateSquad = towerActive ? stageCfg.baseSquad : stageCfg.eliteSquad;
     } else {
       const candidates =
         stageCfg.patrolPool.length > 1
@@ -335,6 +343,8 @@ export class CombatSystem {
         uid: `enemy_${++this._enemyUid}`,
         name: m.isCaptain ? `[队长] ${m.name}` : m.name,
         classId: classCfg.id,
+        theme: m.theme,
+        eliteId: m.eliteId,
         className: classCfg.name,
         role: classCfg.role,
         roleLabel: classCfg.roleLabel,
@@ -505,6 +515,8 @@ export class CombatSystem {
    * - 手动或半自动技能就绪时：暂停并设置 awaitingPlayerAction = true 等待操作。
    */
   update(state, dt) {
+    if (this.campaign && !this.towerStage && this.campaign.phase !== 'battle') return;
+    if (this.presentationPaused?.()) return;
     const activeMembers = this.party.getActiveMembers(state);
     if (activeMembers.length === 0) return;
 
@@ -642,6 +654,7 @@ export class CombatSystem {
    * @param {string|null} [targetEnemyUid] 可选单体目标敌方 uid
    */
   performPlayerAction(state, actionId = null, targetEnemyUid = null) {
+    if (this.presentationPaused?.()) return { ok:false, reason:'请等待当前动作结束' };
     const activeMembers = this.party.getActiveMembers(state);
     if (!this.activeTurnActor || this.activeTurnActor.side !== 'hero') {
       return { ok: false, reason: '当前不是我方行动回合' };
@@ -2196,13 +2209,21 @@ export class CombatSystem {
     if (this.selectedTargetEnemyUid === enemy.uid) {
       this.selectedTargetEnemyUid = null;
     }
+    if (this.campaign && !this.towerStage) {
+      this.campaign.pending.push(enemy);
+      return;
+    }
+    this._rewardKill(state, enemy);
+  }
+
+  _rewardKill(state, enemy) {
     state.statsTracker.totalKills += 1;
 
     const stageCfg = getStageConfig(enemy.stage);
     const reward = stageCfg.rewardProfile;
     const { avgExpBonus, avgGoldBonus } = this.statSystem.partySummary;
 
-    const autoMul = state.options.autoAdvance ? BALANCE_CONSTANTS.AUTO_REWARD_MUL : 1;
+    const autoMul = (this.campaign && !this.towerStage ? enemy.stage < state.stage.maxUnlocked : state.options.autoAdvance) ? BALANCE_CONSTANTS.AUTO_REWARD_MUL : 1;
     const expGain = Math.round(enemy.expReward * reward.expMul * (1 + avgExpBonus) * autoMul) * 4;
     const goldGain = Math.round(enemy.goldReward * reward.goldMul * (1 + avgGoldBonus) * autoMul);
 
@@ -2245,9 +2266,11 @@ export class CombatSystem {
       goldGain,
       droppedItem,
     });
+    return { expGain, goldGain, droppedItem };
   }
 
   _checkWaveCleared(state) {
+    if (this.campaign && !this.towerStage && this.campaign.phase !== 'battle') return false;
     if (this.enemies.some((e) => e.alive)) return false;
 
     const wasElite = this.isBossEncounter;
@@ -2258,6 +2281,21 @@ export class CombatSystem {
     this.activeTurnActor = null;
     this._activeActorTurnStarted = false;
 
+    const finale = this.campaign && !this.towerStage &&
+      (wasElite || state.stage.stageWaves + 1 >= clearedCfg.waves);
+    let result;
+    if (finale) {
+      result = { phase:'result', outcome:'victory', stage:clearedStage,
+        first:clearedStage === state.stage.maxUnlocked, kills:this.campaign.pending.length,
+        gold:0, exp:0, items:[], materials:{}, shards:0, gem:null };
+      this.campaign.phase = 'settling';
+      for (const enemy of this.campaign.pending) {
+        const { goldGain, expGain, droppedItem } = this._rewardKill(state, enemy);
+        result.gold += goldGain;
+        result.exp += expGain;
+        if (droppedItem) result.items.push({ ...droppedItem });
+      }
+    }
     if (wasElite && clearedCfg.rewardProfile.allowLoot) {
       if (clearedCfg.rewardProfile.clearBonusDrops > 0) {
         const chestItems = this.loot.rollMajorClearChest(
@@ -2265,23 +2303,27 @@ export class CombatSystem {
           clearedStage,
           clearedCfg.rewardProfile.clearBonusDrops
         );
+        if (result) result.items.push(...chestItems.map(it => ({ ...it })));
         if (chestItems.length > 0) {
           this.statSystem.recalculateAll(state);
           this.bus.emit(Events.STATS_RECALCULATED, { summary: this.statSystem.partySummary });
         }
       }
       if (this.forge) {
-        this.forge.rollMajorMaterialBundle(state, clearedStage);
+        const materials = this.forge.rollMajorMaterialBundle(state, clearedStage);
+        if (result) result.materials = materials;
       }
       // 英雄碎片：大关通关 60% 掉落 1~2 个（抽卡资源）
       if (this.rng.chance(0.6)) {
         const shards = this.rng.int(1, 2);
+        if (result) result.shards = shards;
         state.currencies.shards = (state.currencies.shards || 0) + shards;
         state.statsTracker.totalShardsEarned = (state.statsTracker.totalShardsEarned || 0) + shards;
       }
       // 宝石：大关 45% 掉落 1 颗（用于钻孔镶嵌）
       if (this.rng.chance(0.45)) {
         const gemId = this.rng.pick(Object.keys(GEMS));
+        if (result) result.gem = gemId;
         state.gems[gemId] = (state.gems[gemId] || 0) + 1;
       }
     }
@@ -2312,7 +2354,8 @@ export class CombatSystem {
 
     const prog = this.towerStage
       ? this.tower.onFloorCleared(state)
-      : this.progression.onWaveCleared(state, wasElite);
+      : this.progression.onWaveCleared(state, wasElite, Boolean(this.campaign));
+    if (result) this.campaign = result;
     this.finishBattle(state, 'victory', {
       wasBoss: wasElite,
       stage: clearedStage,
@@ -2371,7 +2414,11 @@ export class CombatSystem {
     this.activeTurnActor = null;
     this._activeActorTurnStarted = false;
 
-    if (wasElite) {
+    if (this.campaign) {
+      this.campaign = { phase:'result', outcome:reason, stage:state.stage.current,
+        kills:this.campaign.pending.length, killerName };
+      state.stage.stageWaves = 0;
+    } else if (wasElite) {
       state.stage.bossPending = false;
       const fails = (state.stage.bossConsecutiveFails || 0) + 1;
       state.stage.bossConsecutiveFails = fails;

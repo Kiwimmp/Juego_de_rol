@@ -1128,7 +1128,7 @@ export class DebugUI {
         if ((e.healBlockTimer || 0) > 0 && !(e.statuses || []).some((s) => s.statusId === 'grievous_wound')) statuses.push(`<span class="status-tag debuff">禁疗${e.healBlockTimer}</span>`);
         if ((e.dots || []).length > 0 && !(e.statuses || []).some((s) => s.category === 'dot')) statuses.push(`<span class="status-tag dot">毒×${e.dots.length}</span>`);
         return `<div class="unit-block clickable ${e.alive ? '' : 'dead'} ${isTurn ? 'active-turn' : ''} ${isTarget ? 'targeted' : ''}" data-enemy-uid="${e.uid}">
-          <div class="unit-art">${enemySpriteImg(e.classId, 40)}</div>
+          <div class="unit-art">${enemySpriteImg(e.classId, 40, e.theme, e.eliteId)}</div>
           <div class="unit-head">
             <span>${rowTag} <strong>${this._escape(e.name.replace('[队长] ', '★'))}</strong>${isTarget ? ' 🎯' : ''}</span>
           </div>
@@ -1917,7 +1917,7 @@ export class DebugUI {
         ? this._forgeItemId
         : allItems[0]?.item.id;
       const itemOptions = allItems
-        .map((x) => `<option value="${x.item.id}" ${x.item.id === selected ? 'selected' : ''}>${x.label} · ${x.item.name}（${(x.item.gems || []).length}/${x.item.sockets || 0}孔）</option>`)
+        .map((x) => `<option value="${x.item.id}" ${x.item.id === selected ? 'selected' : ''}>${x.label} · ${x.item.name}（${(x.item.gems || []).filter(Boolean).length}/${x.item.sockets || 0}孔）</option>`)
         .join('');
       const gemRows = GEM_LIST.map((g) => {
         const n = state.gems?.[g.id] || 0;

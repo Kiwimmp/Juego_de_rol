@@ -1,4 +1,4 @@
-import { canWear, gearById, mainMods, pickTemplate, rollGear } from '../data/gear.js';
+import { canWear, affixTemplate, mainMods, pickTemplate, rollGear } from '../data/gear.js';
 import { Events } from '../core/EventBus.js';
 import { calcItemScore, calcReforgeCost } from '../data/formulas.js';
 import {
@@ -45,7 +45,7 @@ export class LootSystem {
   }
 
   /**
-   * 大关通关额外装备宝箱（每次击败整支 4v4 大关精英小队额外保底掉落）
+   * 大关通关额外装备宝箱（每次击败整支 六人 大关精英小队额外保底掉落）
    */
   rollMajorClearChest(state, stage, count = 1) {
     const items = [];
@@ -139,7 +139,7 @@ export class LootSystem {
 
     state.currencies.gold -= cost;
     const primary = item.modifiers.filter((m) => m.isPrimary || m.isFixed);
-    const t = gearById[item.templateId];
+    const t = affixTemplate(item);
     const newAffixes = t ? rollGear(this.rng, t, rarity.affixCount, rarityIndex + 0.5) : this._rollAffixes(rarity.affixCount, rarityIndex + 0.5);
     item.modifiers = [...primary, ...newAffixes];
     item.score = calcItemScore(item);

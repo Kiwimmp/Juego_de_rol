@@ -397,10 +397,10 @@ const tables = [
           .join(' | '),
         desc: '',
       })),
-      ...z.eliteSquads.map((sq) => ({
+      ...STAGES.filter(st => st.zoneId === z.id && st.isMajor).map(({ eliteSquad: sq, factionName }) => ({
         zoneId: z.id,
         zoneName: z.name,
-        factionName: z.factionName,
+        factionName,
         squadType: 'elite',
         squadId: sq.id,
         squadName: sq.name,

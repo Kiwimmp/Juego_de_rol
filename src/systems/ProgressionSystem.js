@@ -9,7 +9,7 @@ import { getStageConfig } from '../data/monsters.js';
  * - 小关 (X-1 / X-2 / X-3)：清理完 3 波巡逻小队解锁下一节点；
  *   - 若当前为 X-3 且下一节点 X-4（大关）正在重试冷却中，则留在 X-3 继续刷金币与经验发育，
  *     冷却归零后自动进入 X-4 攻坚。
- * - 大关 (X-4)：击败整支 4v4 精英小队即解锁下一完整关卡 (X+1)-1；
+ * - 大关 (X-4)：击败整支 六人 精英小队即解锁下一完整关卡 (X+1)-1；
  *   - 关闭 autoAdvance 时可停留在 X-4 反复刷装备，或停留在任意小关反复刷金币/经验。
  */
 export class ProgressionSystem {
@@ -153,10 +153,10 @@ export class ProgressionSystem {
     state.statsTracker.totalGoldEarned += amount;
   }
 
-  onWaveCleared(state, wasMajor) {
+  onWaveCleared(state, wasMajor, manual = false) {
     const stageCfg = getStageConfig(state.stage.current);
 
-    // 击败大关 (X-4) 4v4 精英小队
+    // 击败大关 (X-4) 六人 精英小队
     if (wasMajor || stageCfg.isMajor) {
       state.statsTracker.bossKills += 1;
       state.stage.bossPending = false;
@@ -170,7 +170,7 @@ export class ProgressionSystem {
       }
 
       // 开启自动推关：击败大关后自动推进到下一章首关 (X+1)-1
-      if (state.options.autoAdvance) {
+      if (!manual && state.options.autoAdvance) {
         state.stage.current = next;
         this.bus.emit(Events.STAGE_CHANGED, {
           stage: state.stage.current,
@@ -200,7 +200,7 @@ export class ProgressionSystem {
     const blockedByBossGate =
       nextCfg.isMajor &&
       (state.options.autoChallengeBoss === false || (state.stage.bossRetryCooldown || 0) > 0);
-    if (state.options.autoAdvance && !blockedByBossGate) {
+    if (!manual && state.options.autoAdvance && !blockedByBossGate) {
       state.stage.current = nextStage;
       this.bus.emit(Events.STAGE_CHANGED, {
         stage: state.stage.current,

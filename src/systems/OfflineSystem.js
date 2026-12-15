@@ -12,7 +12,7 @@ import { getStageConfig } from '../data/monsters.js';
 /**
  * 离线挂机结算系统 (严格对齐 3+1 关卡产出规则)
  * - 小关 (X-1 / X-2 / X-3)：只产出高额金币与经验，不掉落装备；
- * - 大关 (X-4)：击败 4v4 精英小队后掉落 2~4 件装备（成员 + 队长 + 通关宝箱）与少量金币经验；
+ * - 大关 (X-4)：击败 六人精英小队后掉落装备（成员 + 队长 + 通关宝箱）与少量金币经验；
  *   若停在大关且关闭自动推关，离线期间可反复刷该大关装备；若大关打不过则自动退回 X-3 刷金币经验。
  */
 export class OfflineSystem {
@@ -37,7 +37,7 @@ export class OfflineSystem {
         : 1;
     const prevStage = state.stage.current;
 
-    let budgetSec = effectiveSeconds * BALANCE_CONSTANTS.OFFLINE_EFFICIENCY;
+    let budgetSec = this.productionOnly ? 0 : effectiveSeconds * BALANCE_CONSTANTS.OFFLINE_EFFICIENCY;
     const chunkSec = 20;
 
     let totalKills = 0;
@@ -88,8 +88,9 @@ export class OfflineSystem {
             this.progression.gainGold(state, bGold);
             this.progression.gainPartyExp(state, bExp);
 
-            // 大关装备掉落：期望约 6 件/次（3 普通成员×0.65 + 队长1 + 通关3连装备箱）
-            const dropCount = 6;
+            const dropCount = stageCfg.rewardProfile.clearBonusDrops + Math.round(
+              LOOT_CONFIG.BOSS_DROP_CHANCE + (eliteStats.count - 1) * LOOT_CONFIG.MAJOR_MEMBER_DROP_CHANCE
+            );
             itemsRolled += dropCount;
             const rollNow = Math.min(dropCount, actualLootRollsLeft);
             for (let i = 0; i < rollNow; i++) {
@@ -197,7 +198,7 @@ export class OfflineSystem {
       : { exp: 0, gold: 0, enhanceStones: 0 };
 
     this.statSystem.recalculateAll(state);
-    for (const hero of state.roster) {
+    if (!this.productionOnly) for (const hero of state.roster) {
       const st = this.statSystem.getHeroStats(hero.id);
       hero.alive = true;
       if (st) hero.hp = st.maxHp;

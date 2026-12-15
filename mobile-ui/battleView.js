@@ -1,3 +1,4 @@
+import { monsterSprite } from '../src/data/monsterThemes.js';
 /**
  * ============================================================================
  * 竖屏 RPG 沉浸式战斗界面组件库 (v7.24.0)
@@ -24,8 +25,7 @@ import { renderGameIcon, resolveSkillVisual } from './gameIcons.js';
 const ENEMY_MOBILE_ORDER = [6, 7, 8, 3, 4, 5, 0, 1, 2];
 const ALLY_MOBILE_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 
-const VALID_HERO_SPRITES = new Set(['novice', 'tank', 'warrior', 'assassin', 'archer', 'mage', 'priest', 'support']);
-const VALID_ENEMY_SPRITES = new Set(['vanguard', 'bruiser', 'assassin', 'caster', 'healer', 'commander']);
+const VALID_HERO_SPRITES = new Set([...Object.keys(CHARACTERS), 'novice', 'tank', 'warrior', 'assassin', 'archer', 'mage', 'priest', 'support']);
 
 function escapeHtml(str) {
   return String(str ?? '').replace(
@@ -283,7 +283,7 @@ export function renderBattleHeader(els, snap, helpers = {}) {
     const waveTxt = inTower
       ? `诅咒 ×${towerInfo.curses} (敌+${Math.round((towerInfo.curseMul - 1) * 100)}%) · 已清 ${towerInfo.nodesCleared} 格`
       : stageConfig.isMajor
-        ? `${stageConfig.factionName} · 精英大关（掉装备/原料箱/碎片）`
+        ? `${stageConfig.factionName} · ${stageConfig.eliteSquad.members.find(m => m.isCaptain).name} · 6只（装备/原料箱/碎片）`
         : `${stageConfig.factionName} · 钱×${stageConfig.rewardProfile.goldMul.toFixed(1)} · 经×${stageConfig.rewardProfile.expMul.toFixed(1)}`;
     els.stageSubEl.textContent = waveTxt;
   }
@@ -319,15 +319,26 @@ export function renderBattleHeader(els, snap, helpers = {}) {
     const sweepUnlocked = helpers.sweepUnlocked ?? true;
     const cdSec = Math.ceil(sweepCooldown || 0);
     if (!sweepUnlocked) {
-      els.sweepBtn.textContent = '🔒扫荡';
+      els.sweepBtn.textContent = '🔒 扫荡';
       els.sweepBtn.disabled = true;
     } else if (cdSec > 0) {
-      els.sweepBtn.textContent = `⚡${cdSec}s`;
+      els.sweepBtn.textContent = `⚡ ${cdSec}s`;
       els.sweepBtn.disabled = true;
     } else {
-      els.sweepBtn.textContent = '扫荡';
+      els.sweepBtn.textContent = '⚡ 扫荡';
       els.sweepBtn.disabled = inTower || onFrontier;
     }
+  }
+
+  // 左侧战场情报（回合 / 波次 / 存活）：补齐空旷的战场中段信息
+  if (els.bfRoundEl || els.bfWaveEl || els.bfAliveEl) {
+    const round = turnState?.round || 1;
+    const allyAlive = (snap.activeSlots || []).filter((s) => s.hero?.alive).length;
+    const enemyAlive = (snap.enemies || []).filter((e) => e.alive).length;
+    const waveCur = Math.min(stageConfig.waves || 3, (state.stage.stageWaves || 0) + 1);
+    if (els.bfRoundEl) els.bfRoundEl.textContent = String(round);
+    if (els.bfWaveEl) els.bfWaveEl.textContent = inTower ? `第${towerInfo?.floor || 1}层` : `${waveCur}/${stageConfig.waves || 3}`;
+    if (els.bfAliveEl) els.bfAliveEl.textContent = `${allyAlive}:${enemyAlive}`;
   }
 }
 
@@ -428,7 +439,7 @@ export function renderBattlefieldArena(els, snap, helpers) {
         <div class="unit-avatar-stage">
           <button class="unit-inspect-btn" type="button" data-menemy-inspect="${e.uid}" title="查看敌方详细属性与技能">i</button>
           <div class="unit-intent-slot" data-me-intent="${e.uid}">${renderIntentBadgeHtml(e.nextIntent)}</div>
-          ${renderEnemyEmblem(e.role, e.isBoss, e.classId)}
+          ${renderEnemyEmblem(e.role, e.isBoss, e.classId, e.theme, e.eliteId)}
           ${e.isBoss || e.isCaptain ? '<span class="unit-boss-mark" title="精英首领">★</span>' : ''}
         </div>
         <div class="unit-plate">
@@ -516,7 +527,7 @@ export function renderBattlefieldArena(els, snap, helpers) {
         return '<div class="arena-empty-spacer" aria-hidden="true"></div>';
       }
       const { hero } = slot;
-      return `<div class="arena-unit ally-unit" data-mhero-id="${hero.id}" data-mbcard="${hero.id}">
+      return `<div class="arena-unit ally-unit" data-mbcard="${hero.id}">
         <div class="unit-ground-halo ally" aria-hidden="true"></div>
         <div class="unit-avatar-stage">
           ${renderHeroPortraitSvg(hero.classId, hero.jobId, true)}
@@ -643,17 +654,7 @@ function getActorSpriteUrl(side, id, activeSlots, enemies) {
     return `../assets/pixel/heroes/${safe}.png`;
   }
   const enemy = enemies.find((e) => e.uid === id);
-  const cid = enemy?.classId;
-  const role = enemy?.role || 'dps';
-  const safe = VALID_ENEMY_SPRITES.has(cid)
-    ? cid
-    : role === 'tank'
-      ? 'vanguard'
-      : role === 'healer'
-        ? 'healer'
-        : role === 'support'
-          ? 'commander'
-          : 'bruiser';
+  const safe = monsterSprite(enemy?.theme, enemy?.classId, enemy?.eliteId);
   return `../assets/pixel/enemies/${safe}.png`;
 }
 
@@ -727,13 +728,13 @@ export function renderBattleLogTicker(el, rawSummary, round = 1) {
 /**
  * 渲染单枚矢量技能按钮（严格去文字化：彻底移除“可放”角标）
  * @param {object|null} sk 技能配置对象
- * @param {object} opts { cd, effCd, castable, hasMana, heroId, iconUrl }
+ * @param {object} opts { cd, effCd, castable, hasMana, iconUrl }
  */
 export function renderSkillButton(sk, opts = {}) {
-  const { cd = 0, effCd = 0, castable = false, hasMana = true, heroId = '', iconUrl = null } = opts;
+  const { cd = 0, effCd = 0, castable = false, hasMana = true, iconUrl = null } = opts;
 
   if (!sk) {
-    return `<button class="skbtn empty" data-bsk-empty="1" data-bsk-hero="${escapeHtml(heroId)}" title="前往英雄页装配主动技能">
+    return `<button class="skbtn empty" disabled title="未装配技能">
       <span class="skbtn-frame"><span class="skbtn-plus">＋</span></span>
       <span class="skbtn-label">空槽</span>
     </button>`;
@@ -923,7 +924,7 @@ export function renderActionConsole(els, snap, helpers) {
     const activeHtml = [0, 1, 2, 3]
       .map((idx) => {
         const sk = activeSkills[idx] || null;
-        if (!sk) return renderSkillButton(null, { heroId: hero?.id || '' });
+        if (!sk) return renderSkillButton(null);
         const cd = cooldowns[sk.id] || 0;
         const effCd = sk.isTurnCooldown
           ? Math.max(1, Math.round((sk.cooldownTurns || 1) * (1 - Math.min(0.6, cdr))))
@@ -938,7 +939,6 @@ export function renderActionConsole(els, snap, helpers) {
           effCd,
           castable: isAwaiting && cd <= 0 && hasRes && !blockedByControl,
           hasMana: hasRes && !blockedByControl,
-          heroId: hero?.id || '',
           iconUrl: sk.iconUrl || null,
         });
       })
@@ -952,11 +952,10 @@ export function renderActionConsole(els, snap, helpers) {
         effCd: 0,
         castable: isAwaiting && hasEp,
         hasMana: hasEp,
-        heroId: hero?.id || '',
         iconUrl: ultimateSkill.iconUrl || null,
       })}</div>`;
     } else {
-      ultHtml = `<div class="skbtn-ult-wrap"><button class="skbtn empty ult-locked" data-bsk-empty="1" data-bsk-hero="${escapeHtml(hero?.id || '')}" title="Lv.15 解锁终极技能">
+      ultHtml = `<div class="skbtn-ult-wrap"><button class="skbtn empty ult-locked" disabled title="Lv.15 解锁终极技能">
         <span class="skbtn-frame"><span class="skbtn-plus">★</span></span>
         <span class="skbtn-label">Lv.15终极</span>
       </button></div>`;

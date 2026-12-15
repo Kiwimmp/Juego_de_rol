@@ -616,7 +616,7 @@ export class BattlePixelVfxStage {
     try {
       const fx = createFx(mod, fxOpts);
       const isLoop = Boolean(meta.loop);
-      const speedMul = Math.min(3.2, Math.max(1.0, opts.speedMul || 1.0));
+      const speedMul = Math.min(3.2, Math.max(0.5, opts.speedMul || 1.0));
       const maxLife = opts.maxLife ?? (isLoop ? 0.68 : Math.min(2.0, (meta.duration || 0.9) + 0.15));
       this.active.push({ fx, age: 0, maxLife, isLoop, speedMul, travel: null });
       if (this.active.length > this.maxConcurrent) this.active.shift();
@@ -666,7 +666,7 @@ export class BattlePixelVfxStage {
 
     try {
       const fx = createFx(mod, fxOpts);
-      const speedMul = Math.min(3.2, Math.max(1.0, opts.speedMul || 1.0));
+      const speedMul = Math.min(3.2, Math.max(0.5, opts.speedMul || 1.0));
       const travelDur = 0.32;
       this.active.push({
         fx,
@@ -697,7 +697,7 @@ export class BattlePixelVfxStage {
   /** 播放一次回合动作对应的完整像素特效 */
   playTurn(e, getRectFn, timeScale = 1) {
     if (!this.canvas || !this._ensureSize()) return;
-    const speedMul = timeScale >= 10 ? 2.6 : timeScale >= 5 ? 1.9 : timeScale >= 2 ? 1.35 : 1.0;
+    const speedMul = timeScale >= 10 ? 1.6 : timeScale >= 5 ? 1.25 : timeScale >= 2 ? 0.9 : 0.68;
     const actions = Array.isArray(e.actions) ? e.actions : [];
 
     let spec = null;
@@ -948,7 +948,7 @@ export class SkillPreviewPlayer {
         if (pauseLeft <= 0) fx = makeFx();
       } else {
         try {
-          fx.update(dt);
+          fx.update(dt * 0.68);
           clearFrame(frame);
           fx.draw(frame, 'back');
           fx.draw(frame, 'front');

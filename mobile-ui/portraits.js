@@ -1,8 +1,9 @@
+import { monsterSprite } from '../src/data/monsterThemes.js';
 /**
  * ============================================================================
  * 竖屏手游角色卡立绘、敌方怪物与装备像素精灵渲染器 (CC0 Pixel Art)
  * ----------------------------------------------------------------------------
- * 使用来自 Dungeon Crawl Stone Soup / RLTiles (CC0 Public Domain) 的 32×32 像素精灵，
+ * 使用项目自绘的 32×32 像素精灵，
  * 搭配暗黑幻想卡片渐变背景、职业光环边框与 Lv.70 SSR 皇冠金框。
  * ============================================================================
  */
@@ -35,8 +36,7 @@ export const CLASS_PALETTES = {
   support: { bg1: '#083344', bg2: '#071923', glow: '#06b6d4', accent: '#f59e0b', tier: 'SR', sprite: 'support' },
 };
 
-const VALID_HERO_SPRITES = new Set(['novice', 'tank', 'warrior', 'assassin', 'archer', 'mage', 'priest', 'support']);
-const VALID_ENEMY_SPRITES = new Set(['vanguard', 'bruiser', 'assassin', 'caster', 'healer', 'commander']);
+const VALID_HERO_SPRITES = new Set([...Object.keys(CHARACTERS), 'novice', 'tank', 'warrior', 'assassin', 'archer', 'mage', 'priest', 'support']);
 const VALID_ITEM_SPRITES = new Set(['weapon', 'armor', 'helm', 'ring', 'amulet', 'pants']);
 const VALID_WEAPON_SPRITES = new Set([
   'iron_sword',
@@ -130,18 +130,10 @@ export function renderHeroPortraitSvg(classId = 'shield_knight', _legacyJobId = 
 /**
  * 渲染敌方怪物像素头像
  */
-export function renderEnemyEmblem(role = 'dps', isBoss = false, classId = null) {
+export function renderEnemyEmblem(role = 'dps', isBoss = false, classId = null, theme = null, eliteId = null) {
   const colorMap = { tank: '#60a5fa', dps: '#f87171', healer: '#4ade80', support: '#fbbf24' };
   const borderColor = isBoss ? '#f59e0b' : colorMap[role] || '#f87171';
-  const safeEnemy = VALID_ENEMY_SPRITES.has(classId)
-    ? classId
-    : role === 'tank'
-      ? 'vanguard'
-      : role === 'healer'
-        ? 'healer'
-        : role === 'support'
-          ? 'commander'
-          : 'bruiser';
+  const safeEnemy = monsterSprite(theme, classId, eliteId);
   return `<span class="enemy-emblem pixel-enemy-emblem ${isBoss ? 'boss' : ''}" style="border-color:${borderColor}">
     <img class="pixel-sprite" src="../assets/pixel/enemies/${safeEnemy}.png" alt="${safeEnemy}" loading="lazy" />
   </span>`;
@@ -173,3 +165,9 @@ export function renderLabNodeIcon(nodeType) {
   const safeId = VALID_LAB_SPRITES.has(nodeType) ? nodeType : 'battle';
   return `<img class="pixel-lab-ico" src="../assets/pixel/labyrinth/${safeId}.png" alt="${safeId}" loading="lazy" />`;
 }
+
+export const MAT_ICON = {
+  enhance_stone: '💠', iron_ore: '⛏️', mithril_ore: '🔩', leather: '🟫', thick_hide: '🟤',
+  wheat: '🌾', herb: '🌿', spirit_fruit: '🍎', fish: '🐟', deep_fish: '🐠',
+  pearl: '⚪', wool: '🧶', refine_crystal: '💎', abyss_core: '🌌',
+};
