@@ -4,8 +4,8 @@
  * ----------------------------------------------------------------------------
  * 覆盖 Section 17 全部验收标准：
  *   17.1 固定角色与招募/抽卡测试
- *   17.2 108 技能、EP、职业资源、效果护栏测试
- *   17.3 36 分支 / 180 节点技能树与技能等级解耦测试
+ *   17.2 119 技能、EP、职业资源、效果护栏测试
+ *   17.3 30 分支 / 150 节点技能树与技能等级解耦测试
  *   17.4 V7 → V8 存档迁移与幂等性/满仓溢出/备份测试
  *   17.5 自动/半自动/手动战斗、大关 Boss、多波次资源、团灭恢复、扫荡、离线、异界迷宫测试
  * ============================================================================
@@ -17,6 +17,9 @@ import { COMBAT_STATS_REGISTRY, EXTENDED_COMBAT_STAT_IDS } from '../src/data/com
 import { ELEMENT_CONFIG, ELEMENT_IDS, resolveElementReaction } from '../src/data/elements.js';
 import { SKILLS, SKILLS_MAP } from '../src/data/skills.js';
 import { getSpecBranches, getHeroSkillTreeNodes, getEffectiveSkillForHero } from '../src/data/skillTrees.js';
+import { getRecommendedBuildsForHero } from '../src/data/recommendedBuilds.js';
+import { canWear, gearById } from '../src/data/gear.js';
+import { knightCore, knightCores } from '../src/data/knight.js';
 import { STATUS_EFFECTS, CONTROL_CONFIG } from '../src/data/statusEffects.js';
 import { calcTotalTalentPoints } from '../src/data/classes.js';
 import { calcItemScore, SKILL_MAX_LEVEL, calcSkillLevelMultiplier } from '../src/data/formulas.js';
@@ -173,14 +176,14 @@ console.log('\n[17.1] 固定角色、招募、抽卡与属性成长测试...');
 // ============================================================================
 // 17.2 技能、EP、职业资源与效果护栏测试
 // ============================================================================
-console.log('\n[17.2] 108 技能配置、升级、资源、EP 与战斗机制护栏测试...');
+console.log('\n[17.2] 119 技能配置、升级、资源、EP 与战斗机制护栏测试...');
 {
   const activeSkillsList = SKILLS.filter((s) => s.type === 'active');
   const ultimateSkillsList = SKILLS.filter((s) => s.type === 'ultimate');
   const corePassiveList = SKILLS.filter((s) => s.type === 'passive');
-  check('72 个普通主动技能配置完整', activeSkillsList.length === 72, `got ${activeSkillsList.length}`);
-  check('24 个终极技能配置完整', ultimateSkillsList.length === 24, `got ${ultimateSkillsList.length}`);
-  check('12 个核心被动配置完整', corePassiveList.length === 12, `got ${corePassiveList.length}`);
+  check('92 个普通主动技能配置完整', activeSkillsList.length === 92, `got ${activeSkillsList.length}`);
+  check('20 个终极技能配置完整', ultimateSkillsList.length === 20, `got ${ultimateSkillsList.length}`);
+  check('18 个核心被动配置完整', corePassiveList.length === 18, `got ${corePassiveList.length}`);
 
   const validTargets = new Set([
     'single_enemy', 'all_enemies', 'front_row', 'back_row', 'back_row_single',
@@ -196,7 +199,7 @@ console.log('\n[17.2] 108 技能配置、升级、资源、EP 与战斗机制护
   const assassin = eng.state.roster.find((h) => h.characterId === 'shadow_assassin');
 
   // 禁止跨角色装配技能
-  const crossEquip = eng.toggleEquipSkill(knight.id, assassin.equippedActiveIds[0]);
+  const crossEquip = eng.toggleEquipSkill(knight.id, 'sa_a1');
   check('禁止跨角色装配技能', !crossEquip.ok);
 
   // 未解锁技能禁止装配（Lv.1 时第 3 个主动需 Lv.10）
@@ -228,18 +231,22 @@ console.log('\n[17.2] 108 技能配置、升级、资源、EP 与战斗机制护
   consumeResource(rt, { consumeAll: true });
   check('consumeAll 清空资源且不低于 0', getResource(rt) === 0);
 
-  // 资源不足时不可释放耗资源技能（坚毅意志 sk_a6 需 3 守护值）
-  const willSk = SKILLS_MAP.sk_a6;
-  if (!knight.equippedActiveIds.includes(willSk.id)) knight.equippedActiveIds[0] = willSk.id;
-  const knightMember = eng.party.getActiveMembers(eng.state).find((m) => m.hero.id === knight.id);
-  const castCheckNoRes = canHeroCastSkill(eng.combat, eng.state, knightMember, willSk);
-  check('职业资源不足时禁止释放对应技能', !castCheckNoRes.ok);
-
-  // 终极技能消耗 100 EP 且 EP 不足不可释放
-  const ultSk = SKILLS_MAP[CHARACTERS.shield_knight.ultimateSkillIds[0]];
-  knight.equippedUltimateId = ultSk.id;
-  rt.ep = 50;
-  check('EP 不足 100 时不可释放终极技', !canHeroCastSkill(eng.combat, eng.state, knightMember, ultSk).ok);
+  // 以仍有消耗技能与终极技能的刺客验证通用规则。
+  assassin.level=70;
+  assassin.equippedActiveIds=['sa_a6'];
+  const assassinMember=eng.party.getActiveMembers(eng.state).find(m=>m.hero.id===assassin.id);
+  const assassinRt=eng.combat._ensureRuntime(assassin.id);
+  assassinRt.resource=0;
+  check('职业资源不足时禁止释放对应技能', !canHeroCastSkill(eng.combat,eng.state,assassinMember,SKILLS_MAP.sa_a6).ok);
+  const mage=eng.party.getActiveMembers(eng.state).find(m=>m.hero.characterId==='flame_mage');
+  mage.hero.level=50;
+  mage.hero.equippedUltimateId='flm_u1';
+  const mageRt=eng.combat._ensureRuntime(mage.hero.id);
+  mageRt.ep=50;
+  check('EP 不足 100 时不可释放终极技',!canHeroCastSkill(eng.combat,eng.state,mage,SKILLS_MAP.flm_u1).ok);
+  mageRt.ep=100;
+  check('EP 足够时可释放终极技',canHeroCastSkill(eng.combat,eng.state,mage,SKILLS_MAP.flm_u1).ok);
+  rt.ep=50;
   gainEp(rt, 200);
   check('EP 上限锁定为 100', getEp(rt) === 100);
   consumeEp(rt, 100);
@@ -254,6 +261,8 @@ console.log('\n[17.2] 108 技能配置、升级、资源、EP 与战斗机制护
   eng.stats.recalculateAll(eng.state);
   eng.combat.spawnWave(eng.state);
   const monkRt = eng.combat._ensureRuntime(monk.id);
+  monkRt.gridRow = eng.combat.enemies[0]?.gridRow ?? 1;
+  monkRt.gridCol = Math.max(0, (eng.combat.enemies[0]?.gridCol ?? 3) - 1);
   monkRt.ep = 0;
   monkRt.resource = 6;
   eng.setBattleMode('manual');
@@ -310,79 +319,71 @@ console.log('\n[17.2] 108 技能配置、升级、资源、EP 与战斗机制护
 }
 
 // ============================================================================
-// 17.3 职业技能树测试（36 分支 / 180 节点 / 解耦）
+// 17.3 职业技能树测试（30 分支 / 150 节点 / 解耦）
 // ============================================================================
-console.log('\n[17.3] 36 分支 / 180 节点技能树与技能等级解耦测试...');
+console.log('\n[17.3] 无技能点数机制、圣盾骑士统一装配与 12 英雄建议配装测试...');
 {
-  let totalBranches = 0;
-  let totalNodes = 0;
-  for (const ch of CHARACTER_LIST) {
-    const branches = getSpecBranches(ch.id) || [];
-    const nodes = getHeroSkillTreeNodes(ch.id);
-    totalBranches += branches.length;
-    totalNodes += nodes.length;
-  }
-  check('36 条技能树分支完整', totalBranches === 36, `got ${totalBranches}`);
-  check('180 个技能树节点完整', totalNodes === 180, `got ${totalNodes}`);
-
-  // 点数公式与 30 点上限
-  check('Lv.9 技能树点数为 0', calcTotalTalentPoints(9) === 0);
-  check('Lv.10 技能树点数为 5', calcTotalTalentPoints(10) === 5);
-  check('Lv.60 技能树点数为 30', calcTotalTalentPoints(60) === 30);
-  check('Lv.150 技能树点数仍锁定上限 30', calcTotalTalentPoints(150) === 30);
+  // 全英雄已移除技能树点数，技能随等级自动解锁
+  check('Lv.1 技能点数为 0', calcTotalTalentPoints(1) === 0);
+  check('Lv.10 技能点数为 0', calcTotalTalentPoints(10) === 0);
+  check('Lv.60 技能点数为 0', calcTotalTalentPoints(60) === 0);
+  check('Lv.150 技能点数为 0', calcTotalTalentPoints(150) === 0);
 
   const eng = makeEngine(303);
   const assassin = eng.state.roster.find((h) => h.characterId === 'shadow_assassin');
-  const nodes = getHeroSkillTreeNodes('shadow_assassin');
-  const t1 = nodes.find((n) => n.tier === 1);
-  const t2 = nodes.find((n) => n.branchId === t1.branchId && n.tier === 2);
-
-  // 等级限制 & 前置限制
-  assassin.level = 5;
-  check('未达 Lv.10 无法点亮 Tier 1 节点', !eng.upgradeTalentNode(assassin.id, t1.id).ok);
+  const knight = eng.state.roster.find((h) => h.characterId === 'shield_knight');
   assassin.level = 60;
-  check('未满阶前置节点时无法点亮 Tier 2 节点', !eng.upgradeTalentNode(assassin.id, t2.id).ok);
+  knight.level = 50;
+  eng.party.onHeroLevelUp(assassin);
+  eng.party.onHeroLevelUp(knight);
 
-  // 升满 Tier 1 后解锁 Tier 2，且属性面板实时变化
-  const atkBefore = eng.stats.recalculateAll(eng.state)[assassin.id].atk;
-  eng.upgradeTalentNode(assassin.id, t1.id);
-  eng.upgradeTalentNode(assassin.id, t1.id);
-  eng.upgradeTalentNode(assassin.id, t1.id);
-  const atkAfter = eng.stats.recalculateAll(eng.state)[assassin.id].atk;
-  check('技能树属性节点正确提升面板属性', atkAfter > atkBefore, `${atkBefore} -> ${atkAfter}`);
-  check('Tier 1 满阶 (3/3) 后解锁 Tier 2 节点', eng.upgradeTalentNode(assassin.id, t2.id).ok);
+  check('任意角色 getTalentPointsInfo 均为 0', eng.party.getTalentPointsInfo(assassin).total === 0 && eng.party.getTalentPointsInfo(knight).total === 0);
+  check('刺客旧加点节点已移除',getHeroSkillTreeNodes('shadow_assassin').length===0);
+  check('upgradeTalentNode 已禁用（不再消耗技能点数）', !eng.upgradeTalentNode(assassin.id, 'sa_hunt_01').ok);
 
-  // 完全解耦验证：升级技能等级不影响 talentRanks；重置技能树不影响 skillLevels
+  // 独立金币升级技能依然正常
   eng.state.currencies.gold = 1e9;
   const sid = CHARACTERS.shadow_assassin.activeSkillIds[0];
   eng.upgradeSkill(assassin.id, sid);
   eng.upgradeSkill(assassin.id, sid);
-  const ranksBeforeReset = { ...assassin.talentRanks };
-  check('技能升级不影响 talentRanks', Object.keys(ranksBeforeReset).length === 2);
+  const effSk = getEffectiveSkillForHero(assassin, SKILLS_MAP[sid]);
+  check('技能有效参数包含独立 skillLevel 成长', effSk.skillLevel === 3);
 
-  // 技能树效果正确更新技能实际参数
-  const effSkWithTree = getEffectiveSkillForHero(assassin, SKILLS_MAP[sid]);
-  check('技能有效参数包含独立 skillLevel 成长', effSkWithTree.skillLevel === 3);
-
-  eng.resetSkillTree(assassin.id);
+  // 圣盾骑士可通过统一 toggleEquipSkill 卸下/装配主动技并切换路线核心
+  const knightFirstActive = knight.equippedActiveIds[0];
+  const uneqRes = eng.toggleEquipSkill(knight.id, knightFirstActive);
+  const eqRes = eng.toggleEquipSkill(knight.id, 'sk_i2');
+  const coreRes = eng.toggleEquipSkill(knight.id, 'sk_light');
   check(
-    '技能树重置返还全部 30 点且完全不影响 skillLevels',
-    eng.party.getTalentPointsInfo(assassin).available === 30 && eng.party.getSkillLevel(assassin, sid) === 3
+    '圣盾骑士支持统一 toggleEquipSkill 装配主动与切换路线核心',
+    uneqRes.ok && !uneqRes.equipped && eqRes.ok && knight.equippedActiveIds.includes('sk_i2') && coreRes.ok && knightCore(knight) === 'sk_light'
   );
 
-  // 不能超额加点（投入满 30 点后第 31 点失败）
-  const branches = eng.getBranchProgress(assassin.id);
-  let spent = 0;
-  for (const b of branches) {
-    for (const n of b.nodes) {
-      for (let r = 0; r < 3; r++) {
-        const res = eng.upgradeTalentNode(assassin.id, n.id);
-        if (res.ok) spent++;
-      }
+  // 全部 12 英雄均拥有 3 套合法建议配装（技能合法、推荐装备均可穿戴）
+  let allBuildsValid = true;
+  let totalBuilds = 0;
+  for (const ch of CHARACTER_LIST) {
+    const builds = getRecommendedBuildsForHero(ch.id);
+    if (builds.length !== 3) allBuildsValid = false;
+    totalBuilds += builds.length;
+    for (const b of builds) {
+      if (b.activeSkillIds.length !== 4 || !b.coreOrUltId) allBuildsValid = false;
+      if (!b.weapon || !gearById[b.weapon.id] || !canWear({ templateId: b.weapon.id }, { characterId: ch.id })) allBuildsValid = false;
+      if (b.armorPieces.length !== 3 || b.armorPieces.some((a) => !canWear({ templateId: a.id }, { characterId: ch.id }))) allBuildsValid = false;
+      if (!b.ring || !b.amulet) allBuildsValid = false;
     }
   }
-  const extraNode = branches[2].nodes[0];
-  check('技能树最多投入 30 点且无法超额加点', spent === 30 && !eng.upgradeTalentNode(assassin.id, extraNode.id).ok, `spent=${spent}`);
+  check('12 英雄 × 3 套建议配装完整且全部装备可穿戴', totalBuilds === 36 && allBuildsValid, `totalBuilds=${totalBuilds}`);
+
+  // 一键套用建议配装技能（圣盾骑士 + 暗影刺客）
+  const applyKnight = eng.applyRecommendedBuild(knight.id, 1); // 誓约流派
+  const applyAssassin = eng.applyRecommendedBuild(assassin.id, 1); // 破绽流派
+  check(
+    '一键套用建议配装正确更新主动技与路线核心/终极技',
+    applyKnight.ok && knightCore(knight) === 'sk_oath' && knight.equippedActiveIds.includes('sk_g1') &&
+    applyAssassin.ok && assassin.routeCore === 'sa_breach' && !assassin.equippedUltimateId && assassin.equippedActiveIds.includes('sa_a5')
+  );
+  check('圣盾骑士路线核心数量为 3', knightCores.length === 3);
 }
 
 // ============================================================================
@@ -742,6 +743,7 @@ console.log('\n[17.7] 控制效果（冻结/眩晕/沉默/缴械/麻痹/嘲讽/�
   check('沉默正确限制法术主动技能释放', !silencedCast.ok);
   stSys.removeStatus(hero.id, 'silence');
 
+  knight.level=10; knight.equippedActiveIds=['sk_a1'];
   stSys.applyStatus(knightMember, 'disarm', { sourceUnitId: enemy.uid, duration: 2, guaranteed: true });
   const disarmedCast = canHeroCastSkill(eng.combat, eng.state, knightMember, SKILLS_MAP.sk_a1);
   check('缴械正确限制物理攻击技能释放', !disarmedCast.ok);
@@ -784,7 +786,7 @@ console.log('\n[17.8] 职业状态联动（寒霜/灼烧/猎杀/驱散/扩散）
 
   // 元素标签完整性与与伤害类型正交独立
   const allValidElem = SKILLS.every((s) => ELEMENT_IDS.includes(s.element));
-  check('全部 108 技能均具备合法 element 标签', allValidElem);
+  check('全部 119 技能均具备合法 element 标签', allValidElem);
   check('四系法师技能元素标签与物理/法术伤害类型独立并存', SKILLS_MAP.fm_a1.element === 'ice' && SKILLS_MAP.fm_a1.damageType === 'magic' && SKILLS_MAP.flm_a1.element === 'fire' && SKILLS_MAP.tm_a1.element === 'lightning' && SKILLS_MAP.tdm_a1.element === 'water');
 
   // ELEMENT_CONFIG.reactionsEnabled === false 零副作用测试
@@ -842,13 +844,15 @@ console.log('\n[17.8] 职业状态联动（寒霜/灼烧/猎杀/驱散/扩散）
   const aiPlanVsBoss = selectHeroAutoAction(eng.combat, eng.state, frMember, eng.stats.heroStatsMap[frost.id], eng.party.getActiveMembers(eng.state));
   check('冰霜法师 AI 识别 Boss 冻结免疫并优先选择冰晶爆裂而非冰封术', aiPlanVsBoss?.skill?.id === 'fm_a4', `picked=${aiPlanVsBoss?.skill?.id}`);
 
-  // 影刃刺客：猎杀标记施加与增伤联动
+  // 暗影刺客：猎杀标记施加与增伤联动
   const assassin = eng.state.roster.find((h) => h.characterId === 'shadow_assassin');
   const aMember = eng.party.getActiveMembers(eng.state).find((m) => m.hero.id === assassin.id);
+  assassin.level=5;
+  eng.party.onHeroLevelUp(assassin);
   const aStats = eng.stats.heroStatsMap[assassin.id];
   bossOnly.hp = bossOnly.maxHp;
   eng.combat._tryCastHeroSkill(eng.state, aMember, aStats, SKILLS_MAP.sa_a1, eng.party.getActiveMembers(eng.state), bossOnly.uid);
-  check('影刃刺客【暗影突袭】通过 StatusSystem 施加【猎杀标记】', stSys.hasStatus(bossOnly.uid, 'hunting_mark'));
+  check('暗影刺客【暗影突袭】通过 StatusSystem 施加【猎杀标记】', stSys.hasStatus(bossOnly.uid, 'hunting_mark'));
 
   // 圣光主教：圣光净化驱散友方异常状态（遵守 dispellable）
   const bishop = eng.state.roster.find((h) => h.characterId === 'holy_bishop');
@@ -890,11 +894,15 @@ console.log('\n[17.9] 战斗属性注册表、装备词条隔离与战斗上下�
   const knightStats = eng.stats.getHeroStats(knight.id);
   check('角色初始状态下 14 项扩展战斗属性均存在且为合法有限值', EXTENDED_COMBAT_STAT_IDS.every((id) => Number.isFinite(knightStats[id])));
 
-  // 技能树新增状态/控制效果类型生效验证（圣盾骑士重甲精通 -> effectResist & controlResist）
-  knight.level = 50;
-  eng.upgradeTalentNode(knight.id, 'sk_ironwall_01');
-  const afterTreeStats = eng.stats.getHeroStats(knight.id);
-  check('技能树节点正确通过统一属性注册表提供 effectResist 与 controlResist', afterTreeStats.effectResist > 0 && afterTreeStats.controlResist > 0);
+  // 吟游诗人等角色即使无技能树点数，仍通过统一属性注册表与核心被动保持合法扩展属性
+  const bard = eng.party.createHero(eng.state, 'war_bard', 50);
+  eng.state.roster.push(bard);
+  eng.stats.recalculateAll(eng.state);
+  const bardStats = eng.stats.getHeroStats(bard.id);
+  check(
+    '无技能树点数下角色仍正确初始化 14 项扩展战斗属性',
+    EXTENDED_COMBAT_STAT_IDS.every((id) => Number.isFinite(bardStats[id])) && eng.party.getTalentPointsInfo(bard).total === 0
+  );
 
   // V10.0 战斗运行时上下文接口预留验证
   const bCtx = eng.startBattle({ mode: 'adventure', stageId: 1 });

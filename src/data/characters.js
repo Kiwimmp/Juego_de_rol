@@ -1,3 +1,5 @@
+import { assassinActives } from './assassin.js';
+import { knightActives } from './knight.js';
 /**
  * ============================================================================
  * 放置 RPG V8.0 —— 12 名固定角色静态配置表
@@ -37,8 +39,8 @@ export const CHARACTERS = Object.freeze({
     damageType: 'physical',
     preferredRow: 'front',
     threatWeight: 3.4,
-    description: '高双抗、高保护能力的团队壁垒，通过守护值与伤害分担守护后排。',
-    mechanicSummary: '核心被动【守护誓约】：承伤或保护队友积累守护值（上限 5），可用于自我恢复与护盾强化。',
+    description: '受击积累坚毅，完美格挡下一击。可专精反击、援护或圣光治疗。',
+    mechanicSummary: '不屈之心 · 受击积累坚毅，满三层格挡下一击。25 级可在铁壁、誓约和圣光之间切换。',
     baseStats: {
       maxHp: 205,
       atk: 14,
@@ -75,16 +77,12 @@ export const CHARACTERS = Object.freeze({
       hpRegen: 4.0,
     },
     passiveId: 'sk_passive',
-    activeSkillIds: ['sk_a1', 'sk_a2', 'sk_a3', 'sk_a4', 'sk_a5', 'sk_a6'],
-    ultimateSkillIds: ['sk_u1', 'sk_u2'],
-    skillTreeId: 'shield_knight_tree',
+    activeSkillIds: knightActives,
+    ultimateSkillIds: [],
+    skillTreeId: null,
     resourceConfig: {
-      id: 'guard_stack',
-      name: '守护值',
-      max: 5,
-      icon: 'shield',
-      color: '#60a5fa',
-      desc: '承伤或保护队友积累，每自身行动周期最多获取 2 点，上限 5。',
+      id: 'resolve', name: '坚毅', max: 3, icon: 'shield', color: '#ffc86b',
+      desc: '受击或替伤积累坚毅，满三层完美格挡下一击。',
     },
     aiProfile: 'shield_knight',
     visual: {
@@ -167,11 +165,11 @@ export const CHARACTERS = Object.freeze({
     },
   },
 
-  // ==================== 3. 影刃刺客（单次高爆发物理输出） ====================
+  // ==================== 3. 暗影刺客（单次高爆发物理输出） ====================
   shadow_assassin: {
     id: 'shadow_assassin',
     classId: 'shadow_assassin',
-    name: '影刃刺客',
+    name: '暗影刺客',
     role: 'physical_dps',
     roleGroup: 'dps',
     subRole: 'burst_physical',
@@ -180,7 +178,7 @@ export const CHARACTERS = Object.freeze({
     preferredRow: 'mid',
     threatWeight: 1.0,
     description: '擅长切入后排、猎杀标记联动、单次高额爆发与残血斩杀的物理刺客。',
-    mechanicSummary: '核心被动【猎杀本能】：攻击带有【猎杀标记】的目标增伤 +12% 并额外积累杀意（上限 3），满层释放瞬狱杀与斩杀。',
+    mechanicSummary: '攻击积累杀意，标记目标加速积累。25 级可选择击杀刷新、连续破甲或消耗标记追击。',
     baseStats: {
       maxHp: 130,
       atk: 20,
@@ -215,8 +213,8 @@ export const CHARACTERS = Object.freeze({
       maxHp: 0.35,
     },
     passiveId: 'sa_passive',
-    activeSkillIds: ['sa_a1', 'sa_a2', 'sa_a3', 'sa_a4', 'sa_a5', 'sa_a6'],
-    ultimateSkillIds: ['sa_u1', 'sa_u2'],
+    activeSkillIds: assassinActives,
+    ultimateSkillIds: [],
     skillTreeId: 'shadow_assassin_tree',
     resourceConfig: {
       id: 'killing_intent',

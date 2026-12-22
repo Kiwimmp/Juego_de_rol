@@ -4,6 +4,33 @@
 
 ---
 
+## [v8.1.0] - 2026-12-21
+
+### 新机制 (Added)
+- **4×5 轻战棋共享棋盘**：`row 0..3 × col 0..4`；col 0..1 我方初始区、col 2 中立争夺区（开局为空）、col 3..4 敌方初始区；每格最多 1 个存活单位。
+  - 新增 `src/systems/BattleGrid.js`：坐标/占位/范围形状/初始落位/轻位移/碰撞/目标解析纯函数。
+  - 我方运行时 `heroRuntime` 与敌方对象新增 `gridRow/gridCol/facing/moveUsed`；`spawnWave` 统一落位，保留旧 9 格布阵与 `gridIndex` 兼容字段。
+  - 快照新增 `grid`（单位坐标、`movableCells`、`events`、`revision`）与 `tactical`（`turnPhase/activeHeroId/moveUsed/canMove`）。
+- **每回合 1 次免费轻移动**：行动前可向上下左右相邻空格移动 1 格（或原地不动），不结束回合；手动点击蓝格调用 `GameEngine.moveActiveHero(row,col)`，自动/半自动与敌方由 AI 选择接近目标的移动。
+- **标准范围**：十字（曼哈顿≤1）、九宫格（3×3）、整行、整列、正面/身后（按 `facing` 与 `steps`）、同列/后排/全体。旧 `targetType` 自动映射到网格形状，技能可用 `gridShape/gridSteps/gridSameRow/gridRange` 覆盖；默认射程 Infinity 保持旧测试兼容。
+  - `sk_i2` 震地猛击 → 十字；`tm_a2` 连锁闪电 → 九宫格；`flm_a6/tdm_a6` → 整行；`cf_a5/tdm_a3` → 整列；`bg_a2` 战吼 → 正面 2 列（可回退前排整列）；`sk_a4` 骑士援护 → 身后同行队友（无则回退常规选人）。
+- **轻位移技能与碰撞**：
+  - 击退：`sk_a1` 盾牌打击（1 格）、`sk_i2` 震地猛击（命中目标 1 格）；拉拽：`tdm_a6` 深海漩涡（1 格）；冲锋：`sa_a1` 暗影突袭（1 格）；换位：`sa_a3` 背刺。
+  - 逐格检测撞墙/撞人，停在碰撞前最后一格；碰撞造成施法者 `max(ATK,DEF)` 的固定 35% 伤害（墙只伤被位移者，撞人双方受伤）。
+  - 新增可驱散 debuff【失衡】：持续 1 回合，造成伤害 -15%、受到伤害 +10%。
+  - 新增 `Events.COMBAT_GRID_MOVE` 与 `grid.events`（`moved/path/collided/collisionDamage`）。
+- **移动端 4×5 战场交互**：
+  - 替换原双 3×3 阵列为单一共享棋盘（20 个持久格 + 敌/我单位层）；单位节点持久化，仅更新 `--row/--col`，用 CSS 过渡实现移动/击退/换位平滑位移。
+  - 手动回合高亮蓝色可移动格；点技能进入瞄准态，红色标记目标格、黄色标记实际影响范围、绿色标记位移落点、橙色标记碰撞格/阻挡者；支持点击不同敌人切换预览、再点确认释放、点空格/再点技能取消。
+  - 碰撞时抖动、闪烁与“碰撞!”飘字；保留原有受击/突刺/像素 VFX 与 `reduce-motion` 适配。
+
+### 说明 (Notes)
+- 9 格布阵/阵型属性（`FORMATION_SLOTS/GRID_SIZE=9`）、存档版本与旧目标类型白名单不变；坐标与 `moveUsed` 仅为战斗运行时数据，不入档。
+- 新增 `scripts/verify-tactics-grid.js`（92 项）；既有 `verify-v8` 116/116、`verify-shield-knight` 110、`verify-passives` 63、`verify-combat-lab` 23/23、`verify-campaign`、`verify-assassin` 等保持通过。
+- 设计文档见 `docs/TACTICAL_GRID_4X5.md`。
+
+---
+
 ## [v8.0.10] - 2026-12-15
 
 ### 变更 (Changed)

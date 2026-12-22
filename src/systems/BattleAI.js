@@ -1,3 +1,6 @@
+import { routeCore, hasRoutes } from '../data/routes.js';
+import { knightAuto, knightTargets } from './KnightCombat.js';
+import { allySkills } from '../data/knight.js';
 /**
  * ============================================================================
  * 放置 RPG V8.0 —— 12 固定角色专属自动战斗 AI 评分引擎（含异常状态与控制感知）
@@ -23,6 +26,7 @@ import {
   getResource,
   getResourceMax,
 } from './BattleEffects.js';
+import { checkHeroSkillRange } from './BattleGrid.js';
 
 const SILENCE_BLOCKED_TAGS = new Set([
   'heal',
@@ -47,20 +51,28 @@ const SILENCE_BLOCKED_TAGS = new Set([
 /**
  * 手动战斗与自动 AI 共用的统一技能合法性校验（含沉默 / 缴械 / 硬控限制）
  */
-export function canHeroCastSkill(combat, state, member, effSkill) {
-  if (!member?.hero || !member.hero.alive) return { ok: false, reason: '角色已阵亡' };
-  if (!effSkill) return { ok: false, reason: '无效技能' };
+export function canHeroCastSkill(combat, state, member, effSkill, preferredEnemyUid = null) {
+  if (!member?.hero || !member.hero.alive) return { ok: false, code: 'dead', reason: '角色已阵亡' };
+  if (!effSkill) return { ok: false, code: 'invalid', reason: '无效技能' };
   const rt = combat._ensureRuntime(member.hero.id);
   const charId = member.hero.characterId || member.hero.classId;
+  if (hasRoutes(charId)) {
+    if (member.hero.level<effSkill.unlockLevel) return {ok:false,code:'locked',reason:`角色达到 Lv.${effSkill.unlockLevel} 解锁该技能`};
+    if (allySkills.includes(effSkill.id)) {
+      const targets=knightTargets(combat,combat.party.getActiveMembers(state),member,effSkill.id);
+      if (!targets.length || (effSkill.allyId && !targets.some(a=>a.hero.id===effSkill.allyId)))
+        return {ok:false,code:'no_target',reason:effSkill.id==='sk_l3'?'场上暂无携带护盾的友方':'没有可选的存活队友'};
+    }
+  }
   if (effSkill.characterId && effSkill.characterId !== charId) {
-    return { ok: false, reason: '技能不属于当前角色' };
+    return { ok: false, code: 'wrong_hero', reason: '技能不属于当前角色' };
   }
 
   // 检查硬控 / 沉默 / 缴械状态限制
   if (combat.statusSystem) {
     const sMods = combat.statusSystem.getEffectiveModifiers(member.hero.id);
     if (sMods.skipAction) {
-      return { ok: false, reason: `处于【${sMods.hardControlName || '控制'}】状态，无法行动` };
+      return { ok: false, code: 'controlled', reason: `处于【${sMods.hardControlName || '控制'}】状态，无法行动` };
     }
     if (effSkill.type === 'active') {
       const isPhysAttack =
@@ -71,10 +83,10 @@ export function canHeroCastSkill(combat, state, member, effSkill) {
         effSkill.damageType === 'magic' ||
         (effSkill.tags || []).some((t) => SILENCE_BLOCKED_TAGS.has(t));
       if (sMods.isDisarmed && isPhysAttack) {
-        return { ok: false, reason: '处于【缴械】状态，无法施放物理攻击技能' };
+        return { ok: false, code: 'disarmed', reason: '处于【缴械】状态，无法施放物理攻击技能' };
       }
       if (sMods.isSilenced && isSpellOrUtility) {
-        return { ok: false, reason: '处于【沉默】状态，无法施放法术/功能主动技能' };
+        return { ok: false, code: 'silenced', reason: '处于【沉默】状态，无法施放法术/功能主动技能' };
       }
     }
   }
@@ -82,42 +94,51 @@ export function canHeroCastSkill(combat, state, member, effSkill) {
   const isUlt = effSkill.type === 'ultimate';
   if (isUlt) {
     if (member.hero.equippedUltimateId !== effSkill.id) {
-      return { ok: false, reason: '该终极技能未装配' };
+      return { ok: false, code: 'unequipped', reason: '该终极技能未装配' };
     }
     const epCost = effSkill.epCost ?? EP_CONSTANTS.ULTIMATE_COST;
     if (!canConsumeEp(rt, epCost)) {
-      return { ok: false, reason: `终极能量不足（${getEp(rt)}/${epCost}）` };
+      return { ok: false, code: 'no_ep', reason: `终极能量不足（${getEp(rt)}/${epCost} EP）` };
     }
   } else {
     if (!(member.hero.equippedActiveIds || []).includes(effSkill.id)) {
-      return { ok: false, reason: '该技能未装配' };
+      return { ok: false, code: 'unequipped', reason: '该技能未装配' };
     }
     const cd = rt.skillCooldowns?.[effSkill.id] || 0;
     if (cd > 0) {
-      return { ok: false, reason: `技能冷却中（剩余 ${cd} 回合）` };
+      return { ok: false, code: 'cooldown', reason: `技能冷却中（剩余 ${cd} 回合）` };
     }
   }
 
   if (effSkill.resourceCost && !canConsumeResource(rt, effSkill.resourceCost)) {
     const resName = CHARACTERS[charId]?.resourceConfig?.name || '职业资源';
     const need = effSkill.resourceCost.consumeAll ? effSkill.resourceCost.minAmount || 1 : effSkill.resourceCost.amount || 1;
-    return { ok: false, reason: `${resName}不足（${getResource(rt)}/${need}）` };
+    return { ok: false, code: 'no_resource', reason: `${resName}不足（当前 ${getResource(rt)}/${need}）` };
   }
 
   const aliveEnemies = combat.enemies.filter((e) => e.alive);
   const activeMembers = combat.party.getActiveMembers(state);
   if (effSkill.targetType === 'dead_ally') {
     const revivable = activeMembers.some((m) => !m.hero.alive && !combat.revivedOnce?.[m.hero.id]);
-    if (!revivable) return { ok: false, reason: '当前没有可复活的阵亡队友' };
+    if (!revivable) return { ok: false, code: 'no_target', reason: '当前没有可复活的阵亡队友' };
   } else if (effSkill.targetType === 'other_allies') {
     if (!activeMembers.some((m) => m.hero.alive && m.hero.id !== member.hero.id)) {
-      return { ok: false, reason: '没有其他存活队友' };
+      return { ok: false, code: 'no_target', reason: '没有其他存活队友' };
     }
   } else if (['single_enemy', 'front_row', 'back_row_single', 'same_column', 'all_enemies', 'chain_enemies'].includes(effSkill.targetType)) {
-    if (aliveEnemies.length === 0) return { ok: false, reason: '当前没有存活敌人' };
+    if (aliveEnemies.length === 0) return { ok: false, code: 'no_target', reason: '当前没有存活敌人' };
+    const rangeInfo = checkHeroSkillRange(combat, activeMembers, member, effSkill, preferredEnemyUid);
+    if (!rangeInfo.ok) {
+      return {
+        ok: false,
+        code: rangeInfo.anyInRange ? 'target_out_of_range' : 'out_of_range',
+        reason: rangeInfo.reason,
+        rangeInfo,
+      };
+    }
   }
 
-  return { ok: true };
+  return { ok: true, code: 'ready' };
 }
 
 function buildContext(combat, state, member, heroStats, activeMembers) {
@@ -190,6 +211,7 @@ function buildContext(combat, state, member, heroStats, activeMembers) {
   const totalAllyDispellable = allyInfo.reduce((s, a) => s + a.dispellableHarmfulCount, 0);
 
   return {
+    core: routeCore(member.hero),
     rt,
     charId,
     statusSys,
@@ -245,28 +267,6 @@ function scoreSkillForProfile(combat, ctx, sk) {
   } = ctx;
   const id = sk.id;
 
-  // ==================== 1. 圣盾骑士 ====================
-  if (charId === 'shield_knight') {
-    if (id === 'sk_a6') {
-      if (selfHpRatio < 0.58 || selfDispellable >= 2) {
-        return { score: 152, reason: selfDispellable >= 2 ? '坚毅意志自驱散回血' : '低血消耗守护值自疗' };
-      }
-      return { score: -1 };
-    }
-    if (id === 'sk_u1') return (ctx.unshieldedCount >= 2 || injuredCount >= 2) ? { score: 145, reason: '全队不落之城护盾' } : { score: 65, reason: '全队厚盾巩固' };
-    if (id === 'sk_u2') return (criticalCount >= 1 || enemyCount >= 3) ? { score: 148, reason: '绝对守护全队分担' } : { score: 60, reason: '群体护盾分担' };
-    if (id === 'sk_a4') {
-      const brittle = ctx.allyInfo.find((a) => a.member.hero.id !== rt.heroId && a.ratio < 0.72);
-      return brittle ? { score: 132, reason: '庇护低血队友' } : { score: -1 };
-    }
-    if (id === 'sk_a5') {
-      const needShield = ctx.allyInfo.find((a) => a.shield <= 0 && a.ratio < 0.9);
-      return needShield ? { score: 118, reason: '圣盾保护队友' } : { score: -1 };
-    }
-    if (id === 'sk_a2') return ((rt.tauntTimer || 0) <= 0 && enemyCount >= 2) ? { score: 125, reason: '嘲讽拉稳火力' } : { score: -1 };
-    if (id === 'sk_a3') return (!unitHasStatus(statusSys, rt.heroId, 'def_up', 2) && (selfHpRatio < 0.85 || enemyCount >= 2)) ? { score: 108, reason: '开启钢铁壁垒' } : { score: -1 };
-    return { score: 85, reason: '盾牌打击攒守护值' };
-  }
 
   // ==================== 2. 狂战守卫 ====================
   if (charId === 'berserker_guard') {
@@ -280,20 +280,31 @@ function scoreSkillForProfile(combat, ctx, sk) {
     return { score: 92, reason: '重斩攒怒' };
   }
 
-  // ==================== 3. 影刃刺客 ====================
+  // ==================== 3. 暗影刺客 ====================
   if (charId === 'shadow_assassin') {
-    const markedEnemy = enemyInfo.find((x) => x.hasHuntingMark)?.enemy || null;
-    if (id === 'sa_u1') {
-      const execTarget = lowestEnemyRatio < 0.35 ? lowestEnemy : markedEnemy || lowestEnemy;
-      return { score: lowestEnemyRatio < 0.35 ? 185 : 150, targetEnemy: execTarget, reason: lowestEnemyRatio < 0.35 ? '残血死亡宣判' : '猎杀单体终结' };
-    }
-    if (id === 'sa_u2') return { score: ctx.hasBackRowEnemy ? 162 : 142, targetEnemy: markedEnemy, reason: '无影绝杀切后穿甲' };
-    if (id === 'sa_a6') return { score: 162, targetEnemy: markedEnemy || lowestEnemy, reason: '满杀意瞬狱杀' };
-    if (id === 'sa_a3') return { score: ctx.hasBackRowEnemy ? 132 : 118, targetEnemy: markedEnemy, reason: '背刺切后爆发' };
-    if (id === 'sa_a4') return (!unitHasStatus(statusSys, rt.heroId, 'crit_up', 1) && resource < resourceMax) ? { score: 116, reason: '暗影隐匿蓄暴击' } : { score: -1 };
-    if (id === 'sa_a2') return (!unitHasStatus(statusSys, rt.heroId, 'dmg_amp_up', 1) && resource < resourceMax) ? { score: 110, reason: '致命准备蓄爆发' } : { score: -1 };
-    if (id === 'sa_a5') return { score: 112, targetEnemy: markedEnemy || highestThreatEnemy, reason: '破绽穿甲续标记' };
-    return { score: markedEnemy ? 94 : 106, targetEnemy: highestThreatEnemy, reason: markedEnemy ? '暗影突袭攒杀意' : '施加猎杀标记' };
+    const core=ctx.core;
+    const marked=enemyInfo.find(x=>x.hasHuntingMark)?.enemy;
+    const same=enemyInfo.find(x=>x.enemy.uid===rt.breachTarget)?.enemy;
+    const back=enemyInfo.filter(x=>x.enemy.formation?.row==='back').sort((a,b)=>a.ratio-b.ratio)[0]?.enemy;
+    const target=core==='sa_breach' ? same || highestThreatEnemy :
+      core==='sa_execution' ? lowestEnemy : marked || lowestEnemy;
+    const plan=(score,reason,targetEnemy=sk.targetType==='back_row_single' ? back || target : target)=>({score,reason,targetEnemy});
+    if (id==='sa_u1') return plan(lowestEnemyRatio<.3?195:144,'死亡宣判',lowestEnemy);
+    if (id==='sa_d3') return plan(lowestEnemyRatio<.5?175:110,'残血收割',lowestEnemy);
+    if (id==='sa_d2') return plan(115,'封喉沉默',highestThreatEnemy);
+    if (id==='sa_a4') return plan(selfHpRatio<.5?130:88,'隐匿蓄势');
+    if (id==='sa_a2') return plan(resource<resourceMax?108:75,'准备爆发');
+    if (id==='sa_b2') return plan(enemyCount>1?146:100,'前排破甲');
+    if (id==='sa_b3') return plan(128,'压制物攻');
+    if (id==='sa_u2') return plan(150,'穿甲切后');
+    if (id==='sa_h4') return plan(enemyCount>1?185:135,'夜幕围猎');
+    if (id==='sa_h1') return plan(!marked && enemyCount>1?160:85,'群体标记');
+    if (id==='sa_h2') return plan(120,'追踪后排');
+    if (id==='sa_h3') return plan(145,'标记追击');
+    if (id==='sa_a6') return plan(165,'满杀意爆发');
+    if (id==='sa_a3') return plan(132,'背刺切后');
+    if (id==='sa_a5') return plan(125,'穿甲标记');
+    return plan(!marked && resource<resourceMax?140:95,'突袭攒杀意');
   }
 
   // ==================== 4. 连击武者 ====================
@@ -520,6 +531,7 @@ function scoreSkillForProfile(combat, ctx, sk) {
  * 为当前英雄选择本回合最优自动行动（共享 canHeroCastSkill 合法性校验）
  */
 export function selectHeroAutoAction(combat, state, member, heroStats, activeMembers) {
+  if (member.hero.characterId==='shield_knight') return knightAuto(combat,state,member,activeMembers,canHeroCastSkill);
   const ctx = buildContext(combat, state, member, heroStats, activeMembers);
   const candidates = [];
 

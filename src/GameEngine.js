@@ -1,3 +1,5 @@
+import { routeCores, routeLevel, hasRoutes, setRouteCore } from './data/routes.js';
+import { getRecommendedBuildsForHero } from './data/recommendedBuilds.js';
 import { EventBus, Events } from './core/EventBus.js';
 import { GameLoop } from './core/GameLoop.js';
 import { RNG } from './core/RNG.js';
@@ -10,6 +12,16 @@ import { LIFE_ACTIVITIES, MATERIALS } from './data/lifeSkills.js';
 import { getStageConfig, getZoneForStage } from './data/monsters.js';
 import { getUnlockInfo, UNLOCK_LIST } from './data/unlocks.js';
 import { CombatSystem } from './systems/CombatSystem.js';
+import {
+  ALLY_START_ROWS,
+  ENEMY_START_ROWS,
+  GRID_COLS,
+  GRID_ROWS,
+  NEUTRAL_ROWS,
+  collectUnits,
+  getHeroPosition,
+  getMovableCells,
+} from './systems/BattleGrid.js';
 import { ConsumableSystem } from './systems/ConsumableSystem.js';
 import { ForgeSystem } from './systems/ForgeSystem.js';
 import { GachaSystem } from './systems/GachaSystem.js';
@@ -405,10 +417,56 @@ export class GameEngine {
     return res;
   }
 
+  equipKnightSkill(heroId, id, slot = 0) {
+    const hero = this.state.roster.find(h=>h.id===heroId);
+    if (!hasRoutes(hero?.characterId) || !(hero.level>=routeLevel(hero.characterId,id))) return {ok:false,reason:'尚未解锁'};
+    if (this.combat.campaign?.phase==='battle' || this.combat.towerStage) return {ok:false,reason:'战斗中不能更换技能'};
+    if (routeCores(hero.characterId).includes(id)) setRouteCore(hero,id);
+    else {
+      const ids=hero.equippedActiveIds;
+      if (routeLevel(hero.characterId,id)===1 || !Number.isInteger(slot) || slot<0 || slot>3 || slot>ids.length)
+        return {ok:false,reason:'请选择有效技能槽'};
+      const prev=ids.indexOf(id);
+      if (prev>=0) ids[prev]=ids[slot];
+      ids[slot]=id;
+      hero.equippedActiveIds=ids.filter(Boolean);
+    }
+    this._onPartyMutated(false);
+    return {ok:true};
+  }
   toggleEquipSkill(heroId, skillId) {
+    const hero = this.state.roster.find((h) => h.id === heroId);
+    if (
+      hasRoutes(hero?.characterId) &&
+      (this.combat.campaign?.phase === 'battle' || this.combat.towerStage)
+    ) {
+      return { ok: false, reason: '战斗中不能更换技能' };
+    }
     const res = this.party.toggleEquipSkill(this.state, heroId, skillId);
     if (res.ok) this._onPartyMutated(false);
     return res;
+  }
+
+  applyRecommendedBuild(heroId, buildIndex = 0) {
+    const hero = this.state.roster.find((h) => h.id === heroId);
+    if (!hero) return { ok: false, reason: '无效英雄' };
+    if (
+      hasRoutes(hero.characterId) &&
+      (this.combat.campaign?.phase === 'battle' || this.combat.towerStage)
+    ) {
+      return { ok: false, reason: '战斗中不能更换技能' };
+    }
+    const builds = getRecommendedBuildsForHero(hero.characterId || hero.classId);
+    const build = builds[buildIndex] || builds[0];
+    if (!build) return { ok: false, reason: '暂无该英雄的建议配装' };
+    const res = this.party.applyRecommendedBuildSkills(
+      this.state,
+      heroId,
+      build.activeSkillIds,
+      build.coreOrUltId
+    );
+    if (res.ok) this._onPartyMutated(false);
+    return { ...res, build };
   }
 
   dismissHero(heroId) {
@@ -959,12 +1017,31 @@ export class GameEngine {
   }
 
   /** 回合制手动操作：执行当前行动英雄的技能 / 普攻 / 防御 / 蓄力 / 使用道具 / 单回合托管 */
-  performPlayerAction(skillId = null, targetEnemyUid = null) {
-    const res = this.combat.performPlayerAction(this.state, skillId, targetEnemyUid);
+  performPlayerAction(skillId = null, targetEnemyUid = null, allyId = null) {
+    const res = this.combat.performPlayerAction(this.state, skillId, targetEnemyUid, allyId);
     if (res.ok) {
       this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
     }
     return res;
+  }
+
+  /** 4×5 轻战棋：手动回合行动前免费移动 1 格（不结束行动） */
+  moveActiveHero(row, col) {
+    const res = this.combat.performPlayerMove(this.state, row, col);
+    this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
+    return res;
+  }
+
+  /** 4×5 轻战棋：撤回本回合尚未出招前的移动 */
+  undoMoveActiveHero() {
+    const res = this.combat.performPlayerUndoMove(this.state);
+    if (res.ok) this.bus.emit(Events.STATE_CHANGED, this.getSnapshot());
+    return res;
+  }
+
+  /** 4×5 轻战棋：技能瞄准预览（范围格、影响目标、位移落点、碰撞） */
+  getSkillPreview(skillId, targetEnemyUid = null, allyId = null) {
+    return this.combat.getSkillGridPreview(this.state, skillId, targetEnemyUid, allyId);
   }
 
   /** 回合制手动操作：锁定敌方单体目标 */
@@ -1086,6 +1163,7 @@ export class GameEngine {
       const meter = this.combat.heroMeters[hero.id] || { damage: 0, healing: 0, taken: 0 };
       const unitStatuses = this.combat.statusSystem.getUnitStatusSnapshots(hero.id);
       const statusMods = this.combat.statusSystem.getEffectiveModifiers(hero.id);
+      const heroPos = getHeroPosition(this.combat, { hero, slotIndex: formation.index });
       return {
         formation,
         hero,
@@ -1102,6 +1180,7 @@ export class GameEngine {
         defendTimer: rt.defendTimer || 0,
         focusStacks: rt.focusStacks || 0,
         actionGauge: rt.actionGauge || 0,
+        light: rt.light || 0,
         ep: rt.ep || 0,
         epMax: 100,
         resource: rt.resource || 0,
@@ -1114,9 +1193,44 @@ export class GameEngine {
         hots: unitStatuses.filter((s) => s.category === 'hot'),
         counterCharges: rt.counterState?.charges || 0,
         deathPreventionTimer: rt.deathPreventionTimer || 0,
+        gridRow: heroPos.row,
+        gridCol: heroPos.col,
+        facing: heroPos.facing,
+        moveUsed: Boolean(rt.moveUsed),
+        skillStates: this.combat.getHeroSkillAvailabilityMap(this.state, hero.id),
         meter: { ...meter },
       };
     });
+
+    const activeMembersForGrid = this.party.getActiveMembers(this.state);
+    const activeHeroId = this.combat.activeTurnActor?.side === 'hero' ? this.combat.activeTurnActor.id : null;
+    const manualPaused = Boolean(this.combat.awaitingPlayerAction && this.state.options.autoBattle === false);
+    const activeHeroRt = activeHeroId ? this.combat.heroRuntime?.[activeHeroId] : null;
+    const activeHeroMoveUsed = activeHeroId ? Boolean(activeHeroRt?.moveUsed) : true;
+    const canMove = Boolean(manualPaused && activeHeroId && !activeHeroMoveUsed);
+    const canUndoMove = Boolean(manualPaused && activeHeroId && activeHeroMoveUsed && activeHeroRt?.moveFrom);
+    const moveFrom = canUndoMove ? { ...activeHeroRt.moveFrom } : null;
+    const movableCells = canMove
+      ? getMovableCells(this.combat, activeMembersForGrid, 'hero', activeHeroId)
+      : [];
+    const gridUnits = collectUnits(this.combat, activeMembersForGrid).map((u) => ({
+      side: u.side,
+      id: u.id,
+      row: u.row,
+      col: u.col,
+      facing: u.facing,
+    }));
+    const gridState = {
+      rows: GRID_ROWS,
+      cols: GRID_COLS,
+      enemyRows: [...ENEMY_START_ROWS],
+      neutralRows: [...NEUTRAL_ROWS],
+      allyRows: [...ALLY_START_ROWS],
+      units: gridUnits,
+      movableCells,
+      events: Array.isArray(this.combat.gridEvents) ? this.combat.gridEvents.slice(-12) : [],
+      revision: this.combat.gridRevision || 0,
+    };
 
     return {
       state: this.state,
@@ -1153,6 +1267,16 @@ export class GameEngine {
         turnOrder: this.combat.getTurnOrderPreview(this.state, 8),
       },
       timeScale: this.battleSpeed || 1,
+      grid: gridState,
+      tactical: {
+        turnPhase: canMove ? 'move' : manualPaused || this.combat.awaitingPlayerAction ? 'action' : 'idle',
+        activeHeroId,
+        moveUsed: activeHeroMoveUsed,
+        canUndoMove,
+        moveFrom,
+        movableCells,
+        canMove,
+      },
       unlocks: this.getUnlocks(),
       sweepCooldown: this.sweep.getCooldownLeft(this.state),
       sweepCount: this.state.sweep?.count || 0,

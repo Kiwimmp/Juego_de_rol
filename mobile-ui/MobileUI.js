@@ -1,3 +1,6 @@
+import { chooseAlly, renderLinks } from './knight.js';
+import { routeCore, routeCores, hasRoutes } from '../src/data/routes.js';
+import { getRecommendedBuildsForHero } from '../src/data/recommendedBuilds.js';
 import { renderCampaign } from './campaign.js';
 import { gearById, canWear, gearAffixes, accepts, affixTemplate, affixLevel, templates, fixedValue } from '../src/data/gear.js';
 import { gearLabel } from './gearView.js';
@@ -59,7 +62,7 @@ import {
 import { UNLOCK_LIST, getUnlockInfo, isUnlocked } from '../src/data/unlocks.js';
 import { GACHA_COST_SHARDS } from '../src/systems/GachaSystem.js';
 import {
-  MAT_ICON,
+  renderMaterialIcon,
   CLASS_PALETTES,
   renderConsumableIcon,
   renderEnemyEmblem,
@@ -84,13 +87,14 @@ import {
   renderActionConsole,
   renderBattleHeader,
   renderBattleLogTicker,
-  renderBattlefieldArena,
+  renderTacticsArena,
   renderTurnOrderBar,
 } from './battleView.js';
 import {
   hydrateStaticGameIcons,
   renderAttributeIcon,
   renderGameIcon,
+  resolveEquipVisual,
   resolveSkillVisual,
   resolveTreeNodeVisual,
 } from './gameIcons.js';
@@ -208,6 +212,18 @@ export class MobileUI {
     this._sigs = {};
     this._renderPending = false;
     this._toastTimer = null;
+    this._pendingSkillId = null;
+    this._pendingTurnKey = '';
+    this._hoverTargetUid = null;
+    this._dragCastSkillId = null;
+    this._dragHeroActive = false;
+    this._dragMoveCell = null;
+    this._pressedCell = null;
+    this._suppressNextSkillClick = false;
+    this._rangeHintSkillId = null;
+    this._tacticAlert = '';
+    this._tacticAlertTimer = null;
+    this._gridSeqSeen = 0;
 
     /** 默认展开的折叠卡，其余折叠保持竖屏清爽 */
     this.openAcc = new Set([
@@ -311,6 +327,30 @@ export class MobileUI {
     this._toastTimer = setTimeout(() => el.classList.add('hidden'), cls === 'legendary' || cls === 'epic' ? 3200 : 2400);
   }
 
+  _flashTacticAlert(msg, rangeSkillId = null, durationMs = 2800) {
+    this._tacticAlert = msg || '';
+    if (rangeSkillId !== undefined) this._rangeHintSkillId = rangeSkillId;
+    if (this._tacticAlertTimer) clearTimeout(this._tacticAlertTimer);
+    if (this._tacticAlert || this._rangeHintSkillId) {
+      this._tacticAlertTimer = setTimeout(() => {
+        this._tacticAlert = '';
+        this._rangeHintSkillId = null;
+        this._tacticAlertTimer = null;
+        this.render(this.engine.getSnapshot());
+      }, durationMs);
+    }
+    this.render(this.engine.getSnapshot());
+  }
+
+  _clearTacticAlert() {
+    if (this._tacticAlertTimer) {
+      clearTimeout(this._tacticAlertTimer);
+      this._tacticAlertTimer = null;
+    }
+    this._tacticAlert = '';
+    this._rangeHintSkillId = null;
+  }
+
   /** 按栈顺序（game-ui-ux 规范）弹出并关闭最顶层弹窗/浮层 */
   _popTopModal() {
     const isOpen = (id) => {
@@ -346,6 +386,7 @@ export class MobileUI {
 
   _switchTab(tabId) {
     if (tabId !== 'battle' && this._inCombat()) return;
+    this._pendingSkillId = null;
     this._closeForgeOverlay();
     this.smithView = 'enhance';
     this.mergeIds = [];
@@ -442,9 +483,9 @@ export class MobileUI {
       formation: '🧭 九宫格战术阵型与羁绊',
       recruit: '🎴 12 固定角色图鉴、招募与抽卡',
       equip: `🛡️ ${hName}装备与共享背包`,
-      skills: `⚡ ${hName}技能装配与升级 (4主 / 1终极)`,
+      skills: `⚡ ${hName}技能装配与升级`,
       alloc: `✨ ${hName}角色属性与加点`,
-      tree: `🌳 ${hName}职业技能树 (上限30点)`,
+      tree: `🧭 ${hName}建议配装`,
     };
     if (kind === 'equip') {
       this.equipSlotFilter = opts.slotFilter || 'all';
@@ -848,72 +889,476 @@ export class MobileUI {
       }
       const btn = e.target.closest('button[data-mturn-skill]');
       if (!btn || btn.disabled) return;
+      this._pendingSkillId = null;
       const res = this.engine.performPlayerAction(btn.dataset.mturnSkill);
       if (!res.ok) this._showToast(res.reason || '无法执行', true);
     });
 
-    // 战斗中只处理已装配的技能，空槽不打开养成界面。
-    document.getElementById('m-battle-skill-bar').addEventListener('click', (e) => {
+    const HOSTILE_TYPES = new Set([
+      'single_enemy', 'all_enemies', 'front_row', 'back_row_single',
+      'back_row', 'row_enemies', 'column_enemies', 'same_column', 'chain_enemies',
+    ]);
+
+    const resolveBoardPoint = (clientX, clientY) => {
+      const cellsEl = document.getElementById('m-tactics-cells');
+      if (!cellsEl) return null;
+      const rect = cellsEl.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return null;
+      const pad = 6;
+      if (
+        clientX < rect.left - pad || clientX > rect.right + pad ||
+        clientY < rect.top - pad || clientY > rect.bottom + pad
+      ) {
+        return null;
+      }
+      const col = Math.min(4, Math.max(0, Math.floor(((clientX - rect.left) / rect.width) * 5)));
+      const row = Math.min(5, Math.max(0, Math.floor(((clientY - rect.top) / rect.height) * 6)));
+      const snap = this.engine.getSnapshot();
+      const units = snap.grid?.units || [];
+      const unit = units.find((u) => u.row === row && u.col === col) || null;
+      const enemy = unit?.side === 'enemy' ? (snap.enemies || []).find((en) => en.uid === unit.id && en.alive) || null : null;
+      const hero = unit?.side === 'hero' ? (snap.activeSlots || []).find((s) => s.hero?.id === unit.id && s.hero.alive)?.hero || null : null;
+      return { row, col, unit, enemy, hero, snap };
+    };
+
+    const updateDragGhost = (visible, x = 0, y = 0, label = '', tag = '', tone = '') => {
+      const ghost = document.getElementById('m-skill-drag-ghost');
+      if (!ghost) return;
+      if (!visible) {
+        ghost.classList.add('hidden');
+        return;
+      }
+      ghost.className = `skill-drag-ghost ${tone}`.trim();
+      ghost.style.left = `${x}px`;
+      ghost.style.top = `${Math.max(44, y - 42)}px`;
+      ghost.innerHTML = `<span>${this._escape(label)}</span>${tag ? `<span class="sdg-tag">${this._escape(tag)}</span>` : ''}`;
+    };
+
+    const executeHostileSkillAt = (sid, hit) => {
+      const sk = SKILLS_MAP[sid];
+      if (!sk) return false;
+      if (hit?.enemy) {
+        const prev = this.engine.getSkillPreview(sid, hit.enemy.uid);
+        if (prev?.rangeInfo && prev.rangeInfo.targetInRange === false) {
+          const reason = prev.rangeInfo.reason || '距离不够';
+          this.sound?.error();
+          this._flashTacticAlert(`⚠️ 【${sk.name}】${reason}`, sid, 2800);
+          return false;
+        }
+        this._pendingSkillId = null;
+        this._hoverTargetUid = null;
+        this._clearTacticAlert();
+        const res = this.engine.performPlayerAction(sid, hit.enemy.uid);
+        if (!res.ok) {
+          this.sound?.error();
+          this._flashTacticAlert(
+            `⚠️ 【${sk.name}】${res.reason || '无法释放'}`,
+            res.code === 'out_of_range' || res.code === 'target_out_of_range' ? sid : null
+          );
+          return false;
+        }
+        return true;
+      }
+      if (sk.targetType === 'all_enemies' && hit) {
+        this._pendingSkillId = null;
+        this._hoverTargetUid = null;
+        this._clearTacticAlert();
+        const res = this.engine.performPlayerAction(sid);
+        if (!res.ok) {
+          this.sound?.error();
+          this._flashTacticAlert(`⚠️ 【${sk.name}】${res.reason || '无法释放'}`);
+          return false;
+        }
+        return true;
+      }
+      return false;
+    };
+
+    // 战斗技能栏：支持点击瞄准 + C3 直接从技能图标拖拽到棋盘格实时预览松手释放
+    const skillBarEl = document.getElementById('m-battle-skill-bar');
+    let skillDrag = null;
+    skillBarEl.addEventListener('pointerdown', (e) => {
+      const btn = e.target.closest('button[data-bsk-id]');
+      if (!btn || btn.dataset.bskCastable !== '1') return;
+      const sid = btn.dataset.bskId;
+      const sk = SKILLS_MAP[sid];
+      if (!sk || !HOSTILE_TYPES.has(sk.targetType)) return;
+      skillDrag = {
+        pointerId: e.pointerId,
+        sid,
+        sk,
+        startX: e.clientX,
+        startY: e.clientY,
+        dragging: false,
+      };
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!skillDrag || e.pointerId !== skillDrag.pointerId) return;
+      const dx = e.clientX - skillDrag.startX;
+      const dy = e.clientY - skillDrag.startY;
+      if (!skillDrag.dragging) {
+        if (Math.hypot(dx, dy) < 12) return;
+        skillDrag.dragging = true;
+        this._suppressNextSkillClick = true;
+        this._dragCastSkillId = skillDrag.sid;
+        this._pendingSkillId = skillDrag.sid;
+        this._clearTacticAlert();
+      }
+      const hit = resolveBoardPoint(e.clientX, e.clientY);
+      this._pressedCell = hit ? { row: hit.row, col: hit.col } : null;
+      if (hit?.enemy) {
+        const prev = this.engine.getSkillPreview(skillDrag.sid, hit.enemy.uid);
+        if (prev?.rangeInfo && prev.rangeInfo.targetInRange === false) {
+          this._hoverTargetUid = null;
+          this._tacticAlert = `⚠️ 【${skillDrag.sk.name}】${prev.rangeInfo.reason || '距离不够'}`;
+          updateDragGhost(true, e.clientX, e.clientY, skillDrag.sk.name, '距离不够', 'warn');
+        } else {
+          this._hoverTargetUid = hit.enemy.uid;
+          this._tacticAlert = '';
+          const colTag = prev?.displacement?.collided ? '碰撞!' : prev?.displacement?.displaced?.steps ? '位移' : '松手释放';
+          updateDragGhost(true, e.clientX, e.clientY, skillDrag.sk.name, colTag, 'valid');
+        }
+      } else if (hit && skillDrag.sk.targetType === 'all_enemies') {
+        this._hoverTargetUid = null;
+        this._tacticAlert = '';
+        updateDragGhost(true, e.clientX, e.clientY, skillDrag.sk.name, '全体释放', 'valid');
+      } else {
+        this._hoverTargetUid = null;
+        this._tacticAlert = '';
+        updateDragGhost(true, e.clientX, e.clientY, skillDrag.sk.name, '松手取消', 'cancel');
+      }
+      this.render(this.engine.getSnapshot());
+    });
+
+    const finishSkillDrag = (e, cancelled = false) => {
+      if (!skillDrag || (e.pointerId != null && e.pointerId !== skillDrag.pointerId)) return;
+      const cur = skillDrag;
+      skillDrag = null;
+      updateDragGhost(false);
+      if (!cur.dragging) return;
+      this._dragCastSkillId = null;
+      this._pressedCell = null;
+      if (!cancelled) {
+        const hit = resolveBoardPoint(e.clientX, e.clientY);
+        const casted = executeHostileSkillAt(cur.sid, hit);
+        if (!casted) {
+          this._pendingSkillId = null;
+          this._hoverTargetUid = null;
+        }
+      } else {
+        this._pendingSkillId = null;
+        this._hoverTargetUid = null;
+      }
+      setTimeout(() => { this._suppressNextSkillClick = false; }, 0);
+      this.render(this.engine.getSnapshot());
+    };
+    window.addEventListener('pointerup', (e) => finishSkillDrag(e, false));
+    window.addEventListener('pointercancel', (e) => finishSkillDrag(e, true));
+
+    skillBarEl.addEventListener('click', (e) => {
+      if (this._suppressNextSkillClick) {
+        this._suppressNextSkillClick = false;
+        return;
+      }
       const btn = e.target.closest('button[data-bsk-id]');
       if (!btn) return;
       const sid = btn.dataset.bskId;
+      const sk = SKILLS_MAP[sid];
       if (btn.dataset.bskCastable === '1') {
+        this._clearTacticAlert();
+        if (chooseAlly(this, sid)) { this._pendingSkillId = null; this._hoverTargetUid = null; return; }
+        if (sk && HOSTILE_TYPES.has(sk.targetType)) {
+          if (this._pendingSkillId === sid) {
+            this._pendingSkillId = null;
+            this._hoverTargetUid = null;
+            this.render(this.engine.getSnapshot());
+            return;
+          }
+          this._pendingSkillId = sid;
+          this._hoverTargetUid = null;
+          this.render(this.engine.getSnapshot());
+          return;
+        }
         const res = this.engine.performPlayerAction(sid);
-        if (!res.ok) this._showToast(res.reason || '无法释放技能', true);
+        if (!res.ok) {
+          this.sound?.error();
+          this._flashTacticAlert(
+            `⚠️ 【${sk?.name || '技能'}】${res.reason || '无法释放'}`,
+            res.code === 'out_of_range' || res.code === 'target_out_of_range' ? sid : null
+          );
+        }
         return;
       }
-      const sk = SKILLS_MAP[sid];
-      if (sk) {
+      const code = btn.dataset.bskCode || '';
+      const reason = btn.dataset.bskReason || '';
+      if (sk && reason) {
+        const msg = `⚠️ 【${sk.name}】${reason}`;
+        if (code === 'out_of_range') {
+          this.sound?.error();
+          this._pendingSkillId = null;
+          this._hoverTargetUid = null;
+          this._flashTacticAlert(msg, sid, 3200);
+        } else if (code !== 'waiting') {
+          this.sound?.error();
+          this._flashTacticAlert(msg, null, 2400);
+        } else {
+          this._showToast(msg, false);
+        }
+      } else if (sk) {
         this._showToast(`⚡【${sk.name}】${sk.desc}`);
       }
     });
 
-    const enemyGridEl = document.getElementById('m-enemy-grid');
-    let enemyPressTimer = null;
-    let enemyLongPressed = false;
-    enemyGridEl.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('[data-menemy-inspect]')) return;
-      const card = e.target.closest('[data-menemy-uid]');
-      if (!card) return;
-      enemyLongPressed = false;
-      clearTimeout(enemyPressTimer);
-      const uid = card.dataset.menemyUid;
-      enemyPressTimer = setTimeout(() => {
-        enemyLongPressed = true;
-        this._openEnemyDetail(uid);
-      }, 380);
-    });
-    enemyGridEl.addEventListener('pointerup', () => clearTimeout(enemyPressTimer));
-    enemyGridEl.addEventListener('pointercancel', () => clearTimeout(enemyPressTimer));
-    enemyGridEl.addEventListener('click', (e) => {
+    // 仅保留敌方右上角 i 徽标打开敌方详情（彻底移除单击仇恨/集火锁定）
+    document.getElementById('m-enemy-grid').addEventListener('click', (e) => {
       const inspectBtn = e.target.closest('[data-menemy-inspect]');
       if (inspectBtn) {
         e.stopPropagation();
         this._openEnemyDetail(inspectBtn.dataset.menemyInspect);
+      }
+    });
+
+    // 撤回本回合移动按钮
+    document.getElementById('m-btn-undo-move')?.addEventListener('click', () => {
+      this._pendingSkillId = null;
+      this._hoverTargetUid = null;
+      this._clearTacticAlert();
+      const res = this.engine.undoMoveActiveHero();
+      if (!res.ok) this._showToast(res.reason || '当前无法撤回移动', true);
+      else this.render(this.engine.getSnapshot());
+    });
+
+    // 4×5 战棋统一整格交互（格人合一）：
+    // - 默认态：点蓝格/拖英雄走 1 步；点敌格直接普攻；长按敌格看详情；点原格撤回移动
+    // - 瞄准态（C3 混合双轨）：单体点 1 次敌格直发；范围/位移按住敌格实时预览落点、滑到他格切换、滑到空格取消、松手直发
+    const boardEl = document.getElementById('m-tactics-board');
+    let boardPointer = null;
+    let longPressTimer = null;
+    let longPressFired = false;
+
+    const clearLongPress = () => {
+      if (longPressTimer) {
+        clearTimeout(longPressTimer);
+        longPressTimer = null;
+      }
+    };
+
+    boardEl?.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('[data-menemy-inspect]')) return;
+      const hit = resolveBoardPoint(e.clientX, e.clientY);
+      if (!hit) return;
+      clearLongPress();
+      longPressFired = false;
+      this._pressedCell = { row: hit.row, col: hit.col };
+      const combat = this.engine.combat;
+      const awaitingManual = Boolean(combat.awaitingPlayerAction && combat.activeTurnActor?.side === 'hero' && !this.engine.state.options.autoBattle);
+
+      if (this._pendingSkillId && awaitingManual) {
+        const sid = this._pendingSkillId;
+        const sk = SKILLS_MAP[sid];
+        boardEl.setPointerCapture?.(e.pointerId);
+        boardPointer = { mode: 'aim', pointerId: e.pointerId, sid, startX: e.clientX, startY: e.clientY };
+        if (hit.enemy) {
+          const prev = this.engine.getSkillPreview(sid, hit.enemy.uid);
+          if (prev?.rangeInfo && prev.rangeInfo.targetInRange === false) {
+            this._hoverTargetUid = null;
+            this.sound?.error();
+            this._flashTacticAlert(`⚠️ 【${sk?.name || '技能'}】${prev.rangeInfo.reason || '距离不够'}`, sid, 2800);
+          } else {
+            this._hoverTargetUid = hit.enemy.uid;
+            this._clearTacticAlert();
+            this.render(this.engine.getSnapshot());
+          }
+        } else {
+          this._hoverTargetUid = null;
+          this.render(this.engine.getSnapshot());
+        }
         return;
       }
-      if (enemyLongPressed) {
-        enemyLongPressed = false;
+
+      if (awaitingManual && hit.hero && hit.hero.id === combat.activeTurnActor.id && hit.snap.tactical?.canMove) {
+        boardEl.setPointerCapture?.(e.pointerId);
+        boardPointer = { mode: 'hero_drag', pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, dragged: false };
+        this.render(hit.snap);
         return;
       }
-      const card = e.target.closest('[data-menemy-uid]');
-      if (!card) return;
-      const uid = card.dataset.menemyUid;
-      this.engine.selectTargetEnemy(this.engine.combat.selectedTargetEnemyUid === uid ? null : uid);
+
+      if (hit.enemy) {
+        const uid = hit.enemy.uid;
+        boardPointer = { mode: 'enemy_tap', pointerId: e.pointerId, uid, row: hit.row, col: hit.col, startX: e.clientX, startY: e.clientY };
+        longPressTimer = setTimeout(() => {
+          longPressFired = true;
+          this._pressedCell = null;
+          this._openEnemyDetail(uid);
+        }, 420);
+        this.render(hit.snap);
+        return;
+      }
+
+      boardPointer = { mode: 'cell_tap', pointerId: e.pointerId, row: hit.row, col: hit.col, startX: e.clientX, startY: e.clientY };
+      this.render(hit.snap);
+    });
+
+    boardEl?.addEventListener('pointermove', (e) => {
+      if (boardPointer && e.pointerId === boardPointer.pointerId) {
+        const hit = resolveBoardPoint(e.clientX, e.clientY);
+        if (boardPointer.mode === 'aim') {
+          this._pressedCell = hit ? { row: hit.row, col: hit.col } : null;
+          const sid = boardPointer.sid;
+          const sk = SKILLS_MAP[sid];
+          if (hit?.enemy) {
+            const prev = this.engine.getSkillPreview(sid, hit.enemy.uid);
+            if (prev?.rangeInfo && prev.rangeInfo.targetInRange === false) {
+              this._hoverTargetUid = null;
+              this._tacticAlert = `⚠️ 【${sk?.name || '技能'}】${prev.rangeInfo.reason || '距离不够'}`;
+            } else {
+              this._hoverTargetUid = hit.enemy.uid;
+              this._tacticAlert = '';
+            }
+          } else {
+            this._hoverTargetUid = null;
+            this._tacticAlert = '';
+          }
+          this.render(this.engine.getSnapshot());
+          return;
+        }
+        if (boardPointer.mode === 'hero_drag') {
+          if (!boardPointer.dragged && Math.hypot(e.clientX - boardPointer.startX, e.clientY - boardPointer.startY) >= 10) {
+            boardPointer.dragged = true;
+            this._dragHeroActive = true;
+          }
+          if (boardPointer.dragged) {
+            const snap = this.engine.getSnapshot();
+            const isMovable = hit && (snap.tactical?.movableCells || []).some((c) => c.row === hit.row && c.col === hit.col);
+            this._dragMoveCell = isMovable ? { row: hit.row, col: hit.col } : null;
+            this.render(snap);
+          }
+          return;
+        }
+        if (Math.hypot(e.clientX - boardPointer.startX, e.clientY - boardPointer.startY) > 12) {
+          clearLongPress();
+          boardPointer = null;
+          this._pressedCell = null;
+          this.render(this.engine.getSnapshot());
+        }
+        return;
+      }
+
+      // 桌面端鼠标悬停：瞄准时悬停敌格实时预览十字/九宫/击退落点
+      if (this._pendingSkillId && e.pointerType === 'mouse' && !this._dragCastSkillId) {
+        const hit = resolveBoardPoint(e.clientX, e.clientY);
+        const nextUid = hit?.enemy ? hit.enemy.uid : null;
+        if (nextUid !== this._hoverTargetUid) {
+          if (nextUid) {
+            const prev = this.engine.getSkillPreview(this._pendingSkillId, nextUid);
+            this._hoverTargetUid = prev?.rangeInfo?.targetInRange === false ? null : nextUid;
+          } else {
+            this._hoverTargetUid = null;
+          }
+          this.render(this.engine.getSnapshot());
+        }
+      }
+    });
+
+    const finishBoardPointer = (e, cancelled = false) => {
+      clearLongPress();
+      if (!boardPointer || (e.pointerId != null && e.pointerId !== boardPointer.pointerId)) return;
+      const cur = boardPointer;
+      boardPointer = null;
+      this._pressedCell = null;
+      const hit = cancelled ? null : resolveBoardPoint(e.clientX, e.clientY);
+
+      if (cur.mode === 'aim') {
+        if (!cancelled) {
+          const sk = SKILLS_MAP[cur.sid];
+          if (hit?.enemy) {
+            executeHostileSkillAt(cur.sid, hit);
+          } else if (sk?.targetType === 'all_enemies' && hit) {
+            executeHostileSkillAt(cur.sid, hit);
+          } else {
+            // 滑到空白格或棋盘外松手 -> 取消瞄准
+            this._pendingSkillId = null;
+            this._hoverTargetUid = null;
+            this._clearTacticAlert();
+          }
+        } else {
+          this._hoverTargetUid = null;
+        }
+        this.render(this.engine.getSnapshot());
+        return;
+      }
+
+      if (cur.mode === 'hero_drag') {
+        const dest = !cancelled && cur.dragged ? this._dragMoveCell : null;
+        this._dragHeroActive = false;
+        this._dragMoveCell = null;
+        if (dest) {
+          const res = this.engine.moveActiveHero(dest.row, dest.col);
+          if (res.ok) this._clearTacticAlert();
+          else this._showToast(res.reason || '无法移动', true);
+        }
+        this.render(this.engine.getSnapshot());
+        return;
+      }
+
+      if (cancelled || longPressFired) {
+        longPressFired = false;
+        this.render(this.engine.getSnapshot());
+        return;
+      }
+
+      const combat = this.engine.combat;
+      const awaitingManual = Boolean(combat.awaitingPlayerAction && combat.activeTurnActor?.side === 'hero' && !this.engine.state.options.autoBattle);
+
+      if (cur.mode === 'enemy_tap' && hit?.enemy && hit.enemy.uid === cur.uid) {
+        if (awaitingManual) {
+          this._clearTacticAlert();
+          const res = this.engine.performPlayerAction('__basic__', cur.uid);
+          if (!res.ok) this._flashTacticAlert(`⚠️ ${res.reason || '无法攻击'}`);
+        } else {
+          this._openEnemyDetail(cur.uid);
+        }
+        this.render(this.engine.getSnapshot());
+        return;
+      }
+
+      if (cur.mode === 'cell_tap' && hit && hit.row === cur.row && hit.col === cur.col && awaitingManual) {
+        const snap = this.engine.getSnapshot();
+        const isMovable = (snap.tactical?.movableCells || []).some((c) => c.row === hit.row && c.col === hit.col);
+        if (isMovable) {
+          const res = this.engine.moveActiveHero(hit.row, hit.col);
+          if (res.ok) this._clearTacticAlert();
+          else this._showToast(res.reason || '无法移动', true);
+          this.render(this.engine.getSnapshot());
+          return;
+        }
+        const mf = snap.tactical?.canUndoMove ? snap.tactical.moveFrom : null;
+        if (mf && mf.row === hit.row && mf.col === hit.col) {
+          const res = this.engine.undoMoveActiveHero();
+          if (res.ok) this._clearTacticAlert();
+          this.render(this.engine.getSnapshot());
+          return;
+        }
+        if (snap.tactical?.canMove) {
+          this._flashTacticAlert('🔵 点击蓝色相邻空格可免费移动 1 步，或直接点击敌方格子普攻', null, 2000);
+        }
+      }
+      this.render(this.engine.getSnapshot());
+    };
+
+    boardEl?.addEventListener('pointerup', (e) => finishBoardPointer(e, false));
+    boardEl?.addEventListener('pointercancel', (e) => finishBoardPointer(e, true));
+    boardEl?.addEventListener('pointerleave', () => {
+      if (!boardPointer && this._hoverTargetUid && !this._dragCastSkillId) {
+        this._hoverTargetUid = null;
+        this.render(this.engine.getSnapshot());
+      }
     });
 
     document.getElementById('m-enemy-detail')?.addEventListener('click', (e) => {
       if (e.target.closest('[data-enemy-close]')) {
         this._closeEnemyDetail();
-        return;
-      }
-      const targetBtn = e.target.closest('button[data-enemy-target]');
-      if (targetBtn) {
-        const uid = targetBtn.dataset.enemyTarget;
-        const nextUid = this.engine.combat.selectedTargetEnemyUid === uid ? null : uid;
-        this.engine.selectTargetEnemy(nextUid);
-        this._showToast(nextUid ? '🎯 已锁定集火该敌方目标' : '已取消敌方集火锁定');
-        this._openEnemyDetail(uid);
       }
     });
 
@@ -1192,10 +1637,14 @@ export class MobileUI {
       if (action === 'equip' || action === 'unequip') {
         const res = this.engine.toggleEquipSkill(this.selectedHeroId, skillId);
         if (res.ok) {
-          this._showToast(`${res.equipped ? '已装配使用' : '已卸下'}【${res.skill.name}】`);
+          const msg = res.isRouteCore
+            ? `已切换路线核心【${res.skill.name}】`
+            : `${res.equipped ? '已装配使用' : '已卸下'}【${res.skill.name}】`;
+          this._showToast(msg);
           this._closeSkillDetail();
           delete this._sigs.mLoadout;
           delete this._sigs.mHeroShowcase;
+          delete this._sigs.mSkillTree;
           this._renderHeroesTab(this.engine.getSnapshot());
         } else {
           this._showToast(res.reason || '操作失败', true);
@@ -1203,103 +1652,39 @@ export class MobileUI {
       }
     });
 
-    // 分支技能树
+    // 建议配装（替代旧技能树）
     document.getElementById('m-skill-tree-body').addEventListener('click', (e) => {
-      if (e.target.closest('button[data-tree-upgrade]')) {
-        this._tryUpgradeTreeNode(e.target.closest('button[data-tree-upgrade]').dataset.treeUpgrade);
+      const tabBtn = e.target.closest('button[data-rec-build-idx]');
+      if (tabBtn) {
+        this.selectedBranchIdx = Number(tabBtn.dataset.recBuildIdx) || 0;
+        delete this._sigs.mSkillTree;
+        this._renderHeroesTab(this.engine.getSnapshot());
         return;
       }
-      if (e.target.closest('[data-tree-close]')) {
-        this._closeTreeNodeDetail();
-        return;
-      }
-      if (e.target.closest('[data-tree-auto]')) {
-        this._autoAllocateTree();
-        return;
-      }
-      if (e.target.closest('[data-tree-reset]')) {
-        if (this._treeHeroId && this.engine.resetSkillTree(this._treeHeroId)) {
-          this._showToast('已重置技能树并返还全部点数（不影响技能等级）');
-          this._closeTreeNodeDetail();
+      const applyBtn = e.target.closest('button[data-rec-apply-idx]');
+      if (applyBtn && this.selectedHeroId) {
+        const idx = Number(applyBtn.dataset.recApplyIdx) || 0;
+        const res = this.engine.applyRecommendedBuild(this.selectedHeroId, idx);
+        if (res.ok) {
+          this._showToast(`⚡ 已套用【${res.build?.name || '推荐流派'}】已解锁技能（${res.matchedCount}/${res.totalRecommended} 主动）`);
+          delete this._sigs.mLoadout;
+          delete this._sigs.mHeroShowcase;
           delete this._sigs.mSkillTree;
           this._renderHeroesTab(this.engine.getSnapshot());
+        } else {
+          this._showToast(res.reason || '无法套用配装技能', true);
         }
         return;
       }
-      if (e.target.closest('[data-tree-points]')) {
-        this._showToast(`持有技能树点数 ${this._treeTp?.available ?? 0}`);
-        return;
-      }
-      const tabBtn = e.target.closest('button[data-mbranch-idx]');
-      if (tabBtn) {
-        this.selectedBranchIdx = Number(tabBtn.dataset.mbranchIdx);
-        this.render(this.engine.getSnapshot(), true);
-        return;
-      }
-      const upBtn = e.target.closest('button[data-mnode]');
-      if (upBtn && this.selectedHeroId) {
-        this._tryUpgradeTreeNode(upBtn.dataset.mnode);
-      }
-    });
-
-    document.getElementById('m-btn-reset-tree').addEventListener('click', () => {
-      if (this.selectedHeroId && this.engine.resetSkillTree(this.selectedHeroId)) {
-        this._showToast('已重置技能树并返还全部点数（不影响技能等级）');
-        this._closeTreeNodeDetail();
-        delete this._sigs.mSkillTree;
-        this._renderHeroesTab(this.engine.getSnapshot());
-      }
-    });
-
-    // 装备 & 背包
-    const treeBodyEl = document.getElementById('m-skill-tree-body');
-    treeBodyEl.addEventListener('pointerdown', (e) => {
-      const el = e.target.closest('[data-tree-node]');
-      if (!el) return;
-      this._treePressNode = el.dataset.treeNode;
-      this._treeLongPress = false;
-      clearTimeout(this._treePressTimer);
-      this._treePressTimer = setTimeout(() => {
-        this._treeLongPress = true;
-        this._selectTreeNode(this._treePressNode);
-      }, 450);
-    });
-    treeBodyEl.addEventListener('pointerup', (e) => {
-      clearTimeout(this._treePressTimer);
-      const el = e.target.closest('[data-tree-node]');
-      if (!el) return;
-      if (this._treeLongPress) {
-        this._treeLongPress = false;
-        return;
-      }
-      const id = el.dataset.treeNode;
-      const now = Date.now();
-      if (this._treeLastTapId === id && now - this._treeLastTapAt < 320) {
-        this._treeLastTapId = null;
-        this._tryUpgradeTreeNode(id);
-      } else {
-        this._treeLastTapId = id;
-        this._treeLastTapAt = now;
-        this._selectTreeNode(id);
-      }
-    });
-    treeBodyEl.addEventListener('pointercancel', () => {
-      clearTimeout(this._treePressTimer);
-      this._treeLongPress = false;
-    });
-
-    document.getElementById('m-tree-detail').addEventListener('click', (e) => {
-      const skBtn = e.target.closest('[data-tree-skill-detail]');
+      const skBtn = e.target.closest('[data-rec-skill-id]');
       if (skBtn) {
-        this._openSkillDetail(skBtn.dataset.treeSkillDetail);
+        this._openSkillDetail(skBtn.dataset.recSkillId);
         return;
       }
-      const up = e.target.closest('button[data-tree-upgrade]');
-      if (up) {
-        this._tryUpgradeTreeNode(up.dataset.treeUpgrade);
-        return;
+      const jumpEquipBtn = e.target.closest('button[data-rec-open-slot]');
+      if (jumpEquipBtn) {
+        this._openHeroOverlay('equip', { slotFilter: jumpEquipBtn.dataset.recOpenSlot });
       }
-      if (e.target.closest('[data-tree-close]')) this._closeTreeNodeDetail();
     });
 
     document.getElementById('m-eq-tabs').addEventListener('click', (e) => {
@@ -2022,6 +2407,7 @@ export class MobileUI {
       if (act.kind === 'heal') {
         return `→ ${target} <span class="log-num-heal">+${formatNum(act.amount)} 治疗</span>`;
       }
+      if (act.kind === 'buff' && act.note) return `→ ${target} <span class="log-num-shield">${this._escape(act.note)}</span>`;
       if (act.kind === 'shield') {
         return `→ ${target} <span class="log-num-shield">+${formatNum(act.amount)} 护盾</span>`;
       }
@@ -2188,7 +2574,7 @@ export class MobileUI {
 
     // 播放 PixelFX 像素帧特效（精准对齐角色立绘正中而非底部血条名牌）
     if (this.pixelVfx && !this.activeBattleOverlay) {
-      this.pixelVfx.playTurn(
+      const impactDelay = this.pixelVfx.playTurn(
         e,
         (side, id) => {
           const card = findCard(side, id);
@@ -2198,8 +2584,22 @@ export class MobileUI {
         },
         this.engine.battleSpeed || 1
       );
+      if (impactDelay > 0) {
+        const encounter = this.engine.combat.enemies;
+        const campaign = this.engine.combat.campaign;
+        setTimeout(() => {
+          if (this.activeTab === 'battle' && this.vfxEnabled && encounter === this.engine.combat.enemies &&
+              (campaign === this.engine.combat.campaign || this.engine.combat.campaign?.phase === 'result')) {
+            this._playImpactFeedback(e, findCard, actorCard);
+          }
+        }, impactDelay);
+        return;
+      }
     }
+    this._playImpactFeedback(e, findCard, actorCard);
+  }
 
+  _playImpactFeedback(e, findCard, actorCard) {
     const actions = Array.isArray(e.actions) ? e.actions : [];
     const spd = this.engine.battleSpeed || 1;
     let hasCrit = false;
@@ -2237,6 +2637,7 @@ export class MobileUI {
         this._pulseCardClass(targetCard, 'vfx-heal-glow', 380);
         this._spawnFloatingText(targetCard, `🌿再生`, 'heal', idx % 3);
       } else if (act.kind === 'buff') {
+        if (['完美格挡','誓约救援'].includes(act.note)) this._spawnFloatingText(targetCard, act.note, 'shield', idx%3);
         this._pulseCardClass(targetCard, 'vfx-buff-glow', 380);
       } else if (act.kind === 'debuff') {
         this._pulseCardClass(targetCard, 'vfx-hit-shake', 260);
@@ -2339,8 +2740,7 @@ export class MobileUI {
 
   _heroHasAlert(hero) {
     const sp = this.engine.party.getStatPointsInfo(hero);
-    const tp = this.engine.party.getTalentPointsInfo(hero);
-    return sp.available >= 2 || tp.available >= 1;
+    return sp.available >= 2;
   }
 
   render(snap, forceRebuild = false) {
@@ -2392,6 +2792,40 @@ export class MobileUI {
   }
 
   // ==================== 1. 冒险页（5 层沉浸毛玻璃战斗界面：组件化委托 battleView.js） ====================
+  /** 战棋位移/碰撞事件 → 短暂 DOM 反馈（位移本身由 CSS --row/--col 过渡完成） */
+  _consumeGridEvents(snap) {
+    const events = snap.grid?.events || [];
+    if (!events.length) return;
+    const fresh = events.filter((e) => (e.seq || 0) > (this._gridSeqSeen || 0));
+    if (!fresh.length) return;
+    this._gridSeqSeen = Math.max(this._gridSeqSeen || 0, ...fresh.map((e) => e.seq || 0));
+    for (const ev of fresh) {
+      if (!['push', 'pull', 'charge', 'swap'].includes(ev.kind)) continue;
+      const affected = new Set();
+      for (const m of ev.moved || []) affected.add(`${m.side}:${m.id}`);
+      if (ev.collided) {
+        affected.add(`${ev.collided.side}:${ev.collided.id}`);
+        if (ev.collided.blocker) affected.add(`${ev.collided.blocker.side}:${ev.collided.blocker.id}`);
+      }
+      for (const key of affected) {
+        const [side, id] = key.split(':');
+        const card = document.querySelector(side === 'hero' ? `[data-mbcard="${id}"]` : `[data-menemy-uid="${id}"]`);
+        const slot = card?.closest('.tactic-unit-slot');
+        if (!slot) continue;
+        slot.classList.add('grid-hit');
+        if (ev.collided && key === `${ev.collided.side}:${ev.collided.id}`) slot.classList.add('grid-collision');
+        setTimeout(() => slot.classList.remove('grid-hit', 'grid-collision'), 500);
+      }
+      if (ev.collided) {
+        const cell = document.querySelector(`.tactic-cell[data-cell="${ev.collided.row},${ev.collided.col}"]`);
+        if (cell) {
+          cell.classList.add('cell-collision');
+          setTimeout(() => cell.classList.remove('cell-collision'), 500);
+        }
+      }
+    }
+  }
+
   _renderBattleTab(snap) {
     // Let the final impact finish before hiding the battle canvas.
     if (snap.campaign?.phase === 'result' && this._routeRef !== snap.campaign) {
@@ -2528,15 +2962,63 @@ export class MobileUI {
     const squadCountEl = document.getElementById('m-party-squad-name');
     if (squadCountEl) squadCountEl.textContent = `${deployed.length}/${MAX_PARTY_DEPLOY}`;
 
-    // 层 2A：BattlefieldArena（无网格边框、地面光圈、极简名牌、敌方行动意图、图标化状态）
-    renderBattlefieldArena(
+    // 4×5 轻战棋：回合/行动者变化时清除未释放的技能瞄准
+    const activeActor = turnState.activeTurnActor;
+    const tacticsTurnKey = `${turnState.round}:${turnState.turnCount}:${activeActor?.side || ''}:${activeActor?.id || ''}`;
+    if (this._pendingTurnKey !== tacticsTurnKey) {
+      this._pendingTurnKey = tacticsTurnKey;
+      this._pendingSkillId = null;
+      this._hoverTargetUid = null;
+      this._dragCastSkillId = null;
+      this._dragHeroActive = false;
+      this._dragMoveCell = null;
+      this._pressedCell = null;
+      this._clearTacticAlert();
+    }
+    if (this._pendingSkillId && (!turnState.awaitingPlayerAction || activeActor?.side !== 'hero')) {
+      this._pendingSkillId = null;
+      this._hoverTargetUid = null;
+    }
+    if (this._rangeHintSkillId && (!turnState.awaitingPlayerAction || activeActor?.side !== 'hero')) {
+      this._rangeHintSkillId = null;
+    }
+    const pendingSkill = this._pendingSkillId ? SKILLS_MAP[this._pendingSkillId] : null;
+    const tacticsPreview = pendingSkill
+      ? this.engine.getSkillPreview(this._pendingSkillId, this._hoverTargetUid || null)
+      : null;
+    const showTargetPreview = Boolean(
+      pendingSkill &&
+      tacticsPreview &&
+      (this._hoverTargetUid || pendingSkill.targetType === 'all_enemies')
+    );
+    const rangePreview = !this._pendingSkillId && this._rangeHintSkillId && turnState.awaitingPlayerAction
+      ? this.engine.getSkillPreview(this._rangeHintSkillId)
+      : null;
+
+    // 层 2A：V1 1:1 正方形 4×5 轻战棋战场（格人合一 + C3 混合双轨预览）
+    renderTacticsArena(
       {
         enemyGrid: document.getElementById('m-enemy-grid'),
         partyGrid: document.getElementById('m-party-grid'),
+        cells: document.getElementById('m-tactics-cells'),
+        hintEl: document.getElementById('m-tactics-hint'),
+        undoBtn: document.getElementById('m-btn-undo-move'),
       },
       snap,
-      { renderIfChanged: (k, s, fn) => this._renderIfChanged(k, s, fn) }
+      {
+        renderIfChanged: (k, s, fn) => this._renderIfChanged(k, s, fn),
+        pendingSkillId: this._pendingSkillId,
+        pendingSkillName: pendingSkill?.name || '',
+        preview: tacticsPreview,
+        showTargetPreview,
+        isDraggingSkill: Boolean(this._dragCastSkillId),
+        dragMoveCell: this._dragMoveCell,
+        pressedCell: this._pressedCell,
+        rangePreview,
+        tacticAlert: this._tacticAlert,
+      }
     );
+    this._consumeGridEvents(snap);
 
     // 层 2B：TurnOrderBar（右侧边缘悬浮紧凑头像行动条）
     renderTurnOrderBar(
@@ -2550,7 +3032,7 @@ export class MobileUI {
     // 层 3：BattleLogTicker（无边框半透明渐变居中战报字幕条）
     renderBattleLogTicker(document.getElementById('m-last-action'), turnState.lastActionSummary, turnState.round);
 
-    // 层 4：ActionConsole + SkillButton（底部磨砂玻璃双栏操作台 + 3 态去文字化矢量技能按钮）
+    // 层 4：ActionConsole + SkillButton（底部磨砂玻璃双栏操作台 + 4 态技能按钮）
     document.getElementById('m-action-console').inert = Boolean(this.engine.combat.presentationPaused());
     const consoleState = renderActionConsole(
       {
@@ -2562,8 +3044,10 @@ export class MobileUI {
       {
         renderIfChanged: (k, s, fn) => this._renderIfChanged(k, s, fn),
         lastHeroId: this._lastBattleHeroId,
+        pendingSkillId: this._pendingSkillId,
       }
     );
+    renderLinks(this,consoleState);
     if (consoleState?.activeHeroSlot) {
       this._lastBattleHeroId = consoleState.activeHeroSlot.hero.id;
     }
@@ -2713,7 +3197,7 @@ export class MobileUI {
     const tp = this.engine.party.getTalentPointsInfo(hero);
     const sp = this.engine.party.getStatPointsInfo(hero);
     const actIds = hero.equippedActiveIds || [];
-    const ultId = hero.equippedUltimateId || null;
+    const ultId = routeCore(hero) || hero.equippedUltimateId || null;
     const skillLvSig = Object.entries(hero.skillLevels || {})
       .map(([k, v]) => `${k}:${v}`)
       .join(',');
@@ -2755,7 +3239,7 @@ export class MobileUI {
         if (sk) {
           const vis = this._getSkillVisual(sk);
           const lv = typeKey === 'passive' ? 0 : this.engine.party.getSkillLevel(hero, sk.id);
-          const badge = typeKey === 'passive' ? '核心' : typeKey === 'ultimate' ? `终·${lv}` : `L${lv}`;
+          const badge = typeKey === 'passive' ? (hasRoutes(charId) && id===ch.passiveId?'常驻':'核心') : typeKey === 'ultimate' ? `终·${lv}` : `L${lv}`;
           return `<button class="stage-skill-slot filled type-${typeKey}" style="--sk-color:${vis.color}" data-hskill-id="${sk.id}" title="${this._escape(sk.name + ' · 点击查看详情/升级')}">
             <span class="sss-lv mono">${badge}</span>
             <span class="sss-ico">${vis.icon}</span>
@@ -2783,7 +3267,7 @@ export class MobileUI {
             ${resCfg ? `<div class="stage-res-pill mono" style="border-color:${resCfg.color}66;color:${resCfg.color}">◆ ${this._escape(resCfg.name)} (0~${resCfg.max})</div>` : ''}
             <div class="stage-corner-actions">
               <button class="stage-mini-btn" data-hoverlay="alloc">${renderGameIcon('passive', 'gi-inline-svg')} 属性${sp.available > 0 ? '<i class="dot-hot"></i>' : ''}</button>
-              <button class="stage-mini-btn" data-hoverlay="tree">${renderGameIcon('tree', 'gi-inline-svg')} 技能树${tp.available > 0 ? '<i class="dot-hot"></i>' : ''}</button>
+              <button class="stage-mini-btn" data-hoverlay="tree">${renderGameIcon('tree', 'gi-inline-svg')} 建议配装</button>
             </div>
           </div>
           <div class="stage-gear-col">${['pants', 'ring', 'amulet'].map(gearSlot).join('')}</div>
@@ -2800,13 +3284,13 @@ export class MobileUI {
         </div>
         <div class="stage-skill-strip">
           <div class="stage-skill-head">
-            <span>⚡ 技能装配 <small class="mono">${actIds.length}/${MAX_EQUIPPED_ACTIVES} 主 · ${ultId ? 1 : 0}/${MAX_EQUIPPED_ULTIMATES} 终</small></span>
+            <span>⚡ 技能装配 <small class="mono">${actIds.length}/${MAX_EQUIPPED_ACTIVES} 主 · ${hasRoutes(charId)?(SKILLS_MAP[ultId]?.name||'Lv.25 分流'):((ultId?1:0)+'/1 终')}</small></span>
             <button class="sk-more" data-hoverlay="skills">装配与升级 ›</button>
           </div>
           <div class="stage-skill-slots">
             ${skillSlot(ch.passiveId, 'passive')}
             ${[0, 1, 2, 3].map((i) => skillSlot(actIds[i], 'active')).join('')}
-            ${skillSlot(ultId, 'ultimate')}
+            ${skillSlot(ultId, hasRoutes(charId)?'passive':'ultimate')}
           </div>
         </div>`;
     });
@@ -2850,7 +3334,7 @@ export class MobileUI {
               ? `${renderHeroPortraitSvg(cellHero.characterId || cellHero.classId, null, true)}<span class="cell-hero-name">${this._escape(cellHero.name)}</span>`
               : `<span class="hint-txt" style="margin:auto">+ 空位</span>`
           }
-          <span class="cell-buff">${isCenter ? '无增无减' : formation.buffDesc.split('·')[0]}</span>
+          <span class="cell-buff">${formation.row === 'front' ? '战棋前排初始位' : '战棋后排初始位'}</span>
         </div>`;
       }).join('');
 
@@ -2963,35 +3447,40 @@ export class MobileUI {
 
     const loadoutSig = `${hero.id}:${charId}:${hero.level}:${this.skillCategory || 'all'}:${Math.round(heroCdr * 1000)}:${Math.floor(state.currencies.gold)}|${unlockedIds.join(',')}|A:${actIds.join(',')}|U:${ultId || ''}|SL:${skillLvSig}`;
     this._renderIfChanged('mLoadout', loadoutSig, () => {
+      const skPane = document.getElementById('m-hov-pane-skills');
+      skPane?.classList.remove('kn-pane');
+      skPane?.querySelector('.kn-book')?.remove();
       this._renderSkillsPane(hero, stats, unlockedIds);
     });
 
-    // 2.7 浮层：职业技能树 (3 分支 × 5 节点 · 上限 30 点 · 与技能等级完全解耦)
-    const treeNodes = getHeroSkillTreeNodes(charId);
-    const branchProgress = this.engine.getBranchProgress(hero.id);
-
+    // 2.7 浮层：建议配装（已移除技能树点数，技能随等级自动解锁，改为 3 套流派配装推荐）
     const treeBadge = document.getElementById('m-hfab-tree-badge');
     if (treeBadge) {
-      treeBadge.textContent = tp.available > 0 ? `余${tp.available}` : `${tp.spent}`;
-      treeBadge.classList.toggle('hot', tp.available > 0);
+      treeBadge.textContent = '3套';
+      treeBadge.classList.remove('hot');
     }
 
+    const ownedTplSig = [
+      ...Object.values(hero.equipment || {}).filter(Boolean).map((it) => `E:${it.templateId || ''}`),
+      ...(state.inventory || []).map((it) => `B:${it.templateId || ''}`),
+    ].join(',');
     const treeSig = [
       hero.id,
       charId,
       hero.level,
-      tp.available,
-      tp.spent,
-      treeNodes.map((n) => `${n.id}:${hero.talentRanks?.[n.id] || 0}`).join(','),
+      this.selectedBranchIdx || 0,
+      'A:' + actIds.join(','),
+      'U:' + (ultId || ''),
+      ownedTplSig,
     ].join('|');
 
     this._treeHeroId = hero.id;
-    this._treeTp = tp;
-    this._treeBranches = branchProgress;
     this._renderIfChanged('mSkillTree', treeSig, () => {
-      document.getElementById('m-tree-points-info').textContent = `${hero.name} Lv.${hero.level} · 剩余 ${tp.available}/${tp.total} 点 (已投 ${tp.spent})`;
-      document.getElementById('m-btn-reset-tree').disabled = tp.spent <= 0;
-      this._renderSkillTreeGraph();
+      const trPane = document.getElementById('m-hov-pane-tree');
+      trPane?.classList.remove('kn-pane');
+      trPane?.querySelector('.kn-book')?.remove();
+      document.getElementById('m-tree-points-info').textContent = `${hero.name} Lv.${hero.level} · 技能达等级自动解锁 · 3 套流派配装参考`;
+      this._renderRecommendedBuildsPane(hero, state);
     });
 
     // 2.8 浮层：装备与仓库（4 列图标网格 + 详情弹卡 + 容量上限）
@@ -3284,112 +3773,125 @@ export class MobileUI {
     }
   }
 
-  _renderSkillTreeGraph() {
-    const hero = this.engine.state.roster.find((h) => h.id === this._treeHeroId);
-    if (!hero) return;
-    const tp = this._treeTp || this.engine.party.getTalentPointsInfo(hero);
-    const branches = this._treeBranches || this.engine.getBranchProgress(hero.id);
-    const bx = [60, 180, 300];
-    const ROW_START = 46;
-    const ROW_STEP = 102;
-    const TREE_HEIGHT = 520;
-    const views = [];
+  _renderRecommendedBuildsPane(hero, state) {
+    const body = document.getElementById('m-skill-tree-body');
+    if (!body || !hero) return;
+    const charId = hero.characterId || hero.classId;
+    const usesRoutes = hasRoutes(charId);
+    const builds = getRecommendedBuildsForHero(charId);
+    if (!builds.length) {
+      body.innerHTML = '<div class="empty-hint">暂无该英雄的建议配装</div>';
+      return;
+    }
 
-    branches.forEach((b, bi) => {
-      b.nodes.forEach((n, ti) => {
-        views.push({
-          node: n,
-          rank: n.rank,
-          levelOk: n.levelOk,
-          prereqOk: n.prereqOk,
-          canUp: n.canUp,
-          x: bx[bi],
-          y: ROW_START + ti * ROW_STEP,
-          tier: n.tier || ti + 1,
-          branchName: b.name,
-          branchIcon: b.icon,
-          branchDesc: b.desc,
-        });
-      });
-    });
-    this._treeViewMap = new Map(views.map((v) => [v.node.id, v]));
+    const activeIdx = Math.max(0, Math.min(builds.length - 1, Number(this.selectedBranchIdx) || 0));
+    const b = builds[activeIdx];
+    const unlockedSet = new Set(this.engine.party.getUnlockedSkillIds(hero));
+    const eqActSet = new Set(hero.equippedActiveIds || []);
+    const eqCoreOrUlt = usesRoutes ? routeCore(hero) : hero.equippedUltimateId || null;
 
-    // 每节点圆盘中心在 y（占 [y-25, y+25]），名称+等级文字占 [y+28, y+54]，下级圆盘顶在 y+102-25 = y+77
-    // 箭头严格绘制在 [y+57, y+73] 空白间隙内，与 SVG viewBox 360x520 和容器 520px 1:1 严格对齐，绝不穿插图标或文字
-    const lines = [];
-    branches.forEach((b, bi) => {
-      for (let ti = 0; ti < 4; ti++) {
-        const srcNode = b.nodes[ti];
-        const unlocked = srcNode && srcNode.rank >= (srcNode.maxRank || 3);
-        const y1 = ROW_START + ti * ROW_STEP + 57;
-        const y2 = ROW_START + (ti + 1) * ROW_STEP - 29;
-        lines.push({ x1: bx[bi], y1, x2: bx[bi], y2, unlocked });
-      }
-    });
+    const equippedTplSet = new Set(
+      Object.values(hero.equipment || {})
+        .filter(Boolean)
+        .map((it) => it.templateId)
+    );
+    const bagTplSet = new Set((state.inventory || []).map((it) => it.templateId));
 
-    const svg = `<svg class="tree-links" viewBox="0 0 360 ${TREE_HEIGHT}" preserveAspectRatio="none">
-      <defs>
-        <marker id="tree-arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
-          <path d="M0,0 L6,3 L0,6 z" fill="rgba(148,163,184,.58)"></path>
-        </marker>
-        <marker id="tree-arrow-on" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
-          <path d="M0,0 L6,3 L0,6 z" fill="rgba(96,165,250,.92)"></path>
-        </marker>
-      </defs>
-      ${lines
-        .map(
-          (l) =>
-            `<line x1="${l.x1}" y1="${l.y1}" x2="${l.x2}" y2="${l.y2}" stroke="${l.unlocked ? 'rgba(96,165,250,.72)' : 'rgba(148,163,184,.34)'}" stroke-width="${l.unlocked ? 2 : 1.5}" marker-end="url(#${l.unlocked ? 'tree-arrow-on' : 'tree-arrow'})"></line>`
-        )
-        .join('')}
-    </svg>`;
-
-    const branchTabs = branches
+    const tabsHtml = builds
       .map(
-        (b) => `
-      <div class="tree-branch-tab ${b.points > 0 ? 'combo-on' : ''}" title="${this._escape(b.desc || '')}">
-        <span>${b.icon || ''} ${this._escape(b.name)}</span>
-        <small class="mono">${b.points}/${b.max}</small>
-      </div>`
+        (item, idx) => `<button class="rec-build-tab ${idx === activeIdx ? 'active' : ''}" data-rec-build-idx="${idx}">
+          <span>${this._escape(item.name)}</span>
+          <small>${this._escape(item.tag.split('·')[0].trim())}</small>
+        </button>`
       )
       .join('');
 
-    const nodesHtml = views
-      .map((v) => {
-        const node = v.node;
-        const maxR = node.maxRank || 3;
-        const maxed = v.rank >= maxR;
-        const stateCls = maxed ? 'maxed' : v.rank > 0 ? 'active' : '';
-        const lockCls = !v.levelOk || !v.prereqOk ? 'locked' : '';
-        const readyCls = v.canUp && !maxed ? 'ready' : '';
-        const selected = this._treeSelectedNodeId === node.id ? 'selected' : '';
-        const pips = Array.from({ length: maxR }, (_, i) => `<i class="${i < v.rank ? 'on' : ''}"></i>`).join('');
-        const tVis = resolveTreeNodeVisual(node, SKILLS_MAP);
-        return `<div class="tree-node-wrap ${selected}" style="left:${((v.x / 360) * 100).toFixed(2)}%;top:${v.y - 25}px" data-tree-node="${node.id}">
-        <div class="tree-node ${stateCls} ${lockCls} ${readyCls} ${v.tier === 5 ? 'capstone' : ''}" style="--sk-color:${tVis.color}">
-          <span class="tree-node-glyph">${tVis.icon}</span>
-          <span class="tree-node-pips">${pips}</span>
-        </div>
-        <div class="tree-node-name">${this._escape(node.name)}</div>
-        <div class="tree-node-lv mono">${v.levelOk ? `${v.rank}/${maxR}` : `Lv.${node.requiredLevel || 10}`}</div>
-      </div>`;
+    const renderSkillChip = (sid, isCoreSlot) => {
+      const sk = SKILLS_MAP[sid];
+      if (!sk) return '';
+      const vis = this._getSkillVisual(sk);
+      const unlocked = unlockedSet.has(sid);
+      const equipped = isCoreSlot ? eqCoreOrUlt === sid : eqActSet.has(sid);
+      const unlockLv = this.engine.party.getSkillUnlockLevel(charId, sid);
+      const badge = equipped
+        ? '<span class="rec-sk-badge eq">已装</span>'
+        : unlocked
+          ? '<span class="rec-sk-badge ok">可用</span>'
+          : `<span class="rec-sk-badge lock">Lv.${unlockLv}</span>`;
+      const roleTag = isCoreSlot ? (usesRoutes ? '路线核心' : '终极') : '主动';
+      return `<button class="rec-sk-card ${equipped ? 'equipped' : ''} ${unlocked ? '' : 'locked'}" style="--sk-color:${vis.color}" data-rec-skill-id="${sid}" title="${this._escape(sk.name)} · 点击查看详情">
+        ${badge}
+        <span class="rec-sk-ico">${vis.icon}</span>
+        <span class="rec-sk-name">${this._escape(sk.name)}</span>
+        <span class="rec-sk-sub">${roleTag}</span>
+      </button>`;
+    };
+
+    const gearList = [
+      b.weapon ? { ...b.weapon, slotLabel: '专属武器', note: `固有：${b.weapon.fixedText}` } : null,
+      ...b.armorPieces.map((a) => ({
+        ...a,
+        slotLabel: EQUIPMENT_SLOTS.find((s) => s.id === a.slot)?.name || a.slot,
+        note: `${b.armorFamily}${a.extraText ? ` · 偏好${a.extraText}` : ''}`,
+      })),
+      b.ring ? { ...b.ring, slotLabel: '推荐戒指', note: `${b.ring.pool}池` } : null,
+      b.amulet ? { ...b.amulet, slotLabel: '推荐护符', note: `${b.amulet.pool}池` } : null,
+    ].filter(Boolean);
+
+    const gearCardsHtml = gearList
+      .map((g) => {
+        const vis = resolveEquipVisual(g.slot, { templateId: g.id }, charId, 'rec-gear-svg');
+        const isWorn = equippedTplSet.has(g.id);
+        const inBag = !isWorn && bagTplSet.has(g.id);
+        const stateBadge = isWorn
+          ? '<span class="rec-gear-state worn">已穿戴</span>'
+          : inBag
+            ? '<span class="rec-gear-state bag">背包有</span>'
+            : '<span class="rec-gear-state craft">可打造</span>';
+        return `<button class="rec-gear-row ${isWorn ? 'worn' : inBag ? 'in-bag' : ''}" data-rec-open-slot="${g.slot}" title="点击前往该部位背包/装备">
+          <span class="rec-gear-ico">${vis.icon}</span>
+          <span class="rec-gear-info">
+            <strong>${this._escape(g.name)} <small>${this._escape(g.slotLabel)}</small></strong>
+            <span class="rec-gear-note">${this._escape(g.note)}</span>
+          </span>
+          ${stateBadge}
+        </button>`;
       })
       .join('');
 
-    const bottom = `<div class="tree-bottom-bar">
-      <button class="tree-btn" data-tree-points>剩余 ${tp.available}/${tp.total}</button>
-      <button class="tree-btn" data-tree-reset ${tp.spent <= 0 ? 'disabled' : ''}>重置点数</button>
-      <button class="tree-btn accent" data-tree-auto ${tp.available <= 0 ? 'disabled' : ''}>自动加点</button>
-    </div>`;
+    const skillIds = [...b.activeSkillIds.map((id) => ({ id, core: false }))];
+    if (b.coreOrUltId) skillIds.push({ id: b.coreOrUltId, core: true });
 
-    document.getElementById('m-skill-tree-body').innerHTML = `
-      <div class="tree-branch-tabs">${branchTabs}</div>
-      <div class="tree-graph-wrap v8-tree">
-        <div class="tree-junction-note">Lv.10 起解锁（上限 30 点）· 与技能等级完全解耦</div>
-        ${svg}
-        <div class="tree-graph v8-tree-graph">${nodesHtml}</div>
-      </div>
-      ${bottom}`;
+    body.innerHTML = `
+      <div class="rec-build-tabs">${tabsHtml}</div>
+      <div class="rec-build-card">
+        <div class="rec-build-head">
+          <div>
+            <strong>${this._escape(b.name)}流派</strong>
+            <span class="rec-build-tag">${this._escape(b.tag)}</span>
+          </div>
+          <button class="mini-btn accent" data-rec-apply-idx="${activeIdx}">⚡ 一键套用技能</button>
+        </div>
+        <p class="rec-build-summary">${this._escape(b.summary)}</p>
+
+        <div class="rec-sec-title">⚡ 推荐技能组合 <small>（点击图标查看详情 / 等级到达自动解锁）</small></div>
+        <div class="rec-sk-grid">${skillIds.map((x) => renderSkillChip(x.id, x.core)).join('')}</div>
+
+        <div class="rec-sec-title">🛡️ 推荐配装清单 <small>（${this._escape(b.armorFamily)}体系 · 点击条目可跳转换装）</small></div>
+        <div class="rec-gear-grid">${gearCardsHtml}</div>
+
+        <div class="rec-sec-title">💎 词条 · 宝石 · 加点优先级</div>
+        <div class="rec-meta-box">
+          <div class="rec-meta-row"><span>核心副词条</span><div class="rec-pills">${b.preferredStats.map((s) => `<span class="rec-pill hi">${this._escape(s)}</span>`).join('')}${b.secondaryStats.slice(0, 2).map((s) => `<span class="rec-pill">${this._escape(s)}</span>`).join('')}</div></div>
+          <div class="rec-meta-row"><span>推荐宝石</span><div class="rec-pills">${b.gems.map((g) => `<span class="rec-pill gem">${this._escape(g.name)}</span>`).join('')}</div></div>
+          <div class="rec-meta-row"><span>属性加点</span><div class="rec-pills"><span class="rec-pill stat">${this._escape(b.statPriority.join(' › '))}</span></div></div>
+        </div>
+      </div>`;
+  }
+
+  _renderSkillTreeGraph() {
+    const hero = this.engine.state.roster.find((h) => h.id === this._treeHeroId);
+    if (hero) this._renderRecommendedBuildsPane(hero, this.engine.state);
   }
 
   _selectTreeNode(nodeId) {
@@ -3631,7 +4133,7 @@ export class MobileUI {
     }
     for (const [id, qty] of Object.entries(state.materials || {})) {
       if (qty <= 0) continue;
-      entries.push({ kind: 'material', key: `mat:${id}`, id, qty, name: MATERIALS[id]?.name || id, sub: '材料', icon: `<span class="eq-emoji">${MAT_ICON[id] || '📦'}</span>`, color: '#22c55e' });
+      entries.push({ kind: 'material', key: `mat:${id}`, id, qty, name: MATERIALS[id]?.name || id, sub: '材料', icon: renderMaterialIcon(id), color: '#22c55e' });
     }
     for (const [id, qty] of Object.entries(state.consumables || {})) {
       if (qty <= 0) continue;
@@ -3794,7 +4296,8 @@ export class MobileUI {
 
   _formatSkillTargetLabel(sk) {
     if (!sk) return '';
-    if (sk.type === 'passive') return '固定核心被动 · 始终生效';
+    if (routeCores(sk.characterId).includes(sk.id)) return '三选一 · 装配后生效';
+    if (sk.type === 'passive') return '常驻被动 · 始终生效';
     const map = {
       single_enemy: '敌方单体',
       all_enemies: '全体敌人',
@@ -3820,24 +4323,28 @@ export class MobileUI {
   _renderSkillsPane(hero, stats, unlockedIds) {
     const charId = hero.characterId || hero.classId;
     const ch = CHARACTERS[charId] || CHARACTERS.shield_knight;
+    const usesRoutes = hasRoutes(charId);
     const eqAct = hero.equippedActiveIds || [];
-    const eqUlt = hero.equippedUltimateId || null;
+    const eqCore = usesRoutes ? routeCore(hero) : null;
+    const eqUlt = usesRoutes ? eqCore : hero.equippedUltimateId || null;
     const heroCdr = stats?.cdr || 0;
     const cat = this.skillCategory || 'all';
     const unlockedSet = new Set(unlockedIds);
 
-    // 1. 顶部 6 格已装技能栏（1 固定核心被动 + 4 主动 + 1 终极）
+    // 1. 顶部 6 格已装技能栏（1 固定核心被动 + 4 主动 + 1 终极/路线核心）
     const renderEquippedSlot = (id, label, kind) => {
       const sk = id ? SKILLS_MAP[id] : null;
       if (!sk) {
-        return `<button class="sk-gear-slot ${kind}" data-sk-empty-type="${kind}" title="点击选择${kind === 'ultimate' ? '终极' : '主动'}技能">
+        const emptyHint = kind === 'ultimate' ? (usesRoutes ? 'Lv.25' : '空槽') : '空槽';
+        return `<button class="sk-gear-slot ${kind}" data-sk-empty-type="${kind}" title="点击选择${kind === 'ultimate' ? (usesRoutes ? '路线核心' : '终极技能') : '主动技能'}">
           <span class="sk-slot-tag">${label}</span>
           <span class="sk-slot-empty">${kind === 'ultimate' ? '★' : '＋'}</span>
-          <span class="sk-slot-name" style="color:var(--muted)">空槽</span>
+          <span class="sk-slot-name" style="color:var(--muted)">${emptyHint}</span>
         </button>`;
       }
       const vis = this._getSkillVisual(sk);
-      const lv = kind === 'passive' ? 0 : this.engine.party.getSkillLevel(hero, sk.id);
+      const isNonLevelPassive = kind === 'passive' || (usesRoutes && routeCores(charId).includes(sk.id));
+      const lv = isNonLevelPassive ? 0 : this.engine.party.getSkillLevel(hero, sk.id);
       return `<button class="sk-gear-slot filled ${kind}" style="--sk-color:${vis.color};border-color:${vis.color}" data-sk-equipped-id="${sk.id}" title="${this._escape(sk.name)} · 点击查看详情/升级">
         <span class="sk-slot-tag">${lv > 0 ? `${label}·L${lv}` : label}</span>
         <span class="sk-slot-ico">${vis.icon}</span>
@@ -3845,25 +4352,58 @@ export class MobileUI {
       </button>`;
     };
     document.getElementById('m-sk-equipped').innerHTML = [
-      renderEquippedSlot(ch.passiveId, '核心', 'passive'),
+      renderEquippedSlot(ch.passiveId, usesRoutes ? '常驻' : '核心', 'passive'),
       ...[0, 1, 2, 3].map((i) => renderEquippedSlot(eqAct[i], `主${i + 1}`, 'active')),
-      renderEquippedSlot(eqUlt, '终极', 'ultimate'),
+      renderEquippedSlot(eqUlt, usesRoutes ? '路线' : '终极', 'ultimate'),
     ].join('');
 
     // 2. 槽位进度条 & CDR 徽章
     const totalUsed = eqAct.length + (eqUlt ? 1 : 0);
     const totalCap = MAX_EQUIPPED_ACTIVES + MAX_EQUIPPED_ULTIMATES;
-    document.getElementById('m-sk-cap-text').textContent = `主 ${eqAct.length}/${MAX_EQUIPPED_ACTIVES} · 终 ${eqUlt ? 1 : 0}/${MAX_EQUIPPED_ULTIMATES}`;
+    document.getElementById('m-sk-cap-text').textContent = usesRoutes
+      ? `主 ${eqAct.length}/${MAX_EQUIPPED_ACTIVES} · 路线 ${eqUlt ? 1 : 0}/1`
+      : `主 ${eqAct.length}/${MAX_EQUIPPED_ACTIVES} · 终 ${eqUlt ? 1 : 0}/${MAX_EQUIPPED_ULTIMATES}`;
     const capFill = document.getElementById('m-sk-cap-fill');
     if (capFill) capFill.style.width = `${Math.min(100, (totalUsed / totalCap) * 100)}%`;
     document.getElementById('m-sk-cdr-text').textContent = `CDR ${formatPercent(heroCdr, 0)}`;
 
-    // 3. 分类筛选标签
+    // 3. 收集本角色全部专属技能（圣盾骑士含 1 常驻 + 16 主动 + 3 路线核心；其余英雄含 1 核心 + 6 主动 + 2 终极）
+    const orderedIds = usesRoutes
+      ? [ch.passiveId, ...(ch.activeSkillIds || []), ...routeCores(charId)]
+      : [ch.passiveId, ...(ch.activeSkillIds || []), ...(ch.ultimateSkillIds || [])];
+
+    const allSkills = orderedIds
+      .map((id) => SKILLS_MAP[id])
+      .filter(Boolean)
+      .map((sk) => {
+        const isPermanentPassive = sk.id === ch.passiveId;
+        const isRouteCore = usesRoutes && routeCores(charId).includes(sk.id);
+        const isUlt = sk.type === 'ultimate';
+        const isPassive = isPermanentPassive;
+        const isSpecialSlot = isUlt || isRouteCore;
+        const unlocked = isPermanentPassive || unlockedSet.has(sk.id);
+        const equipped = isPermanentPassive
+          ? true
+          : isRouteCore
+            ? eqCore === sk.id
+            : isUlt
+              ? eqUlt === sk.id
+              : eqAct.includes(sk.id);
+        const unlockLv = this.engine.party.getSkillUnlockLevel(charId, sk.id);
+        const lv = isPermanentPassive || isRouteCore ? 0 : this.engine.party.getSkillLevel(hero, sk.id);
+        return { sk, isPassive, isRouteCore, isUlt, isSpecialSlot, unlocked, equipped, unlockLv, lv };
+      });
+
+    const actCount = allSkills.filter((e) => e.sk.type === 'active').length;
+    const specCount = allSkills.filter((e) => e.isSpecialSlot).length;
+    const pasCount = allSkills.filter((e) => e.isPassive).length;
+
+    // 4. 分类筛选标签
     const tabs = [
-      { id: 'all', name: '全部(9)', color: '#94a3b8' },
-      { id: 'active', name: '主动(6)', color: '#3b82f6' },
-      { id: 'ultimate', name: '终极(2)', color: '#f59e0b' },
-      { id: 'passive', name: '核心(1)', color: '#a855f7' },
+      { id: 'all', name: `全部(${allSkills.length})`, color: '#94a3b8' },
+      { id: 'active', name: `主动(${actCount})`, color: '#3b82f6' },
+      { id: 'ultimate', name: usesRoutes ? `路线(${specCount})` : `终极(${specCount})`, color: '#f59e0b' },
+      { id: 'passive', name: usesRoutes ? `常驻(${pasCount})` : `核心(${pasCount})`, color: '#a855f7' },
       { id: 'equipped', name: '已装', color: '#22c55e' },
     ];
     document.getElementById('m-sk-tabs').innerHTML = tabs
@@ -3872,24 +4412,9 @@ export class MobileUI {
       )
       .join('');
 
-    // 4. 收集本角色全部 9 个专属技能（1 核心被动 + 6 普通主动 + 2 终极）
-    const orderedIds = [ch.passiveId, ...(ch.activeSkillIds || []), ...(ch.ultimateSkillIds || [])];
-    const allSkills = orderedIds
-      .map((id) => SKILLS_MAP[id])
-      .filter(Boolean)
-      .map((sk) => {
-        const isPassive = sk.type === 'passive';
-        const isUlt = sk.type === 'ultimate';
-        const unlocked = isPassive || unlockedSet.has(sk.id);
-        const equipped = isPassive ? true : isUlt ? eqUlt === sk.id : eqAct.includes(sk.id);
-        const unlockLv = this.engine.party.getSkillUnlockLevel(charId, sk.id);
-        const lv = isPassive ? 0 : this.engine.party.getSkillLevel(hero, sk.id);
-        return { sk, isPassive, isUlt, unlocked, equipped, unlockLv, lv };
-      });
-
     const filtered = allSkills.filter((entry) => {
       if (cat === 'active') return entry.sk.type === 'active';
-      if (cat === 'ultimate') return entry.isUlt;
+      if (cat === 'ultimate') return entry.isSpecialSlot;
       if (cat === 'passive') return entry.isPassive;
       if (cat === 'equipped') return entry.equipped;
       return true;
@@ -3897,23 +4422,31 @@ export class MobileUI {
 
     document.getElementById('m-sk-grid').innerHTML = filtered.length
       ? filtered
-          .map(({ sk, isPassive, isUlt, unlocked, equipped, unlockLv, lv }) => {
+          .map(({ sk, isPassive, isRouteCore, isUlt, isSpecialSlot, unlocked, equipped, unlockLv, lv }) => {
             const vis = this._getSkillVisual(sk);
             const effSk = getEffectiveSkillForHero(hero, sk);
             const effT = sk.type === 'active' ? calcEffectiveCooldownTurns(effSk, heroCdr) : 0;
             const badgeHtml = isPassive
-              ? '<span class="sk-cell-badge cap">核心</span>'
-              : equipped
-                ? `<span class="sk-cell-badge eq">装·L${lv}</span>`
-                : !unlocked
-                  ? `<span class="sk-cell-badge lock">Lv.${unlockLv}</span>`
-                  : `<span class="sk-cell-badge lv">L${lv}</span>`;
+              ? `<span class="sk-cell-badge cap">${usesRoutes ? '常驻' : '核心'}</span>`
+              : isRouteCore
+                ? equipped
+                  ? '<span class="sk-cell-badge eq">已选</span>'
+                  : !unlocked
+                    ? `<span class="sk-cell-badge lock">Lv.${unlockLv}</span>`
+                    : '<span class="sk-cell-badge cap">路线</span>'
+                : equipped
+                  ? `<span class="sk-cell-badge eq">装·L${lv}</span>`
+                  : !unlocked
+                    ? `<span class="sk-cell-badge lock">Lv.${unlockLv}</span>`
+                    : `<span class="sk-cell-badge lv">L${lv}</span>`;
             const rightTag = isPassive
               ? '<span class="sk-cell-cd passive">被动</span>'
-              : isUlt
-                ? `<span class="sk-cell-cd ult mono">${sk.epCost || 100}EP</span>`
-                : `<span class="sk-cell-cd mono">${effT}回</span>`;
-            return `<button class="eq-cell sk-cell ${equipped ? 'equipped' : ''} ${isUlt ? 'ult-cell' : ''} ${unlocked ? '' : 'locked'}" style="border-color:${unlocked ? vis.color : 'rgba(148,163,184,0.28)'}" data-sk-id="${sk.id}">
+              : isRouteCore
+                ? '<span class="sk-cell-cd ult">核心</span>'
+                : isUlt
+                  ? `<span class="sk-cell-cd ult mono">${sk.epCost || 100}EP</span>`
+                  : `<span class="sk-cell-cd mono">${effT}回</span>`;
+            return `<button class="eq-cell sk-cell ${equipped ? 'equipped' : ''} ${isSpecialSlot ? 'ult-cell' : ''} ${unlocked ? '' : 'locked'}" style="border-color:${unlocked ? vis.color : 'rgba(148,163,184,0.28)'}" data-sk-id="${sk.id}">
               ${badgeHtml}
               ${rightTag}
               <span class="eq-cell-ico"><span class="sk-cell-emblem" style="--sk-color:${vis.color}">${vis.icon}</span></span>
@@ -3932,45 +4465,64 @@ export class MobileUI {
 
     const charId = hero.characterId || hero.classId;
     const ch = CHARACTERS[charId] || CHARACTERS.shield_knight;
+    const usesRoutes = hasRoutes(charId);
     const sk = getEffectiveSkillForHero(hero, baseSk);
     const stats = this.engine.stats.heroStatsMap?.[hero.id] || {};
     const heroCdr = stats.cdr || 0;
-    const isPassive = sk.type === 'passive';
+    const isRouteCore = usesRoutes && routeCores(charId).includes(sk.id);
+    const isPassive = sk.id === ch.passiveId;
     const isUlt = sk.type === 'ultimate';
+    const isPassiveStyle = isPassive || isRouteCore;
+    const canGrow =
+      !isPassiveStyle &&
+      (!usesRoutes || Boolean(baseSk.damageMultiplier || baseSk.shieldMaxHpRatio || sk.id === 'sk_l2'));
     const passiveFacts = isPassive ? getPassiveFactsForHero(hero, sk, ch.resourceConfig) : null;
     const unlockLv = this.engine.party.getSkillUnlockLevel(charId, sk.id);
     const unlocked = isPassive || hero.level >= unlockLv;
     const eqAct = hero.equippedActiveIds || [];
-    const eqUlt = hero.equippedUltimateId || null;
-    const equipped = isPassive ? true : isUlt ? eqUlt === sk.id : eqAct.includes(sk.id);
+    const eqCore = usesRoutes ? routeCore(hero) : null;
+    const eqUlt = usesRoutes ? eqCore : hero.equippedUltimateId || null;
+    const equipped = isPassive ? true : isRouteCore ? eqCore === sk.id : isUlt ? eqUlt === sk.id : eqAct.includes(sk.id);
     const vis = this._getSkillVisual(sk);
-    const curLv = isPassive ? 1 : this.engine.party.getSkillLevel(hero, sk.id);
+    const curLv = !canGrow ? 1 : this.engine.party.getSkillLevel(hero, sk.id);
     const curMul = calcSkillLevelMultiplier(curLv);
     const nextMul = curLv < SKILL_MAX_LEVEL ? calcSkillLevelMultiplier(curLv + 1) : curMul;
-    const upCheck = isPassive ? { ok: false } : this.engine.canUpgradeSkill(hero.id, sk.id);
-    const nextCost = isPassive ? 0 : this.engine.party.getSkillUpgradeCost(hero, sk.id);
+    const upCheck = !canGrow ? { ok: false } : this.engine.canUpgradeSkill(hero.id, sk.id);
+    const nextCost = !canGrow ? 0 : this.engine.party.getSkillUpgradeCost(hero, sk.id);
     const nextReqLv = curLv < SKILL_MAX_LEVEL ? Math.max(unlockLv, SKILL_LEVEL_REQUIREMENTS[curLv + 1] || 1) : 60;
 
     const statusHtml = isPassive
       ? '<span class="sk-status-pill equipped">★ 核心被动 · 始终生效</span>'
-      : equipped
-        ? '<span class="sk-status-pill equipped">✓ 已装配</span>'
-        : unlocked
-          ? '<span class="sk-status-pill ready">已解锁 · 未装配</span>'
-          : `<span class="sk-status-pill locked">🔒 Lv.${unlockLv} 解锁</span>`;
+      : isRouteCore
+        ? equipped
+          ? '<span class="sk-status-pill equipped">✓ 当前路线核心</span>'
+          : unlocked
+            ? '<span class="sk-status-pill ready">已解锁 · 可切换核心</span>'
+            : `<span class="sk-status-pill locked">🔒 Lv.${unlockLv} 解锁路线核心</span>`
+        : equipped
+          ? '<span class="sk-status-pill equipped">✓ 已装配</span>'
+          : unlocked
+            ? '<span class="sk-status-pill ready">已解锁 · 未装配</span>'
+            : `<span class="sk-status-pill locked">🔒 Lv.${unlockLv} 解锁</span>`;
 
-    const lvBadgeHtml = !isPassive
+    const lvBadgeHtml = canGrow
       ? `<span class="sk-status-pill rank">Lv.${curLv}/${SKILL_MAX_LEVEL} · 倍率 ${Math.round(curMul * 100)}%${curLv < SKILL_MAX_LEVEL ? ` → ${Math.round(nextMul * 100)}%` : ' (满)'}</span>`
-      : '';
+      : !isPassiveStyle
+        ? '<span class="sk-status-pill rank">战术机制技 · 无需升级</span>'
+        : '';
 
     const slotUsage = isPassive
       ? '固定生效'
-      : isUlt
-        ? `终极 ${eqUlt ? 1 : 0}/${MAX_EQUIPPED_ULTIMATES}`
-        : `主动 ${eqAct.length}/${MAX_EQUIPPED_ACTIVES}`;
+      : isRouteCore
+        ? `路线 ${eqCore ? 1 : 0}/1`
+        : isUlt
+          ? `终极 ${eqUlt ? 1 : 0}/${MAX_EQUIPPED_ULTIMATES}`
+          : `主动 ${eqAct.length}/${MAX_EQUIPPED_ACTIVES}`;
 
     let scoreRowExtra = '';
-    if (isUlt) {
+    if (isRouteCore) {
+      scoreRowExtra = `<span>类型 <strong>Lv.25 路线核心被动</strong></span>`;
+    } else if (isUlt) {
       scoreRowExtra = `<span class="mono">消耗 <strong>${sk.epCost || 100} EP</strong></span>`;
     } else if (sk.type === 'active') {
       const baseT = sk.isTurnCooldown ? (sk.cooldownTurns || 1) : calcBaseSkillCooldownTurns(sk);
@@ -4055,13 +4607,13 @@ export class MobileUI {
     let lockHintHtml = '';
     if (!unlocked) {
       lockHintHtml = `<div class="sk-lock-hint">🔒 角色达到 <strong>Lv.${unlockLv}</strong> 自动解锁该技能（当前 Lv.${hero.level}）</div>`;
-    } else if (!isPassive && curLv < SKILL_MAX_LEVEL) {
+    } else if (canGrow && curLv < SKILL_MAX_LEVEL) {
       lockHintHtml = `<div class="sk-upgrade-info mono">⬆ 技能升级 Lv.${curLv} → Lv.${curLv + 1}：倍率 +6% · 需角色 Lv.${nextReqLv} · 费用 ${formatNum(nextCost, 0)} 金币</div>`;
     }
 
-    // 底部操作按钮：独立金币升级 + 装配/卸下
+    // 底部操作按钮：独立金币升级 + 装配/卸下/切换路线核心
     let upgradeActionHtml = '';
-    if (!isPassive && unlocked) {
+    if (canGrow && unlocked) {
       if (curLv >= SKILL_MAX_LEVEL) {
         upgradeActionHtml = `<button class="item-act" disabled>已满级 Lv.${SKILL_MAX_LEVEL}</button>`;
       } else {
@@ -4071,10 +4623,12 @@ export class MobileUI {
 
     let primaryActionHtml = '';
     let slotWarnHtml = '';
-    if (isPassive) {
+    if (isPassive || !unlocked) {
       primaryActionHtml = '';
-    } else if (!unlocked) {
-      primaryActionHtml = '';
+    } else if (isRouteCore) {
+      primaryActionHtml = equipped
+        ? '<button class="item-act" disabled>当前路线核心</button>'
+        : `<button class="item-act accent" data-skill-action="equip" data-skill-id="${sk.id}">切换为当前核心</button>`;
     } else if (equipped) {
       primaryActionHtml = `<button class="item-act danger" data-skill-action="unequip" data-skill-id="${sk.id}">卸下技能</button>`;
     } else {
@@ -4090,7 +4644,7 @@ export class MobileUI {
     this._previewSkillId = sk.id;
     this.previewVertical = this.vfxOrientation !== 'horizontal';
     this.previewMirror = this.vfxMirror;
-    const typeText = isPassive ? '核心被动' : isUlt ? '终极技能' : '主动技能';
+    const typeText = isPassive ? '核心被动' : isRouteCore ? '路线核心' : isUlt ? '终极技能' : '主动技能';
     const sub = `${typeText} · ${ch.name} · ${this._formatSkillTargetLabel(sk)}`;
     el.innerHTML = `
       <div class="item-detail-backdrop" data-skill-close></div>
@@ -4123,8 +4677,8 @@ export class MobileUI {
         <div class="item-detail-actions">${upgradeActionHtml}${primaryActionHtml}<button class="item-act" data-skill-close>关闭</button></div>
       </div>`;
     el.classList.remove('hidden');
-    if (isPassive) {
-      // 核心被动没有施放动作，不需要像素特效预览；改为突出常驻/触发/资源说明
+    if (isPassiveStyle) {
+      // 核心被动/路线核心没有施放动作，不需要像素特效预览；突出机制说明
       el.querySelector('.sk-preview-stage')?.remove();
     } else {
       this._refreshSkillPreview(sk.id);
@@ -4504,7 +5058,7 @@ export class MobileUI {
       document.getElementById('m-forge-mat-bar').innerHTML = FORGE_KEY_MATS.map((id) => {
         const m = MATERIALS[id];
         const qty = state.materials[id] || 0;
-        return `<div class="forge-material"><span>${m.name}</span><strong style="color:${qty > 0 ? '#93c5fd' : 'var(--muted)'}">${formatNum(qty, 0)}</strong></div>`;
+        return `<div class="forge-material"><span>${renderMaterialIcon(id)}${m.name}</span><strong style="color:${qty > 0 ? '#93c5fd' : 'var(--muted)'}">${formatNum(qty, 0)}</strong></div>`;
       }).join('');
     });
 
@@ -5089,7 +5643,9 @@ export class MobileUI {
             <div class="es-cell"><span>魔抗</span><strong>${formatNum(enemy.magicDef ?? enemy.def ?? 0, 0)}</strong></div>
             <div class="es-cell"><span>暴击</span><strong>${formatPercent(enemy.critRate || 0, 0)}</strong></div>
             <div class="es-cell"><span>爆伤</span><strong>${formatPercent(enemy.critDmg || 1.5, 0)}</strong></div>
-            <div class="es-cell"><span>阵位修正</span><strong>伤${dmgMulPct >= 0 ? `+${dmgMulPct}` : dmgMulPct}% / 承${takenMulPct >= 0 ? `+${takenMulPct}` : takenMulPct}%</strong></div>
+            ${dmgMulPct !== 0 || takenMulPct !== 0
+              ? `<div class="es-cell"><span>阵位修正</span><strong>伤${dmgMulPct >= 0 ? `+${dmgMulPct}` : dmgMulPct}% / 承${takenMulPct >= 0 ? `+${takenMulPct}` : takenMulPct}%</strong></div>`
+              : `<div class="es-cell"><span>棋盘坐标</span><strong>${Number.isInteger(enemy.gridRow) ? `第${enemy.gridRow + 1}行 · 第${enemy.gridCol + 1}列` : formLabel}</strong></div>`}
           </div>
           ${resistInfo.length > 0 ? `<div class="enemy-affix-note">🛡️ 抗性情报：${this._escape(resistInfo.join(' · '))}</div>` : ''}
           ${debuffs.length > 0 ? `<div class="enemy-debuff-bar">${debuffs.map((d) => `<span class="sk-mech-chip debuff">${this._escape(d)}</span>`).join('')}</div>` : ''}
@@ -5098,8 +5654,7 @@ export class MobileUI {
           <div class="enemy-detail-skills">${skillsHtml}</div>
         </div>
         <div class="item-detail-actions">
-          ${enemy.alive ? `<button class="item-act ${isTargeted ? 'danger' : 'accent'}" data-enemy-target="${enemy.uid}">${isTargeted ? '✕ 取消集火锁定' : '🎯 锁定集火目标'}</button>` : ''}
-          <button class="item-act" data-enemy-close>关闭</button>
+          <button class="item-act accent" data-enemy-close>关闭</button>
         </div>
       </div>`;
     el.classList.remove('hidden');

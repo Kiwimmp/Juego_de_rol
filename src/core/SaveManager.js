@@ -1,3 +1,4 @@
+import { routeLevel, hasRoutes } from '../data/routes.js';
 /**
  * ============================================================================
  * 存档管理器 (V8.0)
@@ -468,7 +469,7 @@ export class SaveManager {
       };
       for (const item of Object.values(equip)) sanitizeLegacyItem(item);
 
-      const unlockedActives = ch.activeSkillIds.filter((_, i) => lv >= (ACTIVE_UNLOCK_LEVELS[i] ?? 1));
+      const unlockedActives = ch.activeSkillIds.filter((id,i)=>lv>=(hasRoutes(ch.id)?routeLevel(ch.id,id):ACTIVE_UNLOCK_LEVELS[i]??1));
       const unlockedUlts = ch.ultimateSkillIds.filter((_, i) => lv >= (ULT_UNLOCK_LEVELS[i] ?? 15));
       const skillLevels = {};
       for (const sid of [...unlockedActives, ...unlockedUlts]) skillLevels[sid] = 1;
@@ -512,7 +513,7 @@ export class SaveManager {
         : CLASS_TO_CHARACTER_MAP[m.classId] || 'shield_knight';
       const ch = CHARACTERS[targetId];
       const lv = Math.max(1, Math.floor(m.level || 20));
-      const unlockedActives = ch.activeSkillIds.filter((_, i) => lv >= (ACTIVE_UNLOCK_LEVELS[i] ?? 1));
+      const unlockedActives = ch.activeSkillIds.filter((id,i)=>lv>=(hasRoutes(ch.id)?routeLevel(ch.id,id):ACTIVE_UNLOCK_LEVELS[i]??1));
       const unlockedUlts = ch.ultimateSkillIds.filter((_, i) => lv >= (ULT_UNLOCK_LEVELS[i] ?? 15));
       keptRoster.push({
         ...m,

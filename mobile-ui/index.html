@@ -126,18 +126,30 @@
               <div class="bf-grass bf-grass-l"></div>
               <div class="bf-grass bf-grass-r"></div>
             </div>
-            <!-- 敌我同屏无框主战区（空位透出背景，存活单位脚下光圈） -->
-            <div class="arena-formations-col">
-              <div class="arena-enemy-grid immersive-grid" id="m-enemy-grid"></div>
-              <div class="arena-party-grid immersive-grid" id="m-party-grid"></div>
-            </div>
-
-            <!-- 右侧边缘纵向悬浮行动序列条 (TurnOrderBar) -->
-            <aside class="turn-order-dock glass-panel" aria-label="行动顺序">
+            <!-- 顶部紧凑横向行动序列条 (TurnOrderBar，为下方 1:1 正方形 4×5 棋盘释放全宽) -->
+            <aside class="turn-order-dock glass-panel horizontal-dock" aria-label="行动顺序">
               <span class="round-pill mono" id="m-turn-round">R1</span>
               <span class="combo-pill hidden mono" id="m-combo-pill">🔥 2连破</span>
               <div class="turn-order-rail" id="m-turn-order"></div>
             </aside>
+
+            <!-- 6×5 竖屏 1:1 正方形轻战棋共享棋盘（上2行敌方 / 中2行争夺区 / 下2行我方） -->
+            <div class="tactics-board-shell">
+              <div class="tactics-board" id="m-tactics-board" role="grid" aria-label="6×5 战术棋盘">
+                <div class="tactics-cells" id="m-tactics-cells"></div>
+                <div class="tactics-units">
+                  <div class="tactics-layer enemy-layer" id="m-enemy-grid"></div>
+                  <div class="tactics-layer party-layer" id="m-party-grid"></div>
+                </div>
+              </div>
+              <div class="tactics-footer-bar">
+                <div class="tactics-turn-hint" id="m-tactics-hint"></div>
+                <button type="button" class="tactics-undo-btn hidden" id="m-btn-undo-move" title="撤回本回合移动">↩ 撤回移动</button>
+              </div>
+            </div>
+
+            <!-- 拖拽技能释放时的跟随幽灵浮标（偏移手指上方，避免遮挡目标格） -->
+            <div class="skill-drag-ghost hidden" id="m-skill-drag-ghost" aria-hidden="true"></div>
 
             <!-- 保留隐藏兼容节点（消耗品已废弃隐藏） -->
             <div class="consumable-bar hidden" id="m-consumables-bar" aria-hidden="true"></div>
@@ -411,13 +423,13 @@
             <button class="mini-btn overlay-close-btn" id="m-btn-close-hero-overlay" title="关闭浮层">✕</button>
           </div>
 
-          <!-- 英雄浮层 1：九宫格战术阵型（与实战战场严格一致：上=前排 · 中=中排 · 下=后排） -->
+          <!-- 英雄浮层 1：出战编队与 6×5 战棋初始站位（原九宫格属性加成已移除） -->
           <div class="overlay-pane hidden" id="m-hov-pane-formation">
-            <div class="nine-dir-banner mono">▲ 敌方方向（上排 = 前排抗伤 · 中排 = 标准/侧翼 · 下排 = 后排高伤）</div>
+            <div class="nine-dir-banner mono">⚔️ 6×5 竖屏战棋初始站位映射（敌上我下 · 无旧九宫格加成）</div>
             <div class="nine-hint-bar mono">
-              <span class="f-tag front">前排·抗伤</span>
-              <span class="f-tag mid">中排·中心0增减</span>
-              <span class="f-tag back">后排·高伤</span>
+              <span class="f-tag front">上排/侧翼→第5行前排</span>
+              <span class="f-tag mid">后排→第6行后排</span>
+              <span class="f-tag back">无属性/伤害加成</span>
             </div>
             <div class="m-nine-grid" id="m-nine-grid"></div>
             <div class="form-action-tip" id="m-form-tip">点击任意格子选中，再点另一格即可换位；或点下方按钮上阵/下阵。</div>
@@ -476,7 +488,7 @@
             <div class="sk-cat-tabs" id="m-sk-tabs"></div>
             <div class="eq-grid-wrap"><div class="eq-grid" id="m-sk-grid"></div></div>
             <div class="sk-bottom-bar">
-              <button class="eq-action-btn gold" id="m-btn-jump-tree" style="width:100%;">🌳 打开职业技能树强化流派机制</button>
+              <button class="eq-action-btn gold" id="m-btn-jump-tree" style="width:100%;">🧭 查看该英雄建议配装</button>
             </div>
           </div>
 
@@ -502,11 +514,10 @@
             <div class="alloc-rows compact-8" id="m-alloc-rows"></div>
           </div>
 
-          <!-- 英雄浮层 8：分支技能树 -->
+          <!-- 英雄浮层 8：建议配装（3 套流派技能与装备搭配推荐，技能随等级自动解锁） -->
           <div class="overlay-pane hidden" id="m-hov-pane-tree">
             <div class="tree-top-bar">
-              <span class="mono hint-txt" id="m-tree-points-info">剩余天赋点 0/0</span>
-              <button class="mini-btn" id="m-btn-reset-tree">↺ 重置技能树</button>
+              <span class="mono hint-txt" id="m-tree-points-info">流派建议配装 · 技能随等级自动解锁</span>
             </div>
             <div id="m-skill-tree-body"></div>
             <div id="m-tree-detail" class="tree-detail hidden"></div>

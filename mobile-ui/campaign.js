@@ -1,4 +1,4 @@
-import { renderItemIcon, renderHeroPortraitSvg, MAT_ICON } from './portraits.js';
+import { renderItemIcon, renderHeroPortraitSvg, renderMaterialIcon } from './portraits.js';
 import { getStageConfig, parseStageIndex } from '../src/data/monsters.js';
 import { monsterSprite } from '../src/data/monsterThemes.js';
 import { GEMS } from '../src/data/items.js';
@@ -65,7 +65,7 @@ function rewards(r) {
   const icon = id => `<img alt="" src="../assets/pixel/ui/${id}.png">`;
   const loot = r.items.map(it => [it.name.replace(/ Lv\..*$/, ''), renderItemIcon(it.slot,it), it.color, 'Lv.'+it.itemLevel]);
   for (const [id,n] of Object.entries(r.materials)) {
-    loot.push([MATERIALS[id].name, MAT_ICON[id], '#55d6aa', '×'+n]);
+    loot.push([MATERIALS[id].name, renderMaterialIcon(id), '#55d6aa', '×'+n]);
   }
   if (r.shards) loot.push(['英雄碎片',icon('shard'),'#cd91ff','×'+r.shards]);
   if (r.gem) loot.push([GEMS[r.gem].name,'💎','#84cfff','×1']);

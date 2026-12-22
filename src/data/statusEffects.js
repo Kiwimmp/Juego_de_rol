@@ -376,6 +376,27 @@ export const STATUS_EFFECTS = Object.freeze({
     effects: [{ type: 'dmg_dealt_down', value: 0.2 }],
     desc: '降低目标造成的伤害。',
   }),
+  imbalance: defineStatus('imbalance', {
+    name: '失衡',
+    shortLabel: '失衡',
+    icon: '⚖️',
+    color: '#fbbf24',
+    category: STATUS_CATEGORIES.DEBUFF,
+    tags: ['debuff', 'collision', 'imbalance'],
+    element: 'none',
+    baseChance: 1.0,
+    duration: 1,
+    maxStacks: 1,
+    stackPolicy: STACK_POLICIES.REFRESH,
+    dispellable: true,
+    affectedByEffectHit: false,
+    affectedByEffectResist: false,
+    effects: [
+      { type: 'dmg_dealt_down', value: 0.15 },
+      { type: 'dmg_taken_up', value: 0.1 },
+    ],
+    desc: '被击退/拉拽/冲撞导致重心不稳：造成伤害 -15%，受到伤害 +10%，持续 1 回合。',
+  }),
 
   // ==================== 元素附着 (elemental_aura) ====================
   wet: defineStatus('wet', {
@@ -453,7 +474,7 @@ export const STATUS_EFFECTS = Object.freeze({
     affectedByEffectHit: false,
     affectedByEffectResist: false,
     effects: [{ type: 'mark', tag: 'hunting_mark' }],
-    desc: '影刃刺客的猎杀标记：攻击被标记目标时触发杀意积累与精准爆发加成。',
+    desc: '暗影刺客的猎杀标记：攻击被标记目标时触发杀意积累与精准爆发加成。',
   }),
   hard_control_protection: defineStatus('hard_control_protection', {
     name: '控场保护',

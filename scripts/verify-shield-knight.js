@@ -1,214 +1,183 @@
-﻿import assert from 'node:assert/strict';
+import assert from 'node:assert/strict';
 import { GameEngine } from '../src/GameEngine.js';
+import { knightCore, knightActives, knightCores, KNIGHT_PATHS } from '../src/data/knight.js';
 import { SKILLS_MAP } from '../src/data/skills.js';
-import { getEffectiveSkillForHero, getSpecBranches, getHeroSkillTreeNodes } from '../src/data/skillTrees.js';
-import { getResource } from '../src/systems/BattleEffects.js';
+import { getEffectiveSkillForHero } from '../src/data/skillTrees.js';
 
-let passed = 0;
-const failures = [];
-function check(name, cond, detail = '') {
-  if (cond) { passed++; return; }
-  failures.push(`${name}${detail ? ` (${detail})` : ''}`);
-  console.error(`  FAIL: ${name}${detail ? ` (${detail})` : ''}`);
-}
-
-function makeEngine(seed = 101, talents = {}, active = [], ult = null) {
-  const eng = new GameEngine({ seed, enablePersistence: false, campaign: true });
+let checks=0;
+function check(name,condition) {assert.ok(condition,name);checks++;}
+function make(core='sk_iron',level=50,start=true) {
+  const eng=new GameEngine({seed:210,enablePersistence:false,campaign:true});
   eng.init();
-  const knight = eng.state.roster.find((h) => h.characterId === 'shield_knight');
-  knight.level = 60;
-  knight.talentRanks = { ...talents };
-  if (active.length) knight.equippedActiveIds = [...active];
-  if (ult) knight.equippedUltimateId = ult;
-  eng.stats.recalculateAll(eng.state);
+  const state=eng.state, c=eng.combat;
+  const h=state.roster.find(a=>a.characterId==='shield_knight');
+  h.level=level; h.knightCore=core;
+  eng.party.onHeroLevelUp(h);
+  for(const a of state.roster) if(a!==h) a.level=40;
+  eng.stats.recalculateAll(state);
+  if (!start) return {eng,state,h,c};
   eng.challengeNode(1);
-  const members = eng.party.getActiveMembers(eng.state);
-  const member = members.find((m) => m.hero.id === knight.id);
-  return { eng, knight, members, member, stats: eng.stats.heroStatsMap[knight.id], rt: eng.combat._ensureRuntime(knight.id) };
-}
-
-// 1. 三条分支的结构与技能注入：铁壁=盾反，守护=誓约链接，圣盾=护盾转化/爆裂
-{
-  const branches = getSpecBranches('shield_knight');
-  check('三条分支名称不同', new Set(branches.map((b) => b.name)).size === 3);
-  check('三条分支定位说明均已差异化', branches.every((b) => /盾反|誓约链接|圣盾爆裂/.test(b.desc)));
-  check('圣盾骑士共 15 个节点', getHeroSkillTreeNodes('shield_knight').length === 15);
-
-  const iron = makeEngine(110, { sk_ironwall_01: 3 });
-  const effA1 = getEffectiveSkillForHero(iron.knight, SKILLS_MAP.sk_a1);
-  const counterEff = effA1._extraEffects.find((e) => e.type === 'counter_attack');
-  check('铁壁 T1 向【盾牌打击】注入盾反姿态', Boolean(counterEff));
-  check('铁壁 T1 盾反倍率随阶成长（3阶 0.94）', Math.abs((counterEff?.multiplier || 0) - 0.94) < 1e-6, String(counterEff?.multiplier));
-
-  const guard = makeEngine(111, { sk_guardian_01: 2 });
-  const effA4 = getEffectiveSkillForHero(guard.knight, SKILLS_MAP.sk_a4);
-  const oathEff = effA4._extraEffects.find((e) => e.type === 'guardian_oath');
-  check('守护 T1 向【骑士庇护】注入誓约链接', Boolean(oathEff));
-  check('守护 T1 誓约治疗随阶成长（2阶 0.12）', Math.abs((oathEff?.healRatio || 0) - 0.12) < 1e-6, String(oathEff?.healRatio));
-
-  const aegis = makeEngine(112, { sk_aegis_02: 3, sk_aegis_03: 3 });
-  const effA5 = getEffectiveSkillForHero(aegis.knight, SKILLS_MAP.sk_a5);
-  const burstEff = effA5._extraEffects.find((e) => e.type === 'shield_burst');
-  check('圣盾 T2 向【圣盾祝福】注入圣盾爆裂', Boolean(burstEff));
-  check('圣盾 T2 爆裂比例随阶成长（3阶 0.55）', Math.abs((burstEff?.ratio || 0) - 0.55) < 1e-6, String(burstEff?.ratio));
-  const effAegisA1 = getEffectiveSkillForHero(aegis.knight, SKILLS_MAP.sk_a1);
-  const shieldDmg = effAegisA1._extraEffects.find((e) => e.type === 'damage' && e.bonusFromSelfShieldRatio);
-  check('圣盾 T3 向【盾牌打击】注入护盾追伤', Boolean(shieldDmg));
-  check('圣盾 T3 护盾追伤比例（3阶 0.65）', Math.abs((shieldDmg?.bonusFromSelfShieldRatio || 0) - 0.65) < 1e-6, String(shieldDmg?.bonusFromSelfShieldRatio));
-}
-
-// 2. 铁壁：盾反、守护值回馈、冷却缩短、满阶范围反击
-{
-  const { eng, knight, members, member, stats, rt } = makeEngine(
-    120,
-    { sk_ironwall_01: 3, sk_ironwall_02: 3, sk_ironwall_03: 3, sk_ironwall_04: 3, sk_ironwall_05: 3 },
-    ['sk_a1', 'sk_a2']
-  );
-  const enemies = eng.combat.enemies.filter((e) => e.alive);
-  for (const e of enemies) {
-    e.hp = 99999; e.maxHp = 99999; e.def = 0; e.magicDef = 0; e.atk = 120; e.shield = 0;
+  const members=eng.party.getActiveMembers(state);
+  const m=members.find(a=>a.hero.id===h.id), allies=members.filter(a=>a!==m);
+  const stats=a=>eng.stats.getHeroStats(a.hero.id);
+  const runtime=a=>c._ensureRuntime(a.hero.id);
+  for(const a of members) a.hero.hp=stats(a).maxHp;
+  const rt=runtime(m),enemy=c.enemies[0];
+  // 6×5 棋盘开局中立区为 2 行（近战需先接敌），单测骑士技能机制时将骑士置于接敌近身位 (row 2)
+  rt.gridRow=Math.min(rt.gridRow??4,(enemy?.gridRow??1)+1);
+  rt.gridCol=enemy?.gridCol??2;
+  for(const e of c.enemies) Object.assign(e,{hp:99999,maxHp:99999,atk:800,def:0,magicDef:0,critRate:0});
+  function cast(id,target) {
+    h.equippedActiveIds=[id];
+    const s=getEffectiveSkillForHero(h,SKILLS_MAP[id]);
+    const result=c._tryCastHeroSkill(state,m,stats(m),{...s,allyId:target?.hero.id},members,enemy.uid);
+    check(id+' 施法成功 '+(result.reason||''),result.ok);
   }
-  knight.hp = stats.maxHp;
-  rt.resource = 0;
-  rt.counterState = null;
-  rt.countersUsedThisCycle = 0;
-  rt.skillCooldowns.sk_a1 = 0;
-  const effA1 = getEffectiveSkillForHero(knight, SKILLS_MAP.sk_a1);
-  const cast = eng.combat._tryCastHeroSkill(eng.state, member, stats, effA1, members, enemies[0].uid);
-  check('铁壁：【盾牌打击】施放成功', cast.ok);
-  check('铁壁：施放后进入盾反姿态', Boolean(rt.counterState) && rt.counterState.charges === 1);
-  check('铁壁：反伤与逐阶成长 ' + (rt.counterState?.multiplier || 0), Math.abs((rt.counterState?.multiplier || 0) - 0.94) < 1e-6);
-
-  // 记录所有敌人血量，敌方攻击骑士 -> 应触发范围盾反
-  const hpBefore = enemies.map((e) => e.hp);
-  const guardBefore = getResource(rt);
-  rt.skillCooldowns.sk_a1 = 5;
-  const attacker = enemies[0];
-  eng.combat._enemyDealDamage(eng.state, attacker, member, { skillMultiplier: 1 }, null);
-  const counterDeltas = enemies.map((e, i) => hpBefore[i] - e.hp);
-  check('铁壁：盾反命中攻击者并对其造成伤害', counterDeltas[0] > 0, JSON.stringify(counterDeltas));
-  check('铁壁：满阶【不动要塞】盾反覆盖全体敌人', counterDeltas.every((d) => d > 0), JSON.stringify(counterDeltas));
-  check('铁壁：盾反后守护值增加', getResource(rt) > guardBefore, `${guardBefore} -> ${getResource(rt)}`);
-  check('铁壁：盾反缩短【盾牌打击】冷却', rt.skillCooldowns.sk_a1 === 2, `cd=${rt.skillCooldowns.sk_a1}`);
-  check('铁壁：盾反不递归、次数受限', (rt.countersUsedThisCycle || 0) === 1);
+  const hit=(a=m)=>c._enemyDealDamage(state,enemy,a,{skillMultiplier:1},null);
+  return {eng,state,h,c,m,members,allies,stats,runtime,rt,enemy,cast,hit};
 }
 
-// 3. 守护：誓约链接治疗/驱散/回馈守护值，终极可替队友承受致死伤害
+for (const [lv,n] of [[1,0],[4,0],[5,1],[10,2],[15,3],[20,4],[24,4],[25,4],[30,7],[35,10],[40,13],[45,16]]) {
+  const {eng,h}=make('sk_iron',lv,false);
+  check('解锁 '+lv,eng.party.getUnlockedActiveSkillIds(h).length===n && h.equippedActiveIds.length===Math.min(n,4));
+  check('被动槽 '+lv,eng.stats.getEquippedPassiveSkills(h).length===(lv<25?1:2));
+  check('等级限制 '+lv,eng.equipKnightSkill(h.id,'sk_light').ok===(lv>=25));
+}
 {
-  const ally = (eng) => eng.state.roster.find((h) => h.characterId === 'flame_mage');
-  const { eng, knight, members, member, stats, rt } = makeEngine(
-    130,
-    { sk_guardian_01: 3, sk_guardian_02: 3, sk_guardian_03: 3, sk_guardian_04: 3, sk_guardian_05: 3 },
-    ['sk_a4'],
-    'sk_u2'
-  );
-  const flame = ally(eng);
-  const flameMember = members.find((m) => m.hero.id === flame.id);
-  const flameStats = eng.stats.heroStatsMap[flame.id];
-  const flameRt = eng.combat._ensureRuntime(flame.id);
-  flame.hp = Math.round(flameStats.maxHp * 0.4);
-  knight.hp = stats.maxHp;
-  const enemy = eng.combat.enemies.find((e) => e.alive);
-  enemy.hp = 99999; enemy.maxHp = 99999; enemy.def = 0; enemy.magicDef = 0; enemy.atk = 300;
-  eng.combat.statusSystem.applyStatus(flame, 'def_down', {
-    sourceUnitId: enemy.uid, guaranteed: true, value: 0.2, duration: 3,
-  });
-  rt.resource = 0;
-  rt.countersUsedThisCycle = 0;
-
-  const effA4 = getEffectiveSkillForHero(knight, SKILLS_MAP.sk_a4);
-  const cast = eng.combat._tryCastHeroSkill(eng.state, member, stats, effA4, members, null);
-  check('守护：【骑士庇护】施放成功', cast.ok);
-  check('守护：低血量队友获得伤害分担', flameRt.redirectFrom?.protectorId === knight.id);
-  check('守护：建立誓约链接', Boolean(flameRt.oathLink));
-  check('守护：链接提供治疗/减伤/驱散/守护值', flameRt.oathLink.healRatio > 0 && flameRt.oathLink.protectorDr > 0 && flameRt.oathLink.dispel > 0 && flameRt.oathLink.guardGain > 0);
-
-  const healBefore = eng.combat.heroMeters[flame.id].healing || 0;
-  const guardBefore = getResource(rt);
-  const knightHpBefore = knight.hp;
-  eng.combat._enemyDealDamage(eng.state, enemy, flameMember, { skillMultiplier: 1 }, null);
-  check('守护：替队友分担伤害', knight.hp < knightHpBefore, `${knightHpBefore} -> ${knight.hp}`);
-  check('守护：誓约链接使队友获得治疗', (eng.combat.heroMeters[flame.id].healing || 0) > healBefore);
-  check('守护：誓约链接为骑士回馈守护值', getResource(rt) > guardBefore);
-  check('守护：誓约链接驱散队友负面状态', !eng.combat.statusSystem.hasStatus(flame.id, 'def_down'));
-
-  // 终极：致死伤害由骑士代替承受
-  knight.hp = stats.maxHp;
-  flame.hp = 5;
-  flame.alive = true;
-  rt.ep = 100;
-  flameRt.shield = 0;
-  const effU2 = getEffectiveSkillForHero(knight, SKILLS_MAP.sk_u2);
-  const castU = eng.combat._tryCastHeroSkill(eng.state, member, stats, effU2, members, null);
-  check('守护：【终极·绝对守护】施放成功', castU.ok);
-  check('守护：终极为全队建立誓约链接与致命守护', Boolean(flameRt.oathLink?.lethalGuard));
-  flame.hp = 5;
-  flameRt.shield = 0;
-  flameRt.redirectFrom = { protectorId: knight.id, ratio: 0.45, duration: 2 };
-  flameRt.oathLink.lethalUsed = false;
-  enemy.atk = 5000;
-  eng.combat._enemyDealDamage(eng.state, enemy, flameMember, { skillMultiplier: 1 }, null);
-  check('守护：致死伤害由骑士代替承受，队友存活', flame.alive && flame.hp > 0, `hp=${flame.hp} alive=${flame.alive}`);
-  check('守护：致命守护每次链接每名队友仅触发一次', flameRt.oathLink.lethalUsed === true);
+  const {eng,h}=make('sk_iron',50,false);
+  delete h.knightVersion;delete h.knightCore;
+  h.talentRanks={sk_guardian_01:3,sk_ironwall_01:1};
+  h.skillLevels={sk_a6:5,sk_u2:7,sk_u1:9};
+  h.equippedUltimateId='sk_u2';
+  eng.party.pruneOrphanRanks(h);
+  eng.party._sanitizeAndAutoFillEquippedSkills(h);
+  check('旧档',knightCore(h)==='sk_oath' && !h.equippedUltimateId && h.skillLevels.sk_g4===7 && h.skillLevels.sk_l2===5 && h.skillLevels.sk_l3===9);
+  for(const [i,id] of ['sk_g1','sk_i2','sk_a5','sk_l4'].entries()) check('跨路线 '+id,eng.equipKnightSkill(h.id,id,i).ok);
+  check('跨路线保留核心',h.equippedActiveIds.join()==='sk_g1,sk_i2,sk_a5,sk_l4' && knightCore(h)==='sk_oath');
+  const copy=eng._mergeWithDefaults(JSON.parse(JSON.stringify(eng.state))).roster.find(a=>a.id===h.id);
+  eng.party._sanitizeAndAutoFillEquippedSkills(copy);
+  check('读档保留技能',copy.knightCore===h.knightCore && copy.equippedActiveIds.join()===h.equippedActiveIds.join());
 }
-
-// 4. 圣盾：施盾回守护值、护盾爆裂、盾牌打击护盾追伤、终极护盾爆裂
 {
-  const { eng, knight, members, member, stats, rt } = makeEngine(
-    140,
-    { sk_aegis_01: 3, sk_aegis_02: 3, sk_aegis_03: 3, sk_aegis_04: 3, sk_aegis_05: 3 },
-    ['sk_a1', 'sk_a5'],
-    'sk_u1'
-  );
-  const ally = eng.state.roster.find((h) => h.characterId === 'flame_mage');
-  const allyMember = members.find((m) => m.hero.id === ally.id);
-  const allyStats = eng.stats.heroStatsMap[ally.id];
-  const allyRt = eng.combat._ensureRuntime(ally.id);
-  ally.hp = Math.round(allyStats.maxHp * 0.4);
-  knight.hp = stats.maxHp;
-  rt.resource = 0;
-
-  const effA5 = getEffectiveSkillForHero(knight, SKILLS_MAP.sk_a5);
-  const cast = eng.combat._tryCastHeroSkill(eng.state, member, stats, effA5, members, null);
-  check('圣盾：【圣盾祝福】施放成功', cast.ok);
-  check('圣盾：为队友施加护盾', allyRt.shield > 0);
-  check('圣盾：施盾获得守护值', getResource(rt) > 0);
-  check('圣盾：护盾携带爆裂标记且合并 T2/T4 比例', Math.abs((allyRt.shieldBurst?.ratio || 0) - 0.8) < 1e-6, String(allyRt.shieldBurst?.ratio));
-
-  const enemies = eng.combat.enemies.filter((e) => e.alive);
-  for (const e of enemies) { e.hp = 99999; e.maxHp = 99999; e.def = 0; e.magicDef = 0; }
-  allyRt.shield = 100;
-  const enemyHps = enemies.map((e) => e.hp);
-  const enemy = enemies[0];
-  enemy.atk = 5000;
-  eng.combat._enemyDealDamage(eng.state, enemy, allyMember, { skillMultiplier: 1 }, null);
-  const burstDeltas = enemies.map((e, i) => enemyHps[i] - e.hp);
-  check('圣盾：护盾被击破触发全体圣光爆裂', burstDeltas.every((d) => d > 0), JSON.stringify(burstDeltas));
-  check('圣盾：爆裂后标记清空', !allyRt.shieldBurst);
-
-  // 盾牌打击：当前护盾转追加伤害
-  const target = enemies[0];
-  target.hp = 999999; target.maxHp = 999999;
-  rt.shield = Math.round(stats.maxHp * 0.4);
-  rt.shieldTimer = 3;
-  const effA1 = getEffectiveSkillForHero(knight, SKILLS_MAP.sk_a1);
-  const before = target.hp;
-  const castA1 = eng.combat._tryCastHeroSkill(eng.state, member, stats, effA1, members, target.uid);
-  check('圣盾：带护盾的【盾牌打击】施放成功并造成伤害', castA1.ok && target.hp < before);
-
-  // 终极：全队护盾爆裂（先让测试队友从爆裂测试中的重伤恢复）
-  ally.alive = true;
-  ally.hp = allyStats.maxHp;
-  rt.ep = 100;
-  const effU1 = getEffectiveSkillForHero(knight, SKILLS_MAP.sk_u1);
-  const castU = eng.combat._tryCastHeroSkill(eng.state, member, stats, effU1, members, null);
-  check('圣盾：【终极·不落之城】施放成功', castU.ok);
-  check('圣盾：终极为全队护盾附加爆裂', Math.abs((allyRt.shieldBurst?.ratio || 0) - 0.9) < 1e-6, String(allyRt.shieldBurst?.ratio));
+  const {h,eng,rt,enemy,cast,hit,c}=make();
+  check('战中锁定核心',!eng.equipKnightSkill(h.id,'sk_light').ok);
+  hit(); hit(); hit();
+  check('三击积累坚毅',rt.resource===3);
+  const hp=h.hp;
+  check('第四击格挡反击',hit().blocked && h.hp>=hp && rt.resource===0 && enemy.hp<99999 && enemy.stagger===1);
+  cast('sk_i1');
+  check('盾墙嘲讽',rt.resource===3 && c.statusSystem.hasStatus(enemy.uid,'taunt'));
+  hit();
+  check('失衡眩晕',enemy.stagger===0 && c.statusSystem.hasStatus(enemy.uid,'stun'));
+  cast('sk_i3');cast('sk_i4');
+  const before=c.enemies.map(e=>e.hp);
+  check('群反',hit().blocked && c.enemies.every((e,i)=>e.hp<before[i]));
+  cast('sk_a2');check('挑衅加一',rt.resource===1);
+  cast('sk_a1');
+  for(const e of c.enemies) e.stagger=0;
+  cast('sk_i2');
+  check('震地施加失衡',c.enemies.some(e=>e.stagger));
 }
-
-if (failures.length) {
-  console.error(`\nShield Knight checks: ${passed} passed, ${failures.length} failed`);
-  console.error(failures.join('\n'));
-  process.exit(1);
+{
+  const {c,enemy,cast,hit,state,members}=make();
+  Object.assign(enemy,{isBoss:true,stagger:1,activeSkills:[{name:'蓄力',id:'heavy',targetType:'all_enemies',damageMultiplier:2,cooldownTurns:4}]});
+  cast('sk_i1');hit();
+  check('首领打断',enemy.interruptedSkill==='heavy'&&!c.statusSystem.hasStatus(enemy.uid,'stun'));
+  c.activeTurnActor={side:'enemy',id:enemy.uid};
+  c._executeCurrentActorTurnAuto(state,members);
+  check('首领改为普攻',enemy.skillCooldowns.heavy>0 && c.lastActionSummary.includes('攻击'));
 }
-console.log(`Shield Knight differentiation checks passed (${passed})`);
+{
+  const {rt,enemy,c,h,allies,stats,runtime,cast,hit}=make('sk_oath');
+  check('自动链接',rt.oathId===allies.slice().sort((a,b)=>stats(a).maxHp-stats(b).maxHp)[0].hero.id);
+  const a=allies.find(a=>a.hero.id!==rt.oathId), ar=runtime(a);
+  c.statusSystem.applyStatus(a.hero,'def_down',{guaranteed:true,sourceUnitId:enemy.uid});
+  cast('sk_g1',a);
+  check('转移净化',rt.oathId===a.hero.id&&!c.statusSystem.hasStatus(a.hero.id,'def_down'));
+  cast('sk_a4',a);
+  let hp=h.hp,ahp=a.hero.hp;
+  hit(a);
+  check('援护分担',h.hp<hp && a.hero.hp<ahp && rt.resource===1);
+  cast('sk_g2',a);
+  ahp=a.hero.hp;hit(a);
+  check('一次代受',a.hero.hp===ahp && !rt.interceptId);
+  rt.resource=3;hit();
+  check('赠予一次格挡',ar.sharedBlock && hit(a).blocked && !ar.sharedBlock);
+  a.hero.hp=1;const total=h.hp+1;cast('sk_g3',a);
+  check('生命守恒',h.hp+a.hero.hp===total && a.hero.hp>1);
+  a.hero.hp=1;enemy.atk=2000;hit(a);
+  check('致命代受',a.hero.alive && rt.rescued);
+  cast('sk_g1',a);hit(a);
+  check('刷新链接不能重置救援',!a.hero.alive);
+}
+{
+  const {cast,c,rt,h,members,enemy,state}=make('sk_oath');
+  cast('sk_g4');h.hp=2;
+  const hp=members.map(a=>a.hero.hp);
+  enemy.activeSkills=[{id:'aoe',name:'群攻',targetType:'all_enemies',damageMultiplier:1}];
+  c.activeTurnActor={side:'enemy',id:enemy.uid};
+  c._executeCurrentActorTurnAuto(state,members);
+  check('绝对守护群攻只积累一次',rt.resource===1 && h.hp===1 && members.every((a,i)=>a.hero===h || a.hero.hp===hp[i]));
+  c._beginHeroTurn(state,h.id);
+  check('绝对守护到期',!rt.absolute);
+}
+{
+  const {cast,rt,h,m,allies,c,stats,runtime,state,enemy}=make('sk_light');
+  cast('sk_a3');
+  const shield=rt.shield;
+  check('壁垒护盾',shield>=Math.round(stats(m).maxHp*.25));
+  const a=allies[0];a.hero.hp=1;
+  c._applyFinalHeroDamage(state,m,stats(m),100,'测试');
+  check('实际吸收充能',rt.light===50 && a.hero.hp===1);
+  c._applyFinalHeroDamage(state,m,stats(m),shield-100,'测试');
+  check('破盾余辉',rt.light===shield*.5 && a.hero.hp===1+Math.round(shield*.15));
+  cast('sk_a5',a);cast('sk_l3',a);
+  check('复制护盾',rt.shield>0 && allies.every(t=>runtime(t).shield>0));
+  const light=rt.light,hp=a.hero.hp;
+  cast('sk_l2',a);
+  check('灌注消耗一半',rt.light===light/2 && a.hero.hp>hp);
+  const start=enemy.hp;
+  cast('sk_l4');
+  check('裁决消耗全部',rt.light===0 && enemy.hp<start);
+  c._applyHeroShieldValue(m,a,100,2,'其他英雄护盾');
+  c._applyFinalHeroDamage(state,m,stats(m),rt.shield-100,'测试');
+  const prev=rt.light;
+  c._applyFinalHeroDamage(state,m,stats(m),100,'测试');
+  check('其他英雄施盾不充能',rt.light===prev);
+}
+{
+  const {cast,allies,enemy,rt}=make('sk_iron');
+  const a=allies[0];a.hero.hp=1;
+  cast('sk_l2',a);cast('sk_l4');
+  check('无圣光基础治疗及群伤',a.hero.hp>1 && enemy.hp<99999 && !rt.light);
+}
+{
+  const {cast,rt,h,m,c,state,stats}=make('sk_light');
+  cast('sk_a3');
+  const first=rt.shield;
+  c._beginHeroTurn(state,h.id);
+  cast('sk_a5',m);
+  const second=rt.shield-first;
+  c._beginHeroTurn(state,h.id);
+  c._beginHeroTurn(state,h.id);
+  check('旧盾单独到期不误触余辉',rt.shield===second && rt.light===0);
+  c._applyFinalHeroDamage(state,m,stats(m),second,'耗盾');
+  check('新盾继续充能',rt.light===second/2);
+}
+{
+  const {eng,h,c,rt,allies}=make('sk_oath');
+  c.activeTurnActor={side:'hero',id:h.id};
+  c._activeActorTurnStarted=true;
+  const id=allies.at(-1).hero.id;
+  check('无效目标不占回合',!eng.performPlayerAction('sk_a4',null,h.id).ok && c.activeTurnActor.id===h.id);
+  check('手动选人',eng.performPlayerAction('sk_a4',null,id).ok && rt.oathId===id && rt.aidId===id);
+}
+for (const core of knightCores) for (const path of KNIGHT_PATHS) {
+  const {eng,h,c,state}=make(core,50,false);
+  h.equippedActiveIds=[...path.skills];
+  eng.challengeNode(1);
+  for(let i=0;i<180 && c.campaign.phase==='battle';i++) c.update(state,1);
+  check(core+path.name+'自动战斗',state.roster.every(a=>Number.isFinite(a.hp)) && c.campaign.phase!=='battle');
+}
+check('16 个不同主动',new Set(knightActives).size===16);
+console.log('Knight checks passed ('+checks+')');

@@ -61,46 +61,7 @@ function buildCharacterTree(characterId, prefix, branches) {
 }
 
 const TREE_DEFINITIONS = [
-  // ==================== 1. 圣盾骑士：铁壁 / 守护 / 圣盾 ====================
-  buildCharacterTree('shield_knight', 'sk', [
-    {
-      id: 'ironwall',
-      name: '铁壁',
-      desc: '以【盾反】为核心：用盾牌打击/钢铁壁垒进入反击姿态，嘲讽承伤、叠守护值并缩短盾击冷却，满阶化为范围盾反。',
-      nodes: [
-        { name: '重甲精通', desc: '每阶物抗 +4%、魔抗 +3%、效抗/控抗 +4%；使用【盾牌打击】后获得 1 层【盾反】（2 回合，受击时反击 70% 物攻，每阶 +12%）', effects: [{ type: 'stat_modifier', stat: 'def', mode: 'pct', valuePerRank: 0.04 }, { type: 'stat_modifier', stat: 'magicDef', mode: 'pct', valuePerRank: 0.03 }, { type: 'stat_modifier', stat: 'effectResist', mode: 'flat', valuePerRank: 0.04 }, { type: 'control_resist', valuePerRank: 0.04 }, { type: 'skill_effect', skillIds: ['sk_a1'], effect: { type: 'counter_attack', charges: 1, duration: 2, multiplier: 0.7 }, perRank: { multiplier: 0.12 } }] },
-        { name: '壁垒深化', desc: '每阶【钢铁壁垒】双防增益强度 +8%；施放【钢铁壁垒】时获得 1 层【盾反】（2 回合，反击 70% 物攻，每阶 +12%）', effects: [{ type: 'buff_strength', skillIds: ['sk_a3'], valuePerRank: 0.08 }, { type: 'skill_effect', skillIds: ['sk_a3'], effect: { type: 'counter_attack', charges: 1, duration: 2, multiplier: 0.7 }, perRank: { multiplier: 0.12 } }] },
-        { name: '坚定誓约', desc: '每阶受击/保护每周期守护值获取上限 +1；每次【盾反】命中额外获得 1 点守护值（每阶 +1）', effects: [{ type: 'passive_modifier', passiveId: 'sk_passive', key: 'maxPerCycle', valuePerRank: 1 }, { type: 'passive_modifier', passiveId: 'sk_passive', key: 'counterGuardGain', valuePerRank: 1 }] },
-        { name: '铁壁回响', desc: '每阶【钢铁壁垒】【强制挑衅】增益持续 +0.34 回合（满阶 +1 回合），3阶【强制挑衅】冷却 -1；【盾反】触发时使【盾牌打击】冷却 -1 回合（每阶 +1）', effects: [{ type: 'buff_duration', skillIds: ['sk_a3'], valuePerRank: 0.34 }, { type: 'skill_cooldown', skillIds: ['sk_a2'], valuePerRank: 0.34 }, { type: 'passive_modifier', passiveId: 'sk_passive', key: 'counterCdReduce', valuePerRank: 1 }] },
-        { name: '不动要塞', desc: '每阶固定减伤 +2.5%，【盾牌打击】防御系数倍率 +12%；【盾反】变为对全体敌人的范围反击', effects: [{ type: 'stat_modifier', stat: 'dmgReduction', mode: 'flat', valuePerRank: 0.025 }, { type: 'skill_multiplier', skillIds: ['sk_a1'], valuePerRank: 0.12 }, { type: 'passive_modifier', passiveId: 'sk_passive', key: 'counterAoe', valuePerRank: 1 }] },
-      ],
-    },
-    {
-      id: 'guardian',
-      name: '守护',
-      desc: '以【誓约链接】为核心：庇护队友时，替伤会治疗、驱散并回馈守护值，终极可替队友承受致死伤害。',
-      nodes: [
-        { name: '骑士体魄', desc: '每阶最大生命 +4.5%；【骑士庇护】与【终极·绝对守护】的誓约链接使被庇护队友在被分担伤害时回复相当于分担量 8% 的生命（每阶 +4%）', effects: [{ type: 'stat_modifier', stat: 'maxHp', mode: 'pct', valuePerRank: 0.045 }, { type: 'skill_effect', skillIds: ['sk_a4', 'sk_u2'], effect: { type: 'guardian_oath', healRatio: 0.08, duration: 2 }, perRank: { healRatio: 0.04 } }] },
-        { name: '援护技艺', desc: '每阶【骑士庇护】【终极·绝对守护】分担期间自身减伤 +4%；每次替队友分担伤害获得 1 点守护值（满阶 2 点）', effects: [{ type: 'skill_effect', skillIds: ['sk_a4', 'sk_u2'], effect: { type: 'guardian_oath', protectorDr: 0.04, guardGain: 1, duration: 2 }, perRank: { protectorDr: 0.02, guardGain: 0.5 } }] },
-        { name: '守护流转', desc: '每阶【坚毅意志】守护值消耗降低（满阶 -1），回血 +10%，满阶额外驱散 +1 负面状态；誓约链接每次替队友分担时驱散其 1 个负面状态（满阶 2 个）', effects: [{ type: 'resource_cost', skillIds: ['sk_a6'], valuePerRank: -0.34 }, { type: 'heal_multiplier', skillIds: ['sk_a6'], valuePerRank: 0.1 }, { type: 'status_dispel_count', skillIds: ['sk_a6'], valuePerRank: 0.34 }, { type: 'skill_effect', skillIds: ['sk_a4', 'sk_u2'], effect: { type: 'guardian_oath', dispel: 1, duration: 2 }, perRank: { dispel: 0.5 } }] },
-        { name: '长效庇护', desc: '每阶【骑士庇护】冷却降低（满阶 -1 回合），每阶受疗与回血 +8%；誓约链接的治疗量额外 +6%（每阶 +4%）', effects: [{ type: 'skill_cooldown', skillIds: ['sk_a4'], valuePerRank: 0.34 }, { type: 'stat_modifier', stat: 'hpRegen', mode: 'pct', valuePerRank: 0.08 }, { type: 'skill_effect', skillIds: ['sk_a4', 'sk_u2'], effect: { type: 'guardian_oath', healRatio: 0.06, duration: 2 }, perRank: { healRatio: 0.04 } }] },
-        { name: '绝对壁垒', desc: '每阶【终极·绝对守护】护盾量 +18%，自身减伤 +2%；终极持续期间，被庇护队友受到致死伤害时由骑士代替承受（每次链接每名队友限 1 次），并回复相当于被分担伤害 10% 的生命', effects: [{ type: 'shield_multiplier', skillIds: ['sk_u2'], valuePerRank: 0.18 }, { type: 'stat_modifier', stat: 'dmgReduction', mode: 'flat', valuePerRank: 0.02 }, { type: 'skill_effect', skillIds: ['sk_u2'], effect: { type: 'guardian_oath', lethalGuard: true, healRatio: 0.1, duration: 2 } }] },
-      ],
-    },
-    {
-      id: 'aegis',
-      name: '圣盾',
-      desc: '以【圣盾爆裂】为核心：护盾被击破时造成圣光范围伤害；盾牌打击将护盾转化为额外伤害，终极全队护盾同样可爆裂。',
-      nodes: [
-        { name: '圣盾亲和', desc: '每阶最大生命 +3%、护盾强度 +5%、冷却缩减 +2%；每次施放【圣盾祝福】或【终极·不落之城】为队友施加护盾时，自身获得 1 点守护值（每阶 +1）', effects: [{ type: 'stat_modifier', stat: 'maxHp', mode: 'pct', valuePerRank: 0.03 }, { type: 'stat_modifier', stat: 'shieldPower', mode: 'flat', valuePerRank: 0.05 }, { type: 'stat_modifier', stat: 'cdr', mode: 'flat', valuePerRank: 0.02 }, { type: 'passive_modifier', passiveId: 'sk_passive', key: 'shieldCastGuard', valuePerRank: 1 }] },
-        { name: '圣光护膜', desc: '每阶【圣盾祝福】护盾量 +12%；护盾被击破时对全体敌人造成相当于本次吸收量 35% 的圣光伤害（每阶 +10%）', effects: [{ type: 'shield_multiplier', skillIds: ['sk_a5'], valuePerRank: 0.12 }, { type: 'skill_effect', skillIds: ['sk_a5'], effect: { type: 'shield_burst', ratio: 0.35, element: 'holy' }, perRank: { ratio: 0.1 } }] },
-        { name: '盾击充能', desc: '每阶【盾牌打击】伤害 +10%，满阶额外 +1 守护值获取；同时追加一道相当于当前护盾量 35% 的圣光伤害（每阶 +15%）', effects: [{ type: 'skill_multiplier', skillIds: ['sk_a1'], valuePerRank: 0.1 }, { type: 'resource_gain', skillIds: ['sk_a1'], valuePerRank: 0.34 }, { type: 'skill_effect', skillIds: ['sk_a1'], effect: { type: 'damage', multiplier: 0, bonusFromSelfShieldRatio: 0.35, element: 'holy' }, perRank: { bonusFromSelfShieldRatio: 0.15 } }] },
-        { name: '圣盾连护', desc: '每阶【圣盾祝福】护盾持续 +0.34 回合（满阶 +1），冷却 -0.34 回合；护盾被击破时的圣光伤害额外 +15%（每阶 +5%）', effects: [{ type: 'buff_duration', skillIds: ['sk_a5'], valuePerRank: 0.34 }, { type: 'skill_cooldown', skillIds: ['sk_a5'], valuePerRank: 0.34 }, { type: 'skill_effect', skillIds: ['sk_a5'], effect: { type: 'shield_burst', ratio: 0.15, element: 'holy' }, perRank: { ratio: 0.05 } }] },
-        { name: '不落圣城', desc: '每阶【终极·不落之城】全队护盾量 +18%、物抗增益 +6%；终极护盾被击破时对全体敌人造成相当于吸收量 60% 的圣光伤害（每阶 +15%）', effects: [{ type: 'shield_multiplier', skillIds: ['sk_u1'], valuePerRank: 0.18 }, { type: 'buff_strength', skillIds: ['sk_u1'], valuePerRank: 0.06 }, { type: 'skill_effect', skillIds: ['sk_u1'], effect: { type: 'shield_burst', ratio: 0.6, element: 'holy' }, perRank: { ratio: 0.15 } }] },
-      ],
-    },
-  ]),
-
+  // 圣盾骑士使用等级解锁的路线核心与主动技能。
   // ==================== 2. 狂战守卫：血怒 / 不灭 / 复仇 ====================
   buildCharacterTree('berserker_guard', 'bg', [
     {
@@ -141,46 +102,7 @@ const TREE_DEFINITIONS = [
     },
   ]),
 
-  // ==================== 3. 影刃刺客：暗杀 / 破绽 / 猎杀 ====================
-  buildCharacterTree('shadow_assassin', 'sa', [
-    {
-      id: 'assassinate',
-      name: '暗杀',
-      desc: '极致放大单次背刺与暴击爆发，一击定生死。',
-      nodes: [
-        { name: '锋利刀刃', desc: '每阶物攻 +4%', effects: [{ type: 'stat_modifier', stat: 'atk', mode: 'pct', valuePerRank: 0.04 }] },
-        { name: '致命一击', desc: '每阶暴击率 +2.5%、暴击伤害 +6%', effects: [{ type: 'stat_modifier', stat: 'critRate', mode: 'flat', valuePerRank: 0.025 }, { type: 'stat_modifier', stat: 'critDmg', mode: 'flat', valuePerRank: 0.06 }] },
-        { name: '暗影潜伏', desc: '每阶【暗影隐匿】暴击增益 +8%，满阶冷却 -1 回合', effects: [{ type: 'buff_strength', skillIds: ['sa_a4'], valuePerRank: 0.08 }, { type: 'skill_cooldown', skillIds: ['sa_a4'], valuePerRank: 0.34 }] },
-        { name: '瞬间爆发', desc: '每阶【背刺】伤害倍率 +14%，满阶冷却 -1 回合', effects: [{ type: 'skill_multiplier', skillIds: ['sa_a3'], valuePerRank: 0.14 }, { type: 'skill_cooldown', skillIds: ['sa_a3'], valuePerRank: 0.34 }] },
-        { name: '死亡艺术', desc: '每阶单次暴击伤害 +12%，【终极·死亡宣判】倍率 +15%', effects: [{ type: 'stat_modifier', stat: 'critDmg', mode: 'flat', valuePerRank: 0.12 }, { type: 'skill_multiplier', skillIds: ['sa_u1'], valuePerRank: 0.15 }] },
-      ],
-    },
-    {
-      id: 'exploit',
-      name: '破绽',
-      desc: '专攻护甲穿透与无影绝杀，无视重甲坦克直接贯穿要害。',
-      nodes: [
-        { name: '穿甲利刃', desc: '每阶护甲穿透 +3.5%', effects: [{ type: 'stat_modifier', stat: 'armorPen', mode: 'flat', valuePerRank: 0.035 }] },
-        { name: '弱点识破', desc: '每阶【破绽打击】伤害倍率 +14%', effects: [{ type: 'skill_multiplier', skillIds: ['sa_a5'], valuePerRank: 0.14 }] },
-        { name: '蓄谋致命', desc: '每阶【致命准备】增伤强度 +8%，满阶冷却 -1 回合', effects: [{ type: 'buff_strength', skillIds: ['sa_a2'], valuePerRank: 0.08 }, { type: 'skill_cooldown', skillIds: ['sa_a2'], valuePerRank: 0.34 }] },
-        { name: '破防连刺', desc: '每阶【破绽打击】冷却降低（满阶 -1 回合），物攻 +3%', effects: [{ type: 'skill_cooldown', skillIds: ['sa_a5'], valuePerRank: 0.34 }, { type: 'stat_modifier', stat: 'atk', mode: 'pct', valuePerRank: 0.03 }] },
-        { name: '无影绝命', desc: '每阶【终极·无影绝杀】伤害倍率 +16%，全局穿甲 +4%', effects: [{ type: 'skill_multiplier', skillIds: ['sa_u2'], valuePerRank: 0.16 }, { type: 'stat_modifier', stat: 'armorPen', mode: 'flat', valuePerRank: 0.04 }] },
-      ],
-    },
-    {
-      id: 'hunt',
-      name: '猎杀',
-      desc: '优化杀意循环与瞬狱杀频率，加快残血收割节奏。',
-      nodes: [
-        { name: '猎手直觉', desc: '每阶冷却缩减 +2.5%、物攻 +2.5%', effects: [{ type: 'stat_modifier', stat: 'cdr', mode: 'flat', valuePerRank: 0.025 }, { type: 'stat_modifier', stat: 'atk', mode: 'pct', valuePerRank: 0.025 }] },
-        { name: '迅影突袭', desc: '每阶【暗影突袭】伤害 +14%，对【猎杀标记】目标增伤 +4%，满阶标记持续 +1 回合', effects: [{ type: 'skill_multiplier', skillIds: ['sa_a1'], valuePerRank: 0.14 }, { type: 'passive_modifier', passiveId: 'sa_passive', key: 'markDamageBonus', valuePerRank: 0.04 }, { type: 'status_duration', skillIds: ['sa_a1', 'sa_a5'], valuePerRank: 0.34 }] },
-        { name: '杀意盈满', desc: '每阶击杀目标额外返还杀意与 EP，【瞬狱杀】伤害 +10%', effects: [{ type: 'passive_modifier', passiveId: 'sa_passive', key: 'killRefund', valuePerRank: 1 }, { type: 'skill_multiplier', skillIds: ['sa_a6'], valuePerRank: 0.1 }] },
-        { name: '瞬狱精进', desc: '每阶【瞬狱杀】满阶消耗 -1 杀意（3→2），冷却降低（满阶 -1）', effects: [{ type: 'resource_cost', skillIds: ['sa_a6'], valuePerRank: -0.34 }, { type: 'skill_cooldown', skillIds: ['sa_a6'], valuePerRank: 0.34 }] },
-        { name: '收割宣判', desc: '每阶对生命低于 35% 目标伤害额外 +8%，【终极·死亡宣判】+12%', effects: [{ type: 'passive_modifier', passiveId: 'sa_passive', key: 'executeBonus', valuePerRank: 0.08 }, { type: 'skill_multiplier', skillIds: ['sa_u1'], valuePerRank: 0.12 }] },
-      ],
-    },
-  ]),
-
+  // 暗影刺客的等级路线见 assassin.js。
   // ==================== 4. 连击武者：蓄势 / 百裂 / 破军 ====================
   buildCharacterTree('combo_fighter', 'cf', [
     {

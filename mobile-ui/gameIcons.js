@@ -20,14 +20,25 @@ export const SKILL_ICON_MAP = {
   // ==================== V8.0 12 固定角色全部 108 技能图标 ====================
   // 1. 圣盾骑士
   sk_passive: { key: 'shield', color: '#60a5fa', roleTag: '核心被动' },
-  sk_a1: { key: 'shield_bash', color: '#3b82f6', roleTag: '盾击攒值' },
+  sk_a1: { key: 'shield_bash', color: '#3b82f6', roleTag: '盾击眩晕' },
   sk_a2: { key: 'taunt', color: '#f59e0b', roleTag: '强制挑衅' },
-  sk_a3: { key: 'castle', color: '#38bdf8', roleTag: '双防壁垒' },
+  sk_a3: { key: 'castle', color: '#38bdf8', roleTag: '自身护盾' },
   sk_a4: { key: 'shield_reflect', color: '#60a5fa', roleTag: '伤害分担' },
   sk_a5: { key: 'shield', color: '#0ea5e9', roleTag: '队友护盾' },
-  sk_a6: { key: 'heart', color: '#10b981', roleTag: '耗值自疗' },
-  sk_u1: { key: 'castle', color: '#fbbf24', roleTag: '终极群盾' },
-  sk_u2: { key: 'shield_reflect', color: '#fbbf24', roleTag: '终极分担' },
+  sk_iron: { key: 'shield_reflect', color: '#ffbb71', roleTag: '格挡反击' },
+  sk_i1: { key: 'shield', color: '#ffbb71', roleTag: '格挡' },
+  sk_i2: { key: 'stomp', color: '#ffbb71', roleTag: '失衡' },
+  sk_i3: { key: 'war_horn', color: '#ffbb71', roleTag: '群嘲' },
+  sk_i4: { key: 'castle', color: '#ffbb71', roleTag: '群体反击' },
+  sk_oath: { key: 'heart', color: '#76dfce', roleTag: '誓约链接' },
+  sk_g1: { key: 'angel_wings', color: '#76dfce', roleTag: '转移净化' },
+  sk_g2: { key: 'hero_helm', color: '#76dfce', roleTag: '代受' },
+  sk_g3: { key: 'heal', color: '#76dfce', roleTag: '生命共享' },
+  sk_g4: { key: 'crown', color: '#76dfce', roleTag: '绝对守护' },
+  sk_light: { key: 'holy', color: '#ffdd85', roleTag: '圣光循环' },
+  sk_l2: { key: 'droplet', color: '#ffdd85', roleTag: '净化治疗' },
+  sk_l3: { key: 'aura', color: '#ffdd85', roleTag: '护盾复制' },
+  sk_l4: { key: 'sunbeams', color: '#ffdd85', roleTag: '圣光裁决' },
   // 2. 狂战守卫
   bg_passive: { key: 'blood_sword', color: '#ef4444', roleTag: '核心被动' },
   bg_a1: { key: 'axe', color: '#ef4444', roleTag: '重斩攒怒' },
@@ -38,7 +49,18 @@ export const SKILL_ICON_MAP = {
   bg_a6: { key: 'shield', color: '#fb923c', roleTag: '不屈护盾' },
   bg_u1: { key: 'cleave', color: '#fbbf24', roleTag: '终极群斩' },
   bg_u2: { key: 'blood_sword', color: '#fbbf24', roleTag: '终极重生' },
-  // 3. 影刃刺客
+  // 3. 暗影刺客
+  sa_execution: { key: 'execute', color: '#fb7185', roleTag: '连环暗杀' },
+  sa_breach: { key: 'broken_shield', color: '#fb923c', roleTag: '洞察破绽' },
+  sa_hunt: { key: 'daggers', color: '#c084fc', roleTag: '如影随形' },
+  sa_d2: { key: 'backstab', color: '#fb7185', roleTag: '封喉' },
+  sa_d3: { key: 'execute', color: '#f43f5e', roleTag: '残月刃' },
+  sa_b2: { key: 'broken_shield', color: '#fb923c', roleTag: '裂甲横扫' },
+  sa_b3: { key: 'dagger', color: '#fdba74', roleTag: '断筋' },
+  sa_h1: { key: 'bullseye', color: '#d8b4fe', roleTag: '撒网' },
+  sa_h2: { key: 'dagger', color: '#a78bfa', roleTag: '追踪飞刃' },
+  sa_h3: { key: 'backstab', color: '#818cf8', roleTag: '猎影突进' },
+  sa_h4: { key: 'daggers', color: '#9333ea', roleTag: '夜幕围猎' },
   sa_passive: { key: 'dagger', color: '#a855f7', roleTag: '核心被动' },
   sa_a1: { key: 'daggers', color: '#c084fc', roleTag: '突袭攒杀' },
   sa_a2: { key: 'bullseye', color: '#e879f9', roleTag: '致命准备' },
@@ -46,8 +68,8 @@ export const SKILL_ICON_MAP = {
   sa_a4: { key: 'skull', color: '#818cf8', roleTag: '暗影隐匿' },
   sa_a5: { key: 'broken_shield', color: '#f43f5e', roleTag: '穿甲打击' },
   sa_a6: { key: 'execute', color: '#dc2626', roleTag: '满杀爆发' },
-  sa_u1: { key: 'execute', color: '#fbbf24', roleTag: '终极斩杀' },
-  sa_u2: { key: 'backstab', color: '#fbbf24', roleTag: '终极穿甲' },
+  sa_u1: { key: 'execute', color: '#fbbf24', roleTag: '残血斩杀' },
+  sa_u2: { key: 'backstab', color: '#fbbf24', roleTag: '切后穿甲' },
   // 4. 连击武者
   cf_passive: { key: 'fist', color: '#10b981', roleTag: '核心被动' },
   cf_a1: { key: 'buff_up', color: '#34d399', roleTag: '蓄势攒气' },
@@ -423,7 +445,7 @@ const WEAPON_BY_CLASS = {
 };
 
 /**
- * 解析武器装备的 Game-icons 矢量图标与发光强调色（与技能图标同一套视觉体系）
+ * 兼容旧存档的武器图标与品质色
  */
 export function resolveWeaponVisual(item = null, heroClassId = null, svgClass = 'gi-wpn-svg') {
   let typeId = null;
@@ -454,18 +476,28 @@ export function resolveWeaponVisual(item = null, heroClassId = null, svgClass = 
     key: meta.key,
     color,
     label: meta.label,
-    icon: renderGameIcon(meta.key, svgClass),
+    icon: equipmentImage(legacyWeapons[typeId] || "items/weapons/" + typeId, svgClass),
   };
 }
 
-// Original silhouettes in the same 512-unit coordinate system as the icon atlas.
-const gearArt = {
-  drum: '<path fill-rule="evenodd" d="M47 186Q235 82 433 186V385Q234 494 47 385ZM87 191Q240 257 393 191Q240 124 87 191ZM74 228L128 365L180 254ZM210 257L270 384L330 249ZM154 413L242 423L195 302ZM303 403L395 369L348 293Z"/><path d="M63 16L236 149L212 162L30 49ZM382 10L219 144L260 158L414 49Z"/>',
-  flute: '<g transform="rotate(43 256 256)"><path fill-rule="evenodd" d="M198 8H314L302 75V424L339 491H173L210 424V75ZM236 37H276V64H236ZM236 126H276V166H236ZM236 212H276V252H236ZM236 298H276V338H236Z"/><path d="M183 78H329V103H183ZM180 386H332V410H180Z"/></g>',
-  bell: '<path d="M200 86A55 55 0 1 1 312 86L268 80A16 16 0 1 0 244 80ZM63 381C176 295 55 119 197 98L256 153L314 98C459 121 336 291 449 381ZM54 402H458V439H54ZM206 452H306Q256 530 206 452Z"/><path d="M256 11L285 63L355 51L319 105L256 131L193 105L157 51L227 63Z"/>',
-  flask: '<path fill-rule="evenodd" d="M161 22H351V77H316V168A168 168 0 1 1 196 168V77H161ZM230 80V190Q134 219 127 306Q189 252 260 296Q330 324 386 283Q364 207 282 190V80Z"/>',
-  tome: '<g transform="rotate(-13 256 256)"><path fill-rule="evenodd" d="M112 50H428V447H102Q58 447 58 400V100Q58 50 112 50ZM109 373Q66 393 109 414H394V373ZM104 86H123V340H104ZM264 90L191 215L264 336L337 215ZM264 157L299 215L264 270L230 215Z"/></g>',
-  orb: '<path fill-rule="evenodd" d="M256 28A178 178 0 1 1 255 28ZM135 200Q170 108 278 89Q146 54 135 200ZM40 260L143 360L256 404L369 360L472 260L416 403L302 447L335 485H177L210 447L96 403Z"/>',
+function equipmentImage(path, cls) {
+  return '<img class="' + cls + ' gear-sprite" src="../assets/pixel/' + path + '.png" alt="">';
+}
+
+// Older saves use weaponIcon or a rarity, without a template ID.
+const legacyWeapons = {
+  battle_axe:'gear/berserker_guard_1', twin_daggers:'gear/shadow_assassin_1',
+  holy_mace:'gear/holy_bishop_1', crystal_wand:'gear/frost_mage_2',
+  arcane_staff:'gear/thunder_mage_1', halberd:'gear/berserker_guard_3',
+  shard_sword:'gear/shadow_assassin_2', greatsword:'items/weapons/rune_greatsword',
+};
+const legacyArmor = {
+  eq_armor_empty:'plate_armor', eq_armor_leather:'hide_armor', eq_armor_mail:'mail_armor',
+  eq_armor_plate:'plate_armor', eq_armor_rune:'robe_armor', eq_armor_dragon:'mail_armor',
+  eq_helm_knight:'plate_helm', eq_helm_hood:'hide_helm', eq_helm_iron:'plate_helm',
+  eq_helm_crest:'mail_helm', eq_helm_abyss:'robe_helm', eq_pants_cloth:'robe_pants',
+  eq_pants_leather:'hide_pants', eq_pants_steel:'mail_pants', eq_pants_greaves:'plate_pants',
+  eq_amulet_wood:'amulet_pendant',
 };
 
 const EQUIP_SLOT_ICON_TIERS = {
@@ -517,20 +549,13 @@ const EQUIP_SLOT_ICON_TIERS = {
 };
 
 /**
- * 统一解析全部 6 大装备槽位（武器/护甲/头盔/裤子/戒指/护符）的 Game-icons 矢量徽章
+ * 统一解析六个装备部位的 LibreSprite 贴图
  */
 export function resolveEquipVisual(slotId, item = null, heroClassId = null, svgClass = 'gi-wpn-svg') {
   const t = gearById[item?.templateId];
   if (t) {
-    // Layer each branch crest over the existing monochrome equipment silhouette.
-    const body = gearArt[t.icon] || GAME_ICON_PATHS[t.icon];
-    const art = t.crest
-      ? `<g transform="translate(6 6) scale(.91)">${body}</g>
-         <path d="M383 241L508 312V443L383 511L258 443V312Z" fill="#10182b" stroke="currentColor" stroke-width="14"/>
-         <g transform="translate(279 270) scale(.41)">${GAME_ICON_PATHS[t.crest]}</g>`
-      : body;
     return { typeId:t.id, key:t.icon, color:item.color || '#93c5fd', label:t.name,
-      icon:`<svg class="${svgClass}" viewBox="0 0 512 512" fill="currentColor" aria-hidden="true">${art}</svg>` };
+      icon:equipmentImage('gear/' + t.id, svgClass) };
   }
   if (slotId === 'weapon') {
     return resolveWeaponVisual(item, heroClassId, svgClass);
@@ -543,7 +568,7 @@ export function resolveEquipVisual(slotId, item = null, heroClassId = null, svgC
     key,
     color,
     label: slotId,
-    icon: renderGameIcon(key, svgClass),
+    icon: equipmentImage('gear/' + (legacyArmor[key] || key.slice(3)), svgClass),
   };
 }
 

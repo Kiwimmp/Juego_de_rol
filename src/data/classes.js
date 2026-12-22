@@ -20,142 +20,18 @@ export const MAX_EQUIPPED_PASSIVES = 0;
 export const MAX_EQUIPPED_ULTIMATES = 1;
 
 /**
- * 3×3 九宫格站位定义（按 行=上/中/下，列=前/中/后 排布）
+ * 编队初始站位表（4×5 战棋版本已全面移除原有九宫格属性/伤害/仇恨加成，仅保留初始落位映射）
  */
 export const FORMATION_SLOTS = [
-  {
-    index: 0,
-    row: 'front',
-    col: 0,
-    lane: 0,
-    label: '前排·上',
-    buffDesc: '防御 +20% / 生命 +10% · 伤害 -12%',
-    threatMul: 1.75,
-    dmgTakenMul: 0.94,
-    dmgDealtMul: 0.88,
-    modifiers: [
-      { stat: 'def', mode: 'pct', value: 0.2 },
-      { stat: 'maxHp', mode: 'pct', value: 0.1 },
-    ],
-  },
-  {
-    index: 1,
-    row: 'front',
-    col: 0,
-    lane: 1,
-    label: '前排·中(锋矢)',
-    buffDesc: '防御 +28% / 承伤 -10% · 伤害 -15%',
-    threatMul: 2.0,
-    dmgTakenMul: 0.9,
-    dmgDealtMul: 0.85,
-    modifiers: [{ stat: 'def', mode: 'pct', value: 0.28 }],
-  },
-  {
-    index: 2,
-    row: 'front',
-    col: 0,
-    lane: 2,
-    label: '前排·下',
-    buffDesc: '防御 +20% / 生命 +10% · 伤害 -12%',
-    threatMul: 1.75,
-    dmgTakenMul: 0.94,
-    dmgDealtMul: 0.88,
-    modifiers: [
-      { stat: 'def', mode: 'pct', value: 0.2 },
-      { stat: 'maxHp', mode: 'pct', value: 0.1 },
-    ],
-  },
-  {
-    index: 3,
-    row: 'mid',
-    col: 1,
-    lane: 0,
-    label: '中排·上(侧翼)',
-    buffDesc: '冷却缩减 +10% / 暴击 +5% · 防御 -12%',
-    threatMul: 1.05,
-    dmgTakenMul: 1.0,
-    dmgDealtMul: 1.0,
-    modifiers: [
-      { stat: 'cdr', mode: 'flat', value: 0.1 },
-      { stat: 'critRate', mode: 'flat', value: 0.05 },
-      { stat: 'def', mode: 'pct', value: -0.12 },
-    ],
-  },
-  {
-    index: 4,
-    row: 'mid',
-    col: 1,
-    lane: 1,
-    label: '中心位(标准)',
-    buffDesc: '无加成 · 无削弱（纯标准面板）',
-    threatMul: 1.0,
-    dmgTakenMul: 1.0,
-    dmgDealtMul: 1.0,
-    modifiers: [],
-  },
-  {
-    index: 5,
-    row: 'mid',
-    col: 1,
-    lane: 2,
-    label: '中排·下(策应)',
-    buffDesc: '治疗 +14% / 回血 +15% · 伤害 -8%',
-    threatMul: 0.95,
-    dmgTakenMul: 1.0,
-    dmgDealtMul: 0.92,
-    modifiers: [
-      { stat: 'healPower', mode: 'flat', value: 0.14 },
-      { stat: 'hpRegen', mode: 'pct', value: 0.15 },
-    ],
-  },
-  {
-    index: 6,
-    row: 'back',
-    col: 2,
-    lane: 0,
-    label: '后排·上(高地)',
-    buffDesc: '伤害 +15% / 爆伤 +15% · 生命 -15% / 防御 -15%',
-    threatMul: 0.5,
-    dmgTakenMul: 1.05,
-    dmgDealtMul: 1.15,
-    modifiers: [
-      { stat: 'critDmg', mode: 'flat', value: 0.15 },
-      { stat: 'maxHp', mode: 'pct', value: -0.15 },
-      { stat: 'def', mode: 'pct', value: -0.15 },
-    ],
-  },
-  {
-    index: 7,
-    row: 'back',
-    col: 2,
-    lane: 1,
-    label: '后排·中(中枢)',
-    buffDesc: '伤害 +10% / 治疗 +10% · 生命 -12% / 承伤 +8%',
-    threatMul: 0.45,
-    dmgTakenMul: 1.08,
-    dmgDealtMul: 1.1,
-    modifiers: [
-      { stat: 'healPower', mode: 'flat', value: 0.1 },
-      { stat: 'maxHp', mode: 'pct', value: -0.12 },
-    ],
-  },
-  {
-    index: 8,
-    row: 'back',
-    col: 2,
-    lane: 2,
-    label: '后排·下(法阵)',
-    buffDesc: '伤害 +15% / 冷却缩减 +16% · 生命 -15% / 防御 -15%',
-    threatMul: 0.5,
-    dmgTakenMul: 1.05,
-    dmgDealtMul: 1.15,
-    modifiers: [
-      { stat: 'cdr', mode: 'flat', value: 0.08 },
-      { stat: 'cdr', mode: 'flat', value: 0.08 },
-      { stat: 'maxHp', mode: 'pct', value: -0.15 },
-      { stat: 'def', mode: 'pct', value: -0.15 },
-    ],
-  },
+  { index: 0, row: 'front', col: 0, lane: 0, label: '前排·上', buffDesc: '初始站位（无属性加成）', threatMul: 1.0, dmgTakenMul: 1.0, dmgDealtMul: 1.0, modifiers: [] },
+  { index: 1, row: 'front', col: 0, lane: 1, label: '前排·中', buffDesc: '初始站位（无属性加成）', threatMul: 1.0, dmgTakenMul: 1.0, dmgDealtMul: 1.0, modifiers: [] },
+  { index: 2, row: 'front', col: 0, lane: 2, label: '前排·下', buffDesc: '初始站位（无属性加成）', threatMul: 1.0, dmgTakenMul: 1.0, dmgDealtMul: 1.0, modifiers: [] },
+  { index: 3, row: 'mid', col: 1, lane: 0, label: '中排·上', buffDesc: '初始站位（无属性加成）', threatMul: 1.0, dmgTakenMul: 1.0, dmgDealtMul: 1.0, modifiers: [] },
+  { index: 4, row: 'mid', col: 1, lane: 1, label: '中排·中', buffDesc: '初始站位（无属性加成）', threatMul: 1.0, dmgTakenMul: 1.0, dmgDealtMul: 1.0, modifiers: [] },
+  { index: 5, row: 'mid', col: 1, lane: 2, label: '中排·下', buffDesc: '初始站位（无属性加成）', threatMul: 1.0, dmgTakenMul: 1.0, dmgDealtMul: 1.0, modifiers: [] },
+  { index: 6, row: 'back', col: 2, lane: 0, label: '后排·上', buffDesc: '初始站位（无属性加成）', threatMul: 1.0, dmgTakenMul: 1.0, dmgDealtMul: 1.0, modifiers: [] },
+  { index: 7, row: 'back', col: 2, lane: 1, label: '后排·中', buffDesc: '初始站位（无属性加成）', threatMul: 1.0, dmgTakenMul: 1.0, dmgDealtMul: 1.0, modifiers: [] },
+  { index: 8, row: 'back', col: 2, lane: 2, label: '后排·下', buffDesc: '初始站位（无属性加成）', threatMul: 1.0, dmgTakenMul: 1.0, dmgDealtMul: 1.0, modifiers: [] },
 ];
 
 /**
@@ -277,15 +153,10 @@ export function calcTotalStatPoints(level) {
 }
 
 /**
- * V8.0 角色技能树总点数公式：
- * - Lv.10 解锁技能树并获得 5 点；
- * - 之后每提升 2 级获得 1 点；
- * - 上限 30 点（Lv.60 满点，角色等级仍无上限）。
+ * 技能点数已全面移除：所有英雄达到等级自动解锁技能，不再消耗技能树点数。
  */
-export function calcTotalTalentPoints(level) {
-  const lv = Math.max(1, Math.floor(level));
-  if (lv < 10) return 0;
-  return Math.min(30, 5 + Math.floor((lv - 10) / 2));
+export function calcTotalTalentPoints() {
+  return 0;
 }
 
 /**

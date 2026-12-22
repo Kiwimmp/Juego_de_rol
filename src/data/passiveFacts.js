@@ -22,14 +22,9 @@ export function getPassiveFacts(passive, { mods = {}, resourceCfg = null } = {})
   const triggers = [];
 
   switch (passive.passiveKind) {
-    case 'guard_oath': {
-      const cap = (p.maxPerCycle || 2) + Math.floor(mods.maxPerCycle || 0);
-      triggers.push(`受击或保护队友时获得 1 点${resName}（每行动周期最多 ${cap} 点，上限 ${resMax}）`);
-      if ((mods.counterGuardGain || 0) > 0) triggers.push(`技能树：盾反命中额外获得 ${Math.floor(mods.counterGuardGain)} 点${resName}`);
-      if ((mods.counterCdReduce || 0) > 0) triggers.push(`技能树：盾反命中缩短【盾牌打击】冷却`);
-      if ((mods.shieldCastGuard || 0) > 0) triggers.push(`技能树：施放护盾技能额外获得 ${Math.floor(mods.shieldCastGuard)} 点${resName}`);
+    case 'sk_passive':
+      triggers.push(passive.desc);
       break;
-    }
     case 'fury_blood': {
       const rate = (p.ragePer10PctHpLost || 15) * (1 + (mods.rageMul || 0));
       const min = (p.minRageOnHpLoss || 8) + Math.floor(mods.minRageBonus || 0);
@@ -38,8 +33,8 @@ export function getPassiveFacts(passive, { mods = {}, resourceCfg = null } = {})
     }
     case 'hunting_instinct': {
       const markBonus = (p.markDamageBonus || 0.12) + (mods.markDamageBonus || 0);
-      triggers.push(`攻击带【猎杀标记】目标：伤害 +${pct(markBonus)}，并额外获得 1 点${resName}`);
-      triggers.push(`主动攻击命中：获得 1 点${resName}（上限 ${resMax}）`);
+      triggers.push(`攻击带【猎杀标记】目标：伤害 +${pct(markBonus)}，每次行动额外获得 1 点${resName}`);
+      triggers.push(`普攻或不耗杀意的攻击：获得 1 点${resName}（上限 ${resMax}）`);
       if ((mods.killRefund || 0) > 0) triggers.push(`击杀返还 1 点${resName}并回复 EP`);
       break;
     }

@@ -1,10 +1,12 @@
+import { assassinSkills } from './assassin.js';
+import { knightSkills } from './knight.js';
 /**
  * ============================================================================
  * 放置 RPG V8.0 —— 12 固定角色完整技能配置表
  * ----------------------------------------------------------------------------
  * - 12 个固定职业核心被动（始终生效，不占装配槽）
- * - 72 个角色专属普通主动技能（每角色 6 个，Lv.1/1/10/20/30/40 解锁，最多装配 4 个）
- * - 24 个角色专属终极技能（每角色 2 个，Lv.15/40 解锁，最多装配 1 个，消耗 100 EP）
+ * - 82 个主动技能（圣盾骑士 16 个，其他职业各 6 个，最多装备 4 个）
+ * - 3 个骑士路线核心，22 个其他职业终极技能（各 2 个，Lv.15/40 解锁，最多装配 1 个，消耗 100 EP）
  * - 冷却统一以角色行动回合 (cooldownTurns) 为单位，不重复换算；
  * - 技能等级 (Lv.1~10) 与技能树 (talentRanks) 完全解耦：
  *   基础成长 = base * (1 + 0.06 * (skillLevel - 1))，仅作用于伤害/治疗/护盾/持续治疗倍率。
@@ -110,110 +112,7 @@ function ultimate(characterId, id, name, unlockLevel, cfg) {
 }
 
 const ALL_SKILLS = [
-  // ==========================================================================
-  // 1. 圣盾骑士 (shield_knight) — 防御型坦克 · 资源：守护值 (0..5)
-  // ==========================================================================
-  passive('shield_knight', 'sk_passive', '守护誓约', {
-    triggerEvent: 'OnDamageTaken',
-    passiveKind: 'guard_oath',
-    params: { maxPerCycle: 2, gainOnTaken: 1, gainOnProtect: 1 },
-    modifiers: [{ stat: 'def', mode: 'pct', value: 0.08 }],
-    desc: '【核心被动】自身承伤或保护队友时获得 1 点守护值（每自身行动周期最多获取 2 点，上限 5）；常驻物抗 +8%。',
-  }),
-  active('shield_knight', 'sk_a1', '盾牌打击', 1, {
-    targetType: 'single_enemy',
-    cooldownTurns: 1,
-    resourceGain: 1,
-    damageMultiplier: 1.25,
-    defScaling: 0.9,
-    tags: ['damage', 'shield_gen'],
-    effects: [
-      { type: 'damage', multiplier: 1.25, defScaling: 0.9, scalable: true },
-      { type: 'resource_gain', amount: 1 },
-    ],
-    desc: '对单体造成 125% 物攻 + 90% 物抗伤害，并获得 1 点守护值。',
-  }),
-  active('shield_knight', 'sk_a2', '强制挑衅', 1, {
-    targetType: 'single_enemy',
-    cooldownTurns: 3,
-    resourceGain: 1,
-    damageMultiplier: 0.7,
-    tags: ['taunt', 'protect'],
-    effects: [
-      { type: 'damage', multiplier: 0.7, scalable: true },
-      { type: 'taunt', duration: 2 },
-      { type: 'resource_gain', amount: 1 },
-    ],
-    desc: '对敌方造成 70% 物攻伤害，强迫敌方集火自身 2 回合，并获得 1 点守护值。',
-  }),
-  active('shield_knight', 'sk_a3', '钢铁壁垒', 10, {
-    targetType: 'self',
-    cooldownTurns: 3,
-    resourceGain: 1,
-    tags: ['def_buff', 'self_defense'],
-    effects: [
-      { type: 'stat_buff', buffId: 'sk_iron_wall', name: '钢铁壁垒', stat: 'def', pct: 0.4, duration: 3 },
-      { type: 'stat_buff', buffId: 'sk_iron_wall_m', name: '钢铁壁垒·魔', stat: 'magicDef', pct: 0.4, duration: 3 },
-      { type: 'resource_gain', amount: 1 },
-    ],
-    desc: '自身物抗与魔抗提高 40%，持续 3 回合，并获得 1 点守护值。',
-  }),
-  active('shield_knight', 'sk_a4', '骑士庇护', 20, {
-    targetType: 'lowest_ally',
-    cooldownTurns: 3,
-    resourceGain: 1,
-    tags: ['redirect', 'protect'],
-    effects: [
-      { type: 'damage_redirect', ratio: 0.6, duration: 2, targetScope: 'single_ally' },
-      { type: 'resource_gain', amount: 1 },
-    ],
-    desc: '为指定/最脆队友施加庇护 2 回合，为其分担 60% 可分担伤害，并获得 1 点守护值。',
-  }),
-  active('shield_knight', 'sk_a5', '圣盾祝福', 30, {
-    targetType: 'lowest_ally',
-    cooldownTurns: 2,
-    shieldMaxHpRatio: 0.16,
-    tags: ['shield', 'protect'],
-    effects: [
-      { type: 'shield', casterMaxHpRatio: 0.16, duration: 3, scalable: true },
-    ],
-    desc: '为一名队友施加相当于圣盾骑士 16% 最大生命的护盾，持续 3 回合。',
-  }),
-  active('shield_knight', 'sk_a6', '坚毅意志', 40, {
-    targetType: 'self',
-    cooldownTurns: 2,
-    resourceCost: { amount: 3 },
-    healMaxHpRatio: 0.15,
-    tags: ['self_heal', 'dispel', 'consume_resource'],
-    effects: [
-      { type: 'dispel_status', targetScope: 'self', maxCount: 2 },
-      { type: 'heal', targetMaxHpRatio: 0.15, scalable: true },
-      { type: 'damage_reduction', buffId: 'sk_resolve_dr', name: '坚毅减伤', value: 0.15, duration: 2 },
-    ],
-    desc: '消耗 3 点守护值，自我驱散最多 2 个可驱散负面状态，恢复自身 15% 最大生命，并获得 15% 减伤 2 回合。',
-  }),
-  ultimate('shield_knight', 'sk_u1', '终极·不落之城', 15, {
-    targetType: 'all_allies',
-    shieldMaxHpRatio: 0.24,
-    tags: ['team_shield', 'protect'],
-    effects: [
-      { type: 'shield', casterMaxHpRatio: 0.24, duration: 3, scalable: true },
-      { type: 'stat_buff', buffId: 'sk_citadel_def', name: '不落壁垒', stat: 'def', pct: 0.2, duration: 2 },
-    ],
-    desc: '【终极 100 EP】为全队提供相当于自身 24% 最大生命的护盾（3 回合）与 20% 物抗（2 回合）。',
-  }),
-  ultimate('shield_knight', 'sk_u2', '终极·绝对守护', 40, {
-    targetType: 'all_allies',
-    shieldMaxHpRatio: 0.12,
-    tags: ['team_redirect', 'protect'],
-    effects: [
-      { type: 'damage_redirect', ratio: 0.45, duration: 2, targetScope: 'all_allies' },
-      { type: 'damage_reduction', buffId: 'sk_abs_guard', name: '绝对守护', value: 0.3, duration: 2, selfOnly: true },
-      { type: 'shield', casterMaxHpRatio: 0.12, duration: 2, scalable: true },
-    ],
-    desc: '【终极 100 EP】2 回合内为全队分担 45% 伤害，自身获得 30% 减伤，并附赠全队 12% 生命护盾。',
-  }),
-
+  ...knightSkills(active,passive),
   // ==========================================================================
   // 2. 狂战守卫 (berserker_guard) — 反击型坦克 · 资源：怒气 (0..100)
   // ==========================================================================
@@ -316,104 +215,9 @@ const ALL_SKILLS = [
   }),
 
   // ==========================================================================
-  // 3. 影刃刺客 (shadow_assassin) — 单次高爆发物理输出 · 资源：杀意 (0..3)
+  // 3. 暗影刺客 (shadow_assassin) — 单次高爆发物理输出 · 资源：杀意 (0..3)
   // ==========================================================================
-  passive('shadow_assassin', 'sa_passive', '猎杀本能', {
-    triggerEvent: 'OnActionEnd',
-    passiveKind: 'hunting_instinct',
-    params: { gainOnAttack: 1, markDamageBonus: 0.12 },
-    modifiers: [{ stat: 'critRate', mode: 'flat', value: 0.06 }],
-    desc: '【核心被动】攻击带有「猎杀标记」的目标伤害 +12% 且额外积累 1 点杀意；主动攻击积累杀意（上限 3）；常驻暴击率 +6%。',
-  }),
-  active('shadow_assassin', 'sa_a1', '暗影突袭', 1, {
-    targetType: 'single_enemy',
-    cooldownTurns: 1,
-    resourceGain: 1,
-    damageMultiplier: 1.43,
-    tags: ['damage', 'builder', 'mark'],
-    effects: [
-      { type: 'damage', multiplier: 1.43, scalable: true },
-      { type: 'apply_status', statusId: 'hunting_mark', duration: 3, guaranteed: true },
-      { type: 'resource_gain', amount: 1 },
-    ],
-    desc: '单次造成 143% 物攻伤害，为目标施加【猎杀标记】（3 回合），并额外积累 1 点杀意。',
-  }),
-  active('shadow_assassin', 'sa_a2', '致命准备', 1, {
-    targetType: 'self',
-    cooldownTurns: 2,
-    resourceGain: 1,
-    tags: ['next_atk_buff'],
-    effects: [
-      { type: 'damage_amplification', buffId: 'sa_prep_amp', name: '致命准备', value: 0.25, duration: 2, consumeOnAttack: true },
-      { type: 'resource_gain', amount: 1 },
-    ],
-    desc: '进入伏击架势：自身下一次主动攻击伤害提高 25%，并获得 1 点杀意。',
-  }),
-  active('shadow_assassin', 'sa_a3', '背刺', 10, {
-    targetType: 'back_row_single',
-    cooldownTurns: 3,
-    damageMultiplier: 2.86,
-    tags: ['damage', 'backline', 'burst'],
-    effects: [
-      { type: 'damage', multiplier: 2.86, scalable: true },
-    ],
-    desc: '绕后切入敌方后排，单次造成 286% 高额物攻伤害。',
-  }),
-  active('shadow_assassin', 'sa_a4', '暗影隐匿', 20, {
-    targetType: 'self',
-    cooldownTurns: 3,
-    resourceGain: 1,
-    tags: ['stealth', 'crit_buff'],
-    effects: [
-      { type: 'damage_reduction', buffId: 'sa_stealth_dr', name: '暗影隐匿', value: 0.3, duration: 2 },
-      { type: 'stat_buff', buffId: 'sa_stealth_crit', name: '致命潜伏', stat: 'critRate', flat: 0.3, duration: 2, consumeOnAttack: true },
-      { type: 'resource_gain', amount: 1 },
-    ],
-    desc: '潜入暗影获得 30% 减伤（2 回合），下一次主动攻击暴击率提高 30%，并获 1 点杀意。',
-  }),
-  active('shadow_assassin', 'sa_a5', '破绽打击', 30, {
-    targetType: 'single_enemy',
-    cooldownTurns: 2,
-    damageMultiplier: 1.98,
-    armorPen: 0.3,
-    tags: ['damage', 'armor_pen', 'mark'],
-    effects: [
-      { type: 'damage', multiplier: 1.98, armorPen: 0.3, scalable: true },
-      { type: 'apply_status', statusId: 'hunting_mark', duration: 3, guaranteed: true },
-    ],
-    desc: '洞悉敌方弱点，单次造成 198% 物攻伤害（30% 穿甲），并刷新目标的【猎杀标记】（3 回合）。',
-  }),
-  active('shadow_assassin', 'sa_a6', '瞬狱杀', 40, {
-    targetType: 'single_enemy',
-    cooldownTurns: 2,
-    resourceCost: { amount: 3 },
-    damageMultiplier: 4.18,
-    armorPen: 0.15,
-    tags: ['damage', 'burst', 'consume_resource'],
-    effects: [
-      { type: 'damage', multiplier: 4.18, armorPen: 0.15, scalable: true },
-    ],
-    desc: '消耗 3 点杀意，单次斩出 418% 极致物攻伤害（15% 穿甲）。',
-  }),
-  ultimate('shadow_assassin', 'sa_u1', '终极·死亡宣判', 15, {
-    targetType: 'single_enemy',
-    damageMultiplier: 4.95,
-    tags: ['damage', 'execute', 'burst'],
-    effects: [
-      { type: 'damage', multiplier: 4.95, executeThreshold: 0.3, executeExtraMul: 0.45, scalable: true },
-    ],
-    desc: '【终极 100 EP】单次 495% 物攻斩杀；目标生命低于 30% 时伤害额外提高 45%。',
-  }),
-  ultimate('shadow_assassin', 'sa_u2', '终极·无影绝杀', 40, {
-    targetType: 'back_row_single',
-    damageMultiplier: 3.96,
-    armorPen: 0.5,
-    tags: ['damage', 'backline', 'armor_pen'],
-    effects: [
-      { type: 'damage', multiplier: 3.96, armorPen: 0.5, scalable: true },
-    ],
-    desc: '【终极 100 EP】瞬移切后单次 396% 物攻伤害，附带 50% 高额护甲穿透。',
-  }),
+  ...assassinSkills(active, passive),
 
   // ==========================================================================
   // 4. 连击武者 (combo_fighter) — 低频率多段物理输出 · 资源：蓄势 (0..6)

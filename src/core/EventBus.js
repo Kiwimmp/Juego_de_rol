@@ -63,6 +63,8 @@ export const Events = Object.freeze({
   COMBAT_HERO_REVIVE: 'combat:hero_revive',
   COMBAT_RESOURCE: 'combat:resource',
   COMBAT_PARTY_WIPE: 'combat:party_wipe',
+  COMBAT_GRID_MOVE: 'combat:grid_move',
+  COMBAT_GRID_DISPLACE: 'combat:grid_displace',
   STATUS_APPLY: 'status:apply',
   STATUS_RESIST: 'status:resist',
   STATUS_REMOVE: 'status:remove',

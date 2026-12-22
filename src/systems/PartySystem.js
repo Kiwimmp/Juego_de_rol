@@ -1,3 +1,4 @@
+import { routeCores, routeLevel, hasRoutes, setRouteCore, initRoutes } from '../data/routes.js';
 import { Events } from '../core/EventBus.js';
 import {
   CHARACTERS,
@@ -148,7 +149,7 @@ export class PartySystem {
   }
 
   /**
-   * 开局初始化：默认拥有 4 名固定角色（圣盾骑士、影刃刺客、烈焰法师、圣光主教）并按定位入列九宫格
+   * 开局初始化：默认拥有 4 名固定角色（圣盾骑士、暗影刺客、烈焰法师、圣光主教）并按定位入列九宫格
    */
   initDefaultParty(state) {
     state.roster = [];
@@ -384,6 +385,7 @@ export class PartySystem {
   getSkillUnlockLevel(characterId, skillId) {
     const ch = getCharacterById(characterId);
     if (!ch) return 999;
+    if (hasRoutes(ch.id)) return routeLevel(ch.id,skillId);
     if (ch.passiveId === skillId) return 1;
     const aIdx = ch.activeSkillIds.indexOf(skillId);
     if (aIdx >= 0) return ACTIVE_SKILL_UNLOCK_LEVELS[aIdx] ?? 1;
@@ -396,6 +398,7 @@ export class PartySystem {
     const ch = getCharacterById(hero?.characterId || hero?.classId);
     if (!ch) return false;
     return (
+      (hasRoutes(ch.id) && routeCores(ch.id).includes(skillId)) ||
       ch.passiveId === skillId ||
       ch.activeSkillIds.includes(skillId) ||
       ch.ultimateSkillIds.includes(skillId)
@@ -406,6 +409,7 @@ export class PartySystem {
     const ch = getCharacterById(hero?.characterId || hero?.classId);
     if (!ch) return [];
     const lv = hero.level || 1;
+    if (hasRoutes(ch.id)) return ch.activeSkillIds.filter(id=>lv>=routeLevel(ch.id,id));
     return ch.activeSkillIds.filter((_, idx) => lv >= (ACTIVE_SKILL_UNLOCK_LEVELS[idx] ?? 1));
   }
 
@@ -419,6 +423,7 @@ export class PartySystem {
   getUnlockedSkillIds(hero) {
     const ch = getCharacterById(hero?.characterId || hero?.classId);
     if (!ch) return [];
+    if (hasRoutes(ch.id)) return [ch.passiveId,...this.getUnlockedActiveSkillIds(hero),...(hero.level>=25?routeCores(ch.id):[])];
     return [ch.passiveId, ...this.getUnlockedActiveSkillIds(hero), ...this.getUnlockedUltimateSkillIds(hero)];
   }
 
@@ -449,6 +454,8 @@ export class PartySystem {
     if (hero.level < unlockLv) {
       return { ok: false, reason: `需要角色达到 Lv.${unlockLv} 解锁该技能` };
     }
+    if (hasRoutes(ch.id) && !SKILLS_MAP[skillId].damageMultiplier && !SKILLS_MAP[skillId].shieldMaxHpRatio && skillId!=='sk_l2')
+      return {ok:false,reason:'此技能随战术生效，无需升级'};
     const curLv = this.getSkillLevel(hero, skillId);
     if (curLv >= SKILL_MAX_LEVEL) {
       return { ok: false, reason: `技能已达上限 Lv.${SKILL_MAX_LEVEL}` };
@@ -494,9 +501,10 @@ export class PartySystem {
     if (ch.passiveId === skillId) {
       return { ok: false, reason: '职业核心被动始终生效，无需装配或卸下' };
     }
+    const isRouteCore = hasRoutes(ch.id) && routeCores(ch.id).includes(skillId);
     const isActive = ch.activeSkillIds.includes(skillId);
     const isUlt = ch.ultimateSkillIds.includes(skillId);
-    if (!isActive && !isUlt) {
+    if (!isActive && !isUlt && !isRouteCore) {
       return { ok: false, reason: '禁止跨角色装配技能' };
     }
 
@@ -505,7 +513,12 @@ export class PartySystem {
       return { ok: false, reason: `需要角色达到 Lv.${unlockLv} 解锁该技能` };
     }
 
-    const sk = SKILLS_MAP[skillId] || { id: skillId, name: skillId, type: isUlt ? 'ultimate' : 'active' };
+    const sk = SKILLS_MAP[skillId] || { id: skillId, name: skillId, type: isUlt ? 'ultimate' : isRouteCore ? 'passive' : 'active' };
+
+    if (isRouteCore) {
+      setRouteCore(hero,skillId);
+      return { ok: true, equipped: true, skill: sk, isRouteCore: true };
+    }
 
     if (isUlt) {
       if (hero.equippedUltimateId === skillId) {
@@ -543,6 +556,7 @@ export class PartySystem {
   onHeroLevelUp(hero) {
     if (!hero) return;
     hero.skillLevels = hero.skillLevels || {};
+    initRoutes(hero);
     hero.equippedActiveIds = Array.isArray(hero.equippedActiveIds) ? hero.equippedActiveIds : [];
     const unlockedActives = this.getUnlockedActiveSkillIds(hero);
     for (const sid of unlockedActives) {
@@ -582,17 +596,57 @@ export class PartySystem {
     return hero?.talentRanks || {};
   }
 
-  getTalentPointsInfo(hero) {
-    const total = calcTotalTalentPoints(hero.level);
-    const charId = hero.characterId || hero.classId;
-    const nodeMap = new Map(getHeroSkillTreeNodes(charId).map((n) => [n.id, n]));
-    let spent = 0;
-    for (const [id, rk] of Object.entries(this.getTalentRanks(hero))) {
-      const node = nodeMap.get(id);
-      if (!node) continue;
-      spent += Math.max(0, Math.min(node.maxRank || 3, rk || 0)) * (node.costPerRank || 1);
+  applyRecommendedBuildSkills(state, heroId, activeIds = [], coreOrUltId = null) {
+    const hero = this.getHeroById(state, heroId);
+    if (!hero) return { ok: false, reason: '无效英雄' };
+    const ch = getCharacterById(hero.characterId || hero.classId);
+    if (!ch) return { ok: false, reason: '无效角色配置' };
+
+    const unlockedActives = this.getUnlockedActiveSkillIds(hero);
+    const unlockedActiveSet = new Set(unlockedActives);
+    const picked = [];
+    for (const id of activeIds || []) {
+      if (unlockedActiveSet.has(id) && !picked.includes(id) && picked.length < MAX_EQUIPPED_ACTIVES) {
+        picked.push(id);
+      }
     }
-    return { total, spent, available: Math.max(0, total - spent) };
+    for (const id of hero.equippedActiveIds || []) {
+      if (unlockedActiveSet.has(id) && !picked.includes(id) && picked.length < MAX_EQUIPPED_ACTIVES) {
+        picked.push(id);
+      }
+    }
+    for (const id of unlockedActives) {
+      if (!picked.includes(id) && picked.length < MAX_EQUIPPED_ACTIVES) {
+        picked.push(id);
+      }
+    }
+    hero.equippedActiveIds = picked;
+
+    let appliedCoreOrUlt = false;
+    if (coreOrUltId) {
+      if (hasRoutes(ch.id) && routeCores(ch.id).includes(coreOrUltId)) {
+        if (hero.level >= routeLevel(ch.id,coreOrUltId)) {
+          setRouteCore(hero,coreOrUltId);
+          appliedCoreOrUlt = true;
+        }
+      } else if (this.getUnlockedUltimateSkillIds(hero).includes(coreOrUltId)) {
+        hero.equippedUltimateId = coreOrUltId;
+        appliedCoreOrUlt = true;
+      }
+    }
+
+    const matchedCount = (activeIds || []).filter((id) => picked.includes(id)).length;
+    return {
+      ok: true,
+      equippedActiveIds: [...hero.equippedActiveIds],
+      appliedCoreOrUlt,
+      matchedCount,
+      totalRecommended: (activeIds || []).length,
+    };
+  }
+
+  getTalentPointsInfo() {
+    return { total: 0, spent: 0, available: 0 };
   }
 
   getBranchPoints(hero, branchId) {
@@ -659,60 +713,19 @@ export class PartySystem {
   }
 
   pruneOrphanRanks(hero) {
-    const charId = hero.characterId || hero.classId;
-    const valid = new Set(getHeroSkillTreeNodes(charId).map((n) => n.id));
-    hero.talentRanks = hero.talentRanks || {};
-    let removed = 0;
-    for (const id of Object.keys(hero.talentRanks)) {
-      if (!valid.has(id)) {
-        delete hero.talentRanks[id];
-        removed++;
-      }
+    if (hasRoutes(hero.characterId)) {
+      hero.skillLevels ||= {};
+      initRoutes(hero);
     }
+    const prevCount = Object.keys(hero.talentRanks || {}).length;
+    hero.talentRanks = {};
     if ('jobId' in hero) delete hero.jobId;
     if ('skillRanks' in hero) delete hero.skillRanks;
-    return removed;
+    return prevCount;
   }
 
-  upgradeTalentNode(state, heroId, nodeId) {
-    const hero = this.getHeroById(state, heroId);
-    if (!hero) return { ok: false, reason: '无效英雄' };
-
-    const charId = hero.characterId || hero.classId;
-    const nodes = getHeroSkillTreeNodes(charId);
-    const nodeMap = new Map(nodes.map((n) => [n.id, n]));
-    const node = nodeMap.get(nodeId);
-    if (!node) return { ok: false, reason: '无效技能树节点' };
-
-    const reqLevel = node.requiredLevel ?? node.unlockLevel ?? 10;
-    if (hero.level < reqLevel) {
-      return { ok: false, reason: `需要角色达到 Lv.${reqLevel} 解锁该节点` };
-    }
-    if (!this.areNodePrereqsMet(hero, node, nodeMap)) {
-      return { ok: false, reason: '请先将前置节点升至满阶' };
-    }
-
-    hero.talentRanks = hero.talentRanks || {};
-    const curRank = hero.talentRanks[nodeId] || 0;
-    const maxRank = node.maxRank || 3;
-    if (curRank >= maxRank) {
-      return { ok: false, reason: '该节点已升至满阶' };
-    }
-
-    const cost = node.costPerRank || 1;
-    const tp = this.getTalentPointsInfo(hero);
-    if (tp.available < cost) {
-      return { ok: false, reason: `可用技能树点数不足（需要 ${cost} 点）` };
-    }
-
-    hero.talentRanks[nodeId] = curRank + 1;
-    this.bus.emit(Events.TALENT_UPDATED, {
-      heroId: hero.id,
-      characterId: charId,
-      nodeId,
-      newRank: hero.talentRanks[nodeId],
-    });
-    return { ok: true, node, newRank: hero.talentRanks[nodeId], remaining: tp.available - cost };
+  upgradeTalentNode() {
+    return { ok: false, reason: '已移除技能点数，角色达到等级即可自动学会技能' };
   }
 
   /** 兼容旧方法名 */

@@ -12,6 +12,7 @@
 
 import { clearFrame, composite, createFrame, createFx } from '../assets/pixelfx/core/fx.js';
 import { PAL } from '../assets/pixelfx/core/color.js';
+import * as shieldBash from '../assets/pixelfx/fx/melee/shield-bash.js';
 
 /** 自动判定特效的定向类型：projectile（飞行弹道）/ beam（定向射线）/ slash（定向挥砍）/ burst（原地爆发/光环） */
 const PROJECTILE_FX = new Set([
@@ -53,6 +54,7 @@ const SLASH_FX = new Set([
   'melee/claw-swipe',
   'melee/scythe-reap',
   'melee/hammer-smash',
+  'melee/shield-bash',
   'melee/uppercut',
   'melee/whip-crack',
 ]);
@@ -189,15 +191,23 @@ export function resolveOrientedPlacement(mod, destX, destY, { angle = 0, mirror 
 export const SKILL_VFX_MAP = {
   // ==================== V8.0 12 固定角色全部 108 技能特效（100% 实机存在的 PixelFX 模块与调色板） ====================
   // 1. 圣盾骑士 (shield_knight)
-  sk_passive: { fx: 'holy/divine-shield', pal: 'water', place: 'caster', label: '守护誓约光盾' },
-  sk_a1: { fx: 'melee/hammer-smash', pal: 'metal', place: 'target', label: '盾牌打击' },
+  sk_passive: { fx: 'holy/divine-shield', pal: 'water', place: 'caster', label: '不屈之心' },
+  sk_a1: { fx: 'melee/shield-bash', place: 'target', label: '盾牌打击' },
   sk_a2: { fx: 'status/rage', pal: 'gold', place: 'caster', label: '强制挑衅' },
   sk_a3: { fx: 'impacts/shield-block', pal: 'metal', place: 'caster', label: '钢铁壁垒' },
   sk_a4: { fx: 'holy/blessing', pal: 'water', place: 'target', label: '骑士庇护' },
   sk_a5: { fx: 'holy/divine-shield', pal: 'holy', place: 'target', label: '圣盾祝福' },
-  sk_a6: { fx: 'holy/heal', pal: 'heal', place: 'caster', label: '坚毅意志' },
-  sk_u1: { fx: 'scifi/force-field', pal: 'gold', place: 'aoe', label: '不落之城' },
-  sk_u2: { fx: 'holy/holy-pillar', pal: 'gold', place: 'aoe', label: '绝对守护' },
+  sk_l2: { fx: 'holy/heal', pal: 'heal', place: 'caster', label: '圣光灌注' },
+  sk_l3: { fx: 'scifi/force-field', pal: 'gold', place: 'aoe', label: '圣盾共鸣' },
+  sk_i1: { fx:'impacts/shield-block',pal:'metal',place:'caster',label:'盾墙架势' },
+  sk_i2: { fx:'melee/shield-bash',place:'target',label:'震地猛击' },
+  sk_i3: { fx:'status/rage',pal:'gold',place:'aoe',label:'挑战怒吼' },
+  sk_i4: { fx:'scifi/force-field',pal:'gold',place:'caster',label:'不动要塞' },
+  sk_g1: { fx:'holy/blessing',pal:'water',place:'target',label:'誓约转移' },
+  sk_g2: { fx:'holy/divine-shield',pal:'water',place:'target',label:'挺身而出' },
+  sk_g3: { fx:'holy/heal',pal:'heal',place:'target',label:'生命共享' },
+  sk_l4: { fx:'holy/holy-pillar',pal:'gold',place:'aoe',label:'圣光裁决' },
+  sk_g4: { fx: 'holy/holy-pillar', pal: 'gold', place: 'aoe', label: '绝对守护' },
 
   // 2. 狂战守卫 (berserker_guard)
   bg_passive: { fx: 'status/rage', pal: 'blood', place: 'caster', label: '狂怒之血' },
@@ -210,7 +220,18 @@ export const SKILL_VFX_MAP = {
   bg_u1: { fx: 'melee/spin-slash', pal: 'lava', place: 'aoe', label: '战神降临' },
   bg_u2: { fx: 'holy/heal', pal: 'blood', place: 'caster', label: '浴血重生' },
 
-  // 3. 影刃刺客 (shadow_assassin)
+  // 3. 暗影刺客 (shadow_assassin)
+  sa_execution: { fx: 'shadow/eclipse', pal: 'blood', place: 'target', label: '连环暗杀' },
+  sa_breach: { fx: 'melee/heavy-cleave', pal: 'blood', place: 'target', label: '洞察破绽' },
+  sa_hunt: { fx: 'melee/double-slash', pal: 'night', place: 'target', label: '如影随形' },
+  sa_d2: { fx: 'melee/thrust', pal: 'shadow', place: 'target', label: '封喉' },
+  sa_d3: { fx: 'melee/scythe-reap', pal: 'shadow', place: 'target', label: '残月刃' },
+  sa_b2: { fx: 'melee/heavy-cleave', pal: 'blood', place: 'target', label: '裂甲横扫' },
+  sa_b3: { fx: 'melee/thrust', pal: 'shadow', place: 'target', label: '断筋' },
+  sa_h1: { fx: 'shadow/eclipse', pal: 'blood', place: 'target', label: '撒网' },
+  sa_h2: { fx: 'melee/sword-slash', pal: 'shadow', place: 'target', label: '追踪飞刃' },
+  sa_h3: { fx: 'melee/double-slash', pal: 'night', place: 'target', label: '猎影突进' },
+  sa_h4: { fx: 'shadow/eclipse', pal: 'blood', place: 'target', label: '夜幕围猎' },
   sa_passive: { fx: 'shadow/shadow-flames', pal: 'shadow', place: 'caster', label: '猎杀本能' },
   sa_a1: { fx: 'melee/sword-slash', pal: 'shadow', place: 'target', label: '暗影突袭' },
   sa_a2: { fx: 'arcane/spell-charge', pal: 'shadow', place: 'caster', label: '致命准备' },
@@ -471,6 +492,7 @@ export const ACTION_VFX_MAP = {
 export function getSkillVfxSpec(skillId, skillName = '', side = 'hero') {
   if (skillId && SKILL_VFX_MAP[skillId]) return SKILL_VFX_MAP[skillId];
   const nm = String(skillName || '');
+  if (nm === '盾牌打击') return SKILL_VFX_MAP.sk_a1;
   if (/火|焰|炎|爆|燃|阳|熔/.test(nm)) return { fx: 'fire/fireball', pal: 'fire', place: 'target', label: '烈焰冲击' };
   if (/冰|霜|寒|冻|雪/.test(nm)) return { fx: 'ice/ice-lance', pal: 'ice', place: 'target', label: '寒冰冲击' };
   if (/雷|电|霆|闪/.test(nm)) return { fx: 'lightning/lightning-strike', pal: 'electric', place: 'target', label: '雷霆打击' };
@@ -486,7 +508,7 @@ export function getSkillVfxSpec(skillId, skillName = '', side = 'hero') {
 }
 
 /** 懒加载缓存：每个 pixelfx 模块仅导入一次 */
-const _modCache = new Map();
+const _modCache = new Map([['melee/shield-bash', Promise.resolve(shieldBash)]]);
 export function loadPixelfxModule(fxPath) {
   if (_modCache.has(fxPath)) return _modCache.get(fxPath);
   const p = import(`../assets/pixelfx/fx/${fxPath}.js`).catch((err) => {
@@ -727,6 +749,16 @@ export class BattlePixelVfxStage {
       if (pt) targetPts.push({ pt, act });
     }
 
+    // Shield bash includes its own flash. Resource gain on the caster is not a second hit.
+    if (spec.fx === 'melee/shield-bash') {
+      const target = targetPts.find(({act}) => act.kind === 'damage' && act.targetSide !== e.side);
+      if (!target) return;
+      const {pt, act} = target;
+      const angle = this._resolveAngle(kind, e.side, casterPt, pt);
+      this.spawnAt(spec, pt.x, pt.y, { angle, speedMul, anchorAtOrigin:true, light:act.isCrit ? 1.25 : 1 });
+      return 1000 * shieldBash.contact / speedMul;
+    }
+
     // 对所有承受直接伤害的目标叠加受击白光火花特效（敌我双方皆生效）
     const seenHitKeys = new Set();
     for (const { pt, act } of targetPts) {
@@ -913,7 +945,7 @@ export class SkillPreviewPlayer {
     const probe = resolveOrientedPlacement(mod, 0, 0, { angle, mirror });
     const cw = probe.outW;
     const ch = probe.outH;
-    const placed = resolveOrientedPlacement(mod, cw / 2, ch / 2, { angle, mirror });
+    const placed = resolveOrientedPlacement(mod, cw / 2, ch / 2, { angle, mirror, anchorAtOrigin: mod === shieldBash });
 
     canvasEl.width = cw;
     canvasEl.height = ch;

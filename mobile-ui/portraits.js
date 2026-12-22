@@ -9,6 +9,7 @@ import { monsterSprite } from '../src/data/monsterThemes.js';
  */
 
 import { CHARACTERS } from '../src/data/characters.js';
+import { MATERIALS } from '../src/data/lifeSkills.js';
 import { resolveEquipVisual } from './gameIcons.js';
 
 export const CLASS_PALETTES = {
@@ -166,8 +167,8 @@ export function renderLabNodeIcon(nodeType) {
   return `<img class="pixel-lab-ico" src="../assets/pixel/labyrinth/${safeId}.png" alt="${safeId}" loading="lazy" />`;
 }
 
-export const MAT_ICON = {
-  enhance_stone: '💠', iron_ore: '⛏️', mithril_ore: '🔩', leather: '🟫', thick_hide: '🟤',
-  wheat: '🌾', herb: '🌿', spirit_fruit: '🍎', fish: '🐟', deep_fish: '🐠',
-  pearl: '⚪', wool: '🧶', refine_crystal: '💎', abyss_core: '🌌',
-};
+export function renderMaterialIcon(id) {
+  const material = MATERIALS[id];
+  if (!material?.id) return '📦';
+  return `<img class="material-sprite" src="../assets/pixel/materials/${material.id}.png" alt="">`;
+}

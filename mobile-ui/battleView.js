@@ -345,6 +345,8 @@ const INTENT_META = {
 };
 
 function renderIntentBadgeHtml(intent) {
+  const word = intent?.interruptible?'蓄力':['眩晕','已打断'].includes(intent?.label)?intent.label:'';
+  if (word || intent?.stagger) return `<span class="kn-chip enemy" title="${escapeHtml(intent.skillName||'')}">${word}${intent.stagger?' 失衡':''}</span>`;
   const info = INTENT_META[intent?.type] || INTENT_META.attack;
   const tip = intent?.skillName ? `${info.label}：${intent.skillName}` : info.label;
   return `<span class="enemy-intent-badge ${info.cls}" title="${escapeHtml(tip)}">${renderVectorIcon(info.icon, 'intent-svg')}</span>`;
@@ -428,7 +430,7 @@ export function renderBattlefieldArena(els, snap, helpers) {
         <div class="unit-ground-halo enemy" aria-hidden="true"></div>
         <div class="unit-avatar-stage">
           <button class="unit-inspect-btn" type="button" data-menemy-inspect="${e.uid}" title="查看敌方详细属性与技能">i</button>
-          <div class="unit-intent-slot" data-me-intent="${e.uid}">${renderIntentBadgeHtml(e.nextIntent)}</div>
+          <div class="unit-intent-slot" data-me-intent="${e.uid}">${renderIntentBadgeHtml({...e.nextIntent,stagger:e.stagger})}</div>
           ${renderEnemyEmblem(e.role, e.isBoss, e.classId, e.theme, e.eliteId)}
           ${e.isBoss || e.isCaptain ? '<span class="unit-boss-mark" title="精英首领">★</span>' : ''}
         </div>
@@ -454,10 +456,10 @@ export function renderBattlefieldArena(els, snap, helpers) {
     if (!card) continue;
     const pct = Math.min(100, (e.hp / Math.max(1, e.maxHp)) * 100);
     const isTurn = turnState.activeTurnActor?.side === 'enemy' && turnState.activeTurnActor.id === e.uid;
-    const isTarget = turnState.selectedTargetEnemyUid === e.uid;
     card.classList.toggle('dead', !e.alive);
     card.classList.toggle('active-turn', isTurn);
-    card.classList.toggle('targeted', isTarget);
+    card.classList.remove('targeted');
+    if (slot) slot.classList.toggle('is-acting', isTurn && e.alive);
 
     const txtEl = card.querySelector(`[data-mehp-txt="${e.uid}"]`);
     if (txtEl) txtEl.textContent = formatNum(e.hp, 0);
@@ -468,17 +470,16 @@ export function renderBattlefieldArena(els, snap, helpers) {
 
     const intentEl = card.querySelector(`[data-me-intent="${e.uid}"]`);
     if (intentEl) {
-      const iKey = e.alive ? `${e.nextIntent?.type || 'attack'}:${e.nextIntent?.skillName || ''}` : 'dead';
+      const iKey = e.alive ? `${e.stagger}:${e.nextIntent?.label}:${e.nextIntent?.type || 'attack'}:${e.nextIntent?.skillName || ''}` : 'dead';
       if (intentEl.dataset.ikey !== iKey) {
         intentEl.dataset.ikey = iKey;
-        intentEl.innerHTML = e.alive ? renderIntentBadgeHtml(e.nextIntent) : '';
+        intentEl.innerHTML = e.alive ? renderIntentBadgeHtml({...e.nextIntent,stagger:e.stagger}) : '';
       }
     }
 
     const tagBox = card.querySelector(`[data-me-tags="${e.uid}"]`);
     if (tagBox) {
       const tags = [];
-      if (isTarget) tags.push(renderStatusChip('bullseye', null, 'st-target', '已锁定集火目标'));
       const statuses = Array.isArray(e.statuses) ? e.statuses : [];
       for (const st of statuses.slice(0, 5)) {
         tags.push(renderStatusSnapshotChip(st));
@@ -721,7 +722,18 @@ export function renderBattleLogTicker(el, rawSummary, round = 1) {
  * @param {object} opts { cd, effCd, castable, hasMana, iconUrl }
  */
 export function renderSkillButton(sk, opts = {}) {
-  const { cd = 0, effCd = 0, castable = false, hasMana = true, iconUrl = null } = opts;
+  const {
+    cd = 0,
+    effCd = 0,
+    castable = false,
+    hasMana = true,
+    outOfRange = false,
+    reason = '',
+    code = '',
+    rangeLabel = '',
+    isAiming = false,
+    iconUrl = null,
+  } = opts;
 
   if (!sk) {
     return `<button class="skbtn empty" disabled title="未装配技能">
@@ -731,7 +743,7 @@ export function renderSkillButton(sk, opts = {}) {
   }
 
   const meta = resolveSkillIconMeta(sk);
-  const state = cd > 0 ? 'cooldown' : !hasMana ? 'no_mana' : 'ready';
+  const state = cd > 0 ? 'cooldown' : !hasMana ? 'no_mana' : outOfRange ? 'out_of_range' : 'ready';
   const canCastNow = state === 'ready' && castable;
 
   const iconHtml = iconUrl
@@ -743,16 +755,32 @@ export function renderSkillButton(sk, opts = {}) {
       ? `<span class="skbtn-cd-scrim" aria-label="冷却 ${cd} 回合"><span class="skbtn-cd-num mono">${cd}</span></span>`
       : state === 'no_mana'
         ? `<span class="skbtn-nomana-scrim" aria-label="能量不足"><span class="skbtn-nomana-badge">${renderVectorIcon('droplet', 'skbtn-nomana-svg')}</span></span>`
-        : '';
+        : state === 'out_of_range'
+          ? `<span class="skbtn-range-scrim" aria-label="距离不够"><span class="skbtn-range-tag">距离不够</span></span>`
+          : '';
 
-  return `<button class="skbtn state-${state} ${canCastNow ? 'castable' : ''}"
+  const rangeChipHtml =
+    rangeLabel && rangeLabel !== '全图' && state !== 'cooldown'
+      ? `<span class="skbtn-range-pill mono">${escapeHtml(rangeLabel.replace('射程', ''))}</span>`
+      : '';
+
+  const tipParts = [`${sk.name} (CD ${effCd}回合)`];
+  if (rangeLabel) tipParts.push(rangeLabel);
+  if (reason && !canCastNow) tipParts.push(reason);
+  else if (sk.desc) tipParts.push(sk.desc);
+
+  return `<button class="skbtn state-${state} ${canCastNow ? 'castable' : ''} ${isAiming ? 'is-aiming' : ''}"
     style="--sk-accent:${meta.color}"
     data-bsk-id="${escapeHtml(sk.id)}"
     data-bsk-state="${state}"
+    data-bsk-code="${escapeHtml(code || state)}"
+    data-bsk-reason="${escapeHtml(reason || '')}"
+    data-bsk-range="${escapeHtml(rangeLabel || '')}"
     data-bsk-castable="${canCastNow ? '1' : '0'}"
-    title="${escapeHtml(`${sk.name} (CD ${effCd}回合) · ${sk.desc || ''}`)}">
+    title="${escapeHtml(tipParts.join(' · '))}">
     <span class="skbtn-frame">
       <span class="skbtn-icon">${iconHtml}</span>
+      ${rangeChipHtml}
       ${overlayHtml}
     </span>
     <span class="skbtn-label">${escapeHtml(sk.name)}</span>
@@ -876,7 +904,9 @@ export function renderActionConsole(els, snap, helpers) {
     if (shBar) shBar.style.width = `${shPct}%`;
     if (epEl) {
       const ep = Math.round(displayHeroSlot.ep || 0);
-      epEl.textContent = `EP ${ep}/100`;
+      const path=displayHeroSlot.passiveSkills?.[1];
+      epEl.textContent = h.characterId==='shield_knight' ? (path?.id==='sk_light' ?
+        '圣光 '+Math.floor(displayHeroSlot.light||0)+'/'+Math.floor(maxHp*.4) : path?.name||'不屈之心') : `EP ${ep}/100`;
       epEl.classList.toggle('full', ep >= 100);
     }
     if (resEl) {
@@ -898,12 +928,15 @@ export function renderActionConsole(els, snap, helpers) {
   const sMods = displayHeroSlot?.statusMods || {};
   const isSilenced = Boolean(sMods.isSilenced);
   const isDisarmed = Boolean(sMods.isDisarmed);
+  const skillStates = displayHeroSlot?.skillStates || {};
+  const pendingSkillId = helpers.pendingSkillId || null;
   const skillSig = [
     isAwaiting ? 'cast' : 'view',
+    pendingSkillId || '',
     isSilenced ? 'sil' : '',
     isDisarmed ? 'dis' : '',
     hero
-      ? `${hero.id}:${Math.round(cdr * 100)}:${curEp >= 100 ? 1 : 0}:${curRes}:${activeSkills.map((sk) => `${sk.id}:${cooldowns[sk.id] || 0}`).join(',')}|${ultimateSkill?.id || ''}`
+      ? `${hero.id}:${displayHeroSlot?.gridRow ?? ''},${displayHeroSlot?.gridCol ?? ''}:${Math.round(cdr * 100)}:${curEp >= 100 ? 1 : 0}:${curRes}:${activeSkills.map((sk) => `${sk.id}:${cooldowns[sk.id] || 0}:${skillStates[sk.id]?.code || ''}`).join(',')}|${ultimateSkill?.id || ''}:${ultimateSkill ? skillStates[ultimateSkill.id]?.code || '' : ''}`
       : 'none',
   ].join('|');
 
@@ -924,11 +957,30 @@ export function renderActionConsole(els, snap, helpers) {
         const isPhysAtk = sk.damageType === 'physical' && ((sk.damageMultiplier || 0) > 0 || (sk.effects || []).some((e) => e.type === 'damage' || e.type === 'multi_hit_damage'));
         const isSpellOrUtil = sk.damageType === 'magic' || (sk.tags || []).some((t) => silenceTags.has(t));
         const blockedByControl = (isDisarmed && isPhysAtk) || (isSilenced && isSpellOrUtil);
+        const stInfo = skillStates[sk.id] || null;
+        const outOfRange = stInfo?.code === 'out_of_range';
+        const noTarget = stInfo?.code === 'no_target';
+        let reason = stInfo?.reason || '';
+        let code = stInfo?.code || '';
+        if (!reason) {
+          if (cd > 0) { code = 'cooldown'; reason = `技能冷却中（剩余 ${cd} 回合）`; }
+          else if (blockedByControl) { code = isDisarmed ? 'disarmed' : 'silenced'; reason = isDisarmed ? '处于【缴械】状态，无法使用物理攻击技' : '处于【沉默】状态，无法施放法术/功能技'; }
+          else if (!hasRes) { code = 'no_resource'; reason = `${displayHeroSlot?.resourceName || '职业资源'}不足`; }
+          else if (!isAwaiting) { code = 'waiting'; reason = `当前非【${hero?.name || '该英雄'}】行动回合`; }
+        } else if (!isAwaiting && stInfo?.ok) {
+          code = 'waiting';
+          reason = `当前非【${hero?.name || '该英雄'}】行动回合`;
+        }
         return renderSkillButton(sk, {
           cd,
           effCd,
-          castable: isAwaiting && cd <= 0 && hasRes && !blockedByControl,
+          castable: isAwaiting && cd <= 0 && hasRes && !blockedByControl && !outOfRange && !noTarget,
           hasMana: hasRes && !blockedByControl,
+          outOfRange,
+          reason,
+          code,
+          rangeLabel: stInfo?.rangeLabel || '',
+          isAiming: pendingSkillId === sk.id,
           iconUrl: sk.iconUrl || null,
         });
       })
@@ -937,11 +989,27 @@ export function renderActionConsole(els, snap, helpers) {
     let ultHtml = '';
     if (ultimateSkill) {
       const hasEp = curEp >= (ultimateSkill.epCost || 100);
-      ultHtml = `<div class="skbtn-ult-wrap ${hasEp ? 'ep-ready' : ''}">${renderSkillButton(ultimateSkill, {
+      const stInfo = skillStates[ultimateSkill.id] || null;
+      const outOfRange = stInfo?.code === 'out_of_range';
+      const noTarget = stInfo?.code === 'no_target';
+      const reason = !hasEp
+        ? `终极能量不足（${curEp}/${ultimateSkill.epCost || 100} EP）`
+        : outOfRange || noTarget
+          ? stInfo.reason
+          : !isAwaiting
+            ? `当前非【${hero?.name || '该英雄'}】行动回合`
+            : '';
+      const code = !hasEp ? 'no_ep' : outOfRange ? 'out_of_range' : noTarget ? 'no_target' : !isAwaiting ? 'waiting' : 'ready';
+      ultHtml = `<div class="skbtn-ult-wrap ${hasEp && !outOfRange ? 'ep-ready' : ''}">${renderSkillButton(ultimateSkill, {
         cd: 0,
         effCd: 0,
-        castable: isAwaiting && hasEp,
+        castable: isAwaiting && hasEp && !outOfRange && !noTarget,
         hasMana: hasEp,
+        outOfRange: hasEp && outOfRange,
+        reason,
+        code,
+        rangeLabel: stInfo?.rangeLabel || '',
+        isAiming: pendingSkillId === ultimateSkill.id,
         iconUrl: ultimateSkill.iconUrl || null,
       })}</div>`;
     } else {
@@ -950,8 +1018,363 @@ export function renderActionConsole(els, snap, helpers) {
         <span class="skbtn-label">Lv.15终极</span>
       </button></div>`;
     }
-    bar.innerHTML = activeHtml + ultHtml;
+    const knight=hero?.characterId==='shield_knight';
+    bar.classList.toggle('kn-four',knight);
+    bar.innerHTML = activeHtml + (knight?'':ultHtml);
   });
 
   return { activeHeroSlot, displayHeroSlot, isAwaiting };
+}
+
+// ============================================================================
+// 6. 4×5 轻战棋渲染（共享棋盘 + 持久单位节点 + 高亮/落点预览）
+// ============================================================================
+
+function tacticsUnitPosition(snap, side, id) {
+  const fromGrid = (snap.grid?.units || []).find((u) => u.side === side && u.id === id);
+  if (fromGrid) return { row: fromGrid.row, col: fromGrid.col };
+  return null;
+}
+
+export function renderTacticsArena(els, snap, helpers = {}) {
+  const { activeSlots, enemies, turnState, towerInfo, state } = snap;
+  const inTower = Boolean(state.tower?.active);
+  const { renderIfChanged } = helpers;
+  const enemyGrid = els.enemyGrid;
+  const partyGrid = els.partyGrid;
+  const cellsEl = els.cells;
+
+  // 固定 6×5 = 30 格底盘（上2行敌方 / 中2行中立争夺区 / 下2行我方）
+  if (cellsEl && cellsEl.childElementCount !== 30) {
+    let html = '';
+    for (let row = 0; row < 6; row++) {
+      for (let col = 0; col < 5; col++) {
+        const zone = row <= 1 ? 'enemy' : row <= 3 ? 'neutral' : 'ally';
+        html += `<button type="button" class="tactic-cell ${zone}-zone" role="gridcell" data-cell="${row},${col}" data-row="${row}" data-col="${col}" aria-label="第 ${row + 1} 行第 ${col + 1} 列"></button>`;
+      }
+    }
+    cellsEl.innerHTML = html;
+  }
+
+  // ---- 敌方单位：签名只包含身份（坐标在逐帧更新中修改 --row/--col，触发 CSS 过渡） ----
+  const enemyRosterSig = enemies.length === 0
+    ? `empty:${inTower && !towerInfo.inBattle ? 'lab' : 'wait'}`
+    : enemies.map((e) => `${e.uid}:${e.name}:${e.isBoss ? 1 : 0}:${e.isCaptain ? 1 : 0}`).join('|');
+
+  renderIfChanged('mBattleEnemies', enemyRosterSig, () => {
+    if (enemies.length === 0) {
+      enemyGrid.innerHTML = inTower && !towerInfo.inBattle
+        ? '<div class="arena-wait-pill">🧭 本格已结束 · 点击上方返回迷宫推进</div>'
+        : '<div class="arena-wait-pill">搜寻下一支敌方小队...</div>';
+      return;
+    }
+    enemyGrid.innerHTML = enemies.map((e) => {
+      const p = tacticsUnitPosition(snap, 'enemy', e.uid) || { row: e.gridRow ?? 1, col: e.gridCol ?? 3 };
+      const pct = Math.min(100, (e.hp / Math.max(1, e.maxHp)) * 100);
+      const shortName = e.name.replace(/^\[队长\]\s*/, '');
+      return `<div class="tactic-unit-slot enemy-slot" data-unit="enemy:${e.uid}" style="--row:${p.row};--col:${p.col}">
+        <div class="arena-unit enemy-unit ${e.isBoss ? 'is-boss' : ''}" data-menemy-uid="${e.uid}">
+          <div class="unit-ground-halo enemy" aria-hidden="true"></div>
+          <div class="unit-avatar-stage">
+            <button class="unit-inspect-btn" type="button" data-menemy-inspect="${e.uid}" title="查看敌方详细属性与技能">i</button>
+            <div class="unit-intent-slot" data-me-intent="${e.uid}">${renderIntentBadgeHtml({ ...e.nextIntent, stagger: e.stagger })}</div>
+            ${renderEnemyEmblem(e.role, e.isBoss, e.classId, e.theme, e.eliteId)}
+            ${e.isBoss || e.isCaptain ? '<span class="unit-boss-mark" title="精英首领">★</span>' : ''}
+          </div>
+          <div class="unit-plate">
+            <div class="unit-name-row">
+              <span class="unit-name">${escapeHtml(shortName)}</span>
+              <span class="unit-lv mono">Lv.${e.level || stageLevelFallback(e)}</span>
+            </div>
+            <div class="hc-bar hp">
+              <div class="hp-fill-ghost" data-mehp-ghost="${e.uid}" style="width:${pct}%"></div>
+              <div class="hc-fill enemy" data-mehp-bar="${e.uid}" style="width:${pct}%"></div>
+              <span class="hc-bar-val mono" data-mehp-txt="${e.uid}">${formatNum(e.hp, 0)}</span>
+            </div>
+            <div class="unit-status-row" data-me-tags="${e.uid}"></div>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+  });
+
+  for (const e of enemies) {
+    const card = enemyGrid.querySelector(`[data-menemy-uid="${e.uid}"]`);
+    if (!card) continue;
+    const slot = card.closest('.tactic-unit-slot');
+    const p = tacticsUnitPosition(snap, 'enemy', e.uid) || { row: e.gridRow, col: e.gridCol };
+    if (slot && Number.isInteger(p?.row)) {
+      slot.style.setProperty('--row', String(p.row));
+      slot.style.setProperty('--col', String(p.col));
+    }
+    const pct = Math.min(100, (e.hp / Math.max(1, e.maxHp)) * 100);
+    const isTurn = turnState.activeTurnActor?.side === 'enemy' && turnState.activeTurnActor.id === e.uid;
+    card.classList.toggle('dead', !e.alive);
+    card.classList.toggle('active-turn', isTurn);
+    card.classList.remove('targeted');
+    if (slot) slot.classList.toggle('is-acting', isTurn && e.alive);
+
+    const txtEl = card.querySelector(`[data-mehp-txt="${e.uid}"]`);
+    if (txtEl) txtEl.textContent = formatNum(e.hp, 0);
+    const barEl = card.querySelector(`[data-mehp-bar="${e.uid}"]`);
+    if (barEl) barEl.style.width = `${pct}%`;
+    const ghostEl = card.querySelector(`[data-mehp-ghost="${e.uid}"]`);
+    if (ghostEl) ghostEl.style.width = `${pct}%`;
+
+    const intentEl = card.querySelector(`[data-me-intent="${e.uid}"]`);
+    if (intentEl) {
+      const iKey = e.alive ? `${e.stagger}:${e.nextIntent?.label}:${e.nextIntent?.type || 'attack'}:${e.nextIntent?.skillName || ''}` : 'dead';
+      if (intentEl.dataset.ikey !== iKey) {
+        intentEl.dataset.ikey = iKey;
+        intentEl.innerHTML = e.alive ? renderIntentBadgeHtml({ ...e.nextIntent, stagger: e.stagger }) : '';
+      }
+    }
+
+    const tagBox = card.querySelector(`[data-me-tags="${e.uid}"]`);
+    if (tagBox) {
+      const tags = [];
+      const statuses = Array.isArray(e.statuses) ? e.statuses : [];
+      for (const st of statuses.slice(0, 5)) tags.push(renderStatusSnapshotChip(st));
+      if ((e.dots || []).length > 0 && !statuses.some((s) => s.category === 'dot')) {
+        tags.push(renderStatusChip('poison', e.dots.length, 'st-poison', `持续伤害 ×${e.dots.length}`));
+      }
+      if ((e.defDownTimer || 0) > 0 && !statuses.some((s) => s.statusId === 'def_down')) {
+        tags.push(renderStatusChip('broken_shield', e.defDownTimer, 'st-debuff', `破甲 ${e.defDownTimer} 回合`));
+      }
+      if ((e.atkDownTimer || 0) > 0 && !statuses.some((s) => s.statusId === 'atk_down')) {
+        tags.push(renderStatusChip('sword', e.atkDownTimer, 'st-weak', `降攻 ${e.atkDownTimer} 回合`));
+      }
+      if ((e.healBlockTimer || 0) > 0 && !statuses.some((s) => s.statusId === 'grievous_wound')) {
+        tags.push(renderStatusChip('ban', e.healBlockTimer, 'st-ban', `禁疗 ${e.healBlockTimer} 回合`));
+      }
+      const tSig = tags.join('');
+      if (tagBox.dataset.tsig !== tSig) {
+        tagBox.dataset.tsig = tSig;
+        tagBox.innerHTML = tSig;
+      }
+    }
+  }
+
+  // ---- 我方单位 ----
+  const deployed = activeSlots.filter((s) => s.hero);
+  const partySig = deployed
+    .map((s) => `${s.hero.id}:${s.hero.classId}:${s.hero.level}:${s.hero.jobId || ''}`)
+    .join('|');
+
+  renderIfChanged('mBattleParty', partySig, () => {
+    partyGrid.innerHTML = deployed.map((slot) => {
+      const { hero } = slot;
+      const p = tacticsUnitPosition(snap, 'hero', hero.id) || { row: slot.gridRow ?? 1, col: slot.gridCol ?? 1 };
+      return `<div class="tactic-unit-slot ally-slot" data-unit="hero:${hero.id}" style="--row:${p.row};--col:${p.col}">
+        <div class="arena-unit ally-unit" data-mbcard="${hero.id}">
+          <div class="unit-ground-halo ally" aria-hidden="true"></div>
+          <div class="unit-avatar-stage">
+            ${renderHeroPortraitSvg(hero.classId, hero.jobId, true)}
+            <div class="unit-ready-dots" data-mready="${hero.id}" aria-hidden="true"></div>
+            <span class="unit-lv-chip mono">${hero.level}</span>
+          </div>
+          <div class="unit-plate">
+            <div class="unit-name-row">
+              <span class="unit-name">${escapeHtml(hero.name)}</span>
+            </div>
+            <div class="hc-bar hp">
+              <div class="hp-fill-ghost" data-mhpghost="${hero.id}" style="width:100%"></div>
+              <div class="hc-fill ally" data-mhpbar="${hero.id}" style="width:100%"></div>
+            </div>
+            <div class="hc-bar mp">
+              <div class="hc-fill mp-bar" data-mmpbar="${hero.id}" style="width:0%"></div>
+              <div class="hc-fill shield-bar" data-mshbar="${hero.id}" style="width:0%"></div>
+            </div>
+            <div class="unit-status-row" data-mcds="${hero.id}"></div>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+  });
+
+  for (const slot of deployed) {
+    const {
+      hero, stats, activeSkills, ultimateSkill, cooldowns, shield, tauntTimer, defendTimer,
+      focusStacks, ep = 0, buffs = [], hots = [], counterCharges = 0, deathPreventionTimer = 0,
+    } = slot;
+    if (!stats) continue;
+    const card = partyGrid.querySelector(`[data-mbcard="${hero.id}"]`);
+    if (!card) continue;
+    const slotEl = card.closest('.tactic-unit-slot');
+    const p = tacticsUnitPosition(snap, 'hero', hero.id) || { row: slot.gridRow, col: slot.gridCol };
+    if (slotEl && Number.isInteger(p?.row)) {
+      slotEl.style.setProperty('--row', String(p.row));
+      slotEl.style.setProperty('--col', String(p.col));
+    }
+    const isHeroTurn = turnState.activeTurnActor?.side === 'hero' && turnState.activeTurnActor.id === hero.id;
+    card.classList.toggle('dead', !hero.alive);
+    card.classList.toggle('active-turn', isHeroTurn);
+    if (slotEl) slotEl.classList.toggle('is-acting', isHeroTurn && hero.alive);
+
+    const hpPct = Math.min(100, (hero.hp / Math.max(1, stats.maxHp)) * 100);
+    const epPct = Math.min(100, Math.max(0, ep || 0));
+    const shPct = Math.min(100, (shield / Math.max(1, stats.maxHp)) * 100);
+    const hpBar = card.querySelector(`[data-mhpbar="${hero.id}"]`);
+    const hpGhost = card.querySelector(`[data-mhpghost="${hero.id}"]`);
+    const mpBar = card.querySelector(`[data-mmpbar="${hero.id}"]`);
+    const shBar = card.querySelector(`[data-mshbar="${hero.id}"]`);
+    if (hpBar) hpBar.style.width = `${hpPct}%`;
+    if (hpGhost) hpGhost.style.width = `${hpPct}%`;
+    if (mpBar) mpBar.style.width = `${epPct}%`;
+    if (shBar) shBar.style.width = `${shPct}%`;
+
+    const readyBox = card.querySelector(`[data-mready="${hero.id}"]`);
+    if (readyBox) {
+      const readyCount = activeSkills.filter((sk) => (cooldowns[sk.id] || 0) <= 0).length;
+      const ultReady = Boolean(ultimateSkill && ep >= 100);
+      const rKey = `${readyCount > 0 ? 1 : 0}:${ultReady || focusStacks > 0 ? 1 : 0}`;
+      if (readyBox.dataset.rkey !== rKey) {
+        readyBox.dataset.rkey = rKey;
+        const dots = [];
+        if (readyCount > 0) dots.push('<span class="rdot skill" title="主动技能就绪"></span>');
+        if (ultReady || focusStacks > 0) dots.push('<span class="rdot ult" title="终极技能/蓄力就绪"></span>');
+        readyBox.innerHTML = dots.join('');
+      }
+    }
+
+    const statusBox = card.querySelector(`[data-mcds="${hero.id}"]`);
+    if (statusBox) {
+      const chips = [];
+      if (shield > 0) chips.push(renderStatusChip('shield', null, 'st-shield', `护盾 ${formatNum(shield, 0)}`));
+      if (defendTimer > 0) chips.push(renderStatusChip('shield_reflect', defendTimer, 'st-defend', `防御减伤 ${defendTimer} 回合`));
+      if (tauntTimer > 0) chips.push(renderStatusChip('taunt', tauntTimer, 'st-taunt', `嘲讽 ${tauntTimer} 回合`));
+      if (counterCharges > 0) chips.push(renderStatusChip('crossed_swords', counterCharges, 'st-focus', `反击姿态 ×${counterCharges}`));
+      if (deathPreventionTimer > 0) chips.push(renderStatusChip('sunbeams', deathPreventionTimer, 'st-ult', `免死保护 ${deathPreventionTimer} 回合`));
+      const unitStatuses = Array.isArray(slot.statuses) ? slot.statuses : [];
+      for (const hs of unitStatuses.filter((s) => !s.isBeneficial).slice(0, 3)) chips.push(renderStatusSnapshotChip(hs));
+      if (hots.length > 0) chips.push(renderStatusChip('heal', hots[0].remainingTurns || hots[0].duration || 1, 'st-hot', `持续治疗 ${hots.map((h) => `${h.name}(${h.remainingTurns || h.duration || 1})`).join('、')}`));
+      if (buffs.length > 0) chips.push(renderStatusChip('buff_up', buffs.length, 'st-buff', `增益 ${buffs.map((b) => `${b.name}(${b.remainingTurns || b.duration || 1})`).join('、')}`));
+      if (focusStacks > 0) chips.push(renderStatusChip('lightning', focusStacks, 'st-focus', '蓄力强化：下击+45%伤'));
+      const sSig = chips.join('');
+      if (statusBox.dataset.ssig !== sSig) {
+        statusBox.dataset.ssig = sSig;
+        statusBox.innerHTML = sSig;
+      }
+    }
+  }
+
+  renderTacticsHighlights(els, snap, helpers);
+  renderTacticsHint(els, snap, helpers);
+}
+
+export function renderTacticsHighlights(els, snap, helpers = {}) {
+  const cellsEl = els.cells;
+  if (!cellsEl) return;
+  const preview = helpers.preview;
+  const rangePreview = helpers.rangePreview || null;
+  const pending = Boolean(helpers.pendingSkillId);
+  const showTargetPreview = Boolean(helpers.showTargetPreview && preview);
+  const dragMoveCell = helpers.dragMoveCell || null;
+  const pressedCell = helpers.pressedCell || null;
+  const movable = new Set((snap.grid?.movableCells || []).map((c) => `${c.row},${c.col}`));
+  const moveFrom = snap.tactical?.canUndoMove ? snap.tactical.moveFrom : null;
+
+  const activeRangeSource = preview || rangePreview;
+  const activeCastRange = activeRangeSource && Number.isFinite(activeRangeSource.range)
+    ? new Set((activeRangeSource.inRangeCells || []).map((c) => `${c.row},${c.col}`))
+    : null;
+
+  // 瞄准态下将所有射程内合法敌方所在格标为 .valid-target（整格可点/可按住预览）
+  const validTargetKeys = new Set();
+  if (pending && preview && Array.isArray(preview.inRangeEnemyIds)) {
+    const validIdSet = new Set(preview.inRangeEnemyIds);
+    for (const u of snap.grid?.units || []) {
+      if (u.side === 'enemy' && validIdSet.has(u.id)) validTargetKeys.add(`${u.row},${u.col}`);
+    }
+  }
+
+  const area = new Set(showTargetPreview ? (preview?.areaCells || preview?.cells || []).map((c) => `${c.row},${c.col}`) : []);
+  const targets = new Set(showTargetPreview ? (preview?.targets || []).map((t) => `${t.row},${t.col}`) : []);
+  const disp = showTargetPreview ? (preview?.displacement || null) : null;
+  const destKeys = new Set();
+  if (disp?.mode === 'swap' && Array.isArray(disp.moved)) {
+    for (const mv of disp.moved) {
+      if (mv?.to) destKeys.add(`${mv.to.row},${mv.to.col}`);
+    }
+  } else if (disp?.displaced?.to && (disp.displaced.steps || 0) > 0) {
+    destKeys.add(`${disp.displaced.to.row},${disp.displaced.to.col}`);
+  }
+  const collision = disp?.collided || null;
+  const collisionKeys = new Set();
+  if (collision) {
+    const isSelfCharge = disp?.mode === 'charge' && collision.side === 'hero';
+    if (!isSelfCharge) collisionKeys.add(`${collision.row},${collision.col}`);
+    if (collision.blocker && (!isSelfCharge || collision.blocker.side !== 'hero')) {
+      collisionKeys.add(`${collision.blocker.row},${collision.blocker.col}`);
+    }
+  }
+  const occupied = new Set((snap.grid?.units || []).map((u) => `${u.row},${u.col}`));
+  const enemyCells = new Set((snap.grid?.units || []).filter((u) => u.side === 'enemy').map((u) => `${u.row},${u.col}`));
+  const showMovable = Boolean(snap.tactical?.canMove) && !pending;
+  const awaiting = Boolean(snap.turnState?.awaitingPlayerAction);
+
+  for (const cell of cellsEl.children) {
+    const row = Number(cell.dataset.row);
+    const col = Number(cell.dataset.col);
+    const key = `${row},${col}`;
+    const isMovable = showMovable && movable.has(key);
+    const isEnemyCell = enemyCells.has(key);
+    const isUndoOrigin = Boolean(!pending && moveFrom && moveFrom.row === row && moveFrom.col === col);
+    cell.classList.toggle('movable', isMovable);
+    cell.classList.toggle('undo-origin', isUndoOrigin);
+    cell.classList.toggle('drag-move-target', Boolean(dragMoveCell && dragMoveCell.row === row && dragMoveCell.col === col));
+    cell.classList.toggle('in-cast-range', Boolean(activeCastRange && activeCastRange.has(key)));
+    cell.classList.toggle('range-hint-only', Boolean(!pending && rangePreview && activeCastRange?.has(key)));
+    cell.classList.toggle('valid-target', pending && validTargetKeys.has(key));
+    cell.classList.toggle('in-area', showTargetPreview && area.has(key));
+    cell.classList.toggle('target-cell', showTargetPreview && targets.has(key));
+    cell.classList.toggle('preview-dest', destKeys.has(key));
+    cell.classList.toggle('preview-collision', collisionKeys.has(key));
+    cell.classList.toggle('can-basic-attack', Boolean(!pending && awaiting && isEnemyCell));
+    cell.classList.toggle('is-pressed', Boolean(pressedCell && pressedCell.row === row && pressedCell.col === col));
+    cell.classList.toggle('occupied', occupied.has(key));
+    cell.classList.remove('selected-target');
+    cell.disabled = false;
+  }
+  const targetIds = new Set(showTargetPreview ? (preview?.targets || []).map((t) => `${t.side}:${t.id}`) : []);
+  for (const slot of document.querySelectorAll('.tactic-unit-slot')) {
+    slot.classList.toggle('in-area', targetIds.has(slot.dataset.unit));
+    slot.classList.toggle('is-pending-target', targetIds.has(slot.dataset.unit));
+  }
+}
+
+export function renderTacticsHint(els, snap, helpers = {}) {
+  const el = els.hintEl;
+  const undoBtn = els.undoBtn;
+  const awaiting = Boolean(snap.turnState?.awaitingPlayerAction);
+  const canUndo = Boolean(snap.tactical?.canUndoMove && awaiting && !helpers.pendingSkillId);
+  if (undoBtn) {
+    undoBtn.classList.toggle('hidden', !canUndo);
+  }
+  if (!el) return;
+  let text = '';
+  let isWarn = false;
+  if (helpers.tacticAlert) {
+    text = helpers.tacticAlert;
+    isWarn = true;
+  } else if (helpers.isDraggingSkill && awaiting) {
+    text = `✋ 拖到红框敌格预览范围与落点，松手释放 · 拖到空白取消`;
+  } else if (helpers.pendingSkillId && awaiting) {
+    const meta = helpers.preview?.meta || null;
+    const tags = meta ? [meta.rangeLabel, meta.shapeLabel, meta.displaceLabel].filter(Boolean).join(' · ') : '';
+    if (meta?.isComplex) {
+      text = `🎯 ${helpers.pendingSkillName || '技能'}${tags ? `（${tags}）` : ''} · 按住敌格预览落点，松手释放（滑到空格取消）`;
+    } else {
+      text = `🎯 ${helpers.pendingSkillName || '技能'}${tags ? `（${tags}）` : ''} · 点 1 次红框敌格立即释放`;
+    }
+  } else if (snap.tactical?.canMove && awaiting) {
+    text = '🔵 点蓝格/拖英雄走 1 步 · 点敌格直接普攻 · 拖技能到敌格直放';
+  } else if (canUndo) {
+    text = '🎯 点敌格普攻或选技能出手（可点右侧撤回移动）';
+  } else if (awaiting) {
+    text = '🎯 点敌格直接普攻，或点选 / 拖拽技能释放';
+  }
+  if (el.textContent !== text) el.textContent = text;
+  el.classList.toggle('warn', isWarn);
+  el.classList.toggle('hidden', !text);
 }

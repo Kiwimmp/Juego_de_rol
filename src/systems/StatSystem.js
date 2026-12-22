@@ -1,3 +1,4 @@
+import { routeCore } from '../data/routes.js';
 import { clamp } from '../core/NumberUtils.js';
 import { getCharacterById } from '../data/characters.js';
 import { ATTRIBUTE_ALLOCATIONS, CLASSES, FORMATION_SLOTS } from '../data/classes.js';
@@ -177,7 +178,7 @@ export class StatSystem {
   /** 返回角色当前生效被动（V8.0：仅固定职业核心被动，移除自由被动槽） */
   getEquippedPassiveSkills(hero) {
     const core = this.getCorePassiveSkill(hero);
-    return core ? [core] : [];
+    return [core, SKILLS_MAP[routeCore(hero)]].filter(Boolean);
   }
 
   /** 兼容旧调用名 */

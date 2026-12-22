@@ -16,7 +16,7 @@ function check(name, cond, detail = '') {
 
 // 每个核心被动的触发事件与上下文（直接验证处理器；另附真实行动链路用例）
 const TRIGGERS = {
-  guard_oath: ['OnDamageTaken', {}],
+
   fury_blood: ['OnDamageTaken', { hpLost: 100, maxHp: 1000 }],
   hunting_instinct: ['OnActionEnd', { didAttack: true, consumedResource: false, skill: { type: 'active' } }],
   build_momentum: ['OnActionEnd', { actionType: 'basic' }],
@@ -73,7 +73,8 @@ for (const ch of CHARACTER_LIST) {
   const changed = Object.keys(withPassive).filter(
     (k) => typeof withPassive[k] === 'number' && Math.abs((withPassive[k] || 0) - (withoutPassive[k] || 0)) > 1e-6
   );
-  check(`${ch.name} 核心被动常驻属性真实生效`, changed.length > 0, changed.join(','));
+  if(ch.id==='shield_knight') check('不屈之心不增加静态面板',changed.length===0);
+  else check(`${ch.name} 核心被动常驻属性真实生效`, changed.length > 0, changed.join(','));
 }
 
 // 2. 被动的具体作用可被拆解成 常驻 / 触发 / 资源
@@ -81,7 +82,8 @@ for (const ch of CHARACTER_LIST) {
   const passive = SKILLS_MAP[ch.passiveId];
   const hero = { characterId: ch.id, talentRanks: {} };
   const facts = getPassiveFactsForHero(hero, passive, ch.resourceConfig);
-  check(`${ch.name} 被动拆解含常驻属性`, facts.stats.length > 0);
+  if(ch.id==='shield_knight') check('坚毅说明包含格挡',facts.triggers.some(t=>t.includes('格挡')));
+  else check(`${ch.name} 被动拆解含常驻属性`, facts.stats.length > 0);
   check(`${ch.name} 被动拆解含触发规则`, facts.triggers.length > 0 && facts.triggers.every((t) => t.trim().length > 0));
   check(`${ch.name} 被动拆解含职业资源`, Boolean(facts.resource && facts.resource.includes('上限')));
 }
@@ -91,6 +93,11 @@ for (const ch of CHARACTER_LIST) {
   const passive = SKILLS_MAP[ch.passiveId];
   const [event, ctx] = TRIGGERS[passive.passiveKind] || [];
   const { eng, hero, member, rt } = makeEngineFor(ch.id, 510 + CHARACTER_LIST.indexOf(ch));
+  if(ch.id==='shield_knight') {
+    eng.combat._enemyDealDamage(eng.state,eng.combat.enemies[0],member,{skillMultiplier:1},null);
+    check('骑士承伤获得坚毅',rt.resource===1);
+    continue;
+  }
   if (!event) { check(`${ch.name} 被动触发用例存在`, false, passive.passiveKind); continue; }
   dispatchHeroPassive(eng.combat, eng.state, event, { member, rt, ...ctx });
   check(`${ch.name} 【${passive.name}】在 ${event} 下产出资源`, getResource(rt) > 0, `res=${getResource(rt)}`);

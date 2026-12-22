@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { GameEngine } from '../src/GameEngine.js';
 import { SKILLS_MAP } from '../src/data/skills.js';
 import { EQUIPMENT_SLOTS, ITEM_RARITIES } from '../src/data/items.js';
@@ -29,7 +30,8 @@ for (const t of templates) {
   assert.equal(item.templateId,t.id);
   check(item);
   const {icon} = resolveEquipVisual(t.slot,item);
-  assert.ok(icon.includes('<path') && !icon.includes('undefined'));
+  assert.ok(icon.includes('<img') && icon.includes(`assets/pixel/gear/${t.id}.png`));
+  assert.ok(existsSync(new URL(`../assets/pixel/gear/${t.id}.png`,import.meta.url)));
   icons.add(icon);
   const compatible = CHARACTER_LIST.filter(ch=>canWear(item,ch));
   assert.ok(t.owner ? compatible.length===1 : compatible.length>0);

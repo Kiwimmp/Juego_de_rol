@@ -1,3 +1,5 @@
+import { routeCore } from '../data/routes.js';
+import { castKnight } from './KnightCombat.js';
 /**
  * ============================================================================
  * 放置 RPG V8.0 —— 统一战斗效果处理器、职业资源与终极能量 (EP) 管理器
@@ -21,6 +23,7 @@ import { DAMAGE_SCALE, EP_CONSTANTS, calcShieldAmount } from '../data/formulas.j
 import { getPassiveSkillByCharacter } from '../data/skills.js';
 import { getPassiveTalentModifiers } from '../data/skillTrees.js';
 import { CONTROL_CONFIG, STATUS_CATEGORIES } from '../data/statusEffects.js';
+import { getGridShapeSpec, resolveHeroGridTargets, shapeCells } from './BattleGrid.js';
 
 export const BATTLE_GUARDRAILS = Object.freeze({
   MAX_COUNTERS_PER_CYCLE: 2,
@@ -308,14 +311,6 @@ export function dispatchHeroPassive(combat, state, eventType, ctx) {
   if (!passive) return;
 
   switch (passive.passiveKind) {
-    // 1. 圣盾骑士：承伤或保护队友获守护值（每周期上限受限）
-    case 'guard_oath': {
-      if (eventType === 'OnDamageTaken' || eventType === 'OnProtectAlly') {
-        const cap = (passive.params.maxPerCycle || 2) + Math.floor(mods.maxPerCycle || 0);
-        gainResource(rt, charId, 1, { maxPerCycle: cap, countCycle: true });
-      }
-      break;
-    }
     // 2. 狂战守卫：实际损失生命值产怒气（护盾吸收不产怒）
     case 'fury_blood': {
       if (eventType === 'OnDamageTaken' && (ctx.hpLost || 0) > 0 && (ctx.maxHp || 0) > 0) {
@@ -327,17 +322,19 @@ export function dispatchHeroPassive(combat, state, eventType, ctx) {
       }
       break;
     }
-    // 3. 影刃刺客：猎杀本能 — 主动攻击（特别是攻击被猎杀标记的目标）积累杀意；击杀按天赋返还
     case 'hunting_instinct': {
-      if (eventType === 'OnHitMarked' && ctx.skill?.type !== 'ultimate') {
-        // 攻击已标记目标时额外产 1 点杀意（每行动周期至多触发 1 次）
-        const cap = 1 + Math.floor(mods.markIntentCapAdd || 0);
-        gainResource(rt, charId, 1, { maxPerCycle: cap, countCycle: true });
-      } else if (eventType === 'OnActionEnd' && ctx.didAttack && !ctx.consumedResource && ctx.skill?.type !== 'ultimate') {
-        gainResource(rt, charId, 1);
-      } else if (eventType === 'OnKill' && (mods.killRefund || 0) > 0) {
-        gainResource(rt, charId, 1);
-        gainEp(rt, Math.min(15, 5 * Math.floor(mods.killRefund)), 'external');
+      if (eventType==='OnHitMarked') {
+        gainResource(rt,charId,1,{maxPerCycle:1,countCycle:true});
+      } else if (eventType==='OnKill' && routeCore(hero)==='sa_execution') {
+        rt.assassinKill=true;
+      } else if (eventType==='OnActionEnd') {
+        if (ctx.didAttack && !ctx.consumedResource) gainResource(rt,charId,1);
+        // 等写入本次技能的冷却后再刷新，包括击杀多个敌人的群攻。
+        if (rt.assassinKill) {
+          gainResource(rt,charId,1);
+          if (ctx.skill?.type==='active') rt.skillCooldowns[ctx.skill.id]=0;
+        }
+        rt.assassinHit=rt.assassinKill=rt.assassinChase=false;
       }
       break;
     }
@@ -455,6 +452,41 @@ export function resolveSkillTargets(combat, member, skill, activeMembers, prefer
   const aliveEnemies = combat.enemies.filter((e) => e.alive);
   const aliveAllies = activeMembers.filter((m) => m.hero.alive);
   const deadAllies = activeMembers.filter((m) => !m.hero.alive);
+
+  // 4×5 轻战棋：所有敌对技能统一走网格范围（十字/九宫/行列/正面/身后/前排整列/后排单体）
+  const hostileTypes = ['single_enemy', 'all_enemies', 'front_row', 'back_row_single', 'back_row', 'row_enemies', 'column_enemies', 'same_column', 'chain_enemies'];
+  const spec = getGridShapeSpec(skill);
+  if (hostileTypes.includes(skill.targetType)) {
+    const gridRes = resolveHeroGridTargets(combat, activeMembers, member, skill, preferredEnemyUid);
+    return {
+      side: 'enemy',
+      targets: gridRes.targets.map((t) => t.ref).filter(Boolean),
+      shape: gridRes.shape,
+      cells: gridRes.cells,
+      anchor: gridRes.anchor,
+    };
+  }
+  // 友方技能的「正面/身后」形状：如举盾保护身后同行的队友；无命中时回退原选人逻辑
+  if (spec && (spec.shape === 'front' || spec.shape === 'behind')) {
+    const rtPos = member?.hero ? combat._ensureRuntime(member.hero.id) : null;
+    const casterPos = rtPos && Number.isInteger(rtPos.gridRow)
+      ? { row: rtPos.gridRow, col: rtPos.gridCol }
+      : null;
+    if (casterPos) {
+      const cells = shapeCells(spec.shape, casterPos, {
+        facing: rtPos.facing ?? 1,
+        steps: spec.steps ?? 1,
+        sameRow: spec.sameRow !== false,
+      });
+      const keys = new Set(cells.map((c) => `${c.row},${c.col}`));
+      const shaped = aliveAllies.filter((m) => {
+        const rt = combat._ensureRuntime(m.hero.id);
+        if (!Number.isInteger(rt.gridRow)) return false;
+        return keys.has(`${rt.gridRow},${rt.gridCol}`);
+      });
+      if (shaped.length > 0) return { side: 'hero', targets: shaped, shape: spec.shape, cells };
+    }
+  }
 
   switch (skill.targetType) {
     case 'self':
@@ -586,6 +618,10 @@ function mapDebuffStatToStatusId(stat) {
 export function executeSkillEffects(combat, state, ctx) {
   const { member, heroStats, rt, skill, activeMembers, preferredEnemyUid, consumedResourceAmount } = ctx;
   const charId = member.hero.characterId || member.hero.classId;
+  if (charId==='shield_knight') {
+    const targets=resolveSkillTargets(combat,member,skill,activeMembers,preferredEnemyUid);
+    return castKnight(combat,state,ctx,targets.side==='enemy'?targets.targets:[]);
+  }
   const { passive, mods: passiveMods } = getHeroPassiveMeta(member.hero);
   const statusSys = combat.statusSystem;
   const skMeta = skill._treeStatusMods || {};
@@ -933,17 +969,10 @@ export function executeSkillEffects(combat, state, ctx) {
         const shieldAmount = calcShieldAmount(heroStats, ef, tideEmpowerMul);
         for (const tm of targets) {
           if (!tm.hero.alive) continue;
-          // 新护盾覆盖旧的圣盾爆裂标记；若技能树注入 shield_burst，会在后续效果中重新标记
-          const tRt = combat._ensureRuntime(tm.hero.id);
-          tRt.shieldBurst = null;
           combat._applyHeroShieldValue(tm, member, shieldAmount, ef.duration || 3, skill.name);
           if (tm.hero.id !== member.hero.id) {
             dispatchHeroPassive(combat, state, 'OnProtectAlly', { member, rt });
           }
-        }
-        // 圣盾亲和：为队友施加护盾时获得守护值
-        if (targets.length > 0 && charId === 'shield_knight' && (passiveMods.shieldCastGuard || 0) > 0) {
-          gainResource(rt, charId, Math.max(1, Math.floor(passiveMods.shieldCastGuard)));
         }
         break;
       }
@@ -969,71 +998,6 @@ export function executeSkillEffects(combat, state, ctx) {
               baseChance: (ef.baseChance ?? 0.9) + (skMeta.chanceAdd || 0),
             });
           }
-        }
-        break;
-      }
-
-      // 8. 伤害分担（不可递归）
-      case 'damage_redirect': {
-        const targets =
-          ef.targetScope === 'all_allies'
-            ? activeMembers.filter((m) => m.hero.alive && m.hero.id !== member.hero.id)
-            : resolved.targets.filter((m) => m.hero.id !== member.hero.id);
-        for (const tm of targets) {
-          const tRt = combat._ensureRuntime(tm.hero.id);
-          tRt.oathLink = null;
-          tRt.redirectFrom = {
-            protectorId: member.hero.id,
-            ratio: clamp(ef.ratio || 0.5, 0.1, 0.75),
-            duration: ef.duration || 2,
-          };
-          dispatchHeroPassive(combat, state, 'OnProtectAlly', { member, rt });
-        }
-        break;
-      }
-
-      // 8.5 守护流「誓约链接」：在伤害分担基础上，替伤时治疗 / 驱散 / 回馈守护值 / 致命守护
-      case 'guardian_oath': {
-        const targets =
-          ef.targetScope === 'all_allies'
-            ? activeMembers.filter((m) => m.hero.alive && m.hero.id !== member.hero.id)
-            : resolved.targets.filter((m) => m.hero.id !== member.hero.id);
-        for (const tm of targets) {
-          if (!tm.hero.alive) continue;
-          const tRt = combat._ensureRuntime(tm.hero.id);
-          const prev = tRt.oathLink && tRt.oathLink.protectorId === member.hero.id ? tRt.oathLink : {};
-          tRt.oathLink = {
-            protectorId: member.hero.id,
-            healRatio: (prev.healRatio || 0) + (ef.healRatio || 0),
-            protectorDr: (prev.protectorDr || 0) + (ef.protectorDr || 0),
-            guardGain: (prev.guardGain || 0) + (ef.guardGain || 0),
-            dispel: Math.max(prev.dispel || 0, Math.floor(ef.dispel || 0)),
-            lethalGuard: Boolean(prev.lethalGuard || ef.lethalGuard),
-            duration: Math.max(prev.duration || 0, ef.duration || 2),
-            lethalUsed: prev.lethalUsed || false,
-          };
-        }
-        break;
-      }
-
-      // 8.6 圣盾流「圣盾爆裂」：标记护盾；护盾被击破时对全体敌人造成圣光伤害
-      case 'shield_burst': {
-        const targets =
-          ef.targetScope === 'all_allies'
-            ? activeMembers.filter((m) => m.hero.alive)
-            : resolved.side === 'hero'
-              ? resolved.targets
-              : [member];
-        for (const tm of targets) {
-          if (!tm.hero.alive) continue;
-          const tRt = combat._ensureRuntime(tm.hero.id);
-          const prev = tRt.shieldBurst || {};
-          tRt.shieldBurst = {
-            ratio: (prev.ratio || 0) + (ef.ratio || 0),
-            element: ef.element || 'holy',
-            sourceHeroId: member.hero.id,
-            name: ef.name || skill.name,
-          };
         }
         break;
       }
