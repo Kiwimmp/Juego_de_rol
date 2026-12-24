@@ -1,3 +1,4 @@
+import { FIELD_PATHS } from './fieldPaths.js';
 import { ASSASSIN_PATHS } from './assassin.js';
 /**
  * ============================================================================
@@ -27,6 +28,9 @@ const ATTR_NAMES = {
 };
 
 const POOL_TO_RING = {
+  圣盾: 'ring_aegis',
+  铁壁: 'ring_iron',
+  守护: 'ring_aegis',
   强袭: 'ring_fire',
   武斗: 'ring_fire',
   秘法: 'ring_gem',
@@ -41,6 +45,9 @@ const POOL_TO_RING = {
 };
 
 const POOL_TO_AMULET = {
+  圣盾: 'amulet_aegis',
+  铁壁: 'amulet_counter',
+  守护: 'amulet_ward',
   强袭: 'amulet_soul',
   武斗: 'amulet_soul',
   秘法: 'amulet_soul',
@@ -55,6 +62,9 @@ const POOL_TO_AMULET = {
 };
 
 const POOL_TO_GEMS = {
+  圣盾: ['sapphire', 'diamond'],
+  铁壁: ['sapphire', 'diamond'],
+  守护: ['sapphire', 'diamond'],
   坚守: ['sapphire', 'diamond'],
   庇护: ['sapphire', 'diamond'],
   武斗: ['ruby', 'emerald'],
@@ -78,108 +88,58 @@ const POOL_TO_GEMS = {
 const HERO_BUILD_BLUEPRINTS = {
   shield_knight: [
     {
-      branch: '铁壁',
-      tag: '格挡反击 · 控场打断',
-      summary: '靠盾墙架势与挑战怒吼稳定触发完美格挡，以 150% 物防反击叠失衡打眩晕/断 Boss 蓄力。',
-      activeSkillIds: ['sk_i1', 'sk_i2', 'sk_i3', 'sk_i4'],
-      coreOrUltId: 'sk_iron',
-      armorFamily: '重甲',
-    },
-    {
-      branch: '誓约',
-      tag: '链接分担 · 致死代受',
-      summary: '绑定最脆核心分担伤害并赠予格挡，用誓约转移净化减益、挺身而出与绝对守护兜底全队。',
-      activeSkillIds: ['sk_g1', 'sk_g2', 'sk_g3', 'sk_g4'],
-      coreOrUltId: 'sk_oath',
-      armorFamily: '重甲',
-    },
-    {
       branch: '圣盾',
-      tag: '护盾循环 · 圣光反打',
-      summary: '套盾吸收伤害转化为圣光，用圣盾共鸣铺全队护盾、圣光灌注急救或圣光裁决群伤回血。',
-      activeSkillIds: ['sk_a5', 'sk_l2', 'sk_l3', 'sk_l4'],
-      coreOrUltId: 'sk_light',
-      armorFamily: '战甲',
-    },
-  ],
-  berserker_guard: [
-    {
-      branch: '血怒',
-      tag: '高怒爆发 · 范围破阵',
-      summary: '靠战吼嘲讽吃伤积怒，开狂暴姿态后释放终极·战神降临打满范围爆发。',
-      activeSkillIds: ['bg_a1', 'bg_a2', 'bg_a3', 'bg_a5'],
-      coreOrUltId: 'bg_u1',
-      armorFamily: '战甲',
+      tag: '护盾循环 · 破盾减CD · 圣光爆破',
+      summary: '每 3 回合自动生盾（残血翻倍），破盾/爆盾全技能 CD-1；盾牌猛击转盾、圣盾守护全驱散、圣光爆破引爆十字高伤。',
+      activeSkillIds: ['sk_s1', 'sk_s2', 'sk_s3', 'sk_s4'],
+      coreOrUltId: 'sk_aegis_core',
+      armorFamily: '圣甲',
     },
     {
-      branch: '不灭',
-      tag: '高血回盾 · 持久前排',
-      summary: '鲜血汲取与不屈战意双续航撑起超高血线，危急时浴血重生拉满自回。',
-      activeSkillIds: ['bg_a2', 'bg_a4', 'bg_a5', 'bg_a6'],
-      coreOrUltId: 'bg_u2',
+      branch: '铁壁',
+      tag: '蓄势强化 · 防守反击 · 失衡转晕',
+      summary: '每 2 技能蓄满强化，防守反击免疫并 220% 减伤前法伤反打且缩短其他技能 CD，强化着装冲击全场直接眩晕。',
+      activeSkillIds: ['sk_i1', 'sk_i2', 'sk_i3', 'sk_i4'],
+      coreOrUltId: 'sk_iron_core',
       armorFamily: '重甲',
     },
     {
-      branch: '复仇',
-      tag: '高频反击 · 越战越勇',
-      summary: '战吼吸火配合血怒反击持续反打，靠高暴击暴伤将受击转化为反杀。',
-      activeSkillIds: ['bg_a1', 'bg_a2', 'bg_a3', 'bg_a4'],
-      coreOrUltId: 'bg_u2',
+      branch: '守护',
+      tag: '双抗转法伤 · 战意叠层 · 承伤共命',
+      summary: '50% 双抗转化法术攻击，挺身而出无限替伤叠满 7 层战意（+70% 法伤），圣光冲击、虚弱光环与生命共享攻防兼备。',
+      activeSkillIds: ['sk_g1', 'sk_g2', 'sk_g3', 'sk_g4'],
+      coreOrUltId: 'sk_guard_core',
       armorFamily: '战甲',
     },
   ],
+  wild_colossus: FIELD_PATHS.wild_colossus.map(p=>({branch:p.shortName,tag:p.tag,summary:p.summary,activeSkillIds:p.skills,coreOrUltId:p.core,armorFamily:'重甲'})),
   shadow_assassin: [
     {
-      branch: '暗杀',
-      tag: '单点秒杀 · 残血斩杀',
-      summary: '致命准备配合背刺，残月刃压低血线，死亡宣判击杀后立即刷新。',
-      activeSkillIds: ['sa_a2', 'sa_a3', 'sa_d3', 'sa_u1'],
-      coreOrUltId: 'sa_execution',
+      branch: '放血',
+      tag: '深度流血 · 连击减CD · 三连斩杀',
+      summary: '匕首连击与暗影突击高频叠满 5 层流血并触发快手如风全技能 CD-1，蓄势待发配恩赐解脱三连爆发收割。',
+      activeSkillIds: ['sa_b1', 'sa_b2', 'sa_b3', 'sa_b4'],
+      coreOrUltId: 'sa_bleed_core',
       armorFamily: '轻甲',
     },
     {
-      branch: '破绽',
-      tag: '高额穿透 · 攻坚破防',
-      summary: '裂甲横扫削弱前排，连续攻击同一目标破甲，断筋降低攻击，无影绝杀切后。',
-      activeSkillIds: ['sa_a5', 'sa_b2', 'sa_b3', 'sa_u2'],
-      coreOrUltId: 'sa_breach',
+      branch: '刺杀',
+      tag: '隐身蓄猎 · 烟雾藏形 · 爆发撤步',
+      summary: '烟雾弹与遁入阴影进入隐身，刺杀技巧快速叠满 3 层猎手（+30%暴击/+105%爆伤），终极一击横扫并撤步脱战。',
+      activeSkillIds: ['sa_t1', 'sa_t2', 'sa_t3', 'sa_t4'],
+      coreOrUltId: 'sa_stealth_core',
       armorFamily: '轻甲',
     },
     {
-      branch: '猎杀',
-      tag: '标记追击 · 群体收割',
-      summary: '撒网标记全体，猎影突进消耗并补回标记，满杀意用夜幕围猎清场。',
-      activeSkillIds: ['sa_a1', 'sa_h1', 'sa_h3', 'sa_h4'],
-      coreOrUltId: 'sa_hunt',
+      branch: '分身',
+      tag: '影流分身 · 暗影标记 · 多影突袭',
+      summary: '常驻影流分身配合突袭投射幻象，叠满 3 层暗影标记后影杀刷新突袭实现多影齐攻，刺客本能提高影身攻击与实体分身生命上限 30%。',
+      activeSkillIds: ['sa_c1', 'sa_c2', 'sa_c3', 'sa_c4'],
+      coreOrUltId: 'sa_clone_core',
       armorFamily: '战甲',
     },
   ],
-  combo_fighter: [
-    {
-      branch: '蓄势',
-      tag: '稳健蓄力 · 满层倾泻',
-      summary: '蓄势与极限蓄力快速叠满 6 层蓄势，百裂奥义一口气倾泻最高段数爆发。',
-      activeSkillIds: ['cf_a1', 'cf_a2', 'cf_a4', 'cf_a6'],
-      coreOrUltId: 'cf_u1',
-      armorFamily: '战甲',
-    },
-    {
-      branch: '百裂',
-      tag: '多段连打 · 暴击暴伤',
-      summary: '三连击与疾风连打配合武神乱舞 8 段高暴击连击，持续压榨单点血线。',
-      activeSkillIds: ['cf_a1', 'cf_a2', 'cf_a4', 'cf_a5'],
-      coreOrUltId: 'cf_u2',
-      armorFamily: '轻甲',
-    },
-    {
-      branch: '破军',
-      tag: '破甲贯穿 · 纵列清场',
-      summary: '破甲拳削弱目标防御后接贯穿连击打穿同列，兼顾团队破防与爆发。',
-      activeSkillIds: ['cf_a1', 'cf_a3', 'cf_a5', 'cf_a6'],
-      coreOrUltId: 'cf_u2',
-      armorFamily: '战甲',
-    },
-  ],
+  gunblade_dancer: FIELD_PATHS.gunblade_dancer.map(p=>({branch:p.shortName,tag:p.tag,summary:p.summary,activeSkillIds:p.skills,coreOrUltId:p.core,armorFamily:'轻甲'})),
   frost_mage: [
     {
       branch: '极寒',
@@ -206,32 +166,7 @@ const HERO_BUILD_BLUEPRINTS = {
       armorFamily: '轻甲',
     },
   ],
-  flame_mage: [
-    {
-      branch: '蓄热',
-      tag: '灼烧蔓延 · 持续侵蚀',
-      summary: '火焰风暴与燃烧蔓延铺满全队灼烧层数，叠加持续伤害加成与效果命中稳步烧穿敌阵。',
-      activeSkillIds: ['flm_a1', 'flm_a3', 'flm_a4', 'flm_a6'],
-      coreOrUltId: 'flm_u1',
-      armorFamily: '法袍',
-    },
-    {
-      branch: '爆炎',
-      tag: '叠灼引爆 · 单体毁灭',
-      summary: '烈焰冲击速叠灼烧与余烬，爆炎术与焚天爆裂引爆层数打出极限单体伤害。',
-      activeSkillIds: ['flm_a1', 'flm_a2', 'flm_a4', 'flm_a5'],
-      coreOrUltId: 'flm_u2',
-      armorFamily: '法袍',
-    },
-    {
-      branch: '焚天',
-      tag: '群伤重伤 · 高暴清场',
-      summary: '火焰风暴+地狱之火压低全体血线并挂重伤反制敌方回血，流星火雨收割全场。',
-      activeSkillIds: ['flm_a2', 'flm_a3', 'flm_a5', 'flm_a6'],
-      coreOrUltId: 'flm_u1',
-      armorFamily: '轻甲',
-    },
-  ],
+  flame_mage: FIELD_PATHS.flame_mage.map(p=>({branch:p.shortName,tag:p.tag,summary:p.summary,activeSkillIds:p.skills,coreOrUltId:p.core,armorFamily:'法袍'})),
   thunder_mage: [
     {
       branch: '超载',
@@ -258,32 +193,7 @@ const HERO_BUILD_BLUEPRINTS = {
       armorFamily: '轻甲',
     },
   ],
-  tide_mage: [
-    {
-      branch: '深海',
-      tag: '易伤增幅 · 同列贯穿',
-      summary: '水流贯穿与深海漩涡叠加易伤与潮湿，海神之怒放大全队集火输出。',
-      activeSkillIds: ['tdm_a2', 'tdm_a3', 'tdm_a5', 'tdm_a6'],
-      coreOrUltId: 'tdm_u1',
-      armorFamily: '法袍',
-    },
-    {
-      branch: '潮汐',
-      tag: '循环护盾 · 攻防一体',
-      summary: '踩准 3 层潮汐循环放大潮汐护盾与巨浪威力，无尽潮汐兼顾群伤与全队护盾。',
-      activeSkillIds: ['tdm_a1', 'tdm_a2', 'tdm_a5', 'tdm_a6'],
-      coreOrUltId: 'tdm_u2',
-      armorFamily: '战甲',
-    },
-    {
-      branch: '泉涌',
-      tag: '净化副奶 · 稳线保核',
-      summary: '净化之泉驱散队友负面并小幅抬血，配合潮汐护盾与无尽潮汐大幅减轻主奶压力。',
-      activeSkillIds: ['tdm_a2', 'tdm_a4', 'tdm_a5', 'tdm_a6'],
-      coreOrUltId: 'tdm_u2',
-      armorFamily: '法袍',
-    },
-  ],
+  tide_mage: FIELD_PATHS.tide_mage.map(p=>({branch:p.shortName,tag:p.tag,summary:p.summary,activeSkillIds:p.skills,coreOrUltId:p.core,armorFamily:'法袍'})),
   life_priest: [
     {
       branch: '生长',
@@ -440,7 +350,7 @@ export function getRecommendedBuildsForHero(characterId) {
       characterId === 'shield_knight'
         ? KNIGHT_PATHS.find((p) => p.core === bp.coreOrUltId)
         : characterId === 'shadow_assassin' ? ASSASSIN_PATHS.find(p=>p.core===bp.coreOrUltId)
-        : specBranches.find((b) => b.name === bp.branch) || specBranches[idx];
+        : FIELD_PATHS[characterId]?.[idx] || specBranches.find((b) => b.name === bp.branch) || specBranches[idx];
 
     const displayName = branchMeta?.name || bp.branch;
 

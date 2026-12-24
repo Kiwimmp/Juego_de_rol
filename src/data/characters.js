@@ -1,3 +1,4 @@
+import {FIELD_PATHS, FIELD_ACTIVES} from './fieldPaths.js';
 import { assassinActives } from './assassin.js';
 import { knightActives } from './knight.js';
 /**
@@ -7,7 +8,7 @@ import { knightActives } from './knight.js';
  * - 静态角色配置与玩家养成实例彻底分离；
  * - 每个角色具有唯一 characterId 与不可更改的固定 classId；
  * - 独立基础属性与等级成长（已按现有 DAMAGE_SCALE 与 1.035^lv 关卡曲线标定）；
- * - 每个角色配备：1 核心被动 + 6 专属主动技能 + 2 专属终极技能 + 3 分支 15 节点技能树。
+ * - 六名重做角色各有三条流派，每条含一个被动、一个核心与四个主动技能。
  * ============================================================================
  */
 
@@ -39,8 +40,8 @@ export const CHARACTERS = Object.freeze({
     damageType: 'physical',
     preferredRow: 'front',
     threatWeight: 3.4,
-    description: '受击积累坚毅，完美格挡下一击。可专精反击、援护或圣光治疗。',
-    mechanicSummary: '不屈之心 · 受击积累坚毅，满三层格挡下一击。25 级可在铁壁、誓约和圣光之间切换。',
+    description: '三大独立流派自由切换：圣盾流（破盾减CD与爆盾）、铁壁流（蓄势强化与防守反击）、守护流（双抗转法伤与战意承伤）。',
+    mechanicSummary: '三大独立流派：圣盾流（护盾共振）/ 铁壁流（蓄势反击）/ 守护流（圣抗化魔·战意），随时切换整套被动与 4 技能。',
     baseStats: {
       maxHp: 205,
       atk: 14,
@@ -76,13 +77,13 @@ export const CHARACTERS = Object.freeze({
       atk: 1.8,
       hpRegen: 4.0,
     },
-    passiveId: 'sk_passive',
+    passiveId: 'sk_aegis_passive',
     activeSkillIds: knightActives,
     ultimateSkillIds: [],
     skillTreeId: null,
     resourceConfig: {
-      id: 'resolve', name: '坚毅', max: 3, icon: 'shield', color: '#ffc86b',
-      desc: '受击或替伤积累坚毅，满三层完美格挡下一击。',
+      id: 'aegis_cycle', name: '圣盾周期', max: 3, icon: 'shield', color: '#38bdf8',
+      desc: '随流派切换：圣盾周期 / 铁壁蓄势(0-2) / 守护战意(0-7)。',
     },
     aiProfile: 'shield_knight',
     visual: {
@@ -94,20 +95,20 @@ export const CHARACTERS = Object.freeze({
     },
   },
 
-  // ==================== 2. 狂战守卫（反击型坦克） ====================
-  berserker_guard: {
-    id: 'berserker_guard',
-    classId: 'berserker_guard',
-    name: '狂战守卫',
+  // ==================== 2. 莽荒巨像（反击型坦克） ====================
+  wild_colossus: {
+    id: 'wild_colossus',
+    classId: 'wild_colossus',
+    name: '莽荒巨像',
     role: 'tank',
     roleGroup: 'tank',
-    subRole: 'counter_tank',
-    roleLabel: '反击坦克',
+    subRole: 'juggernaut',
+    roleLabel: '霸体重装',
     damageType: 'physical',
     preferredRow: 'front',
     threatWeight: 3.0,
-    description: '高生命前排斗士，越战越勇，以怒气驱动反击、自我恢复与狂暴反打。',
-    mechanicSummary: '核心被动【狂怒之血】：实际损血积累怒气（上限 100，护盾吸收不产怒），驱动回血与狂暴爆发。',
+    description: FIELD_PATHS.wild_colossus.map(p=>p.name+' · '+p.tag).join(' / '),
+    mechanicSummary: FIELD_PATHS.wild_colossus.map(p=>p.name+' · '+p.tag).join(' / '),
     baseStats: {
       maxHp: 225,
       atk: 21,
@@ -143,24 +144,17 @@ export const CHARACTERS = Object.freeze({
       critRate: 220,
       hpRegen: 4.5,
     },
-    passiveId: 'bg_passive',
-    activeSkillIds: ['bg_a1', 'bg_a2', 'bg_a3', 'bg_a4', 'bg_a5', 'bg_a6'],
-    ultimateSkillIds: ['bg_u1', 'bg_u2'],
-    skillTreeId: 'berserker_guard_tree',
-    resourceConfig: {
-      id: 'rage',
-      name: '怒气',
-      max: 100,
-      icon: 'fire',
-      color: '#ef4444',
-      desc: '实际损失生命值时获取（护盾吸收不产怒），上限 100。',
-    },
-    aiProfile: 'berserker_guard',
+    passiveId: FIELD_PATHS.wild_colossus[0].passive,
+    activeSkillIds: FIELD_ACTIVES.wild_colossus,
+    ultimateSkillIds: [],
+    skillTreeId: null,
+    resourceConfig: FIELD_PATHS.wild_colossus[0].resource,
+    aiProfile: 'wild_colossus',
     visual: {
-      portraitId: 'berserker_guard',
-      spriteId: 'berserker_guard',
-      iconId: 'axe',
-      weaponIcon: 'battle_axe',
+      portraitId: 'wild_colossus',
+      spriteId: 'wild_colossus',
+      iconId: 'fist',
+      weaponIcon: 'wild_colossus_1',
       palette: { bg1: '#450a0a', bg2: '#1a0b0e', glow: '#ef4444', accent: '#f97316' },
     },
   },
@@ -177,8 +171,8 @@ export const CHARACTERS = Object.freeze({
     damageType: 'physical',
     preferredRow: 'mid',
     threatWeight: 1.0,
-    description: '擅长切入后排、猎杀标记联动、单次高额爆发与残血斩杀的物理刺客。',
-    mechanicSummary: '攻击积累杀意，标记目标加速积累。25 级可选择击杀刷新、连续破甲或消耗标记追击。',
+    description: '精通放血连击、隐身刺杀与影流分身三大流派的物理刺客。',
+    mechanicSummary: '三大流派自由切换：放血流（流血叠加 + 三连减CD）/ 刺杀流（隐身蓄猎 + 烟雾弹）/ 分身流（影流分身 + 暗影标记 + 多影突袭）。',
     baseStats: {
       maxHp: 130,
       atk: 20,
@@ -212,17 +206,17 @@ export const CHARACTERS = Object.freeze({
       lifesteal: 180,
       maxHp: 0.35,
     },
-    passiveId: 'sa_passive',
+    passiveId: 'sa_bleed_passive',
     activeSkillIds: assassinActives,
     ultimateSkillIds: [],
-    skillTreeId: 'shadow_assassin_tree',
+    skillTreeId: null,
     resourceConfig: {
-      id: 'killing_intent',
-      name: '杀意',
+      id: 'bleed_combo',
+      name: '连击',
       max: 3,
       icon: 'dagger',
-      color: '#a855f7',
-      desc: '主动攻击积累杀意，上限 3，用于施放高爆发终结技。',
+      color: '#f43f5e',
+      desc: '随流派切换：放血流连击(0-3) / 刺杀流猎手(0-3) / 分身流影身(0-3)。',
     },
     aiProfile: 'shadow_assassin',
     visual: {
@@ -234,11 +228,11 @@ export const CHARACTERS = Object.freeze({
     },
   },
 
-  // ==================== 4. 连击武者（低频率多段物理输出） ====================
-  combo_fighter: {
-    id: 'combo_fighter',
-    classId: 'combo_fighter',
-    name: '连击武者',
+  // ==================== 4. 铳刃舞者（低频率多段物理输出） ====================
+  gunblade_dancer: {
+    id: 'gunblade_dancer',
+    classId: 'gunblade_dancer',
+    name: '铳刃舞者',
     role: 'physical_dps',
     roleGroup: 'dps',
     subRole: 'multi_hit_physical',
@@ -246,8 +240,8 @@ export const CHARACTERS = Object.freeze({
     damageType: 'physical',
     preferredRow: 'mid',
     threatWeight: 1.3,
-    description: '通过蓄势铺垫节奏、一举倾泻多段高频率连击的物理武者。',
-    mechanicSummary: '核心被动【蓄势而发】：普攻与蓄势技积累蓄势（上限 6），消耗蓄势倾泻 3~10 段连打。',
+    description: FIELD_PATHS.gunblade_dancer.map(p=>p.name+' · '+p.tag).join(' / '),
+    mechanicSummary: FIELD_PATHS.gunblade_dancer.map(p=>p.name+' · '+p.tag).join(' / '),
     baseStats: {
       maxHp: 155,
       atk: 21,
@@ -281,24 +275,17 @@ export const CHARACTERS = Object.freeze({
       maxHp: 0.5,
       def: 1.6,
     },
-    passiveId: 'cf_passive',
-    activeSkillIds: ['cf_a1', 'cf_a2', 'cf_a3', 'cf_a4', 'cf_a5', 'cf_a6'],
-    ultimateSkillIds: ['cf_u1', 'cf_u2'],
-    skillTreeId: 'combo_fighter_tree',
-    resourceConfig: {
-      id: 'momentum',
-      name: '蓄势',
-      max: 6,
-      icon: 'fist',
-      color: '#10b981',
-      desc: '普攻与蓄势技能获取蓄势，上限 6，消耗驱动多段连击爆发。',
-    },
-    aiProfile: 'combo_fighter',
+    passiveId: FIELD_PATHS.gunblade_dancer[0].passive,
+    activeSkillIds: FIELD_ACTIVES.gunblade_dancer,
+    ultimateSkillIds: [],
+    skillTreeId: null,
+    resourceConfig: FIELD_PATHS.gunblade_dancer[0].resource,
+    aiProfile: 'gunblade_dancer',
     visual: {
-      portraitId: 'combo_fighter',
-      spriteId: 'combo_fighter',
+      portraitId: 'gunblade_dancer',
+      spriteId: 'gunblade_dancer',
       iconId: 'crossed_swords',
-      weaponIcon: 'mithril_katana',
+      weaponIcon: 'gunblade_dancer_1',
       palette: { bg1: '#052e16', bg2: '#071a12', glow: '#10b981', accent: '#34d399' },
     },
   },
@@ -386,8 +373,8 @@ export const CHARACTERS = Object.freeze({
     element: 'fire',
     preferredRow: 'back',
     threatWeight: 1.15,
-    description: '以灼烧叠层、燃烧蔓延与爆炎引爆为核心的高爆发范围火系法师。',
-    mechanicSummary: '核心被动【永燃之火】：火系主动技能叠加【灼烧】（上限 5）并积攒余烬，爆炎术与焚天爆裂引爆灼烧造成毁灭伤害。',
+    description: FIELD_PATHS.flame_mage.map(p=>p.name+' · '+p.tag).join(' / '),
+    mechanicSummary: FIELD_PATHS.flame_mage.map(p=>p.name+' · '+p.tag).join(' / '),
     baseStats: {
       maxHp: 115,
       atk: 8,
@@ -420,18 +407,11 @@ export const CHARACTERS = Object.freeze({
       cdr: 260,
       maxHp: 0.3,
     },
-    passiveId: 'flm_passive',
-    activeSkillIds: ['flm_a1', 'flm_a2', 'flm_a3', 'flm_a4', 'flm_a5', 'flm_a6'],
-    ultimateSkillIds: ['flm_u1', 'flm_u2'],
-    skillTreeId: 'flame_mage_tree',
-    resourceConfig: {
-      id: 'heat',
-      name: '余烬',
-      max: 5,
-      icon: 'fire',
-      color: '#f97316',
-      desc: '火系主动攻击积攒余烬（上限 5），配合目标【灼烧】层数放大爆炎与终极引爆。',
-    },
+    passiveId: FIELD_PATHS.flame_mage[0].passive,
+    activeSkillIds: FIELD_ACTIVES.flame_mage,
+    ultimateSkillIds: [],
+    skillTreeId: null,
+    resourceConfig: FIELD_PATHS.flame_mage[0].resource,
     aiProfile: 'flame_mage',
     visual: {
       portraitId: 'flame_mage',
@@ -524,8 +504,8 @@ export const CHARACTERS = Object.freeze({
     element: 'water',
     preferredRow: 'mid',
     threatWeight: 1.0,
-    description: '攻防一体的功能型法师，集潮湿附着、全队净化驱散、水幕护盾与易伤增幅于一身。',
-    mechanicSummary: '核心被动【潮汐循环】：普通主动技积累潮汐值（上限 3），满层下次技能威力/盾/疗 +30% 并清零。',
+    description: FIELD_PATHS.tide_mage.map(p=>p.name+' · '+p.tag).join(' / '),
+    mechanicSummary: FIELD_PATHS.tide_mage.map(p=>p.name+' · '+p.tag).join(' / '),
     baseStats: {
       maxHp: 155,
       atk: 8,
@@ -559,18 +539,11 @@ export const CHARACTERS = Object.freeze({
       maxHp: 0.65,
       magicDef: 2.0,
     },
-    passiveId: 'tdm_passive',
-    activeSkillIds: ['tdm_a1', 'tdm_a2', 'tdm_a3', 'tdm_a4', 'tdm_a5', 'tdm_a6'],
-    ultimateSkillIds: ['tdm_u1', 'tdm_u2'],
-    skillTreeId: 'tide_mage_tree',
-    resourceConfig: {
-      id: 'tide',
-      name: '潮汐值',
-      max: 3,
-      icon: 'droplet',
-      color: '#06b6d4',
-      desc: '施放普通主动技积累，满 3 层时下次符合条件技能威力/盾/疗 +30% 并清零。',
-    },
+    passiveId: FIELD_PATHS.tide_mage[0].passive,
+    activeSkillIds: FIELD_ACTIVES.tide_mage,
+    ultimateSkillIds: [],
+    skillTreeId: null,
+    resourceConfig: FIELD_PATHS.tide_mage[0].resource,
     aiProfile: 'tide_mage',
     visual: {
       portraitId: 'tide_mage',

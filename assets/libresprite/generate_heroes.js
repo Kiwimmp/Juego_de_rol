@@ -153,15 +153,16 @@ stamp(7,6,'.....stuuutss/...stuwGGYGuuts/..tuwutgYGgttuts/.tuuttugYGgttsuts/.utt
 stamp(20,15,'....YG/...YG3G/..YG334G/.YG33333G/YG3332222G/G22GGYG22g/G222gG222g/g222gG222r/.g21gG112r/.g21gG11r/..g1gG1r/...gGGr/....gr');
 stamp(4,12,'.w/.wu/uwt/utt/utt/utt/utt/utt/utt/utt/YGGGG/.g/.r/.G');
 done('shield_knight');
-// Crimson bull
-start('501932 992039 e84432 ff9141','51192b 982437 e34438 ff903b',false,false);
-fringe();
-stamp(8,2,'....c....c../..c.cc..cd..c/..dcccdccdcdb/..cddcccddccb/.cccccccccccb/..bbbbcccccbb');
-stamp(4,5,'Y....................Y/YG..................GY/.YG................GY/.YGGg.............GGg/.gGGGgg.........ggGGr/..rgGGGgsssssssgGGgr/....rrgttuuGuttggr/......ssssgYGssss');
-stamp(10,15,'b..........b/bb..brrb..bb/bbbrrrrrrbbb/.bccbbbbccb/..bbccccbb/...abccba/.....bb');
-stamp(2,11,'...Y/..Gg/..gg/.uGGGu..u/.wutgGttu/.utsggssu/.tssggsst/.ss.gg..s/....gg/....gg/....gg/....gg/...fpp/...mff/....gg/....gg/....Gr');
-stamp(19,18,'..u..u/.stusts/tuutttts/tssgggss/ssr222rs/..r332r/..sgggs/..xsssx');
-done('berserker_guard');
+// Obsidian colossus, lava seams and stone gauntlets
+start('402339 8f3442 e6552f ffba47','241d37 473952 796579 b99493',false,true);
+stamp(6,3,'....bccbb...cb/...bccdddcbccdb/..bccbbcccccbbcb/.bcbbbaccccaaabcb/bcbaaaab44baaaaacb/bbaabcba33abccbaab/abcdddcb33bcdddcb/aabbbbbcGGcbbbbba');
+stamp(3,3,'Y......................Y/YG....................GY/.Yg..................gY/.YGGg..............gGGY/..rGGGg..........gGGGr/...rgGg..........gGgr');
+stamp(9,14,'a33b..b44b..b33a/.abbcck33kccbba/..bcdcb33bcdcb/..abcbbggbbcba/...aba3GG3aba/....a34YY43a/.....a3443a/......a33a');
+stamp(2,12,'...bcddcb/..bccbcddc/.bcba33abc/bcba3443ab/aba33bb3a/.a3a..aa');
+stamp(21,12,'..bcddcb/.bcdcbccb/.cba33abcb/.ba3443abc/..a3bb33aa/...aa..a3');
+stamp(1,18,'..bbbbbb/.cdc3cdcbb/bcb343bccb/ba33b33bab/aa3bcb3aaa/bba343abba/aba33aabba/.abbbbbba/..aa..aa');
+stamp(21,18,'.bbbbbbb/bcd3cdcdcb/cb343bcbcb/ba33b33bab/aa3bcb3aaa/bba343abba/aba33aabba/.abbbbbba/..aa..aa');
+done('wild_colossus');
 // Violet night
 start('291846 4d2985 8d47d7 f994ff','241239 49265b 8b438e c370d0',false,true);
 stamp(5,3,'........33333/......334433322/.....34433332222/....3433322222222/...343322222222222/..34332211111222222/..33221123332112222/.3322133gGYGg3311222/.32213gGgrrrgGg31122/32213gr.......rg3112/3211.............112/321...............12/221...............12/221...............11/21.................1');
@@ -169,15 +170,17 @@ stamp(7,17,'...3443333333332/..33333222222222/.3322222111111/3322/32');
 stamp(1,17,'w/uw/uwu/.uwu/..uwt/...utt/....utG/....Gggg/.....ggx/......x');
 stamp(21,17,'........w/.......wu/......wut/.....wut/....wut/...wut/..Gut/.gggG/.xgg/.x');
 done('shadow_assassin');
-// Jade fist
-start('113745 13645c 1fb884 8bffcc','20182f 362744 524062 91607c',false,false);
+// Gunblade dancer, sweeping silver braid and paired pistols
+start('171f44 18486b 10adb4 90fff5','484064 807eb0 c1c4e6 fff8f2',false,false);
+stamp(2,2,'..bccccc/.bcdcccdcb/bdccbbbcbbba/bcb....aabGg/bba......gYG/ba......abcc/a.......aa');
 fringe();
-stamp(9,1,'...abbba/..abcbbba/..abbbcba/...abbba/..gGGYYGg');
-stamp(3,8,'3...33/33332.2/.22223334444444433332/..2223333333333GG322/...21..........gGg/..3.............g');
-stamp(3,17,'..GGGG/..YpPpf/.Ypppff/.gffffm/.Gggggg/.3uuwu3/.3ssst3/..tuuut/..sssss');
-stamp(20,16,'...GGGG/...YPPppg/..Yppppfg/..gfggffr/..Ggggggr/..3uuwuu3/..3sssst3/..tuuuut/...tssst');
-stamp(11,19,'u...uu/.u.ut/..ut/..t/..G33333/...22223332/.......22233');
-done('combo_fighter');
+stamp(5,5,'.....3444333332/...33322222222111/..2211111111111111/.1111gYYYYYYYYggggg/gggGGGGGGGGGggggggr/..............gG/...............Y');
+stamp(19,2,'.......4/......44/....4343/...3433/..3432/..33/.32/G');
+stamp(8,17,'...3333344433/...1222333321/..uut2gYg2tuu/.sssttgGgttsss/....t2222t/....ggYGgg/...321ggr23/...32....123/..32......123/.34........123/34..........13');
+stamp(1,9,'w/uw/uw/ut/utgG/utst/utst/utst/u4st/.4st/.3sg/.gGGgg/..ggkG/..pPf/..mf/..rg');
+stamp(23,9,'......w/.....wu/.....ut/....utt/....ut/..Ggut/..stu/...tu/..stu/..s4u/.gs4/.G3g/GGGg/Gkgg/.pPf/..mf/..gr');
+spark(4,6);
+done('gunblade_dancer');
 
 // Winter diadem
 start('173571 2563b2 42b8ee b1faff','394690 688cca b9eafe f5ffff',true,false);

@@ -1,4 +1,9 @@
-import { routeCores, routeLevel, hasRoutes, setRouteCore } from './data/routes.js';
+import { resource as fieldResource, statusChips } from './systems/FieldCombat.js';
+import { migrateFieldRoster } from './core/SaveManager.js';
+import { currentPath, routeCores, routeLevel, hasRoutes, setRouteCore } from './data/routes.js';
+import { knightPathResource, switchKnightPath } from './data/knight.js';
+import { assassinPathResource, switchAssassinPath } from './data/assassin.js';
+import { cleanupAssassinFieldEffects, isHeroStealthed, isEnemyStealthed } from './systems/AssassinCombat.js';
 import { getRecommendedBuildsForHero } from './data/recommendedBuilds.js';
 import { EventBus, Events } from './core/EventBus.js';
 import { GameLoop } from './core/GameLoop.js';
@@ -125,6 +130,9 @@ export function createInitialState() {
       partyWipes: 0,
       bossTimeouts: 0,
       totalDamageDealt: 0,
+      totalHpDamage: 0,
+      totalShieldDamage: 0,
+      totalOverkill: 0,
       totalExpEarned: 0,
       totalGoldEarned: 0,
       totalShardsEarned: 0,
@@ -418,21 +426,30 @@ export class GameEngine {
   }
 
   equipKnightSkill(heroId, id, slot = 0) {
-    const hero = this.state.roster.find(h=>h.id===heroId);
-    if (!hasRoutes(hero?.characterId) || !(hero.level>=routeLevel(hero.characterId,id))) return {ok:false,reason:'尚未解锁'};
-    if (this.combat.campaign?.phase==='battle' || this.combat.towerStage) return {ok:false,reason:'战斗中不能更换技能'};
-    if (routeCores(hero.characterId).includes(id)) setRouteCore(hero,id);
-    else {
-      const ids=hero.equippedActiveIds;
-      if (routeLevel(hero.characterId,id)===1 || !Number.isInteger(slot) || slot<0 || slot>3 || slot>ids.length)
-        return {ok:false,reason:'请选择有效技能槽'};
-      const prev=ids.indexOf(id);
-      if (prev>=0) ids[prev]=ids[slot];
-      ids[slot]=id;
-      hero.equippedActiveIds=ids.filter(Boolean);
+    const hero = this.state.roster.find((h) => h.id === heroId);
+    if (!hasRoutes(hero?.characterId) || !(hero.level >= routeLevel(hero.characterId, id))) return { ok: false, reason: '尚未解锁' };
+    if (this.combat.campaign?.phase === 'battle' || this.combat.towerStage) return { ok: false, reason: '战斗中不能更换技能' };
+    if (hero.characterId === 'shield_knight' && routeCores('shield_knight').includes(id)) {
+      switchKnightPath(hero, id);
+    } else if (hero.characterId === 'shadow_assassin' && routeCores('shadow_assassin').includes(id)) {
+      switchAssassinPath(hero, id);
+    } else if (routeCores(hero.characterId).includes(id)) {
+      setRouteCore(hero, id);
+    } else {
+      const ids = hero.equippedActiveIds;
+      if (hero.characterId !== 'shield_knight' && hero.characterId !== 'shadow_assassin' && routeLevel(hero.characterId, id) === 1) {
+        return { ok: false, reason: '请选择有效技能槽' };
+      }
+      if (!Number.isInteger(slot) || slot < 0 || slot > 3 || slot > ids.length) {
+        return { ok: false, reason: '请选择有效技能槽' };
+      }
+      const prev = ids.indexOf(id);
+      if (prev >= 0) ids[prev] = ids[slot];
+      ids[slot] = id;
+      hero.equippedActiveIds = ids.filter(Boolean);
     }
     this._onPartyMutated(false);
-    return {ok:true};
+    return { ok: true };
   }
   toggleEquipSkill(heroId, skillId) {
     const hero = this.state.roster.find((h) => h.id === heroId);
@@ -1159,11 +1176,17 @@ export class GameEngine {
         deathPreventionTimer: 0,
       };
       const ch = CHARACTERS[hero.characterId || hero.classId];
-      const resCfg = ch?.resourceConfig || null;
+      const resCfg =
+        hero.characterId === 'shield_knight'
+          ? knightPathResource(hero)
+          : hero.characterId === 'shadow_assassin'
+            ? assassinPathResource(hero)
+            : currentPath(hero)?.resource || ch?.resourceConfig || null;
       const meter = this.combat.heroMeters[hero.id] || { damage: 0, healing: 0, taken: 0 };
       const unitStatuses = this.combat.statusSystem.getUnitStatusSnapshots(hero.id);
       const statusMods = this.combat.statusSystem.getEffectiveModifiers(hero.id);
       const heroPos = getHeroPosition(this.combat, { hero, slotIndex: formation.index });
+      const stealthed = isHeroStealthed(this.combat, { hero, slotIndex: formation.index });
       return {
         formation,
         hero,
@@ -1179,11 +1202,14 @@ export class GameEngine {
         tauntTimer: rt.tauntTimer || 0,
         defendTimer: rt.defendTimer || 0,
         focusStacks: rt.focusStacks || 0,
+        stealthed,
+        cloneRespawnTurns: rt.cloneRespawnTurns || 0,
+        instinctTurns: rt.instinctTurns || 0,
         actionGauge: rt.actionGauge || 0,
         light: rt.light || 0,
         ep: rt.ep || 0,
         epMax: 100,
-        resource: rt.resource || 0,
+        resource: fieldResource(this.combat,rt),
         resourceMax: resCfg?.max || 0,
         resourceName: resCfg?.name || '',
         resourceColor: resCfg?.color || '#38bdf8',
@@ -1207,18 +1233,40 @@ export class GameEngine {
     const manualPaused = Boolean(this.combat.awaitingPlayerAction && this.state.options.autoBattle === false);
     const activeHeroRt = activeHeroId ? this.combat.heroRuntime?.[activeHeroId] : null;
     const activeHeroMoveUsed = activeHeroId ? Boolean(activeHeroRt?.moveUsed) : true;
-    const canMove = Boolean(manualPaused && activeHeroId && !activeHeroMoveUsed);
+    const canMove = Boolean(manualPaused && activeHeroId && !activeHeroMoveUsed && !activeHeroRt?.field?.immobile);
     const canUndoMove = Boolean(manualPaused && activeHeroId && activeHeroMoveUsed && activeHeroRt?.moveFrom);
     const moveFrom = canUndoMove ? { ...activeHeroRt.moveFrom } : null;
     const movableCells = canMove
       ? getMovableCells(this.combat, activeMembersForGrid, 'hero', activeHeroId)
       : [];
+    cleanupAssassinFieldEffects(this.combat, activeMembersForGrid);
     const gridUnits = collectUnits(this.combat, activeMembersForGrid).map((u) => ({
       side: u.side,
       id: u.id,
       row: u.row,
       col: u.col,
       facing: u.facing,
+    }));
+    const gridShadows = (this.combat.shadowUnits || []).map((s) => ({
+      uid: s.uid,
+      kind: s.kind,
+      name: s.name,
+      ownerId: s.ownerId,
+      row: s.row,
+      col: s.col,
+      hp: s.hp,
+      maxHp: s.maxHp,
+      targetable: Boolean(s.targetable),
+      remainingTurns: Number.isFinite(s.remainingTurns) ? s.remainingTurns : null,
+      ratio: s.ratio,
+    }));
+    const smokeZones = (this.combat.smokeZones || []).map((z) => ({
+      id: z.id,
+      ownerId: z.ownerId,
+      centerRow: z.centerRow,
+      centerCol: z.centerCol,
+      cells: z.cells,
+      remainingTurns: z.remainingTurns,
     }));
     const gridState = {
       rows: GRID_ROWS,
@@ -1227,6 +1275,10 @@ export class GameEngine {
       neutralRows: [...NEUTRAL_ROWS],
       allyRows: [...ALLY_START_ROWS],
       units: gridUnits,
+      shadows: gridShadows,
+      smokeZones,
+      terrain:(this.combat.terrain||[]).map(({kind,row,col,turns})=>({kind,row,col,turns})),
+      followUp:activeHeroRt?.field?.followUp,
       movableCells,
       events: Array.isArray(this.combat.gridEvents) ? this.combat.gridEvents.slice(-12) : [],
       revision: this.combat.gridRevision || 0,
@@ -1244,8 +1296,9 @@ export class GameEngine {
       heroBreakdownMap: this.stats.heroBreakdownMap,
       partySummary: this.stats.partySummary,
       enemies: this.combat.enemies.map((e) => {
+        e.stealthed = isEnemyStealthed(this.combat,e);
         e.nextIntent = this.combat.predictEnemyIntent(e);
-        e.statuses = this.combat.statusSystem.getUnitStatusSnapshots(e.uid);
+        e.statuses = [...statusChips(e),...this.combat.statusSystem.getUnitStatusSnapshots(e.uid)];
         return e;
       }),
       battleContext: this.combat.battleContext ? { ...this.combat.battleContext } : null,
@@ -1285,6 +1338,7 @@ export class GameEngine {
   }
 
   _mergeWithDefaults(loaded) {
+    migrateFieldRoster(loaded);
     const base = createInitialState();
     const mergedLife = {};
     for (const [id, defVal] of Object.entries(base.life)) {

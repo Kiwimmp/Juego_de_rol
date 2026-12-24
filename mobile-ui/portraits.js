@@ -12,12 +12,14 @@ import { CHARACTERS } from '../src/data/characters.js';
 import { MATERIALS } from '../src/data/lifeSkills.js';
 import { resolveEquipVisual } from './gameIcons.js';
 
+const PIXEL_BASE = typeof window !== 'undefined' && !window.location?.pathname?.includes('/mobile-ui/') ? './assets/pixel' : '../assets/pixel';
+
 export const CLASS_PALETTES = {
   // V8.0 12 固定角色配色
   shield_knight: { bg1: '#172554', bg2: '#0b132b', glow: '#3b82f6', accent: '#60a5fa', tier: '坦克', sprite: 'tank' },
-  berserker_guard: { bg1: '#450a0a', bg2: '#1a0b0e', glow: '#ef4444', accent: '#f97316', tier: '坦克', sprite: 'warrior' },
+  wild_colossus: { bg1: '#450a0a', bg2: '#1a0b0e', glow: '#ef4444', accent: '#f97316', tier: '坦克', sprite: 'wild_colossus' },
   shadow_assassin: { bg1: '#2e1065', bg2: '#0f0720', glow: '#a855f7', accent: '#e879f9', tier: '物理', sprite: 'assassin' },
-  combo_fighter: { bg1: '#052e16', bg2: '#071a12', glow: '#10b981', accent: '#34d399', tier: '物理', sprite: 'archer' },
+  gunblade_dancer: { bg1: '#052e16', bg2: '#071a12', glow: '#10b981', accent: '#34d399', tier: '物理', sprite: 'gunblade_dancer' },
   frost_mage: { bg1: '#0c4a6e', bg2: '#082f49', glow: '#38bdf8', accent: '#7dd3fc', tier: '法术', sprite: 'mage' },
   flame_mage: { bg1: '#7c2d12', bg2: '#270f07', glow: '#f97316', accent: '#fb923c', tier: '法术', sprite: 'mage' },
   thunder_mage: { bg1: '#422006', bg2: '#1a1207', glow: '#eab308', accent: '#fde047', tier: '法术', sprite: 'mage' },
@@ -40,6 +42,7 @@ export const CLASS_PALETTES = {
 const VALID_HERO_SPRITES = new Set([...Object.keys(CHARACTERS), 'novice', 'tank', 'warrior', 'assassin', 'archer', 'mage', 'priest', 'support']);
 const VALID_ITEM_SPRITES = new Set(['weapon', 'armor', 'helm', 'ring', 'amulet', 'pants']);
 const VALID_WEAPON_SPRITES = new Set([
+  'wild_colossus_1','gunblade_dancer_1',
   'iron_sword',
   'hunter_blade',
   'rune_greatsword',
@@ -64,9 +67,9 @@ const WEAPON_BY_RARITY = {
 
 const WEAPON_BY_CLASS = {
   shield_knight: 'iron_sword',
-  berserker_guard: 'battle_axe',
+  wild_colossus: 'wild_colossus_1',
   shadow_assassin: 'twin_daggers',
-  combo_fighter: 'mithril_katana',
+  gunblade_dancer: 'gunblade_dancer_1',
   frost_mage: 'arcane_staff',
   flame_mage: 'arcane_staff',
   thunder_mage: 'arcane_staff',
@@ -124,7 +127,7 @@ export function renderHeroPortraitSvg(classId = 'shield_knight', _legacyJobId = 
   const style = `background:radial-gradient(circle at 50% 45%, ${p.glow}44, transparent 70%), linear-gradient(180deg, ${p.bg1}, ${p.bg2});border-color:${borderColor};`;
 
   return `<div class="hero-portrait-svg pixel-portrait ${compact ? 'compact' : ''}" style="${style}">
-    <img class="pixel-sprite" src="../assets/pixel/heroes/${safeSprite}.png" alt="${classId}" loading="lazy" />
+    <img class="pixel-sprite" src="${PIXEL_BASE}/heroes/${safeSprite}.png" alt="${classId}" loading="lazy" />
   </div>`;
 }
 
@@ -136,7 +139,7 @@ export function renderEnemyEmblem(role = 'dps', isBoss = false, classId = null, 
   const borderColor = isBoss ? '#f59e0b' : colorMap[role] || '#f87171';
   const safeEnemy = monsterSprite(theme, classId, eliteId);
   return `<span class="enemy-emblem pixel-enemy-emblem ${isBoss ? 'boss' : ''}" style="border-color:${borderColor}">
-    <img class="pixel-sprite" src="../assets/pixel/enemies/${safeEnemy}.png" alt="${safeEnemy}" loading="lazy" />
+    <img class="pixel-sprite" src="${PIXEL_BASE}/enemies/${safeEnemy}.png" alt="${safeEnemy}" loading="lazy" />
   </span>`;
 }
 
@@ -156,7 +159,7 @@ export function renderItemIcon(slotId, item = null, heroClassId = null) {
  */
 export function renderConsumableIcon(consId) {
   const safeId = VALID_CONS_SPRITES.has(consId) ? consId : 'potion';
-  return `<img class="pixel-item-ico" src="../assets/pixel/consumables/${safeId}.png" alt="${safeId}" loading="lazy" />`;
+  return `<img class="pixel-item-ico" src="${PIXEL_BASE}/consumables/${safeId}.png" alt="${safeId}" loading="lazy" />`;
 }
 
 /**
@@ -164,11 +167,11 @@ export function renderConsumableIcon(consId) {
  */
 export function renderLabNodeIcon(nodeType) {
   const safeId = VALID_LAB_SPRITES.has(nodeType) ? nodeType : 'battle';
-  return `<img class="pixel-lab-ico" src="../assets/pixel/labyrinth/${safeId}.png" alt="${safeId}" loading="lazy" />`;
+  return `<img class="pixel-lab-ico" src="${PIXEL_BASE}/labyrinth/${safeId}.png" alt="${safeId}" loading="lazy" />`;
 }
 
 export function renderMaterialIcon(id) {
   const material = MATERIALS[id];
   if (!material?.id) return '📦';
-  return `<img class="material-sprite" src="../assets/pixel/materials/${material.id}.png" alt="">`;
+  return `<img class="material-sprite" src="${PIXEL_BASE}/materials/${material.id}.png" alt="">`;
 }

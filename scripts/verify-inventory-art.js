@@ -11,9 +11,11 @@ function composite(b) {
   assert.deepEqual([6,8,10,12].map(i=>b.readUInt16LE(i)), [1,32,32,32]);
   const out = Buffer.alloc(4096);
   let count = 0;
+  const layers=[];
   for (let i=144; i<b.length;) {
     const size=b.readUInt32LE(i);
     assert.ok(size>=6 && i+size<=b.length);
+    if(b.readUInt16LE(i+4)===0x2004)layers.push(b.subarray(i+24,i+size).toString());
     if (b.readUInt16LE(i+4)===0x2005) {
       assert.deepEqual([6,8,10,13,22,24].map(k=>b.readUInt16LE(i+k)),[count++,0,0,2,32,32]);
       const data=inflateSync(b.subarray(i+26,i+size));
@@ -27,6 +29,7 @@ function composite(b) {
     i+=size;
   }
   assert.equal(count,4);
+  assert.deepEqual(layers,['Shadow','Base','Detail','Outline']);
   return out;
 }
 
@@ -52,8 +55,8 @@ function decode(b) {
 }
 
 const seen=new Set();
-for (const [dir,items] of Object.entries({gear:gearById,materials:MATERIALS})) {
-  for(const id of Object.keys(items)) {
+for (const [dir,items] of Object.entries({gear:gearById,materials:MATERIALS,heroes:{wild_colossus:{},gunblade_dancer:{}}})) {
+  for(const id of new Set(Object.keys(items).map(k=>items[k].artId||k))) {
     const read=path=>readFileSync(new URL('../assets/'+path,import.meta.url));
     const pixels=composite(read('libresprite/'+dir+'/'+id+'.ase'));
     assert.ok(pixels.equals(decode(read('pixel/'+dir+'/'+id+'.png'))),id);

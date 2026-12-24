@@ -8,9 +8,9 @@ import { CHARACTERS } from './characters.js';
 const PALETTE = {
   // 12 固定角色专属配色与徽记
   shield_knight: { a: '#3b82f6', b: '#1e3a8a', hood: '#1e40af', rim: '#93c5fd', icon: '🛡', sprite: 'tank' },
-  berserker_guard: { a: '#ef4444', b: '#7f1d1d', hood: '#991b1b', rim: '#fca5a5', icon: '🪓', sprite: 'warrior' },
+  wild_colossus: { a: '#ef4444', b: '#7f1d1d', hood: '#991b1b', rim: '#fca5a5', icon: '🪨', sprite: 'wild_colossus' },
   shadow_assassin: { a: '#a855f7', b: '#3b0764', hood: '#5b21b6', rim: '#c4b5fd', icon: '🗡', sprite: 'assassin' },
-  combo_fighter: { a: '#10b981', b: '#064e3b', hood: '#047857', rim: '#6ee7b7', icon: '🥊', sprite: 'archer' },
+  gunblade_dancer: { a: '#10b981', b: '#064e3b', hood: '#047857', rim: '#6ee7b7', icon: '⚔️', sprite: 'gunblade_dancer' },
   frost_mage: { a: '#38bdf8', b: '#0c4a6e', hood: '#0369a1', rim: '#bae6fd', icon: '❄', sprite: 'mage' },
   flame_mage: { a: '#f97316', b: '#7c2d12', hood: '#c2410c', rim: '#fed7aa', icon: '🔥', sprite: 'mage' },
   thunder_mage: { a: '#eab308', b: '#713f12', hood: '#a16207', rim: '#fef08a', icon: '⚡', sprite: 'mage' },

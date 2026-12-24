@@ -44,9 +44,7 @@ export class ConsumableSystem {
       for (const enemy of this.combat.enemies) {
         if (!enemy.alive) continue;
         const dmg = Math.max(1, Math.round(enemy.maxHp * 0.12));
-        enemy.hp = Math.max(0, enemy.hp - dmg);
-        effect.damage += dmg;
-        state.statsTracker.totalDamageDealt += dmg;
+        effect.damage += this.combat._applyEnemyDamage(state,enemy,dmg,null,true).actual;
         if (enemy.hp <= 0) this.combat._handleEnemyKilled(state, enemy);
       }
     } else if (type === 'trap') {

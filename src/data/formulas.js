@@ -521,12 +521,12 @@ export function calcItemScore(item, classId = null, heroStats = null, heroLevel 
     const cls = CLASSES[classId] || CLASSES.shield_knight || Object.values(CLASSES)[0];
     const role = cls?.role || 'physical_dps';
     const subRole = cls?.subRole || role;
-    const isMagic = cls?.damageType === 'magic';
+    const isMagic = (heroStats.damageType || cls?.damageType) === 'magic';
 
     // 区分 12 角色定位权重（确保防御坦克/反击坦克/物爆/多段/法伤/持续治疗/爆发治疗/削弱辅/增益辅各有准确装备评分）
     const weightBySubRole = {
-      defense_tank: { off: 0.22, ehp: 1.2, heal: 0.15, cdr: 0.65, ls: 0.3, pen: 0.15 },
-      counter_tank: { off: 0.52, ehp: 1.05, heal: 0.15, cdr: 0.55, ls: 1.15, pen: 0.3 },
+      defense_tank: { off: isMagic ? 0.45 : 0.25, ehp: 1.2, heal: 0.45, cdr: 0.72, ls: 0.25, pen: 0.15 },
+      juggernaut: { off: 0.52, ehp: 1.05, heal: 0.15, cdr: 0.55, ls: 1.15, pen: 0.3 },
       burst_physical: { off: 1.15, ehp: 0.2, heal: 0, cdr: 0.65, ls: 0.7, pen: 1.15 },
       multi_hit_physical: { off: 1.1, ehp: 0.26, heal: 0, cdr: 0.72, ls: 0.8, pen: 0.9 },
       frost_mage: { off: 0.95, ehp: 0.28, heal: 0.15, cdr: 0.8, ls: 0.15, pen: 0.9 },
@@ -561,6 +561,7 @@ export function calcItemScore(item, classId = null, heroStats = null, heroLevel 
         else if (subRole === 'buff_support') m.mode === 'pct' ? (dAtkPct += val * 0.35) : (dAtkFlat += val * 0.35);
       } else if (m.stat === 'magicAtk') {
         if (isMagic) m.mode === 'pct' ? (dAtkPct += val) : (dAtkFlat += val);
+        else if (subRole === 'defense_tank') m.mode === 'pct' ? (dAtkPct += val * 0.4) : (dAtkFlat += val * 0.4);
       } else if (m.stat === 'maxHp') m.mode === 'pct' ? (dHpPct += val) : (dHpFlat += val);
       else if (m.stat === 'def') m.mode === 'pct' ? (dDefPct += val * 0.6) : (dDefFlat += val * 0.6);
       else if (m.stat === 'magicDef') m.mode === 'pct' ? (dDefPct += val * 0.4) : (dDefFlat += val * 0.4);
@@ -626,7 +627,16 @@ export function calcItemScore(item, classId = null, heroStats = null, heroLevel 
     cdr: 260,
     lifesteal: 220,
     healPower: 300,
+    shieldPower: 260,
+    hotPower: 260,
     armorPen: 280,
+    effectHit: 180,
+    effectResist: 180,
+    controlPower: 220,
+    controlResist: 200,
+    debuffPower: 220,
+    buffPower: 220,
+    dotDamageBonus: 220,
     hpRegen: 3.0,
     atkPct: 260,
     magicAtkPct: 260,
@@ -637,6 +647,7 @@ export function calcItemScore(item, classId = null, heroStats = null, heroLevel 
     expBonus: 90,
   };
   const classWeights = classId && CLASSES[classId]?.statWeights ? CLASSES[classId].statWeights : null;
+  const enhanceMul = 1 + (item.enhanceLevel || 0) * ENHANCE_CONFIG.PRIMARY_BONUS_PER_LEVEL;
   let score = 0;
   for (const mod of item.modifiers || []) {
     const key = mod.mode === 'pct' ? `${mod.stat}Pct` : mod.stat;
@@ -645,7 +656,8 @@ export function calcItemScore(item, classId = null, heroStats = null, heroLevel 
       defaultWeights[key] ??
       defaultWeights[mod.stat] ??
       1;
-    score += mod.value * w;
+    const effVal = mod.isPrimary ? mod.value * enhanceMul : mod.value;
+    score += effVal * w;
   }
   return Math.round(score + (item.itemLevel || 1) * 2);
 }

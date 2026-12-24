@@ -10034,3 +10034,133 @@ body.reduce-motion .tactic-cell.movable,
 body.reduce-motion .tactic-cell.cell-collision,
 body.reduce-motion .tactic-unit-slot.grid-hit,
 body.reduce-motion .tactic-unit-slot.grid-collision::after { animation: none !important; }
+
+/* V8.2 圣盾骑士三流派切换条 & 职业装备分类条 */
+.sk-path-switcher {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.sk-path-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 4px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(15, 23, 42, 0.72);
+  color: #cbd5e1;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.12s ease;
+}
+.sk-path-pill strong { font-size: 12px; color: #f8fafc; }
+.sk-path-pill small { font-size: 9.5px; color: #94a3b8; white-space: nowrap; }
+.sk-path-pill.active {
+  border-color: rgba(250, 204, 21, 0.8);
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.2), rgba(56, 189, 248, 0.14));
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.22);
+}
+.sk-path-pill.active strong { color: #fef08a; }
+.sk-path-pill.active small { color: #e2e8f0; }
+
+.eq-class-profile-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 6px 10px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  font-size: 11px;
+  color: #cbd5e1;
+}
+.eq-class-profile-banner strong { color: #f8fafc; font-weight: 600; }
+.eq-prof-group {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.18);
+  color: #7dd3fc;
+  font-weight: 700;
+  font-size: 10.5px;
+}
+
+/* 暗影刺客：隐身状态、烟雾弹区域、影流分身与暗影幻象视觉表现 */
+.arena-unit.is-stealthed {
+  opacity: 0.58;
+  filter: drop-shadow(0 0 8px rgba(129, 140, 248, 0.72));
+}
+.status-ico-chip.st-stealth {
+  background: rgba(99, 102, 241, 0.28);
+  border-color: rgba(165, 180, 252, 0.6);
+  color: #c7d2fe;
+}
+.tactic-cell.in-smoke {
+  background: radial-gradient(circle at center, rgba(129, 140, 248, 0.36), rgba(49, 46, 129, 0.42)) !important;
+  box-shadow: inset 0 0 12px rgba(165, 180, 252, 0.45);
+}
+.tactic-cell.in-smoke::after {
+  content: '🌫' attr(data-smoke-turns);
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  font-size: 8px;
+  color: #e0e7ff;
+  opacity: 0.9;
+  pointer-events: none;
+}
+.tactic-shadows-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+.tactic-unit-slot.shadow-slot {
+  pointer-events: none;
+}
+.shadow-unit.clone-unit {
+  filter: drop-shadow(0 0 7px rgba(168, 85, 247, 0.75));
+}
+.shadow-unit.illusion-unit {
+  opacity: 0.76;
+  filter: hue-rotate(15deg) saturate(1.25) drop-shadow(0 0 8px rgba(192, 132, 252, 0.85));
+}
+.unit-ground-halo.shadow-halo {
+  background: radial-gradient(ellipse at center, rgba(168, 85, 247, 0.48), rgba(168, 85, 247, 0) 72%);
+}
+.shadow-ttl-badge {
+  position: absolute;
+  bottom: -2px;
+  right: -3px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgba(88, 28, 135, 0.92);
+  border: 1px solid rgba(216, 180, 254, 0.7);
+  color: #f3e8ff;
+  font-size: 8px;
+  line-height: 13px;
+  font-weight: 700;
+}
+.hc-fill.shadow-hp {
+  background: linear-gradient(90deg, #a855f7, #e879f9);
+}
+.shadow-untarget-tag {
+  font-size: 7px;
+  text-align: center;
+  color: #d8b4fe;
+  line-height: 1.1;
+  letter-spacing: 0.2px;
+}
+
+#field-actions{display:flex;gap:4px;flex-shrink:0}
+#field-actions button{background:#193458;color:#dfedff;border:1px solid #5486b9;border-radius:6px;padding:4px 8px;font-size:12px}
+#field-actions button[data-field=cast]{background:#087567;border-color:#56daca}
+.field-floor{position:absolute;inset:2px;display:grid;align-content:end;justify-content:center;pointer-events:none;color:#fff4d6;font-size:10px;font-weight:bold;text-shadow:0 1px 3px #100f22;border-radius:5px;animation:fieldPulse 1.4s ease-in-out infinite alternate}
+.field-floor.fire,.field-floor.shower{background:repeating-linear-gradient(120deg,#ff982241 0 5px,#df321c75 5px 9px);box-shadow:inset 0 -7px 12px #fa5c19aa}
+.field-floor.current,.field-floor.rain{background:repeating-linear-gradient(160deg,#42d2ff55 0 3px,#1263d84a 3px 8px);box-shadow:inset 0 0 12px #25bbffcc}
+.field-floor.rain{background:repeating-linear-gradient(115deg,#89f4ff55 0 2px,#23cca636 2px 7px)}
+.field-floor.volcano{background:linear-gradient(115deg,#563345 35%,#ff7b32 36% 43%,#844343 44% 64%,#422538 65%);clip-path:polygon(0 100%,8% 70%,27% 45%,37% 15%,63% 15%,72% 45%,92% 70%,100% 100%);box-shadow:inset 0 13px 10px #ff5b24}
+@keyframes fieldPulse{to{filter:brightness(1.38);background-position:0 8px}}

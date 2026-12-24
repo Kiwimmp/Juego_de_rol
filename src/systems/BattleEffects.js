@@ -1,5 +1,6 @@
 import { routeCore } from '../data/routes.js';
 import { castKnight } from './KnightCombat.js';
+import { castAssassin } from './AssassinCombat.js';
 /**
  * ============================================================================
  * 放置 RPG V8.0 —— 统一战斗效果处理器、职业资源与终极能量 (EP) 管理器
@@ -196,6 +197,7 @@ export function computeHeroRuntimeModifiers(rt, statusSystem = null, heroId = nu
     defPct: sMods?.defPct || 0,
     magicDefPct: sMods?.magicDefPct || 0,
     critRateFlat: sMods?.critRateFlat || 0,
+    critDmgFlat: sMods?.critDmgFlat || 0,
     dmgReductionFlat: sMods?.dmgReductionFlat || 0,
     dmgAmp: sMods?.dmgAmp || 0,
     healingReceivedPct: sMods?.healingReceivedPct || 0,
@@ -311,17 +313,6 @@ export function dispatchHeroPassive(combat, state, eventType, ctx) {
   if (!passive) return;
 
   switch (passive.passiveKind) {
-    // 2. 狂战守卫：实际损失生命值产怒气（护盾吸收不产怒）
-    case 'fury_blood': {
-      if (eventType === 'OnDamageTaken' && (ctx.hpLost || 0) > 0 && (ctx.maxHp || 0) > 0) {
-        const lostPct = (ctx.hpLost / ctx.maxHp) * 100;
-        const rate = (passive.params.ragePer10PctHpLost || 15) * (1 + (mods.rageMul || 0));
-        const minGain = (passive.params.minRageOnHpLoss || 8) + Math.floor(mods.minRageBonus || 0);
-        const gain = Math.max(minGain, Math.round((lostPct / 10) * rate));
-        gainResource(rt, charId, gain);
-      }
-      break;
-    }
     case 'hunting_instinct': {
       if (eventType==='OnHitMarked') {
         gainResource(rt,charId,1,{maxPerCycle:1,countCycle:true});
@@ -338,20 +329,6 @@ export function dispatchHeroPassive(combat, state, eventType, ctx) {
       }
       break;
     }
-    // 4. 连击武者：普攻获得 1 点蓄势；高耗连击按天赋概率返还 1 点
-    case 'build_momentum': {
-      if (eventType === 'OnActionEnd') {
-        if (ctx.actionType === 'basic') {
-          const bonus = 1 + Math.floor((mods.basicMomentumBonus || 0) + 1e-6);
-          gainResource(rt, charId, bonus);
-        } else if ((ctx.consumedAmount || 0) >= 3 && (mods.comboRefundChance || 0) > 0) {
-          if (combat.rng.chance(Math.min(1, mods.comboRefundChance))) {
-            gainResource(rt, charId, 1);
-          }
-        }
-      }
-      break;
-    }
     // 5. 冰霜法师：极寒侵蚀 — 冰系伤害技能积累寒能（并由技能在目标上叠加寒霜附着）
     case 'frost_accum': {
       if (
@@ -365,24 +342,6 @@ export function dispatchHeroPassive(combat, state, eventType, ctx) {
       }
       break;
     }
-    // 6. 烈焰法师：永燃之火 — 火系主动技能施加灼烧并积攒余烬；引爆后按天赋概率返还
-    case 'eternal_flame': {
-      if (eventType === 'OnActionEnd') {
-        if (
-          ctx.didAttack &&
-          !ctx.consumedResource &&
-          ctx.skill?.type === 'active' &&
-          (ctx.skill.element === 'fire' || ctx.skill.tags?.includes('fire'))
-        ) {
-          gainResource(rt, charId, 1);
-        } else if ((ctx.consumedAmount || 0) >= 2 && (mods.heatRefundChance || 0) > 0) {
-          if (combat.rng.chance(Math.min(1, mods.heatRefundChance))) {
-            gainResource(rt, charId, 1);
-          }
-        }
-      }
-      break;
-    }
     // 7. 雷霆法师：超载电荷 — 雷系主动攻击积累电荷
     case 'overload_charge': {
       if (
@@ -392,13 +351,6 @@ export function dispatchHeroPassive(combat, state, eventType, ctx) {
         ctx.skill?.type === 'active' &&
         (ctx.skill.element === 'lightning' || ctx.skill.tags?.includes('lightning'))
       ) {
-        gainResource(rt, charId, 1);
-      }
-      break;
-    }
-    // 8. 潮汐法师：潮汐循环 — 普通主动技积累潮汐值（满层在施放前消耗增幅）
-    case 'tide_cycle': {
-      if (eventType === 'OnActionEnd' && ctx.skill?.type === 'active' && !ctx.tideEmpowered) {
         gainResource(rt, charId, 1);
       }
       break;
@@ -456,12 +408,13 @@ export function resolveSkillTargets(combat, member, skill, activeMembers, prefer
   // 4×5 轻战棋：所有敌对技能统一走网格范围（十字/九宫/行列/正面/身后/前排整列/后排单体）
   const hostileTypes = ['single_enemy', 'all_enemies', 'front_row', 'back_row_single', 'back_row', 'row_enemies', 'column_enemies', 'same_column', 'chain_enemies'];
   const spec = getGridShapeSpec(skill);
-  if (hostileTypes.includes(skill.targetType)) {
+  if (skill.field || hostileTypes.includes(skill.targetType)) {
     const gridRes = resolveHeroGridTargets(combat, activeMembers, member, skill, preferredEnemyUid);
     return {
       side: 'enemy',
       targets: gridRes.targets.map((t) => t.ref).filter(Boolean),
       shape: gridRes.shape,
+      arc: gridRes.shape === 'front_arc' ? {dr:gridRes.dr, dc:gridRes.dc} : null,
       cells: gridRes.cells,
       anchor: gridRes.anchor,
     };
@@ -622,22 +575,13 @@ export function executeSkillEffects(combat, state, ctx) {
     const targets=resolveSkillTargets(combat,member,skill,activeMembers,preferredEnemyUid);
     return castKnight(combat,state,ctx,targets.side==='enemy'?targets.targets:[]);
   }
+  if (charId==='shadow_assassin') {
+    const targets=resolveSkillTargets(combat,member,skill,activeMembers,preferredEnemyUid);
+    return castAssassin(combat, state, { ...ctx, arc: targets.arc }, targets.side === 'enemy' ? targets.targets : []);
+  }
   const { passive, mods: passiveMods } = getHeroPassiveMeta(member.hero);
   const statusSys = combat.statusSystem;
   const skMeta = skill._treeStatusMods || {};
-
-  // 检查潮汐循环 / 旋律共鸣 满层增幅（施放前消费满层资源）
-  let tideEmpowerMul = 1.0;
-  let tideEmpowered = false;
-  if (passive?.passiveKind === 'tide_cycle' && getResource(rt) >= getResourceMax(charId)) {
-    const bonus = (passive.params.empowerBonus || 0.3) + (passiveMods.empowerBonusAdd || 0);
-    tideEmpowerMul = 1 + bonus;
-    rt.resource = 0;
-    tideEmpowered = true;
-    if ((passiveMods.empowerEpBonus || 0) > 0) {
-      gainEp(rt, Math.floor(passiveMods.empowerEpBonus), 'external');
-    }
-  }
 
   let melodyEmpowerMul = 1.0;
   let melodyEmpowered = false;
@@ -679,7 +623,6 @@ export function executeSkillEffects(combat, state, ctx) {
           (ef.bonusPerResource || 0) * (consumedResourceAmount || 0) +
           selfShieldMulBonus +
           (charId === 'frost_mage' && consumedResourceAmount > 0 ? (passiveMods.frostBurstBonus || 0) * consumedResourceAmount : 0) +
-          (charId === 'flame_mage' && consumedResourceAmount > 0 ? (passiveMods.heatBurstBonus || 0) * consumedResourceAmount : 0) +
           (charId === 'thunder_mage' && skill.id === 'tm_u2' && consumedResourceAmount > 0
             ? (passiveMods.ultChargeBonus || 0) * consumedResourceAmount
             : 0);
@@ -704,7 +647,7 @@ export function executeSkillEffects(combat, state, ctx) {
           }
 
           const chainFactor = ef.chainTargets ? Math.max(0.35, 1 - idx * chainDecay) : 1.0;
-          let extraMul = tideEmpowerMul * chainFactor;
+          let extraMul = chainFactor;
           if (ef.executeThreshold && enemy.hp / Math.max(1, enemy.maxHp) < ef.executeThreshold) {
             extraMul *= 1 + (ef.executeExtraMul || 0);
           }
@@ -715,7 +658,7 @@ export function executeSkillEffects(combat, state, ctx) {
             enemy,
             {
               skillMultiplier: (baseMul + statusBonusMul) * extraMul,
-              defScaling: (ef.defScaling || 0) * tideEmpowerMul,
+              defScaling: (ef.defScaling || 0),
               armorPen: ef.armorPen || 0,
               damageType: ef.damageType || skill.damageType,
               element: ef.element || skillElement,
@@ -742,7 +685,7 @@ export function executeSkillEffects(combat, state, ctx) {
             if (!enemy.alive) break;
             const isLast = h === totalHits - 1;
             const ramp = 1 + h * rampPerHit;
-            const hitMul = ((ef.multiplier || 0.5) + (isLast ? ef.lastHitMulBonus || 0 : 0)) * ramp * tideEmpowerMul;
+            const hitMul = ((ef.multiplier || 0.5) + (isLast ? ef.lastHitMulBonus || 0 : 0)) * ramp;
             const hitPen = isLast && ef.lastHitArmorPen ? ef.lastHitArmorPen : ef.armorPen || 0;
             combat._heroDealDamage(
               state,
@@ -780,7 +723,7 @@ export function executeSkillEffects(combat, state, ctx) {
           heroStats,
           target,
           {
-            skillMultiplier: (ef.multiplier || 0.8) * fuBonus * tideEmpowerMul,
+            skillMultiplier: (ef.multiplier || 0.8) * fuBonus,
             damageType: skill.damageType,
             element: ef.element || skillElement,
             sourceType: 'follow_up',
@@ -815,7 +758,7 @@ export function executeSkillEffects(combat, state, ctx) {
           const tRt = combat._ensureRuntime(tm.hero.id);
           const tMods = computeHeroRuntimeModifiers(tRt, statusSys, tm.hero.id);
           const recMul = 1 + tMods.healingReceivedPct;
-          const totalMul = tideEmpowerMul * resMul * graceMul * recMul;
+          const totalMul = resMul * graceMul * recMul;
 
           const healSpec = {
             name: skill.name,
@@ -885,8 +828,8 @@ export function executeSkillEffects(combat, state, ctx) {
                 skillId: skill.id,
                 skillName: ef.name || '自然祝福',
                 customKey: ef.hotId || 'lp_nature_blessing',
-                casterMagicAtkMultiplier: (ef.casterMagicAtkMultiplier || 0.7) * tideEmpowerMul,
-                targetMaxHpRatio: (ef.targetMaxHpRatio || 0.03) * tideEmpowerMul,
+                casterMagicAtkMultiplier: (ef.casterMagicAtkMultiplier || 0.7),
+                targetMaxHpRatio: (ef.targetMaxHpRatio || 0.03),
                 duration: (ef.duration || 3) + extraDur,
                 guaranteed: true,
               });
@@ -949,8 +892,8 @@ export function executeSkillEffects(combat, state, ctx) {
             skillId: skill.id,
             skillName: ef.name || skill.name,
             customKey: ef.hotId || skill.id,
-            casterMagicAtkMultiplier: (ef.casterMagicAtkMultiplier || 0) * tideEmpowerMul,
-            targetMaxHpRatio: (ef.targetMaxHpRatio || 0) * tideEmpowerMul,
+            casterMagicAtkMultiplier: (ef.casterMagicAtkMultiplier || 0),
+            targetMaxHpRatio: (ef.targetMaxHpRatio || 0),
             duration: (ef.duration || 3) + extraDur,
             guaranteed: true,
           });
@@ -966,7 +909,7 @@ export function executeSkillEffects(combat, state, ctx) {
             : resolved.side === 'hero'
               ? resolved.targets
               : [member];
-        const shieldAmount = calcShieldAmount(heroStats, ef, tideEmpowerMul);
+        const shieldAmount = calcShieldAmount(heroStats, ef, 1);
         for (const tm of targets) {
           if (!tm.hero.alive) continue;
           combat._applyHeroShieldValue(tm, member, shieldAmount, ef.duration || 3, skill.name);
@@ -1456,7 +1399,6 @@ export function executeSkillEffects(combat, state, ctx) {
     didAttack,
     appliedDebuff,
     totalStatusConsumed,
-    tideEmpowered,
     melodyEmpowered,
     hasTargets: resolved.targets.length > 0,
   };

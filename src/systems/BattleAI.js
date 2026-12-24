@@ -1,5 +1,6 @@
 import { routeCore, hasRoutes } from '../data/routes.js';
 import { knightAuto, knightTargets } from './KnightCombat.js';
+import { assassinAuto, isHeroStealthed, isEnemyStealthed } from './AssassinCombat.js';
 import { allySkills } from '../data/knight.js';
 /**
  * ============================================================================
@@ -8,9 +9,8 @@ import { allySkills } from '../data/knight.js';
  * - 与手动战斗共享同一套合法性校验 canHeroCastSkill（含沉默/缴械/硬控校验）；
  * - 完整感知 StatusSystem：
  *   * 冰霜法师识别 Boss 冻结免疫，避免对免疫目标浪费纯控技；
- *   * 烈焰法师根据目标灼烧层数决定蔓延 (flm_a4) 或引爆 (flm_a5 / flm_u2)；
  *   * 诅咒术士避免重复覆盖尚未到期的同类减益，识别敌方增益与护盾；
- *   * 圣光主教与潮汐法师感知友方异常状态威胁与重伤减疗，优先净化驱散；
+ *   * 圣光主教感知友方异常状态威胁与重伤减疗，优先净化驱散；
  *   * 战歌吟游者基于 StatusSystem 判断队友现有增益避免空放；
  *   * 绝不假设元素反应已启用。
  * ============================================================================
@@ -26,7 +26,7 @@ import {
   getResource,
   getResourceMax,
 } from './BattleEffects.js';
-import { checkHeroSkillRange } from './BattleGrid.js';
+import { checkHeroSkillRange, fieldPreview, HOSTILE_TARGET_TYPES } from './BattleGrid.js';
 
 const SILENCE_BLOCKED_TAGS = new Set([
   'heal',
@@ -61,7 +61,7 @@ export function canHeroCastSkill(combat, state, member, effSkill, preferredEnemy
     if (allySkills.includes(effSkill.id)) {
       const targets=knightTargets(combat,combat.party.getActiveMembers(state),member,effSkill.id);
       if (!targets.length || (effSkill.allyId && !targets.some(a=>a.hero.id===effSkill.allyId)))
-        return {ok:false,code:'no_target',reason:effSkill.id==='sk_l3'?'场上暂无携带护盾的友方':'没有可选的存活队友'};
+        return {ok:false,code:'no_target',reason:effSkill.id==='sk_s3'?'场上暂无携带护盾的友方':'没有可选的存活队友'};
     }
   }
   if (effSkill.characterId && effSkill.characterId !== charId) {
@@ -110,6 +110,11 @@ export function canHeroCastSkill(combat, state, member, effSkill, preferredEnemy
     }
   }
 
+  if (effSkill.field) return fieldPreview(combat,combat.party.getActiveMembers(state),member,effSkill,preferredEnemyUid);
+  if (effSkill.requiresStealth && !isHeroStealthed(combat, member)) {
+    return { ok: false, code: 'need_stealth', reason: '仅限隐身状态下使用' };
+  }
+
   if (effSkill.resourceCost && !canConsumeResource(rt, effSkill.resourceCost)) {
     const resName = CHARACTERS[charId]?.resourceConfig?.name || '职业资源';
     const need = effSkill.resourceCost.consumeAll ? effSkill.resourceCost.minAmount || 1 : effSkill.resourceCost.amount || 1;
@@ -125,7 +130,7 @@ export function canHeroCastSkill(combat, state, member, effSkill, preferredEnemy
     if (!activeMembers.some((m) => m.hero.alive && m.hero.id !== member.hero.id)) {
       return { ok: false, code: 'no_target', reason: '没有其他存活队友' };
     }
-  } else if (['single_enemy', 'front_row', 'back_row_single', 'same_column', 'all_enemies', 'chain_enemies'].includes(effSkill.targetType)) {
+  } else if (HOSTILE_TARGET_TYPES.has(effSkill.targetType)) {
     if (aliveEnemies.length === 0) return { ok: false, code: 'no_target', reason: '当前没有存活敌人' };
     const rangeInfo = checkHeroSkillRange(combat, activeMembers, member, effSkill, preferredEnemyUid);
     if (!rangeInfo.ok) {
@@ -147,7 +152,7 @@ function buildContext(combat, state, member, heroStats, activeMembers) {
   const statusSys = combat.statusSystem;
   const aliveAllies = activeMembers.filter((m) => m.hero.alive);
   const deadRevivable = activeMembers.filter((m) => !m.hero.alive && !combat.revivedOnce?.[m.hero.id]);
-  const aliveEnemies = combat.enemies.filter((e) => e.alive);
+  const aliveEnemies = combat.enemies.filter(e => e.alive && !isEnemyStealthed(combat,e));
 
   const allyInfo = aliveAllies.map((m) => {
     const st = combat.statSystem.getHeroStats(m.hero.id);
@@ -268,17 +273,6 @@ function scoreSkillForProfile(combat, ctx, sk) {
   const id = sk.id;
 
 
-  // ==================== 2. 狂战守卫 ====================
-  if (charId === 'berserker_guard') {
-    if (id === 'bg_u2') return selfHpRatio < 0.45 ? { score: 170, reason: '残血浴血重生' } : { score: -1 };
-    if (id === 'bg_a4') return selfHpRatio < 0.62 ? { score: 152, reason: '低血鲜血汲取' } : { score: -1 };
-    if (id === 'bg_a6') return (selfHpRatio < 0.72 && (rt.shield || 0) <= 0) ? { score: 128, reason: '不屈护盾保命' } : { score: -1 };
-    if (id === 'bg_u1') return { score: 135 + enemyCount * 12 + resource * 0.4, reason: '战神降临怒气爆发' };
-    if (id === 'bg_a3') return (!rt.counterState || rt.counterState.charges <= 0) ? { score: 122, reason: '开启血怒反击' } : { score: -1 };
-    if (id === 'bg_a5') return !unitHasStatus(statusSys, rt.heroId, 'atk_up', 2) ? { score: 115, reason: '开启狂暴姿态' } : { score: -1 };
-    if (id === 'bg_a2') return ((rt.tauntTimer || 0) <= 0 && enemyCount >= 2) ? { score: 112, reason: '战吼嘲讽聚怒' } : { score: -1 };
-    return { score: 92, reason: '重斩攒怒' };
-  }
 
   // ==================== 3. 暗影刺客 ====================
   if (charId === 'shadow_assassin') {
@@ -307,22 +301,6 @@ function scoreSkillForProfile(combat, ctx, sk) {
     return plan(!marked && resource<resourceMax?140:95,'突袭攒杀意');
   }
 
-  // ==================== 4. 连击武者 ====================
-  if (charId === 'combo_fighter') {
-    if (id === 'cf_u1') return resource >= 2 ? { score: 168 + resource * 6, reason: '高蓄势百裂奥义' } : { score: 115, reason: '百裂奥义' };
-    if (id === 'cf_u2') return { score: 160, reason: '武神八段乱舞' };
-    if (id === 'cf_a6') return resource <= 1 ? { score: 136, reason: '极限蓄力攒满斗气' } : { score: -1 };
-    if (id === 'cf_a1') return resource <= 1 ? { score: 126, reason: '蓄势积累连击点' } : { score: -1 };
-    if (id === 'cf_a4') return resource >= 3 ? { score: 146, reason: '疾风六段连打' } : { score: -1 };
-    if (id === 'cf_a5') return (resource >= 3 && enemyCount >= 2) ? { score: 138, reason: '同列贯穿连击' } : { score: 110, reason: '贯穿连击' };
-    if (id === 'cf_a3') {
-      const noDefDown = highestThreatEnemy && !unitHasStatus(statusSys, highestThreatEnemy.uid, 'def_down', 2);
-      return resource >= 2
-        ? { score: noDefDown ? 136 : 118, targetEnemy: highestThreatEnemy, reason: noDefDown ? '破甲拳施加破防' : '破甲连击' }
-        : { score: -1 };
-    }
-    return resource >= 1 ? { score: 108, reason: '三连击消耗蓄势' } : { score: -1 };
-  }
 
   // ==================== 5. 冰霜法师（识别 Boss 冻结免疫与寒霜叠层） ====================
   if (charId === 'frost_mage') {
@@ -368,42 +346,6 @@ function scoreSkillForProfile(combat, ctx, sk) {
     return { score: 96, targetEnemy: bestFrostTarget?.enemy || highestThreatEnemy, reason: '冰刺叠加寒霜' };
   }
 
-  // ==================== 6. 烈焰法师（根据灼烧层数选择蔓延或引爆） ====================
-  if (charId === 'flame_mage') {
-    const highestBurn = [...enemyInfo].sort((a, b) => b.burnStacks - a.burnStacks)[0] || null;
-    const unburnedCount = enemyInfo.filter((x) => x.burnStacks === 0).length;
-
-    if (id === 'flm_u1') return { score: 150 + enemyCount * 14, reason: '流星火雨全体挂灼烧' };
-    if (id === 'flm_u2') {
-      const bStacks = highestBurn?.burnStacks || 0;
-      return {
-        score: 145 + bStacks * 12 + resource * 6,
-        targetEnemy: highestBurn?.enemy || highestThreatEnemy,
-        reason: bStacks > 0 ? `焚天爆裂引爆 ${bStacks} 层灼烧` : '焚天爆裂单体爆发',
-      };
-    }
-    if (id === 'flm_a5') {
-      const bStacks = highestBurn?.burnStacks || 0;
-      if (bStacks >= 2) {
-        return { score: 138 + bStacks * 11, targetEnemy: highestBurn.enemy, reason: `爆炎术引爆 ${bStacks} 层灼烧` };
-      }
-      return { score: 62, targetEnemy: highestBurn?.enemy, reason: '爆炎输出' };
-    }
-    if (id === 'flm_a4') {
-      // 燃烧蔓延：主目标已有 ≥2 层灼烧且场上还有未灼烧敌人时高优扩散
-      if (enemyCount >= 2 && (highestBurn?.burnStacks || 0) >= 2 && unburnedCount >= 1) {
-        return { score: 134, targetEnemy: highestBurn.enemy, reason: '燃烧蔓延扩散灼烧' };
-      }
-      if ((highestBurn?.burnStacks || 0) < 2) {
-        return { score: 102, targetEnemy: highestThreatEnemy, reason: '燃烧蔓延铺灼烧' };
-      }
-      return { score: 74, targetEnemy: highestBurn?.enemy, reason: '补挂灼烧' };
-    }
-    if (id === 'flm_a3') return enemyCount >= 2 ? { score: 122 + enemyCount * 8, reason: '火焰风暴群体灼烧' } : { score: 62, reason: '火焰风暴' };
-    if (id === 'flm_a6') return enemyCount >= 2 ? { score: 124, reason: '地狱之火横排灼烧重伤' } : { score: 98, reason: '地狱之火重伤' };
-    if (id === 'flm_a2') return { score: 118, targetEnemy: highestBurn?.enemy || highestThreatEnemy, reason: '烈焰冲击叠 2 层灼烧' };
-    return { score: 94, targetEnemy: highestBurn?.enemy || highestThreatEnemy, reason: '火球术叠灼烧' };
-  }
 
   // ==================== 7. 雷霆法师（麻痹与连锁/追加） ====================
   if (charId === 'thunder_mage') {
@@ -420,25 +362,6 @@ function scoreSkillForProfile(combat, ctx, sk) {
     return { score: 94, reason: '雷击攒电荷' };
   }
 
-  // ==================== 8. 潮汐法师（净化驱散与潮汐循环，不假设元素反应） ====================
-  if (charId === 'tide_mage') {
-    if (id === 'tdm_u1') return { score: 150 + enemyCount * 10, reason: '海神之怒群体易伤' };
-    if (id === 'tdm_u2') return { score: 146 + (injuredCount >= 1 ? 15 : 0), reason: '无尽潮汐攻盾一体' };
-    if (id === 'tdm_a4') {
-      if (totalAllyDispellable >= 1 || injuredCount >= 2 || lowestAllyRatio < 0.65) {
-        return { score: totalAllyDispellable >= 2 ? 142 : 128, reason: totalAllyDispellable >= 1 ? '净化之泉全队驱散治疗' : '净化之泉群疗续航' };
-      }
-      return { score: -1 };
-    }
-    if (id === 'tdm_a5') {
-      const need = ctx.allyInfo.find((a) => a.ratio < 0.72 && a.shield <= 0);
-      return need ? { score: 122, reason: '潮汐护盾保护队友' } : { score: -1 };
-    }
-    if (id === 'tdm_a6') return enemyCount >= 2 ? { score: 120, reason: '深海漩涡施加易伤' } : { score: 96, reason: '深海易伤' };
-    if (id === 'tdm_a3') return enemyCount >= 2 ? { score: 116, reason: '水流贯穿同列' } : { score: 100, reason: '水流贯穿' };
-    if (id === 'tdm_a2') return enemyCount >= 2 ? { score: 112 + enemyCount * 5, reason: '巨浪群攻' } : { score: 62, reason: '巨浪' };
-    return { score: 92, reason: '水弹推进潮汐循环' };
-  }
 
   // ==================== 9. 生命祭司（基于 StatusSystem HoT 与重伤收益调整） ====================
   if (charId === 'life_priest') {
@@ -542,6 +465,30 @@ export function selectHeroAutoAction(combat, state, member, heroStats, activeMem
   const equippedUlt = combat.statSystem.getEquippedUltimateSkill(member.hero);
   if (equippedUlt && canHeroCastSkill(combat, state, member, equippedUlt).ok) {
     candidates.push(equippedUlt);
+  }
+
+  if (equippedActives[0]?.field) {
+    const choices=candidates.map(skill=>{
+      const plan=fieldPreview(combat,activeMembers,member,skill);
+      let score=plan.score+skill.cooldownTurns;
+      if(skill.freeAction)score=100;
+      if(!plan.targets.length&&skill.damageMultiplier&&!['fl_i3','fl_s1','td_t3','td_m3'].includes(skill.id))score=0;
+      return {skill,score,type:'skill',reason:skill.name};
+    }).sort((a,b)=>b.score-a.score);
+    return choices[0]?.score>0 ? choices[0] : combat._selectVacuumAction(member,heroStats,ctx.rt,equippedActives);
+  }
+  if (member.hero.characterId === 'shadow_assassin') {
+    const pick = assassinAuto(combat, state, member, candidates);
+    if (pick?.skill) {
+      return {
+        type: 'skill',
+        skill: pick.skill,
+        targetEnemy: pick.targetEnemy || null,
+        score: 200,
+        reason: pick.reason || pick.skill.name,
+      };
+    }
+    return combat._selectVacuumAction(member, heroStats, ctx.rt, equippedActives);
   }
 
   let best = null;

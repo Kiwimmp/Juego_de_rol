@@ -1,8 +1,9 @@
+import { FIELD_SKILLS, FIELD_PATHS } from '../src/data/fieldPaths.js';
 /**
  * ============================================================================
  * PixelFX 技能像素特效引擎桥接层（基于 patch-gg/pixelfx，MIT License）
  * ----------------------------------------------------------------------------
- * - 为全职业 113 个技能 + 敌方技能 + 普攻/防御/蓄力/消耗品配置专属像素特效与调色板
+ * - 为全职业 现行技能 + 敌方技能 + 普攻/防御/蓄力/消耗品配置专属像素特效与调色板
  * - 原生适配手机端上下双九宫格：弹道/射线/挥砍支持竖向自动瞄准、纯垂直 90°、横向原版
  * - 支持不反转发射方向的真左右镜像（angle + π & flip）与技能详情弹窗实时切换预览
  * - BattlePixelVfxStage：战场透明像素画布叠加层（空闲 0 耗电，弹道真实飞行+命中火花）
@@ -188,70 +189,72 @@ export function resolveOrientedPlacement(mod, destX, destY, { angle = 0, mirror 
 }
 
 /** 全部 113 个游戏技能的专属 pixelfx 映射（fx = category/name，pal = PAL 键名，place = target|aoe|caster） */
+const fieldArt = {
+  wc_b: 'melee/double-slash holy/divine-shield impacts/heavy-landing melee/hammer-smash'.split(' '),
+  wc_r: 'melee/heavy-cleave status/rage impacts/ground-slam melee/scythe-reap'.split(' '),
+  wc_t: 'impacts/ground-slam status/petrified impacts/heavy-landing explosions/dirt-explosion'.split(' '),
+  gd_w: 'projectiles/bullet-tracer melee/uppercut melee/thrust melee/dagger-flurry'.split(' '),
+  gd_h: 'melee/double-slash status/haste melee/thrust melee/dagger-flurry'.split(' '),
+  gd_c: 'projectiles/cannonball scifi/force-field projectiles/muzzle-shotgun explosions/big-explosion'.split(' '),
+  fl_i: 'fire/fireball status/burning fire/meteor fire/fire-ring'.split(' '),
+  fl_b: 'fire/flamethrower scifi/energy-core fire/flame-pillar fire/meteor'.split(' '),
+  fl_s: 'fire/fire-breath holy/divine-shield fire/flame-pillar fire/fire-tornado'.split(' '),
+  td_s: 'water/water-jet water/fountain water/whirlpool water/geyser'.split(' '),
+  td_t: 'water/water-jet water/bubbles water/ripples water/wave-crash'.split(' '),
+  td_m: 'water/water-orb water/fountain water/rain-splash water/waterfall'.split(' '),
+};
 export const SKILL_VFX_MAP = {
-  // ==================== V8.0 12 固定角色全部 108 技能特效（100% 实机存在的 PixelFX 模块与调色板） ====================
-  // 1. 圣盾骑士 (shield_knight)
-  sk_passive: { fx: 'holy/divine-shield', pal: 'water', place: 'caster', label: '不屈之心' },
-  sk_a1: { fx: 'melee/shield-bash', place: 'target', label: '盾牌打击' },
-  sk_a2: { fx: 'status/rage', pal: 'gold', place: 'caster', label: '强制挑衅' },
-  sk_a3: { fx: 'impacts/shield-block', pal: 'metal', place: 'caster', label: '钢铁壁垒' },
-  sk_a4: { fx: 'holy/blessing', pal: 'water', place: 'target', label: '骑士庇护' },
-  sk_a5: { fx: 'holy/divine-shield', pal: 'holy', place: 'target', label: '圣盾祝福' },
-  sk_l2: { fx: 'holy/heal', pal: 'heal', place: 'caster', label: '圣光灌注' },
-  sk_l3: { fx: 'scifi/force-field', pal: 'gold', place: 'aoe', label: '圣盾共鸣' },
-  sk_i1: { fx:'impacts/shield-block',pal:'metal',place:'caster',label:'盾墙架势' },
-  sk_i2: { fx:'melee/shield-bash',place:'target',label:'震地猛击' },
-  sk_i3: { fx:'status/rage',pal:'gold',place:'aoe',label:'挑战怒吼' },
-  sk_i4: { fx:'scifi/force-field',pal:'gold',place:'caster',label:'不动要塞' },
-  sk_g1: { fx:'holy/blessing',pal:'water',place:'target',label:'誓约转移' },
-  sk_g2: { fx:'holy/divine-shield',pal:'water',place:'target',label:'挺身而出' },
-  sk_g3: { fx:'holy/heal',pal:'heal',place:'target',label:'生命共享' },
-  sk_l4: { fx:'holy/holy-pillar',pal:'gold',place:'aoe',label:'圣光裁决' },
-  sk_g4: { fx: 'holy/holy-pillar', pal: 'gold', place: 'aoe', label: '绝对守护' },
+  ...Object.fromEntries(Object.values(FIELD_PATHS).flat().flatMap(p=>
+    [p.passive,p.core,...p.skills].map((id,i)=>{
+      const sk=FIELD_SKILLS[id];
+      const fx=i<2?'status/haste':fieldArt[p.id][i-2];
+      const place=!sk.mult?'caster':['square','area','lane','all','around','diamond','wall','forward'].includes(sk.shape)?'aoe':'target';
+      return [id,{fx,place,label:sk.name}];
+    }))),
+  // ==================== V8.0 12 固定角色全部技能特效（100% 实机存在的 PixelFX 模块与调色板） ====================
+  // 1. 圣盾骑士 (shield_knight) — 圣盾流 / 铁壁流 / 守护流
+  sk_aegis_passive: { fx: 'holy/divine-shield', pal: 'holy', place: 'caster', label: '圣盾庇佑' },
+  sk_aegis_core: { fx: 'scifi/force-field', pal: 'gold', place: 'caster', label: '圣盾共振' },
+  sk_s1: { fx: 'melee/shield-bash', place: 'target', label: '盾牌猛击' },
+  sk_s2: { fx: 'holy/divine-shield', pal: 'holy', place: 'target', label: '圣盾守护' },
+  sk_s3: { fx: 'holy/holy-pillar', pal: 'gold', place: 'aoe', label: '圣光爆破' },
+  sk_s4: { fx: 'scifi/force-field', pal: 'holy', place: 'aoe', label: '充能气场' },
+  sk_iron_passive: { fx: 'impacts/shield-block', pal: 'metal', place: 'caster', label: '铁壁蓄势' },
+  sk_iron_core: { fx: 'impacts/parry', pal: 'gold', place: 'caster', label: '反守为攻' },
+  sk_i1: { fx: 'impacts/parry', pal: 'metal', place: 'caster', label: '防守反击' },
+  sk_i2: { fx: 'impacts/shield-block', pal: 'metal', place: 'caster', label: '举盾' },
+  sk_i3: { fx: 'status/rage', pal: 'gold', place: 'target', label: '强制嘲讽' },
+  sk_i4: { fx: 'impacts/ground-slam', pal: 'metal', place: 'aoe', label: '着装冲击' },
+  sk_guard_passive: { fx: 'holy/blessing', pal: 'water', place: 'caster', label: '圣抗化魔' },
+  sk_guard_core: { fx: 'status/rage', pal: 'holy', place: 'caster', label: '战意' },
+  sk_g1: { fx: 'holy/holy-pillar', pal: 'gold', place: 'aoe', label: '圣光冲击' },
+  sk_g2: { fx: 'shadow/dark-explosion', pal: 'water', place: 'aoe', label: '虚弱光环' },
+  sk_g3: { fx: 'holy/blessing', pal: 'water', place: 'target', label: '挺身而出' },
+  sk_g4: { fx: 'holy/heal', pal: 'heal', place: 'target', label: '生命共享' },
 
-  // 2. 狂战守卫 (berserker_guard)
-  bg_passive: { fx: 'status/rage', pal: 'blood', place: 'caster', label: '狂怒之血' },
-  bg_a1: { fx: 'melee/heavy-cleave', pal: 'blood', place: 'target', label: '狂战重斩' },
-  bg_a2: { fx: 'impacts/ground-slam', pal: 'fire', place: 'aoe', label: '战吼震撼' },
-  bg_a3: { fx: 'impacts/parry', pal: 'blood', place: 'caster', label: '血怒反击' },
-  bg_a4: { fx: 'shadow/life-steal', pal: 'blood', place: 'caster', label: '鲜血汲取' },
-  bg_a5: { fx: 'fire/fire-ring', pal: 'blood', place: 'caster', label: '狂暴姿态' },
-  bg_a6: { fx: 'impacts/shield-block', pal: 'ember', place: 'caster', label: '不屈战意' },
-  bg_u1: { fx: 'melee/spin-slash', pal: 'lava', place: 'aoe', label: '战神降临' },
-  bg_u2: { fx: 'holy/heal', pal: 'blood', place: 'caster', label: '浴血重生' },
+  // 2. 莽荒巨像 (wild_colossus)
 
-  // 3. 暗影刺客 (shadow_assassin)
-  sa_execution: { fx: 'shadow/eclipse', pal: 'blood', place: 'target', label: '连环暗杀' },
-  sa_breach: { fx: 'melee/heavy-cleave', pal: 'blood', place: 'target', label: '洞察破绽' },
-  sa_hunt: { fx: 'melee/double-slash', pal: 'night', place: 'target', label: '如影随形' },
-  sa_d2: { fx: 'melee/thrust', pal: 'shadow', place: 'target', label: '封喉' },
-  sa_d3: { fx: 'melee/scythe-reap', pal: 'shadow', place: 'target', label: '残月刃' },
-  sa_b2: { fx: 'melee/heavy-cleave', pal: 'blood', place: 'target', label: '裂甲横扫' },
-  sa_b3: { fx: 'melee/thrust', pal: 'shadow', place: 'target', label: '断筋' },
-  sa_h1: { fx: 'shadow/eclipse', pal: 'blood', place: 'target', label: '撒网' },
-  sa_h2: { fx: 'melee/sword-slash', pal: 'shadow', place: 'target', label: '追踪飞刃' },
-  sa_h3: { fx: 'melee/double-slash', pal: 'night', place: 'target', label: '猎影突进' },
-  sa_h4: { fx: 'shadow/eclipse', pal: 'blood', place: 'target', label: '夜幕围猎' },
-  sa_passive: { fx: 'shadow/shadow-flames', pal: 'shadow', place: 'caster', label: '猎杀本能' },
-  sa_a1: { fx: 'melee/sword-slash', pal: 'shadow', place: 'target', label: '暗影突袭' },
-  sa_a2: { fx: 'arcane/spell-charge', pal: 'shadow', place: 'caster', label: '致命准备' },
-  sa_a3: { fx: 'melee/thrust', pal: 'shadow', place: 'target', label: '暗影背刺' },
-  sa_a4: { fx: 'arcane/blink-out', pal: 'night', place: 'caster', label: '暗影隐匿' },
-  sa_a5: { fx: 'melee/heavy-cleave', pal: 'blood', place: 'target', label: '破绽打击' },
-  sa_a6: { fx: 'melee/scythe-reap', pal: 'shadow', place: 'target', label: '瞬狱杀' },
-  sa_u1: { fx: 'shadow/eclipse', pal: 'blood', place: 'target', label: '死亡宣判' },
-  sa_u2: { fx: 'melee/double-slash', pal: 'night', place: 'target', label: '无影绝杀' },
+  // 3. 暗影刺客 (shadow_assassin) — 放血流 / 刺杀流 / 分身流
+  sa_bleed_passive: { fx: 'melee/double-slash', pal: 'blood', place: 'target', label: '深度切割' },
+  sa_bleed_core: { fx: 'status/haste', pal: 'blood', place: 'caster', label: '快手如风' },
+  sa_b1: { fx: 'melee/dagger-flurry', pal: 'blood', place: 'target', label: '匕首连击' },
+  sa_b2: { fx: 'arcane/spell-charge', pal: 'blood', place: 'caster', label: '蓄势待发' },
+  sa_b3: { fx: 'melee/spin-slash', pal: 'shadow', place: 'aoe', label: '暗影突击' },
+  sa_b4: { fx: 'melee/scythe-reap', pal: 'blood', place: 'target', label: '恩赐解脱' },
+  sa_stealth_passive: { fx: 'shadow/shadow-flames', pal: 'night', place: 'caster', label: '暗夜猎手' },
+  sa_stealth_core: { fx: 'arcane/blink-out', pal: 'night', place: 'caster', label: '遁入阴影' },
+  sa_t1: { fx: 'melee/thrust', pal: 'night', place: 'target', label: '突进刺击' },
+  sa_t2: { fx: 'arcane/spell-charge', pal: 'night', place: 'caster', label: '刺杀技巧' },
+  sa_t3: { fx: 'shadow/dark-explosion', pal: 'night', place: 'aoe', label: '烟雾弹' },
+  sa_t4: { fx: 'shadow/eclipse', pal: 'blood', place: 'aoe', label: '终极一击' },
+  sa_clone_passive: { fx: 'shadow/shadow-flames', pal: 'shadow', place: 'caster', label: '影流分身' },
+  sa_clone_core: { fx: 'shadow/eclipse', pal: 'shadow', place: 'target', label: '暗影标记' },
+  sa_c1: { fx: 'projectiles/arrow', pal: 'shadow', place: 'target', label: '投掷苦无' },
+  sa_c2: { fx: 'arcane/mana-burst', pal: 'shadow', place: 'caster', label: '刺客本能' },
+  sa_c3: { fx: 'arcane/blink-out', pal: 'shadow', place: 'caster', label: '突袭' },
+  sa_c4: { fx: 'melee/double-slash', pal: 'shadow', place: 'aoe', label: '影杀' },
 
-  // 4. 连击武者 (combo_fighter)
-  cf_passive: { fx: 'status/haste', pal: 'heal', place: 'caster', label: '蓄势而发' },
-  cf_a1: { fx: 'arcane/spell-charge', pal: 'heal', place: 'caster', label: '蓄势' },
-  cf_a2: { fx: 'melee/dagger-flurry', pal: 'metal', place: 'target', label: '三连击' },
-  cf_a3: { fx: 'melee/uppercut', pal: 'ember', place: 'target', label: '破甲拳' },
-  cf_a4: { fx: 'melee/dagger-flurry', pal: 'gold', place: 'target', label: '疾风连打' },
-  cf_a5: { fx: 'melee/spear-sweep', pal: 'ice', place: 'aoe', label: '贯穿连击' },
-  cf_a6: { fx: 'arcane/mana-burst', pal: 'gold', place: 'caster', label: '极限蓄力' },
-  cf_u1: { fx: 'melee/dagger-flurry', pal: 'fire', place: 'target', label: '百裂奥义' },
-  cf_u2: { fx: 'melee/spin-slash', pal: 'gold', place: 'target', label: '武神乱舞' },
+  // 4. 铳刃舞者 (gunblade_dancer)
 
   // 5. 冰霜法师 (frost_mage)
   fm_passive: { fx: 'ice/snowflake-burst', pal: 'ice', place: 'caster', label: '极寒积蓄' },
@@ -265,15 +268,6 @@ export const SKILL_VFX_MAP = {
   fm_u2: { fx: 'ice/icicle-fall', pal: 'ice', place: 'target', label: '永恒冰棺' },
 
   // 6. 烈焰法师 (flame_mage)
-  flm_passive: { fx: 'fire/spirit-flame', pal: 'fire', place: 'caster', label: '永燃之火' },
-  flm_a1: { fx: 'fire/fireball', pal: 'fire', place: 'target', label: '火球术' },
-  flm_a2: { fx: 'fire/fireball', pal: 'lava', place: 'target', label: '烈焰冲击' },
-  flm_a3: { fx: 'fire/fire-tornado', pal: 'fire', place: 'aoe', label: '火焰风暴' },
-  flm_a4: { fx: 'fire/fire-ring', pal: 'fire', place: 'caster', label: '烈焰蓄积' },
-  flm_a5: { fx: 'explosions/big-explosion', pal: 'lava', place: 'target', label: '爆炎术' },
-  flm_a6: { fx: 'fire/flamethrower', pal: 'fire', place: 'aoe', label: '地狱之火' },
-  flm_u1: { fx: 'fire/meteor', pal: 'fire', place: 'aoe', label: '流星火雨' },
-  flm_u2: { fx: 'fire/flame-pillar', pal: 'lava', place: 'target', label: '焚天爆裂' },
 
   // 7. 雷霆法师 (thunder_mage)
   tm_passive: { fx: 'lightning/charge-up', pal: 'electric', place: 'caster', label: '超载电荷' },
@@ -287,15 +281,6 @@ export const SKILL_VFX_MAP = {
   tm_u2: { fx: 'lightning/lightning-strike', pal: 'volt', place: 'target', label: '审判之雷' },
 
   // 8. 潮汐法师 (tide_mage)
-  tdm_passive: { fx: 'water/bubbles', pal: 'water', place: 'caster', label: '潮汐循环' },
-  tdm_a1: { fx: 'water/water-orb', pal: 'water', place: 'target', label: '水弹' },
-  tdm_a2: { fx: 'water/wave-crash', pal: 'water', place: 'aoe', label: '巨浪' },
-  tdm_a3: { fx: 'water/water-jet', pal: 'water', place: 'aoe', label: '水流贯穿' },
-  tdm_a4: { fx: 'water/fountain', pal: 'heal', place: 'aoe', label: '净化之泉' },
-  tdm_a5: { fx: 'holy/divine-shield', pal: 'water', place: 'target', label: '潮汐护盾' },
-  tdm_a6: { fx: 'water/whirlpool', pal: 'water', place: 'aoe', label: '深海漩涡' },
-  tdm_u1: { fx: 'water/geyser', pal: 'water', place: 'aoe', label: '海神之怒' },
-  tdm_u2: { fx: 'water/waterfall', pal: 'water', place: 'aoe', label: '无尽潮汐' },
 
   // 9. 生命祭司 (life_priest)
   lp_passive: { fx: 'nature/healing-bloom', pal: 'heal', place: 'caster', label: '生命循环' },
@@ -492,7 +477,7 @@ export const ACTION_VFX_MAP = {
 export function getSkillVfxSpec(skillId, skillName = '', side = 'hero') {
   if (skillId && SKILL_VFX_MAP[skillId]) return SKILL_VFX_MAP[skillId];
   const nm = String(skillName || '');
-  if (nm === '盾牌打击') return SKILL_VFX_MAP.sk_a1;
+  if (nm === '盾牌猛击' || nm === '盾牌打击' || nm === '盾牌冲击') return SKILL_VFX_MAP.sk_s1;
   if (/火|焰|炎|爆|燃|阳|熔/.test(nm)) return { fx: 'fire/fireball', pal: 'fire', place: 'target', label: '烈焰冲击' };
   if (/冰|霜|寒|冻|雪/.test(nm)) return { fx: 'ice/ice-lance', pal: 'ice', place: 'target', label: '寒冰冲击' };
   if (/雷|电|霆|闪/.test(nm)) return { fx: 'lightning/lightning-strike', pal: 'electric', place: 'target', label: '雷霆打击' };
@@ -749,6 +734,11 @@ export class BattlePixelVfxStage {
       if (pt) targetPts.push({ pt, act });
     }
 
+    const ground=targetPts.find(({act})=>act.kind==='terrain');
+    if(ground){
+      this.spawnAt(spec,ground.pt.x,ground.pt.y,{angle:this._resolveAngle(kind,e.side,casterPt,ground.pt),speedMul});
+      return;
+    }
     // Shield bash includes its own flash. Resource gain on the caster is not a second hit.
     if (spec.fx === 'melee/shield-bash') {
       const target = targetPts.find(({act}) => act.kind === 'damage' && act.targetSide !== e.side);

@@ -23,14 +23,20 @@ export function getPassiveFacts(passive, { mods = {}, resourceCfg = null } = {})
 
   switch (passive.passiveKind) {
     case 'sk_passive':
+    case 'sk_aegis_passive':
+    case 'sk_aegis_core':
+    case 'sk_iron_passive':
+    case 'sk_iron_core':
+    case 'sk_guard_passive':
+    case 'sk_guard_core':
+    case 'sa_bleed_passive':
+    case 'sa_bleed_core':
+    case 'sa_stealth_passive':
+    case 'sa_stealth_core':
+    case 'sa_clone_passive':
+    case 'sa_clone_core':
       triggers.push(passive.desc);
       break;
-    case 'fury_blood': {
-      const rate = (p.ragePer10PctHpLost || 15) * (1 + (mods.rageMul || 0));
-      const min = (p.minRageOnHpLoss || 8) + Math.floor(mods.minRageBonus || 0);
-      triggers.push(`实际损失生命时：每损失 10% 生命获得 ${Math.round(rate)} 怒气（单次至少 ${min}，护盾吸收不产怒，上限 100）`);
-      break;
-    }
     case 'hunting_instinct': {
       const markBonus = (p.markDamageBonus || 0.12) + (mods.markDamageBonus || 0);
       triggers.push(`攻击带【猎杀标记】目标：伤害 +${pct(markBonus)}，每次行动额外获得 1 点${resName}`);
@@ -38,28 +44,12 @@ export function getPassiveFacts(passive, { mods = {}, resourceCfg = null } = {})
       if ((mods.killRefund || 0) > 0) triggers.push(`击杀返还 1 点${resName}并回复 EP`);
       break;
     }
-    case 'build_momentum': {
-      const gain = 1 + Math.floor((mods.basicMomentumBonus || 0) + 1e-6);
-      triggers.push(`普通攻击额外获得 ${gain} 点${resName}（上限 ${resMax}）`);
-      if ((mods.comboRefundChance || 0) > 0) triggers.push(`高耗连击有 ${pct(mods.comboRefundChance)} 概率返还 1 点${resName}`);
-      break;
-    }
     case 'frost_accum':
       triggers.push(`冰系主动攻击：获得 1 点${resName}，并为目标叠加【寒霜】（上限 3）`);
-      break;
-    case 'eternal_flame':
-      triggers.push(`火系主动攻击：获得 1 点${resName}，并施加【灼烧】（上限 5 层）`);
-      if ((mods.heatRefundChance || 0) > 0) triggers.push(`引爆灼烧有 ${pct(mods.heatRefundChance)} 概率返还 1 点${resName}`);
       break;
     case 'overload_charge':
       triggers.push(`雷系主动攻击：获得 1 点${resName}（上限 ${resMax}）`);
       break;
-    case 'tide_cycle': {
-      const bonus = (p.empowerBonus || 0.3) + (mods.empowerBonusAdd || 0);
-      triggers.push(`水系主动技能：获得 1 点${resName}（上限 ${resMax}）`);
-      triggers.push(`满 ${p.maxStacks || resMax} 层时，下一次技能效果 +${pct(bonus)} 并清零${resName}`);
-      break;
-    }
     case 'life_cycle': {
       const cap = (p.maxPerCycle || 2) + Math.floor(mods.maxPerCycle || 0);
       triggers.push(`有效持续治疗结算时：获得 1 点${resName}（每行动周期最多 ${cap} 点，上限 ${resMax}）`);

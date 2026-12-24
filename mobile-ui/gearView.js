@@ -1,10 +1,15 @@
 import { CHARACTERS } from '../src/data/characters.js';
-import { templates, gearById, gearAffixes, fixedValue } from '../src/data/gear.js';
+import { templates, gearById, gearAffixes, fixedValue, WEAPON_PRIMARY_LABELS } from '../src/data/gear.js';
 import { resolveEquipVisual } from './gameIcons.js';
 
 export function gearLabel(t) {
   if (!t) return '通用';
-  return t.owner ? CHARACTERS[t.owner].name + ' · ' + t.branch : t.family || '通用';
+  if (t.owner) {
+    const pLabel = t.primaryStat ? `·${WEAPON_PRIMARY_LABELS[t.primaryStat] || t.primaryStat}` : '';
+    return `${CHARACTERS[t.owner].name} · ${t.category || '专属'}${pLabel}`;
+  }
+  if (t.family) return t.family;
+  return t.category ? `${t.category} · ${t.pool || '饰品'}` : '通用';
 }
 
 export function preview(t) {

@@ -196,7 +196,8 @@ export class StatusSystem {
     const isHardControl = cfg.category === STATUS_CATEGORIES.HARD_CONTROL;
 
     // 1. 免疫判定（优先于概率掷骰）
-    const imm = this.isTargetImmune(targetUnit, statusId);
+    const imm = this.fieldImmune?.(targetUnitId,statusId,isHardControl)
+      ? {immune:true,reason:'霸体'} : this.isTargetImmune(targetUnit, statusId);
     if (imm.immune) {
       const payload = {
         statusId,
@@ -784,26 +785,44 @@ export class StatusSystem {
 
       if (cfg.category === STATUS_CATEGORIES.DOT) {
         const snap = inst.snapshot || {};
-        const dmgType = snap.dotDamageType || cfg.effects?.[0]?.damageType || 'magic';
-        const baseAtk = dmgType === 'physical'
-          ? Math.max(1, snap.casterAtk || 10)
-          : Math.max(1, snap.casterMagicAtk || snap.casterAtk || 10);
-        const perStackMul = snap.dotMultiplier || cfg.effects?.[0]?.baseMultiplier || 0.3;
+        const eff0 = cfg.effects?.[0] || {};
         const stacks = Math.max(1, inst.stacks || 1);
         const dotBonus = Math.max(0, snap.dotDamageBonus || 0);
         const mods = this.getEffectiveModifiers(unitId);
-        const rawDmg = Math.max(
-          1,
-          Math.round(
-            baseAtk *
-              perStackMul *
-              stacks *
-              DAMAGE_SCALE *
-              (1 + dotBonus) *
-              (1 - dotReduction) *
-              (1 + (mods.dmgTakenUpPct || 0))
-          )
-        );
+        let rawDmg = 1;
+        if (eff0.mode === 'current_hp_pct' || snap.currentHpPctPerStack) {
+          const curHp = Math.max(0, unit?.hp ?? unit?.hero?.hp ?? 0);
+          const pctPerStack = snap.currentHpPctPerStack ?? eff0.pctPerStack ?? 0.05;
+          rawDmg = Math.max(
+            1,
+            Math.round(
+              curHp *
+                pctPerStack *
+                stacks *
+                (1 + dotBonus) *
+                (1 - dotReduction) *
+                (1 + (mods.dmgTakenUpPct || 0))
+            )
+          );
+        } else {
+          const dmgType = snap.dotDamageType || eff0.damageType || 'magic';
+          const baseAtk = dmgType === 'physical'
+            ? Math.max(1, snap.casterAtk || 10)
+            : Math.max(1, snap.casterMagicAtk || snap.casterAtk || 10);
+          const perStackMul = snap.dotMultiplier || eff0.baseMultiplier || 0.3;
+          rawDmg = Math.max(
+            1,
+            Math.round(
+              baseAtk *
+                perStackMul *
+                stacks *
+                DAMAGE_SCALE *
+                (1 + dotBonus) *
+                (1 - dotReduction) *
+                (1 + (mods.dmgTakenUpPct || 0))
+            )
+          );
+        }
         const dealt = context.onDotDamage
           ? context.onDotDamage(rawDmg, inst, cfg)
           : rawDmg;

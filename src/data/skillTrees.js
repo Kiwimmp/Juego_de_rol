@@ -62,87 +62,7 @@ function buildCharacterTree(characterId, prefix, branches) {
 
 const TREE_DEFINITIONS = [
   // 圣盾骑士使用等级解锁的路线核心与主动技能。
-  // ==================== 2. 狂战守卫：血怒 / 不灭 / 复仇 ====================
-  buildCharacterTree('berserker_guard', 'bg', [
-    {
-      id: 'bloodfury',
-      name: '血怒',
-      desc: '加速怒气积攒并放大狂暴姿态与战神降临的范围破坏力。',
-      nodes: [
-        { name: '狂战体格', desc: '每阶物攻 +4%、暴击率 +2%', effects: [{ type: 'stat_modifier', stat: 'atk', mode: 'pct', valuePerRank: 0.04 }, { type: 'stat_modifier', stat: 'critRate', mode: 'flat', valuePerRank: 0.02 }] },
-        { name: '猛裂重斩', desc: '每阶【重斩】【战吼】伤害 +12%，【重斩】每阶附加 20% 概率施加【流血】（2 回合）', effects: [{ type: 'skill_multiplier', skillIds: ['bg_a1', 'bg_a2'], valuePerRank: 0.12 }, { type: 'status_trigger_modifier', skillIds: ['bg_a1'], statusId: 'bleed', baseChancePerRank: 0.2, duration: 2, stacks: 1 }] },
-        { name: '沸腾怒血', desc: '每阶主动技能额外获取 +4 怒气，损血产怒效率 +12%', effects: [{ type: 'resource_gain', skillIds: ['bg_a1', 'bg_a2', 'bg_a3'], valuePerRank: 4 }, { type: 'passive_modifier', passiveId: 'bg_passive', key: 'rageMul', valuePerRank: 0.12 }] },
-        { name: '狂暴延长', desc: '每阶【狂暴姿态】攻击增益 +8%，满阶持续 +1 回合', effects: [{ type: 'buff_strength', skillIds: ['bg_a5'], valuePerRank: 0.08 }, { type: 'buff_duration', skillIds: ['bg_a5'], valuePerRank: 0.34 }] },
-        { name: '战神之怒', desc: '每阶【终极·战神降临】伤害倍率 +16%，暴击伤害 +8%', effects: [{ type: 'skill_multiplier', skillIds: ['bg_u1'], valuePerRank: 0.16 }, { type: 'stat_modifier', stat: 'critDmg', mode: 'flat', valuePerRank: 0.08 }] },
-      ],
-    },
-    {
-      id: 'undying',
-      name: '不灭',
-      desc: '强化吸血、鲜血汲取、不屈护盾与浴血重生，打造前排永动机。',
-      nodes: [
-        { name: '不灭血脉', desc: '每阶最大生命 +4.5%、生命偷取 +1.5%', effects: [{ type: 'stat_modifier', stat: 'maxHp', mode: 'pct', valuePerRank: 0.045 }, { type: 'stat_modifier', stat: 'lifesteal', mode: 'flat', valuePerRank: 0.015 }] },
-        { name: '深渊汲血', desc: '每阶【鲜血汲取】治疗量 +14%', effects: [{ type: 'heal_multiplier', skillIds: ['bg_a4'], valuePerRank: 0.14 }] },
-        { name: '节省怒焰', desc: '每阶【鲜血汲取】【不屈战意】怒气消耗 -3 点', effects: [{ type: 'resource_cost', skillIds: ['bg_a4', 'bg_a6'], valuePerRank: -3 }] },
-        { name: '不屈铁躯', desc: '每阶【不屈战意】护盾量 +15%，满阶冷却 -1 回合', effects: [{ type: 'shield_multiplier', skillIds: ['bg_a6'], valuePerRank: 0.15 }, { type: 'skill_cooldown', skillIds: ['bg_a6'], valuePerRank: 0.34 }] },
-        { name: '浴血不倒', desc: '每阶【终极·浴血重生】治疗量 +18%，自身减伤 +2%', effects: [{ type: 'heal_multiplier', skillIds: ['bg_u2'], valuePerRank: 0.18 }, { type: 'stat_modifier', stat: 'dmgReduction', mode: 'flat', valuePerRank: 0.02 }] },
-      ],
-    },
-    {
-      id: 'vengeance',
-      name: '复仇',
-      desc: '专精血怒反击伤害与嘲讽覆盖，将敌方攻势转化为致命反打。',
-      nodes: [
-        { name: '荆棘护甲', desc: '每阶物抗 +4%、最大生命 +3%', effects: [{ type: 'stat_modifier', stat: 'def', mode: 'pct', valuePerRank: 0.04 }, { type: 'stat_modifier', stat: 'maxHp', mode: 'pct', valuePerRank: 0.03 }] },
-        { name: '反击精通', desc: '每阶【血怒反击】与【浴血重生】反击倍率 +14%', effects: [{ type: 'skill_multiplier', skillIds: ['bg_a3', 'bg_u2'], valuePerRank: 0.14 }] },
-        { name: '挑衅压迫', desc: '每阶【战吼】满阶冷却 -1、附加 12%/阶低概率【眩晕】（1 回合），受击产怒保底 +2', effects: [{ type: 'skill_cooldown', skillIds: ['bg_a2'], valuePerRank: 0.34 }, { type: 'status_trigger_modifier', skillIds: ['bg_a2'], statusId: 'stun', baseChancePerRank: 0.12, duration: 1 }, { type: 'passive_modifier', passiveId: 'bg_passive', key: 'minRageBonus', valuePerRank: 2 }] },
-        { name: '连环反制', desc: '每阶【血怒反击】冷却降低（满阶 -1 回合），持续时间 +0.34 回合', effects: [{ type: 'skill_cooldown', skillIds: ['bg_a3'], valuePerRank: 0.34 }, { type: 'buff_duration', skillIds: ['bg_a3'], valuePerRank: 0.34 }] },
-        { name: '复仇风暴', desc: '每阶所有反击伤害 +16%，自身物攻 +4%', effects: [{ type: 'passive_modifier', passiveId: 'bg_passive', key: 'counterBonus', valuePerRank: 0.16 }, { type: 'stat_modifier', stat: 'atk', mode: 'pct', valuePerRank: 0.04 }] },
-      ],
-    },
-  ]),
-
   // 暗影刺客的等级路线见 assassin.js。
-  // ==================== 4. 连击武者：蓄势 / 百裂 / 破军 ====================
-  buildCharacterTree('combo_fighter', 'cf', [
-    {
-      id: 'momentum',
-      name: '蓄势',
-      desc: '强化蓄势获取、减伤与极限蓄力爆发，快速堆满 6 层斗气。',
-      nodes: [
-        { name: '气劲根基', desc: '每阶物攻 +3.5%、最大生命 +3%', effects: [{ type: 'stat_modifier', stat: 'atk', mode: 'pct', valuePerRank: 0.035 }, { type: 'stat_modifier', stat: 'maxHp', mode: 'pct', valuePerRank: 0.03 }] },
-        { name: '沉稳蓄势', desc: '每阶【蓄势】减伤 +5%，满阶额外 +1 蓄势', effects: [{ type: 'buff_strength', skillIds: ['cf_a1'], valuePerRank: 0.05 }, { type: 'resource_gain', skillIds: ['cf_a1'], valuePerRank: 0.34 }] },
-        { name: '势不可挡', desc: '每阶普通攻击额外触发连击伤害 +10%，满阶普攻蓄势 +1', effects: [{ type: 'passive_modifier', passiveId: 'cf_passive', key: 'basicBonus', valuePerRank: 0.1 }, { type: 'passive_modifier', passiveId: 'cf_passive', key: 'basicMomentumBonus', valuePerRank: 0.34 }] },
-        { name: '极限爆发', desc: '每阶【极限蓄力】增伤 +8%，满阶冷却 -1 回合', effects: [{ type: 'buff_strength', skillIds: ['cf_a6'], valuePerRank: 0.08 }, { type: 'skill_cooldown', skillIds: ['cf_a6'], valuePerRank: 0.34 }] },
-        { name: '百裂蓄极', desc: '每阶【终极·百裂奥义】每段倍率 +15%，满蓄势释放额外 +1 段', effects: [{ type: 'skill_multiplier', skillIds: ['cf_u1'], valuePerRank: 0.15 }, { type: 'extra_hits', skillIds: ['cf_u1'], valuePerRank: 0.34 }] },
-      ],
-    },
-    {
-      id: 'hundred_strikes',
-      name: '百裂',
-      desc: '专注高频多段连打与节奏返还，让三连击、疾风连打与武神乱舞输出拉满。',
-      nodes: [
-        { name: '连击精通', desc: '每阶暴击率 +2%、暴击伤害 +6%', effects: [{ type: 'stat_modifier', stat: 'critRate', mode: 'flat', valuePerRank: 0.02 }, { type: 'stat_modifier', stat: 'critDmg', mode: 'flat', valuePerRank: 0.06 }] },
-        { name: '连环拳法', desc: '每阶【三连击】【疾风连打】每段倍率 +12%', effects: [{ type: 'skill_multiplier', skillIds: ['cf_a2', 'cf_a4'], valuePerRank: 0.12 }] },
-        { name: '节奏掌控', desc: '每阶施放 ≥3 蓄势连击时有条件返还 1 蓄势（每阶概率 +33%）', effects: [{ type: 'passive_modifier', passiveId: 'cf_passive', key: 'comboRefundChance', valuePerRank: 0.33 }] },
-        { name: '百裂之势', desc: '每阶后续段增伤 +4%（满阶【疾风连打】+1 段），【疾风连打】每次行动附加 10%/阶低概率【眩晕】', effects: [{ type: 'passive_modifier', passiveId: 'cf_passive', key: 'rampPerHit', valuePerRank: 0.04 }, { type: 'extra_hits', skillIds: ['cf_a4'], valuePerRank: 0.34 }, { type: 'status_trigger_modifier', skillIds: ['cf_a4'], statusId: 'stun', baseChancePerRank: 0.1, duration: 1 }] },
-        { name: '武神意志', desc: '每阶【终极·武神乱舞】倍率 +12%，满阶攻击段数 +1 段（9 段）', effects: [{ type: 'skill_multiplier', skillIds: ['cf_u2'], valuePerRank: 0.12 }, { type: 'extra_hits', skillIds: ['cf_u2'], valuePerRank: 0.34 }] },
-      ],
-    },
-    {
-      id: 'breaker',
-      name: '破军',
-      desc: '专精破甲拳与贯穿连击，针对前中后排纵列进行穿甲瓦解。',
-      nodes: [
-        { name: '破军劲力', desc: '每阶护甲穿透 +3%、物攻 +2.5%', effects: [{ type: 'stat_modifier', stat: 'armorPen', mode: 'flat', valuePerRank: 0.03 }, { type: 'stat_modifier', stat: 'atk', mode: 'pct', valuePerRank: 0.025 }] },
-        { name: '碎甲铁拳', desc: '每阶【破甲拳】伤害 +12%、破防强度 +4%，每次行动附加 18%/阶概率【缴械】（2 回合）', effects: [{ type: 'skill_multiplier', skillIds: ['cf_a3'], valuePerRank: 0.12 }, { type: 'debuff_strength', skillIds: ['cf_a3'], valuePerRank: 0.04 }, { type: 'status_trigger_modifier', skillIds: ['cf_a3'], statusId: 'disarm', baseChancePerRank: 0.18, duration: 2 }] },
-        { name: '贯通气脉', desc: '每阶【贯穿连击】伤害倍率 +13%', effects: [{ type: 'skill_multiplier', skillIds: ['cf_a5'], valuePerRank: 0.13 }] },
-        { name: '省劲连贯', desc: '每阶【贯穿连击】满阶蓄势消耗 -1（3→2），冷却 -0.34 回合', effects: [{ type: 'resource_cost', skillIds: ['cf_a5'], valuePerRank: -0.34 }, { type: 'skill_cooldown', skillIds: ['cf_a5'], valuePerRank: 0.34 }] },
-        { name: '破阵武魂', desc: '每阶对已降防目标伤害 +8%，全局穿甲 +3%', effects: [{ type: 'passive_modifier', passiveId: 'cf_passive', key: 'vsDefDownBonus', valuePerRank: 0.08 }, { type: 'stat_modifier', stat: 'armorPen', mode: 'flat', valuePerRank: 0.03 }] },
-      ],
-    },
-  ]),
-
   // ==================== 5. 冰霜法师：极寒 / 冰爆 / 冰晶 ====================
   buildCharacterTree('frost_mage', 'fm', [
     {
@@ -183,46 +103,6 @@ const TREE_DEFINITIONS = [
     },
   ]),
 
-  // ==================== 6. 烈焰法师：蓄热 / 爆炎 / 焚天 ====================
-  buildCharacterTree('flame_mage', 'flm', [
-    {
-      id: 'heat_store',
-      name: '蓄热',
-      desc: '强化灼烧持续伤害、灼烧叠层上限与燃烧蔓延扩散。',
-      nodes: [
-        { name: '火灵共鸣', desc: '每阶法伤 +3.5%、持续伤害加成 +8%', effects: [{ type: 'stat_modifier', stat: 'magicAtk', mode: 'pct', valuePerRank: 0.035 }, { type: 'dot_multiplier', valuePerRank: 0.08 }] },
-        { name: '炽焰冲击', desc: '每阶【火球术】【烈焰冲击】伤害 +12%、【灼烧】威力 +8%', effects: [{ type: 'skill_multiplier', skillIds: ['flm_a1', 'flm_a2'], valuePerRank: 0.12 }, { type: 'status_damage', skillIds: ['flm_a1', 'flm_a2'], valuePerRank: 0.08 }] },
-        { name: '燎原蔓延', desc: '每阶【燃烧蔓延】扩散目标/层数提高，满阶额外叠加 +1 层【灼烧】', effects: [{ type: 'status_spread_count', skillIds: ['flm_a4'], valuePerRank: 0.5 }, { type: 'status_stack_gain', skillIds: ['flm_a4'], valuePerRank: 0.34 }] },
-        { name: '烈火循环', desc: '每阶【燃烧蔓延】【烈焰冲击】冷却降低且满阶【灼烧】持续 +1 回合', effects: [{ type: 'skill_cooldown', skillIds: ['flm_a4', 'flm_a2'], valuePerRank: 0.34 }, { type: 'status_duration', skillIds: ['flm_a1', 'flm_a2', 'flm_a4'], valuePerRank: 0.34 }] },
-        { name: '永燃炽心', desc: '每阶目标每层【灼烧】使烈焰法师伤害 +3%，满阶【灼烧】上限 +1 层', effects: [{ type: 'passive_modifier', passiveId: 'flm_passive', key: 'dmgPerHeat', valuePerRank: 0.03 }, { type: 'status_max_stacks', skillIds: ['flm_a1', 'flm_a2', 'flm_a3', 'flm_a4', 'flm_u1'], valuePerRank: 0.34 }] },
-      ],
-    },
-    {
-      id: 'pyroblast',
-      name: '爆炎',
-      desc: '极致增幅爆炎术与焚天爆裂的灼烧引爆核爆伤害。',
-      nodes: [
-        { name: '爆燃魔核', desc: '每阶暴击率 +2.5%、暴击伤害 +6%', effects: [{ type: 'stat_modifier', stat: 'critRate', mode: 'flat', valuePerRank: 0.025 }, { type: 'stat_modifier', stat: 'critDmg', mode: 'flat', valuePerRank: 0.06 }] },
-        { name: '压缩炎核', desc: '每阶【爆炎术】基础倍率 +12%、引爆每层【灼烧】额外 +14% 倍率', effects: [{ type: 'skill_multiplier', skillIds: ['flm_a5'], valuePerRank: 0.12 }, { type: 'status_consumption_bonus', skillIds: ['flm_a5'], valuePerRank: 0.14 }] },
-        { name: '余烬回燃', desc: '每阶引爆 ≥2 层灼烧后保留 1 点余烬（每阶概率 +33%）', effects: [{ type: 'passive_modifier', passiveId: 'flm_passive', key: 'heatRefundChance', valuePerRank: 0.33 }] },
-        { name: '连环爆炎', desc: '每阶【爆炎术】冷却降低（满阶 -1 回合），每阶持续伤害加成 +6%', effects: [{ type: 'skill_cooldown', skillIds: ['flm_a5'], valuePerRank: 0.34 }, { type: 'dot_multiplier', valuePerRank: 0.06 }] },
-        { name: '焚天灭世', desc: '每阶【终极·焚天爆裂】倍率 +16%、引爆每层【灼烧】额外 +12%、爆伤 +8%', effects: [{ type: 'skill_multiplier', skillIds: ['flm_u2'], valuePerRank: 0.16 }, { type: 'status_consumption_bonus', skillIds: ['flm_u2'], valuePerRank: 0.12 }, { type: 'stat_modifier', stat: 'critDmg', mode: 'flat', valuePerRank: 0.08 }] },
-      ],
-    },
-    {
-      id: 'skyburn',
-      name: '焚天',
-      desc: '强化火焰风暴、地狱之火重伤与流星火雨的范围焦土压制。',
-      nodes: [
-        { name: '炎域扩张', desc: '每阶法伤 +3.5%、效果命中 +4%', effects: [{ type: 'stat_modifier', stat: 'magicAtk', mode: 'pct', valuePerRank: 0.035 }, { type: 'stat_modifier', stat: 'effectHit', mode: 'flat', valuePerRank: 0.04 }] },
-        { name: '烈焰飓风', desc: '每阶【火焰风暴】伤害 +14%、【灼烧】施加概率 +6%', effects: [{ type: 'skill_multiplier', skillIds: ['flm_a3'], valuePerRank: 0.14 }, { type: 'status_apply_chance', skillIds: ['flm_a3'], valuePerRank: 0.06 }] },
-        { name: '狱火横扫', desc: '每阶【地狱之火】伤害 +14%、【重伤】施加概率 +8%', effects: [{ type: 'skill_multiplier', skillIds: ['flm_a6'], valuePerRank: 0.14 }, { type: 'status_apply_chance', skillIds: ['flm_a6'], valuePerRank: 0.08 }] },
-        { name: '焦土节奏', desc: '每阶【火焰风暴】【地狱之火】冷却降低（满阶 -1 回合）', effects: [{ type: 'skill_cooldown', skillIds: ['flm_a3', 'flm_a6'], valuePerRank: 0.34 }] },
-        { name: '天坠星火', desc: '每阶【终极·流星火雨】全体倍率 +16%、【灼烧】威力 +10%', effects: [{ type: 'skill_multiplier', skillIds: ['flm_u1'], valuePerRank: 0.16 }, { type: 'status_damage', skillIds: ['flm_u1'], valuePerRank: 0.1 }] },
-      ],
-    },
-  ]),
-
   // ==================== 7. 雷霆法师：超载 / 雷链 / 天罚 ====================
   buildCharacterTree('thunder_mage', 'tm', [
     {
@@ -259,46 +139,6 @@ const TREE_DEFINITIONS = [
         { name: '雷神蓄势', desc: '每阶满电荷（3 层）时普攻与雷系技能暴击率额外 +6%', effects: [{ type: 'passive_modifier', passiveId: 'tm_passive', key: 'fullChargeCrit', valuePerRank: 0.06 }] },
         { name: '蓄电导引', desc: '每阶【终极·审判之雷】消耗每点电荷额外 +15% 倍率', effects: [{ type: 'passive_modifier', passiveId: 'tm_passive', key: 'ultChargeBonus', valuePerRank: 0.15 }] },
         { name: '雷霆审判', desc: '每阶【终极·审判之雷】基础倍率 +16%，法伤 +4%', effects: [{ type: 'skill_multiplier', skillIds: ['tm_u2'], valuePerRank: 0.16 }, { type: 'stat_modifier', stat: 'magicAtk', mode: 'pct', valuePerRank: 0.04 }] },
-      ],
-    },
-  ]),
-
-  // ==================== 8. 潮汐法师：深海 / 潮汐 / 泉涌 ====================
-  buildCharacterTree('tide_mage', 'tdm', [
-    {
-      id: 'abyss',
-      name: '深海',
-      desc: '强化同列贯穿、深海漩涡易伤与海神之怒的范围输出压制。',
-      nodes: [
-        { name: '深海魔流', desc: '每阶法伤 +4%', effects: [{ type: 'stat_modifier', stat: 'magicAtk', mode: 'pct', valuePerRank: 0.04 }] },
-        { name: '激流贯通', desc: '每阶【水流贯穿】【巨浪】伤害倍率 +13%', effects: [{ type: 'skill_multiplier', skillIds: ['tdm_a3', 'tdm_a2'], valuePerRank: 0.13 }] },
-        { name: '深渊重压', desc: '每阶【深海漩涡】易伤强度 +4%，满阶状态持续 +1 回合', effects: [{ type: 'debuff_strength', skillIds: ['tdm_a6'], valuePerRank: 0.04 }, { type: 'status_duration', skillIds: ['tdm_a6'], valuePerRank: 0.34 }] },
-        { name: '漩涡节律', desc: '每阶【水流贯穿】【深海漩涡】冷却降低（满阶 -1 回合）', effects: [{ type: 'skill_cooldown', skillIds: ['tdm_a3', 'tdm_a6'], valuePerRank: 0.34 }] },
-        { name: '海神震怒', desc: '每阶【终极·海神之怒】伤害 +16%、易伤 +4%', effects: [{ type: 'skill_multiplier', skillIds: ['tdm_u1'], valuePerRank: 0.16 }, { type: 'buff_strength', skillIds: ['tdm_u1'], valuePerRank: 0.04 }] },
-      ],
-    },
-    {
-      id: 'tidal',
-      name: '潮汐',
-      desc: '放大潮汐循环 30% 增幅收益与双端技能循环频率。',
-      nodes: [
-        { name: '汐流律动', desc: '每阶冷却缩减 +3%、法伤 +2%', effects: [{ type: 'stat_modifier', stat: 'cdr', mode: 'flat', valuePerRank: 0.03 }, { type: 'stat_modifier', stat: 'magicAtk', mode: 'pct', valuePerRank: 0.02 }] },
-        { name: '高压水弹', desc: '每阶【水弹】伤害倍率 +15%', effects: [{ type: 'skill_multiplier', skillIds: ['tdm_a1'], valuePerRank: 0.15 }] },
-        { name: '大潮涌动', desc: '每阶【潮汐循环】满层触发增幅额外 +8%（30%→54%）', effects: [{ type: 'passive_modifier', passiveId: 'tdm_passive', key: 'empowerBonusAdd', valuePerRank: 0.08 }] },
-        { name: '潮汐回流', desc: '每阶满层【潮汐循环】触发时额外回复 5 点 EP', effects: [{ type: 'passive_modifier', passiveId: 'tdm_passive', key: 'empowerEpBonus', valuePerRank: 5 }] },
-        { name: '无尽沧溟', desc: '每阶【终极·无尽潮汐】伤害 +14%、全队护盾 +16%', effects: [{ type: 'skill_multiplier', skillIds: ['tdm_u2'], valuePerRank: 0.14 }, { type: 'shield_multiplier', skillIds: ['tdm_u2'], valuePerRank: 0.16 }] },
-      ],
-    },
-    {
-      id: 'spring',
-      name: '泉涌',
-      desc: '强化潮汐护盾与净化之泉，打造高容错副辅法核。',
-      nodes: [
-        { name: '清泉滋润', desc: '每阶治疗加成 +6%、最大生命 +3%', effects: [{ type: 'stat_modifier', stat: 'healPower', mode: 'flat', valuePerRank: 0.06 }, { type: 'stat_modifier', stat: 'maxHp', mode: 'pct', valuePerRank: 0.03 }] },
-        { name: '水幕坚盾', desc: '每阶【潮汐护盾】护盾量 +16%', effects: [{ type: 'shield_multiplier', skillIds: ['tdm_a5'], valuePerRank: 0.16 }] },
-        { name: '净泉涌流', desc: '每阶【净化之泉】全队治疗量 +16%，满阶额外驱散 +1 负面状态', effects: [{ type: 'heal_multiplier', skillIds: ['tdm_a4'], valuePerRank: 0.16 }, { type: 'status_dispel_count', skillIds: ['tdm_a4'], valuePerRank: 0.34 }] },
-        { name: '源源不绝', desc: '每阶【净化之泉】【潮汐护盾】冷却降低（满阶 -1 回合）', effects: [{ type: 'skill_cooldown', skillIds: ['tdm_a4', 'tdm_a5'], valuePerRank: 0.34 }] },
-        { name: '沧海庇佑', desc: '每阶全队护盾持续 +0.34 回合，法伤 +4%、魔抗 +5%', effects: [{ type: 'buff_duration', skillIds: ['tdm_a5', 'tdm_u2'], valuePerRank: 0.34 }, { type: 'stat_modifier', stat: 'magicAtk', mode: 'pct', valuePerRank: 0.04 }, { type: 'stat_modifier', stat: 'magicDef', mode: 'pct', valuePerRank: 0.05 }] },
       ],
     },
   ]),

@@ -1,4 +1,44 @@
-import { routeLevel, hasRoutes } from '../data/routes.js';
+import { gearById } from '../data/gear.js';
+import { FIELD_ACTIVES } from '../data/fieldPaths.js';
+import { initRoutes, routeLevel, hasRoutes } from '../data/routes.js';
+
+// 在版本校验前迁移。保留英雄实例、槽位及每件装备的 UID、等级、词条、宝石。
+const retired = { berserker_guard:'wild_colossus', combo_fighter:'gunblade_dancer' };
+const oldNames = { '狂战守卫':'莽荒巨像', '连击武者':'铳刃舞者' };
+const previousWeaponNames = {
+  wild_colossus:['赤血斧','坚忍锤','倒刺长枪'],gunblade_dancer:['沉铁拳套','疾风拳刃','破阵臂铠'],
+  flame_mage:['余烬书','熔核杖','焚天宝珠'],tide_mage:['深海杖','环潮珠','清泉瓶'],
+};
+export function migrateFieldRoster(data) {
+  function visit(o) {
+    if (!o || typeof o !== 'object') return;
+    for (const [key,v] of Object.entries(o)) {
+      if (typeof v === 'string' && ['owner','ownerId','characterId','classId','templateId','artId','weaponId','portraitId','spriteId'].includes(key))
+        o[key] = v.replace(/^(berserker_guard|combo_fighter)(?=_|$)/, id=>retired[id]);
+      else if (typeof v==='object') visit(v);
+    }
+    const template=gearById[o.templateId];
+    if(template && previousWeaponNames[template.owner] && typeof o.name==='string' && !o.name.includes(template.name)){
+      const old=previousWeaponNames[template.owner][Number(template.id.at(-1))-1];
+      o.name=o.name.replace(old,template.name);
+    }
+    if (!o.characterId && FIELD_ACTIVES[o.classId] && (o.equipment||o.equippedActiveIds)) o.characterId=o.classId;
+    if (FIELD_ACTIVES[o.characterId] && (o.equipment || o.equippedActiveIds)) {
+      if (Object.hasOwn(oldNames,o.name)) o.name = oldNames[o.name];
+      const levels = o.skillLevels ||= {};
+      for (const key of Object.keys(levels)) {
+        const match = /^(bg|cf|flm|tdm)_([au])([1-6])$/.exec(key);
+        if (!match) continue;
+        const id = FIELD_ACTIVES[o.characterId][Number(match[3])-1+(match[2]==='u'?6:0)];
+        levels[id] = Math.max(levels[id] || 1, levels[key]);
+        delete levels[key];
+      }
+      initRoutes(o);
+    }
+  }
+  visit(data);
+  return data;
+}
 /**
  * ============================================================================
  * 存档管理器 (V8.0)
@@ -36,16 +76,16 @@ const LEGACY_CLASS_MAP = {
 const JOB_TO_CHARACTER_MAP = {
   paladin: 'shield_knight',
   warlord: 'shield_knight',
-  sunder_lord: 'berserker_guard',
-  sword_saint: 'berserker_guard',
-  blood_reaver: 'berserker_guard',
-  army_breaker: 'berserker_guard',
+  sunder_lord: 'wild_colossus',
+  sword_saint: 'wild_colossus',
+  blood_reaver: 'wild_colossus',
+  army_breaker: 'wild_colossus',
   shadow_king: 'shadow_assassin',
   plague_king: 'shadow_assassin',
   gale_blade: 'shadow_assassin',
-  deadeye: 'combo_fighter',
-  rain_lord: 'combo_fighter',
-  ranger_lord: 'combo_fighter',
+  deadeye: 'gunblade_dancer',
+  rain_lord: 'gunblade_dancer',
+  ranger_lord: 'gunblade_dancer',
   pyromancer: 'flame_mage',
   arcane_master: 'thunder_mage',
   frost_queen: 'frost_mage',
@@ -60,9 +100,9 @@ const JOB_TO_CHARACTER_MAP = {
 /** 旧 classId 默认主映射 */
 const CLASS_TO_CHARACTER_MAP = {
   tank: 'shield_knight',
-  warrior: 'berserker_guard',
+  warrior: 'wild_colossus',
   assassin: 'shadow_assassin',
-  archer: 'combo_fighter',
+  archer: 'gunblade_dancer',
   mage: 'flame_mage',
   priest: 'holy_bishop',
   support: 'war_bard',
@@ -70,8 +110,8 @@ const CLASS_TO_CHARACTER_MAP = {
 
 /** 冲突重分配时的同定位/相近定位候选顺位 */
 const FALLBACK_POOL_BY_GROUP = {
-  tank: ['shield_knight', 'berserker_guard', 'combo_fighter', 'tide_mage'],
-  physical_dps: ['shadow_assassin', 'combo_fighter', 'berserker_guard', 'flame_mage'],
+  tank: ['shield_knight', 'wild_colossus', 'gunblade_dancer', 'tide_mage'],
+  physical_dps: ['shadow_assassin', 'gunblade_dancer', 'wild_colossus', 'flame_mage'],
   magic_dps: ['flame_mage', 'frost_mage', 'thunder_mage', 'tide_mage', 'curse_warlock'],
   healer: ['holy_bishop', 'life_priest', 'tide_mage', 'war_bard'],
   support: ['war_bard', 'curse_warlock', 'tide_mage', 'life_priest'],
@@ -365,10 +405,10 @@ export class SaveManager {
       }
     }
 
+    migrateFieldRoster(payload.data);
     // v7 -> v8（幂等执行：若已迁移过且为合法 V8 角色结构，仅做轻量不变量校验，绝不重复补偿）
     const alreadyV8 =
       (payload.version ?? version) >= 8 &&
-      Boolean(payload.data.meta?.v8Migrated) &&
       Array.isArray(payload.data.roster) &&
       payload.data.roster.every((h) => h.isMercenary || isValidCharacterId(h.characterId));
 
@@ -379,6 +419,7 @@ export class SaveManager {
       this._ensureV8Invariants(payload.data);
     }
 
+    migrateFieldRoster(payload.data);
     payload.version = SAVE_VERSION;
     return payload;
   }

@@ -7,7 +7,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GameEngine, createInitialState } from '../src/GameEngine.js';
 import { SaveManager } from '../src/core/SaveManager.js';
-import { createEmptyStatAlloc, RECRUIT_CONFIG } from '../src/data/classes.js';
+import { CHARACTER_LIST } from '../src/data/characters.js';
+import { createEmptyStatAlloc } from '../src/data/classes.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 let pass = 0;
@@ -284,7 +285,9 @@ console.log('\n== 10. 导出表 ==');
 {
   const csvDir = path.join(__dirname, '..', 'exports', 'csv');
   const files = fs.existsSync(csvDir) ? fs.readdirSync(csvDir).filter((f) => f.endsWith('.csv')) : [];
-  ok('CSV 表数量 = 29', files.length === 29, `实际 ${files.length}`);
+  const exported=JSON.parse(fs.readFileSync(path.join(csvDir,'../json/all_data.json'),'utf8'));
+  ok('31 张现行 CSV 表与导出清单逐表一致',files.length===31 && exported.tableCount===31 &&
+    files.every(name=>Object.hasOwn(exported.tables,name.slice(0,-4))), `实际 ${files.length}`);
   ok('已移除旧八房间 CSV', !files.includes('31_rooms.csv') && !files.includes('32_crops.csv') && !files.includes('33_rivers.csv'));
   for (const f of ['28_relics.csv', '27_gems.csv', '30_tower_config.csv']) {
     ok(`存在 ${f}`, files.includes(f));
@@ -300,12 +303,13 @@ console.log('\n== 11. 边界条件 ==');
   // 迷宫：未进入时退出
   ok('未进迷宫退出拒绝', !e.exitTower().ok);
   // 抽卡：角色库上限
-  while (e.state.roster.length < RECRUIT_CONFIG.MAX_ROSTER_SIZE) {
-    e.state.roster.push(e.party.createHero(e.state, null, 1, 'novice'));
+  for(const ch of CHARACTER_LIST)if(!e.state.roster.some(h=>h.characterId===ch.id)){
+    e.state.roster.push(e.party.createHero(e.state,ch.id,1));
   }
+  ok('集齐十二名不同角色',new Set(e.state.roster.map(h=>h.characterId)).size===12);
   e.state.currencies.shards = 100;
   const capped = e.gachaPull();
-  ok('角色库满时抽卡拒绝', !capped.ok, capped.reason);
+  ok('角色库满时抽卡拒绝且不扣碎片', !capped.ok&&e.state.currencies.shards===100, capped.reason);
   // 消耗品：有库存但无敌人
   e.combat.enemies = [];
   e.state.consumables.bomb = 1;

@@ -1,15 +1,16 @@
 import { GameEngine } from './GameEngine.js';
-import { DebugUI } from './ui/DebugUI.js';
+import { DesktopUI } from './ui/DebugUI.js';
 
 const engine = new GameEngine({
   enablePersistence: true,
+  campaign: true,
   autoSaveInterval: 15,
 });
 
-const ui = new DebugUI(engine);
+const ui = new DesktopUI(engine);
 engine.init();
 engine.start();
 
-// 暴露到全局，方便在浏览器控制台直接调试数值与引擎状态
+// 保留全局引用，方便开发排查（UI 本身不暴露调试台入口）
 window.engine = engine;
 window.ui = ui;

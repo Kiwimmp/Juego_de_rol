@@ -1,4 +1,7 @@
 import { routeCore } from '../data/routes.js';
+import { currentPath } from '../data/routes.js';
+import { knightCore, knightPassive } from '../data/knight.js';
+import { assassinPassive } from '../data/assassin.js';
 import { clamp } from '../core/NumberUtils.js';
 import { getCharacterById } from '../data/characters.js';
 import { ATTRIBUTE_ALLOCATIONS, CLASSES, FORMATION_SLOTS } from '../data/classes.js';
@@ -168,14 +171,21 @@ export class StatSystem {
     return getEffectiveSkillForHero(hero, sk);
   }
 
-  /** 返回角色固定的核心被动技能（始终生效，不占装配槽） */
+  /** 返回角色固定的核心被动技能（圣盾骑士随当前流派动态返回对应流派被动） */
   getCorePassiveSkill(hero) {
+    if (hero?.characterId === 'shield_knight') {
+      return SKILLS_MAP[knightPassive(hero)] || null;
+    }
+    if (hero?.characterId === 'shadow_assassin') {
+      return SKILLS_MAP[assassinPassive(hero)] || null;
+    }
     const ch = getCharacterById(hero?.characterId || hero?.classId);
+    if (currentPath(hero)) return SKILLS_MAP[currentPath(hero).passive];
     if (!ch?.passiveId) return null;
     return SKILLS_MAP[ch.passiveId] || null;
   }
 
-  /** 返回角色当前生效被动（V8.0：仅固定职业核心被动，移除自由被动槽） */
+  /** 返回角色当前生效被动（圣盾骑士为当前流派被动 + 流派核心） */
   getEquippedPassiveSkills(hero) {
     const core = this.getCorePassiveSkill(hero);
     return [core, SKILLS_MAP[routeCore(hero)]].filter(Boolean);
@@ -265,7 +275,11 @@ export class StatSystem {
       const enhanceMul = 1 + (item.enhanceLevel || 0) * ENHANCE_CONFIG.PRIMARY_BONUS_PER_LEVEL;
       for (const mod of item.modifiers) {
         if (mod.isPrimary && enhanceMul > 1) {
-          applyMod({ ...mod, value: Math.round(mod.value * enhanceMul) });
+          const isRate = mod.mode === 'pct' || ['cdr', 'critRate', 'critDmg', 'armorPen', 'lifesteal', 'shieldPower', 'healPower', 'hotPower', 'effectHit', 'controlPower'].includes(mod.stat);
+          const scaledVal = isRate
+            ? Math.round(mod.value * enhanceMul * 1000) / 1000
+            : Math.round(mod.value * enhanceMul);
+          applyMod({ ...mod, value: scaledVal });
         } else {
           applyMod(mod);
         }
@@ -307,7 +321,26 @@ export class StatSystem {
       finalStats[stat] = val;
     }
 
-    finalStats.damageType = classCfg.damageType || 'physical';
+    const hpBonus = {wc_b_core:0.15, gd_c_core:0.10}[hero.routeCore];
+    if (hpBonus && this.getEquippedPassiveSkills(hero).length) {
+      finalStats.maxHp = Math.round(finalStats.maxHp*(1+hpBonus));
+      breakdown.maxHp.final = finalStats.maxHp;
+    }
+    // 圣盾骑士 · 守护流被动【圣抗化魔】：50% 的双抗总和转换成法术攻击
+    if (charId === 'shield_knight' && knightCore(hero) === 'sk_guard_core') {
+      const converted = Math.round(((finalStats.def || 0) + (finalStats.magicDef || 0)) * 0.5);
+      if (converted > 0) {
+        finalStats.magicAtk = (finalStats.magicAtk || 0) + converted;
+        if (breakdown.magicAtk) {
+          breakdown.magicAtk.flat += converted;
+          breakdown.magicAtk.final = finalStats.magicAtk;
+        }
+      }
+    }
+
+    finalStats.damageType = charId === 'shield_knight' && knightCore(hero) === 'sk_guard_core'
+      ? 'magic'
+      : classCfg.damageType || 'physical';
 
     const activeSkills = this.getEquippedActiveSkills(hero);
     const dmgDealtMul = formation ? formation.dmgDealtMul : 1.0;

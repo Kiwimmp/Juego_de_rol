@@ -1,6 +1,6 @@
 # LibreSprite 可分层编辑像素素材库 (`assets/libresprite/`)
 
-本目录存放项目全部 **32 个 32×32 像素素材的 LibreSprite 原生分层工程文件 (`.ase`)**，使用本机 **LibreSprite 1.3** 绘制并生成。
+本目录存放项目的 **32×32 英雄、装备及其他像素素材**，以及单独尺寸的战斗特效工程，使用本机 **LibreSprite 1.3** 绘制并生成。
 
 ## 1. 统一 4 图层结构（方便后续局部修改）
 
@@ -13,7 +13,18 @@
 | Layer 2 | **`Detail`** | 武器、头盔、护盾、宝石高光、特效 | 换武器/头饰、改配色而不破坏身体底稿 |
 | Layer 3 | **`Outline`** | 统一 1px 深色像素描边 | 可随时隐藏、改描边色或随轮廓补描 |
 
-## 2. 目录清单（共 32 个 `.ase`）
+## 2. 现行角色与装备
+
+- 12 名英雄的工程与其角色 ID 同名，见 [hero-roster.png](hero-roster.png)。
+- [field-preview.png](field-preview.png) 展示莽荒巨像和铳刃舞者。每行从左到右为英雄与三条流派的专武。gear 文件名采用角色 ID 加 _1、_2、_3。
+- [shield-bash-preview.png](shield-bash-preview.png) 按行展示 fx/shield-bash.ase 的 24 帧。每帧 112×80，接触点 (56,48)，第 7 帧命中。Shadow 为裂纹，Base 为挥砸弧线和尘烟，Detail 为盾身，Outline 为高光、碎石和星芒。
+- 修改工程后，在项目根目录执行下方命令。导出同时更新 PNG、帧表、PixelFX 像素数据和预览图。
+
+    powershell -ExecutionPolicy Bypass -File scripts/export-libresprite.ps1 -Filter "wild_colossus|gunblade_dancer|shield-bash"
+
+如需从头生成盾击工程，先运行 node scripts/prepare-shield-sheet.js，再用 LibreSprite 批处理打开 fx/_timeline.ase 并运行 generate_bash.js。这一步会覆盖手动修改。英雄和专武的生成脚本分别是 generate_heroes.js 和 inventory.js。
+
+### 早期基础模板（历史清单）
 
 - `heroes/`（8 个）：`novice / tank / warrior / assassin / archer / mage / priest / support.ase`
 - `enemies/`（6 个）：`vanguard / bruiser / assassin / caster / healer / commander.ase`

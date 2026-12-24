@@ -1,5 +1,19 @@
+import * as field from './FieldCombat.js';
 import { routeCore } from '../data/routes.js';
-import { startKnights, tickKnight, blockHit, recordShield, tickShields, absorbLight, redirectKnight } from './KnightCombat.js';
+import { guardAttackPosition, centerCharge, startKnights, tickKnight, flushKnightPostCast, blockHit, recordShield, tickShields, absorbLight, redirectKnight } from './KnightCombat.js';
+import {
+  startAssassins,
+  tickAssassin,
+  flushAssassinPostCast,
+  onAssassinDealDamage,
+  onAssassinDamageTaken,
+  onAssassinTurnEnd,
+  onAssassinOwnerDied,
+  clearAllAssassinFieldEffects,
+  isHeroStealthed,
+  damageShadowClone,
+  getAssassinStatModifiers,
+} from './AssassinCombat.js';
 import { Events } from '../core/EventBus.js';
 import { clamp } from '../core/NumberUtils.js';
 import { CHARACTERS } from '../data/characters.js';
@@ -52,7 +66,7 @@ import {
   NEUTRAL_ROWS,
   backRowOf,
   cellKey,
-  checkHeroSkillRange,
+  checkHeroSkillRange, fieldPreview,
   collectUnits,
   describeSkillGridMeta,
   findUnit,
@@ -71,6 +85,7 @@ import {
   resolveDisplacement,
   resolveEnemyGridTargets,
   resolveHeroGridTargets,
+  isEnemyStealthed, isCellInSmoke,
   shapeCells,
   unitAtCell,
 } from './BattleGrid.js';
@@ -182,6 +197,8 @@ export class CombatSystem {
    * V10.0 预留接口：结束当前战斗上下文并记录结算结果
    */
   finishBattle(state, outcome = 'victory', details = {}) {
+    clearAllAssassinFieldEffects(this);
+    field.clear(this);
     const result = {
       battleId: this.battleContext?.battleId || null,
       mode: this.battleContext?.mode || (this.towerStage ? 'tower' : 'adventure'),
@@ -269,6 +286,9 @@ export class CombatSystem {
     if (!this.heroMeters[heroId]) {
       this.heroMeters[heroId] = {
         damage: 0,
+        hpDamage: 0,
+        shieldDamage: 0,
+        overkill: 0,
         healing: 0,
         taken: 0,
         shieldAbsorbed: 0,
@@ -324,6 +344,8 @@ export class CombatSystem {
   }
 
   _recordGridEvent(event) {
+    field.gridEvent(this,event);
+    if (this.selectedTargetEnemyUid) this.selectTargetEnemy(this.selectedTargetEnemyUid);
     this.gridEvents = Array.isArray(this.gridEvents) ? this.gridEvents : [];
     const seq = (this.gridSeq = (this.gridSeq || 0) + 1);
     const payload = { seq, ...event };
@@ -335,6 +357,8 @@ export class CombatSystem {
   }
 
   resetEncounter(state, forceEliteSquad = false, healParty = true, challenge = false) {
+    clearAllAssassinFieldEffects(this);
+    field.clear(this);
     this.enemies = [];
     this.enemySquadInfo = null;
     this.respawnTimer = 0;
@@ -575,6 +599,8 @@ export class CombatSystem {
     this.gridEvents = [];
     this._syncGrid(state, activeList);
     startKnights(this,activeList);
+    startAssassins(this, state, activeList);
+    field.setup(this,state,activeList,stageChanged);
     this.enemySquadInfo = {
       name: templateSquad.name,
       desc: templateSquad.desc || `${stageCfg.factionName}巡逻小队`,
@@ -609,7 +635,7 @@ export class CombatSystem {
    * 设置手动模式下的目标敌方锁定
    */
   selectTargetEnemy(enemyUid) {
-    const enemy = this.enemies.find((e) => e.uid === enemyUid && e.alive);
+    const enemy = this.enemies.find((e) => e.uid === enemyUid && e.alive && !isEnemyStealthed(this,e));
     this.selectedTargetEnemyUid = enemy ? enemy.uid : null;
     return this.selectedTargetEnemyUid;
   }
@@ -691,6 +717,11 @@ export class CombatSystem {
       if (!this._activeActorTurnStarted) {
         this._beginHeroTurn(state, this.activeTurnActor.id);
         this._activeActorTurnStarted = true;
+        if (!this.enemies.some((e) => e.alive)) {
+          this._finishActorTurn(this._ensureRuntime(this.activeTurnActor.id), this.activeTurnActor.id);
+          this._checkWaveCleared(state);
+          return;
+        }
       }
       if (this._shouldPauseForPlayer(state, this.activeTurnActor.id)) {
         if (!this.awaitingPlayerAction) {
@@ -732,6 +763,11 @@ export class CombatSystem {
         if (!this._activeActorTurnStarted) {
           this._beginHeroTurn(state, this.activeTurnActor.id);
           this._activeActorTurnStarted = true;
+          if (!this.enemies.some((e) => e.alive)) {
+            this._finishActorTurn(this._ensureRuntime(this.activeTurnActor.id), this.activeTurnActor.id);
+            this._checkWaveCleared(state);
+            return;
+          }
         }
         if (this._shouldPauseForPlayer(state, this.activeTurnActor.id)) {
           this.awaitingPlayerAction = true;
@@ -754,6 +790,11 @@ export class CombatSystem {
         if (this.activeTurnActor?.side === 'hero' && state.options?.autoBattle === false) {
           this._beginHeroTurn(state, this.activeTurnActor.id);
           this._activeActorTurnStarted = true;
+          if (!this.enemies.some((e) => e.alive)) {
+            this._finishActorTurn(this._ensureRuntime(this.activeTurnActor.id), this.activeTurnActor.id);
+            this._checkWaveCleared(state);
+            return;
+          }
           if (this._shouldPauseForPlayer(state, this.activeTurnActor.id)) {
             this.awaitingPlayerAction = true;
             this.turnStepTimer = 0;
@@ -761,6 +802,8 @@ export class CombatSystem {
           }
         }
       } else {
+        // 敌方回合内被反击/持续伤害击杀最后一名敌人时，也必须正常清场
+        this._checkWaveCleared(state);
         return;
       }
     }
@@ -790,10 +833,13 @@ export class CombatSystem {
     const res = moveUnit(this, activeMembers, 'hero', member.hero.id, row, col);
     if (!res.ok) return res;
     rt.moveUsed = true;
+    rt.movedThisTurn = true;
     rt.moveFrom = { row: res.from.row, col: res.from.col };
     this._recordGridEvent({ kind: 'move', side: 'hero', id: member.hero.id, from: res.from, to: res.to, path: res.path, reason: 'manual' });
     this.lastActionSummary = `[第${this.round}回合] ${member.hero.name} 移动到 (${row + 1},${col + 1})`;
-    return { ...res, ok: true, moveUsed: true };
+    if(rt.field?.followUp)return this._finishRetreat(state,rt,member);
+    if(rt.field?.moves){rt.field.moves--;rt.field.moveRange=1;rt.moveUsed=false;rt.moveFrom=null;}
+    return { ...res, ok: true, moveUsed: rt.moveUsed };
   }
 
   /**
@@ -815,6 +861,7 @@ export class CombatSystem {
     const res = moveUnit(this, activeMembers, 'hero', member.hero.id, row, col);
     if (!res.ok) return res;
     rt.moveUsed = false;
+    rt.movedThisTurn = false;
     rt.moveFrom = null;
     this._recordGridEvent({ kind: 'move', side: 'hero', id: member.hero.id, from: res.from, to: res.to, path: res.path, reason: 'undo' });
     this.lastActionSummary = `[第${this.round}回合] ${member.hero.name} 撤回移动`;
@@ -861,6 +908,15 @@ export class CombatSystem {
       return { ok: false, reason: '当前英雄已被持续伤害击败' };
     }
 
+    // 回合开始的气场/持续伤害已清场时，不再允许对空战场出招
+    if (!this.enemies.some((e) => e.alive)) {
+      this._finishActorTurn(rt, member.hero.id);
+      this.awaitingPlayerAction = false;
+      this.turnStepTimer = 0;
+      this._checkWaveCleared(state);
+      return { ok: true, summary: this.lastActionSummary };
+    }
+
     const heroStatusMods = this.statusSystem.getEffectiveModifiers(member.hero.id);
     if (heroStatusMods.skipAction) {
       this._executeSkippedHeroTurn(state, member, rt, heroStatusMods);
@@ -871,12 +927,18 @@ export class CombatSystem {
       return { ok: true, summary: this.lastActionSummary };
     }
 
+    if(rt.field?.followUp){
+      if(!['__auto__','__pass__','__defend__'].includes(actionId))return {ok:false,reason:'请移动或结束回合'};
+      if(actionId==='__auto__')this._autoRetreat(member,activeMembers,rt);
+      return this._finishRetreat(state,rt,member);
+    }
     // 轻战棋：单回合托管由 AI 先移动；手动施法必须先通过合法性/射程校验，避免失败时误吞免费移动权
     if (!rt.moveUsed && actionId === '__auto__') {
       this._autoMoveHero(state, member, stats, activeMembers, rt);
     }
 
-    let lockedUid = targetEnemyUid || this.selectedTargetEnemyUid;
+    if (this.selectedTargetEnemyUid) this.selectTargetEnemy(this.selectedTargetEnemyUid);
+    let lockedUid = targetEnemyUid || (actionId === 'sa_t4' ? null : this.selectedTargetEnemyUid);
     let actionType = 'basic';
     let chosenSkill = null;
     let itemType = null;
@@ -886,7 +948,7 @@ export class CombatSystem {
       const plan = this.selectAutoAction(state, member, stats, activeMembers);
       actionType = plan.type || (plan.skill ? 'skill' : 'basic');
       chosenSkill = plan.skill || null;
-      lockedUid = plan.targetEnemy?.uid || lockedUid;
+      lockedUid = plan.targetEnemy?.uid || (chosenSkill?.id === 'sa_t4' ? null : lockedUid);
       reason = `单回合托管 · ${plan.reason}`;
     } else if (actionId === '__defend__') {
       actionType = 'defend';
@@ -913,11 +975,13 @@ export class CombatSystem {
       chosenSkill = selected;
     } else {
       actionType = 'basic';
+      if (targetEnemyUid && !this.enemies.some(e=>e.uid===targetEnemyUid && e.alive && !isEnemyStealthed(this,e)))
+        return {ok:false,reason:'无法普攻隐身或已离场的目标'};
       reason = '手动普攻';
     }
 
     // 所有校验通过后再结束本回合的免费移动机会
-    if (!rt.moveUsed) rt.moveUsed = true;
+    if (!chosenSkill?.freeAction) rt.moveUsed = true;
     rt.moveFrom = null;
 
     const summary = this._executeHeroAction(
@@ -926,10 +990,26 @@ export class CombatSystem {
       stats,
       activeMembers,
       { type: actionType, skill: chosenSkill, itemType },
-      lockedUid,
+      chosenSkill?.field?(actionId==='__auto__'?null:targetEnemyUid):lockedUid,
       reason,
       false
     );
+    if(chosenSkill?.freeAction){
+      this.awaitingPlayerAction=true;
+      return actionId==='__auto__'?this.performPlayerAction(state,'__auto__'):{ok:true,summary,freeAction:true};
+    }
+    if(rt.field?.followUp && this.enemies.some(e=>e.alive)){
+      if(actionId==='__auto__')this._autoRetreat(member,activeMembers,rt);
+      else {
+        rt.moveUsed=false;rt.field.moveRange=Number(rt.field.followUp)||1;
+        if(getMovableCells(this,activeMembers,'hero',member.hero.id).length){
+          this.awaitingPlayerAction=true;
+          return {ok:true,summary,followUp:true};
+        }
+        rt.field.followUp=null;
+      }
+    }
+    onAssassinTurnEnd(this, state, member, rt);
     this._finishActorTurn(rt, member.hero.id);
     this.awaitingPlayerAction = false;
     this.turnStepTimer = 0;
@@ -1203,10 +1283,12 @@ export class CombatSystem {
     const rt = this._ensureRuntime(heroId);
     this._syncGrid(state);
     rt.moveUsed = false;
+    rt.movedThisTurn = false;
     rt.moveFrom = null;
     const targetMember = this.party.getActiveMembers(state).find((m) => m.hero.id === heroId);
 
     this.statusSystem.setActionContext(this.turnCount, heroId);
+    field.begin(this,targetMember,rt);
 
     // 步骤 2：StatusSystem 周期结算（持续伤害 DoT 与 持续治疗 HoT）
     this.statusSystem.processTurnStart(targetMember || hero, {
@@ -1276,7 +1358,8 @@ export class CombatSystem {
     rt.epTakenThisCycle = false;
     rt.resourceGainedThisCycle = 0;
     rt.countersUsedThisCycle = 0;
-    tickKnight(rt);
+    tickKnight(rt, this, state, targetMember);
+    tickAssassin(rt, this, state, targetMember);
     rt.externalCdReduced = {};
 
     for (const sid of Object.keys(rt.skillCooldowns)) {
@@ -1356,6 +1439,7 @@ export class CombatSystem {
   }
 
   _finishActorTurn(runtimeObj, unitIdForStatusEnd = null) {
+    field.end(this,runtimeObj,unitIdForStatusEnd);
     if (unitIdForStatusEnd) {
       this.statusSystem.processTurnEnd(unitIdForStatusEnd);
     }
@@ -1392,7 +1476,27 @@ export class CombatSystem {
   }
 
   /** 自动/半自动回合中，我方近战单位在行动前用 1 次免费移动接近目标 */
+  _finishRetreat(state,rt,member){
+    rt.field.followUp=null;rt.moveUsed=true;rt.moveFrom=null;
+    this.awaitingPlayerAction=false;this.turnStepTimer=0;
+    this._finishActorTurn(rt,member.hero.id);
+    if(!this._checkWaveCleared(state))this._advanceToNextActor(state,this.party.getActiveMembers(state));
+    return {ok:true,summary:this.lastActionSummary};
+  }
+  _autoRetreat(member,members,rt){
+    rt.moveUsed=false;rt.field.moveRange=Number(rt.field.followUp)||1;
+    const distance=p=>Math.min(...this.enemies.filter(e=>e.alive).map(e=>manhattan(p,{row:e.gridRow,col:e.gridCol})));
+    const dest=getMovableCells(this,members,'hero',member.hero.id).sort((a,b)=>distance(b)-distance(a))[0];
+    if(dest){
+      const res=moveUnit(this,members,'hero',member.hero.id,dest.row,dest.col);
+      if(res.ok)this._recordGridEvent({...res,kind:'move'});
+    }
+    rt.field.followUp=null;rt.moveUsed=true;
+  }
   _autoMoveHero(state, member, stats, activeMembers, rt) {
+    if(rt.field?.immobile)return {ok:false};
+    if(rt.field&&this.statSystem.getEquippedActiveSkills(member.hero).some(sk=>
+      sk.damageMultiplier&&canHeroCastSkill(this,state,member,sk).targets?.length))return {ok:false};
     if (rt.moveUsed) return { ok: false, reason: '已移动' };
     this._syncGrid(state, activeMembers);
     const charId = member.hero.characterId || member.hero.classId;
@@ -1401,26 +1505,30 @@ export class CombatSystem {
     const isMelee = (ch.damageType || 'physical') === 'physical' && cls.roleGroup !== 'support';
     // 若远程角色有已就绪但当前距离不够的攻击技能，也允许向前移动 1 步拉近距离
     const equippedActives = this.statSystem.getEquippedActiveSkills(member.hero);
+    const shock = equippedActives.find(sk=>sk.id==='sk_g1');
+    const firingPos = shock && canHeroCastSkill(this,state,member,shock).ok
+      ? guardAttackPosition(this,activeMembers,member) : null;
     const hasOutOfRangeReadySkill = equippedActives.some((sk) => {
       if ((rt.skillCooldowns?.[sk.id] || 0) > 0) return false;
       const r = checkHeroSkillRange(this, activeMembers, member, sk, null);
       return !r.anyInRange;
     });
-    if (!isMelee && !hasOutOfRangeReadySkill) {
+    if (!firingPos && !isMelee && !hasOutOfRangeReadySkill) {
       rt.moveUsed = true;
       return { ok: false, reason: '远程/辅助保持站位' };
     }
     const targetRef = this._resolveHeroTarget(this.selectedTargetEnemyUid || null, false) || this._pickEnemyTarget(false);
-    if (!targetRef) {
+    if (!targetRef && !firingPos) {
       rt.moveUsed = true;
       return { ok: false, reason: '无目标' };
     }
-    const target = { uid: targetRef.uid };
-    const cell = this._pickApproachCell(state, activeMembers, 'hero', member.hero.id, target, 'enemy');
+    const target = { uid: targetRef?.uid };
+    const cell = firingPos || this._pickApproachCell(state, activeMembers, 'hero', member.hero.id, target, 'enemy');
     rt.moveUsed = true;
     if (!cell) return { ok: false, reason: '保持站位' };
     const res = moveUnit(this, activeMembers, 'hero', member.hero.id, cell.row, cell.col);
     if (res.ok) {
+      rt.movedThisTurn = true;
       this._recordGridEvent({ kind: 'move', side: 'hero', id: member.hero.id, from: res.from, to: res.to, path: res.path, reason: 'auto' });
     }
     return res;
@@ -1478,6 +1586,12 @@ export class CombatSystem {
         return this._checkPartyWipe(state, activeMembers, '持续伤害');
       }
 
+      // 回合开始的气场/持续伤害若已击杀最后一名敌人，直接清场（不要继续空行动）
+      if (!this.enemies.some((e) => e.alive)) {
+        this._finishActorTurn(rt, member.hero.id);
+        return this._checkWaveCleared(state);
+      }
+
       // 步骤 5：判断硬控制状态（冻结 / 眩晕跳过正常行动）
       const heroStatusMods = this.statusSystem.getEffectiveModifiers(member.hero.id);
       if (heroStatusMods.skipAction) {
@@ -1486,10 +1600,20 @@ export class CombatSystem {
         return this._checkWaveCleared(state);
       }
 
+      if(rt.field?.followUp){
+        this._autoRetreat(member,activeMembers,rt);
+        this._finishActorTurn(rt,member.hero.id);
+        return this._checkWaveCleared(state);
+      }
       // 轻战棋：行动前 1 次免费相邻移动（自动/半自动由 AI 选择接近目标）
       if (!rt.moveUsed) this._autoMoveHero(state, member, stats, activeMembers, rt);
 
-      const plan = this.selectAutoAction(state, member, stats, activeMembers);
+      let plan = this.selectAutoAction(state, member, stats, activeMembers);
+      if(plan.skill?.freeAction){
+        this._executeHeroAction(state,member,stats,activeMembers,plan,null,plan.reason,true);
+        if(!rt.moveUsed)this._autoMoveHero(state,member,stats,activeMembers,rt);
+        plan=this.selectAutoAction(state,member,stats,activeMembers);
+      }
       this._executeHeroAction(
         state,
         member,
@@ -1500,6 +1624,8 @@ export class CombatSystem {
         plan.reason,
         true
       );
+      if(rt.field?.followUp)this._autoRetreat(member,activeMembers,rt);
+      onAssassinTurnEnd(this, state, member, rt);
       this._finishActorTurn(rt, member.hero.id);
       return this._checkWaveCleared(state);
     }
@@ -1521,18 +1647,7 @@ export class CombatSystem {
       isAlive: () => enemy.alive,
       onDotDamage: (rawDmg, inst) => {
         if (!enemy.alive || rawDmg <= 0) return 0;
-        let incoming = rawDmg;
-        if ((enemy.shield || 0) > 0) {
-          const abs = Math.min(enemy.shield, incoming);
-          enemy.shield -= abs;
-          incoming -= abs;
-        }
-        const dealt = Math.min(enemy.hp, Math.max(0, incoming));
-        enemy.hp = Math.max(0, enemy.hp - dealt);
-        state.statsTracker.totalDamageDealt += dealt;
-        if (inst.sourceUnitId && this.heroMeters[inst.sourceUnitId]) {
-          this.heroMeters[inst.sourceUnitId].damage += dealt;
-        }
+        const {actual:dealt} = this._applyEnemyDamage(state,enemy,rawDmg,inst.sourceUnitId);
         if (enemy.hp <= 0) {
           this._handleEnemyKilled(state, enemy);
         }
@@ -1555,11 +1670,7 @@ export class CombatSystem {
       for (const dot of enemy.dots) {
         const dmg = Math.round(dot.dps * 1.5);
         if (dmg > 0 && enemy.hp > 0) {
-          const dealt = Math.min(enemy.hp, dmg);
-          enemy.hp -= dealt;
-          state.statsTracker.totalDamageDealt += dealt;
-          const m = this.heroMeters[dot.heroId];
-          if (m) m.damage += dealt;
+          this._applyEnemyDamage(state,enemy,dmg,dot.heroId,true);
           if (enemy.hp <= 0) {
             this._handleEnemyKilled(state, enemy);
             break;
@@ -1640,6 +1751,11 @@ export class CombatSystem {
     } else {
       // 轻战棋：敌方近战单位行动前 1 次免费相邻移动
       if (!enemy.moveUsed) this._autoMoveEnemy(state, enemy, activeMembers, enemyModsStart.tauntSourceId);
+      if(!enemy.alive){
+        this.resolveGains=null;
+        this._finishActorTurn(enemy,enemy.uid);
+        return this._checkWaveCleared(state);
+      }
       const cancelled=interrupted && enemy.activeSkills.find(s=>s.id===interrupted);
       if (cancelled) enemy.skillCooldowns[cancelled.id]=calcBaseSkillCooldownTurns(cancelled);
       for (const sk of cancelled ? [] : enemy.activeSkills) {
@@ -1666,6 +1782,8 @@ export class CombatSystem {
         if (targetMember) {
           this._enemyDealDamage(state, enemy, targetMember, { skillMultiplier: 1.0 }, null);
           this.lastActionSummary = `[第${this.round}回合] 敌方 ${enemy.name} 攻击 ${targetMember.hero.name}`;
+        } else {
+          this.lastActionSummary = `[第${this.round}回合] 🌫️ 敌方 ${enemy.name} 未发现可攻击目标（隐身中）`;
         }
       }
     }
@@ -1689,7 +1807,9 @@ export class CombatSystem {
       actions: [...this._turnActions],
       summary: this.lastActionSummary,
     });
-    return this._checkPartyWipe(state, activeMembers, enemy.name);
+    if (this._checkPartyWipe(state, activeMembers, enemy.name)) return true;
+    // 敌方回合内被反击等效果击杀最后一名敌人，也要立即清场
+    return this._checkWaveCleared(state);
   }
 
   _executeHeroAction(state, member, heroStats, activeMembers, actionOrSkill, preferredTargetUid, reason, isAuto) {
@@ -1794,6 +1914,10 @@ export class CombatSystem {
           const clampedCdr = clamp(heroStats.cdr || 0, 0, BALANCE_CONSTANTS.MAX_CDR);
           cdTurns = Math.max(1, Math.round(baseCd * (1 - clampedCdr)));
           rt.skillCooldowns[skill.id] = cdTurns;
+          field.flush(rt);
+          flushKnightPostCast(this, member, rt);
+          flushAssassinPostCast(this, member, rt);
+          cdTurns = rt.skillCooldowns[skill.id] ?? cdTurns;
           gainEp(rt, skill.epGain ?? EP_CONSTANTS.GAIN_SKILL, 'action');
         }
         dispatchHeroPassive(this, state, 'OnActionEnd', {
@@ -1808,7 +1932,6 @@ export class CombatSystem {
             (castResult.totalStatusConsumed || 0) > 0 ||
             Boolean(skill.noResourceGenOnConsume),
           consumedAmount: (castResult.consumedResourceAmount || 0) + (castResult.totalStatusConsumed || 0),
-          tideEmpowered: castResult.tideEmpowered,
           melodyEmpowered: castResult.melodyEmpowered,
         });
         if (member.hero.characterId==='shadow_assassin') cdTurns=rt.skillCooldowns[skill.id];
@@ -1862,36 +1985,45 @@ export class CombatSystem {
   _resolveHeroTarget(preferredUid, preferBackRow = false) {
     if (preferredUid) {
       const locked = this.enemies.find((e) => e.uid === preferredUid && e.alive);
-      if (locked) return locked;
+      if (locked && !isEnemyStealthed(this,locked)) return locked;
     }
     return this._pickEnemyTarget(preferBackRow);
   }
 
   _pickHeroTarget(activeMembers, preferBackRow = false, forcedTauntSourceId = null) {
-    const alive = activeMembers.filter((m) => m.hero.alive);
+    const aliveHeroes = activeMembers.filter((m) => m.hero.alive && !isHeroStealthed(this, m));
+    const aliveClones = (this.shadowUnits || [])
+      .filter((s) => s.kind === 'clone' && s.alive && s.hp > 0 && s.targetable && !isCellInSmoke(this,s.row,s.col))
+      .map((s) => ({
+        isShadowClone: true,
+        shadow: s,
+        hero: { id: s.uid, name: s.name, alive: s.alive, hp: s.hp, level: 1 },
+        formation: { row: 'front', dmgTakenMul: 1, dmgDealtMul: 1 },
+      }));
+    const alive = [...aliveHeroes, ...aliveClones];
     if (alive.length === 0) return null;
 
     // 优先响应状态系统施加在敌方单位上的精确嘲讽来源，其次响应全局嘲讽状态
     if (forcedTauntSourceId) {
-      const exactTaunter = alive.find((m) => m.hero.id === forcedTauntSourceId);
+      const exactTaunter = aliveHeroes.find((m) => m.hero.id === forcedTauntSourceId);
       if (exactTaunter) return exactTaunter;
     }
 
-    const taunter = alive.find((m) => (this.heroRuntime[m.hero.id]?.tauntTimer || 0) > 0);
+    const taunter = aliveHeroes.find((m) => (this.heroRuntime[m.hero.id]?.tauntTimer || 0) > 0);
     if (taunter) return taunter;
 
     if (preferBackRow) {
-      const backAlive = alive.filter((m) => m.formation.row === 'back');
+      const backAlive = aliveHeroes.filter((m) => m.formation.row === 'back');
       if (backAlive.length > 0) return backAlive.sort((a, b) => a.hero.hp - b.hero.hp)[0];
-      const midAlive = alive.filter((m) => m.formation.row === 'mid');
+      const midAlive = aliveHeroes.filter((m) => m.formation.row === 'mid');
       if (midAlive.length > 0) return midAlive.sort((a, b) => a.hero.hp - b.hero.hp)[0];
     }
 
     const hasFrontAlive = alive.some((m) => m.formation.row === 'front');
     const hasMidAlive = alive.some((m) => m.formation.row === 'mid');
     const weighted = alive.map((m) => {
-      const stats = this.statSystem.getHeroStats(m.hero.id);
-      let weight = stats ? stats.threat : 1;
+      const stats = m.isShadowClone ? null : this.statSystem.getHeroStats(m.hero.id);
+      let weight = m.isShadowClone ? 1.8 : stats ? stats.threat : 1;
       if (hasFrontAlive) {
         if (m.formation.row === 'mid') weight *= 0.45;
         else if (m.formation.row === 'back') weight *= 0.2;
@@ -1905,7 +2037,7 @@ export class CombatSystem {
   }
 
   _pickEnemyTarget(preferBackRow = false) {
-    const alive = this.enemies.filter((e) => e.alive);
+    const alive = this.enemies.filter(e => e.alive && !isEnemyStealthed(this,e));
     if (alive.length === 0) return null;
 
     if (preferBackRow) {
@@ -2057,9 +2189,7 @@ export class CombatSystem {
           null
         );
       } else {
-        const dealt = Math.min(enemy.hp, amount);
-        enemy.hp = Math.max(0, enemy.hp - dealt);
-        state.statsTracker.totalDamageDealt += dealt;
+        const {actual:dealt} = this._applyEnemyDamage(state,enemy,amount,null,true);
         this._turnActions?.push({
           kind: 'damage', targetSide: 'enemy', targetId: enemy.uid, targetName: enemy.name, amount: dealt, note: '碰撞',
         });
@@ -2113,16 +2243,20 @@ export class CombatSystem {
     this._syncGrid(state, activeMembers);
     const units = collectUnits(this, activeMembers);
     const caster = findUnit(units, 'hero', member.hero.id) || { side: 'hero', id: member.hero.id, row: 1, col: 1, facing: ALLY_FACING };
+    if(skill.field){
+      const p=fieldPreview(this,activeMembers,member,skill,targetEnemyUid);
+      return p.code==='target_out_of_range'?{...p,ok:true}:p;
+    }
     const spec = getGridShapeSpec(skill);
     const hostile = ['single_enemy', 'all_enemies', 'front_row', 'back_row_single', 'back_row', 'row_enemies', 'column_enemies', 'same_column', 'chain_enemies'].includes(skill.targetType);
 
     if (hostile) {
       const rangeInfo = checkHeroSkillRange(this, activeMembers, member, skill, targetEnemyUid || null);
       const meta = describeSkillGridMeta(skill);
-      const gridRes = resolveHeroGridTargets(this, activeMembers, member, skill, targetEnemyUid || this.selectedTargetEnemyUid || null);
+      const gridRes = resolveHeroGridTargets(this, activeMembers, member, skill, targetEnemyUid || (skillId === 'sa_t4' ? null : this.selectedTargetEnemyUid) || null);
       const targetDescriptors = gridRes.targets;
       const primary = gridRes.primary || targetDescriptors[0] || null;
-      let displacement = null;
+      let displacement = skillId === 'sk_i4' ? centerCharge(this,activeMembers,member) : null;
       const fx = getGridEffectsForSkill(skill.id)[0];
       if (fx && primary && rangeInfo.anyInRange) {
         const targetId = primary.id;
@@ -2214,8 +2348,8 @@ export class CombatSystem {
         ok: Boolean(legal.ok),
         code: legal.code || (legal.ok ? 'ready' : 'blocked'),
         reason: legal.reason || '',
-        range: meta.range,
-        rangeLabel: meta.rangeLabel,
+        range: legal.range??meta.range,
+        rangeLabel: legal.range?'射程'+legal.range+'格':meta.rangeLabel,
         shapeLabel: meta.shapeLabel,
         displaceLabel: meta.displaceLabel,
         minDist: legal.rangeInfo?.minDist ?? null,
@@ -2229,6 +2363,7 @@ export class CombatSystem {
    */
   _tryCastHeroSkill(state, member, heroStats, skill, activeMembers, preferredTargetUid = null) {
     const legal = canHeroCastSkill(this, state, member, skill, preferredTargetUid);
+    if(legal.ok&&skill.field)return field.cast(this,member,skill,legal);
     if (!legal.ok) return { ok: false, code: legal.code, reason: legal.reason };
 
     const rt = this._ensureRuntime(member.hero.id);
@@ -2272,7 +2407,7 @@ export class CombatSystem {
     // 重伤减疗修正（StatusSystem 统一结算）
     const targetStatusMods = this.statusSystem.getEffectiveModifiers(targetMember.hero.id);
     const healPenaltyMul = Math.max(0.1, 1 - (targetStatusMods.healingReceivedDownPct || 0));
-    const amount = Math.max(0, Math.round(res.amount * healPenaltyMul));
+    const amount = Math.max(0, Math.round(res.amount * healPenaltyMul * (this.heroRuntime[targetMember.hero.id]?.field?.recovery?1.2:1)));
     const before = targetMember.hero.hp;
     targetMember.hero.hp = Math.min(targetStats.maxHp, targetMember.hero.hp + amount);
     const actualHeal = Math.max(0, Math.round(targetMember.hero.hp - before));
@@ -2353,6 +2488,32 @@ export class CombatSystem {
     return finalAmount;
   }
 
+  // 敌方扣血和输出统计只在此处发生。击杀、吸血、触发器仍由各攻击路径处理。
+  _applyEnemyDamage(state, enemy, amount, heroId, bypassShield = false) {
+    const extra=(enemy.marks?.wet?.count||0)*.06+(enemy.marks?.flaw?.count||0)*.05;
+    const raw = enemy.alive ? Math.max(0, extra?Math.round(amount*(1+extra)):amount) : 0;
+    const absorbed = bypassShield ? 0 : Math.min(enemy.shield || 0, raw);
+    if (absorbed) enemy.shield -= absorbed;
+    const actual = Math.min(enemy.hp, raw - absorbed);
+    enemy.hp -= actual;
+    const effective = actual + absorbed;
+    const overkill = Math.max(0,raw - effective);
+    const t = state.statsTracker;
+    t.totalDamageDealt += effective;
+    t.totalHpDamage = (t.totalHpDamage || 0) + actual;
+    t.totalShieldDamage = (t.totalShieldDamage || 0) + absorbed;
+    t.totalOverkill = (t.totalOverkill || 0) + overkill;
+    if (heroId) {
+      this._ensureRuntime(heroId);
+      const meter = this.heroMeters[heroId];
+      meter.damage += effective;
+      meter.hpDamage = (meter.hpDamage || 0) + actual;
+      meter.shieldDamage = (meter.shieldDamage || 0) + absorbed;
+      meter.overkill = (meter.overkill || 0) + overkill;
+    }
+    return {actual,absorbed,overkill,effective};
+  }
+
   _heroDealDamage(state, member, heroStats, enemy, opts, skill) {
     if (!enemy || !enemy.alive) return null;
     const rt = this._ensureRuntime(member.hero.id);
@@ -2370,30 +2531,18 @@ export class CombatSystem {
     let extraCritRate = ((rt.focusStacks || 0) > 0 && opts?.sourceType !== 'counter' ? 0.2 : 0) + rtMods.critRateFlat;
     let extraCritDmg = 0;
 
-    if (charId === 'flame_mage' && (passiveMods.dmgPerHeat || 0) > 0) {
-      const burnOrHeat = Math.max(getResource(rt), enemyDebuffs.burnStacks || 0);
-      passiveDmgMul *= 1 + burnOrHeat * passiveMods.dmgPerHeat;
-    } else if (charId === 'shadow_assassin') {
-      if ((passiveMods.executeBonus || 0) > 0 && enemyHpRatio < 0.35) {
-        passiveDmgMul *= 1 + passiveMods.executeBonus;
-      }
-      if (enemyDebuffs.hasHuntingMark) {
-        const markDmgBonus = 0.12 + (passiveMods.markDamageBonus || 0);
-        passiveDmgMul *= 1 + markDmgBonus;
-      }
-    } else if (charId === 'combo_fighter') {
-      if (isBasic && (passiveMods.basicBonus || 0) > 0) passiveDmgMul *= 1 + passiveMods.basicBonus;
-      if ((passiveMods.vsDefDownBonus || 0) > 0 && enemyDebuffs.defDownPct > 0) {
-        passiveDmgMul *= 1 + passiveMods.vsDefDownBonus;
-      }
+    if (isBasic&&rt.field)return field.basic(this,member,enemy);
+    if (charId === 'shadow_assassin') {
+      const saMods = getAssassinStatModifiers(member.hero, rt);
+      extraCritRate += saMods.critRateFlat;
+      extraCritDmg += saMods.critDmgFlat;
+      if (saMods.atkPct > 0) passiveDmgMul *= 1 + saMods.atkPct;
     } else if (charId === 'frost_mage' && (passiveMods.critBonus || 0) > 0) {
       extraCritDmg += passiveMods.critBonus;
     } else if (charId === 'thunder_mage' && (passiveMods.fullChargeCrit || 0) > 0 && getResource(rt) >= 3) {
       extraCritRate += passiveMods.fullChargeCrit;
     } else if (charId === 'curse_warlock' && (passiveMods.dmgPerDebuff || 0) > 0 && enemyDebuffs.activeDebuffCount > 0) {
       passiveDmgMul *= 1 + Math.min(4, enemyDebuffs.activeDebuffCount) * passiveMods.dmgPerDebuff;
-    } else if (charId === 'berserker_guard' && opts?.sourceType === 'counter' && (passiveMods.counterBonus || 0) > 0) {
-      passiveDmgMul *= 1 + passiveMods.counterBonus;
     }
 
     const effAttacker = {
@@ -2457,26 +2606,13 @@ export class CombatSystem {
       res.lifestealHeal = 0;
     }
 
-    let incoming = res.damage;
-    if ((enemy.shield || 0) > 0) {
-      const abs = Math.min(enemy.shield, incoming);
-      enemy.shield -= abs;
-      incoming -= abs;
-      if (enemy.shield <= 0 && abs > 0) {
-        this.bus.emit(Events.SHIELD_BROKEN, {
-          side: 'enemy',
-          targetId: enemy.uid,
-          targetName: enemy.name,
-          absorbed: abs,
-          killer: member.hero.name,
-        });
-      }
+    const {actual,absorbed,overkill} = this._applyEnemyDamage(state,enemy,res.damage,member.hero.id);
+    Object.assign(res,{actual,absorbed,overkill,effective:actual+absorbed,damage:actual+absorbed+overkill});
+    if (absorbed && !enemy.shield) {
+      this.bus.emit(Events.SHIELD_BROKEN, {
+        side:'enemy', targetId:enemy.uid, targetName:enemy.name, absorbed, killer:member.hero.name,
+      });
     }
-
-    enemy.hp = Math.max(0, enemy.hp - incoming);
-    state.statsTracker.totalDamageDealt += res.damage;
-    this._ensureRuntime(member.hero.id);
-    this.heroMeters[member.hero.id].damage += res.damage;
 
     if (res.lifestealHeal > 0) {
       const healFactor = Math.max(0.1, 1 - (rtMods.healingReceivedDownPct || 0));
@@ -2491,7 +2627,7 @@ export class CombatSystem {
         targetSide: 'enemy',
         targetId: enemy.uid,
         targetName: enemy.name,
-        amount: res.damage,
+        amount: actual, absorbed, overkill,
         isCrit: res.isCrit,
         element: resolvedElement,
       });
@@ -2504,40 +2640,19 @@ export class CombatSystem {
       target: enemy.name,
       targetId: enemy.uid,
       skillName: skill ? skill.name : opts?.skillName || (opts?.sourceType === 'counter' ? '血怒反击' : null),
-      damage: res.damage,
+      damage: actual + absorbed, actual, absorbed, overkill,
       damageType: resolvedDamageType,
       element: resolvedElement,
       isCrit: res.isCrit,
     });
 
-    const assassinAction = charId==='shadow_assassin' && (opts?.sourceType || 'action')==='action';
-    if (assassinAction && enemyDebuffs.hasHuntingMark) {
-      dispatchHeroPassive(this,state,'OnHitMarked',{member,rt,enemy,skill});
-    }
+    const assassinAction = charId === 'shadow_assassin' && (opts?.sourceType || 'action') === 'action';
     if (enemy.hp <= 0) {
       this._handleEnemyKilled(state, enemy);
       dispatchHeroPassive(this, state, 'OnKill', { member, rt, enemy });
     }
-    // 主目标和追击分别限次。先结算原攻击的击杀，再判定追击，避免重复发放奖励。
     if (assassinAction) {
-      const core=routeCore(member.hero);
-      if (core==='sa_breach' && !rt.assassinHit) {
-        rt.assassinHit=true;
-        if (rt.breachTarget===enemy.uid) {
-          rt.breachTarget=null;
-          if (enemy.alive) this.statusSystem.applyStatus(enemy,'def_down',{
-            sourceUnitId:member.hero.id,casterStats:heroStats,targetStats:enemy,skillId:core,
-            skillName:'洞察破绽',stat:'def',value:.3,duration:2,guaranteed:true,
-          });
-        } else rt.breachTarget=enemy.uid;
-      }
-      if (core==='sa_hunt' && enemyDebuffs.hasHuntingMark && !rt.assassinChase) {
-        rt.assassinChase=true;
-        if (enemy.alive && this.statusSystem.consumeStatusStacks(enemy.uid,'hunting_mark',1).consumed) {
-          this._heroDealDamage(state,member,heroStats,enemy,
-            {skillMultiplier:1,sourceType:'followup',skillName:'如影随形'},null);
-        }
-      }
+      onAssassinDealDamage(this, state, member, heroStats, rt, enemy, { isShadow: false, deferCdr: Boolean(skill) });
     }
     return res;
   }
@@ -2678,7 +2793,7 @@ export class CombatSystem {
 
 
     const hpBefore = targetMember.hero.hp;
-    let nextHp = rt.absolute ? Math.max(1,hpBefore-incoming) : hpBefore-incoming;
+    let nextHp = rt.absolute || rt.field?.unyielding ? Math.max(1,hpBefore-incoming) : hpBefore-incoming;
     let deathPrevented = false;
     // 免死保护：每场战斗每名角色至多触发 1 次
     if (nextHp <= 0 && (rt.deathPreventionTimer || 0) > 0 && !this.deathPreventedOnce?.[targetMember.hero.id]) {
@@ -2711,6 +2826,7 @@ export class CombatSystem {
 
     if (targetMember.hero.hp <= 0 && targetMember.hero.alive) {
       targetMember.hero.alive = false;
+      onAssassinOwnerDied(this, targetMember.hero.id);
       this.statusSystem.clearUnitStatuses(targetMember.hero.id, 'unit_died');
       state.statsTracker.heroDeaths += 1;
       this.bus.emit(Events.COMBAT_HERO_DEATH, {
@@ -2723,8 +2839,24 @@ export class CombatSystem {
   }
 
   _enemyDealDamage(state, enemy, targetMember, opts, skill) {
+    if(!enemy.alive)return null;
+    if((enemy.marks?.mist||this.statusSystem.hasStatus(enemy.uid,'gunblade_imbalance'))&&this.rng.chance(.3)){
+      this._turnActions?.push({kind:'miss',targetSide:'hero',targetId:targetMember.hero.id,amount:0,note:'失手'});
+      return {damage:0,miss:true,lifestealHeal:0};
+    }
+    if (targetMember?.isShadowClone && targetMember.shadow) {
+      const enemyDebuffs = computeEnemyDebuffModifiers(enemy, this.statusSystem);
+      const raw = Math.max(
+        1,
+        Math.round((enemy.atk || 10) * (opts?.skillMultiplier || 1) * (1 - (enemyDebuffs.atkDownPct || 0)) * DAMAGE_SCALE)
+      );
+      return damageShadowClone(this, state, targetMember.shadow, raw, enemy);
+    }
     const heroStats = this.statSystem.getHeroStats(targetMember.hero.id);
     if (!heroStats || !targetMember.hero.alive) return null;
+    if (targetMember.hero.characterId === 'shadow_assassin') {
+      onAssassinDamageTaken(this, targetMember);
+    }
 
     const rt = this._ensureRuntime(targetMember.hero.id);
     const rtMods = computeHeroRuntimeModifiers(rt, this.statusSystem, targetMember.hero.id);
@@ -2735,10 +2867,11 @@ export class CombatSystem {
       atk: Math.max(1, (enemy.atk || 1) * (1 - enemyDebuffs.atkDownPct)),
       magicAtk: Math.max(1, (enemy.magicAtk || enemy.atk || 1) * (1 - enemyDebuffs.atkDownPct)),
     };
+    const instinct = getAssassinStatModifiers(targetMember.hero, rt);
     const defender = {
       ...heroStats,
-      def: Math.round((heroStats.def || 1) * (1 + rtMods.defPct) * Math.max(0.25, 1 - (rtMods.defDownPct || 0))),
-      magicDef: Math.round((heroStats.magicDef || heroStats.def || 1) * (1 + rtMods.magicDefPct) * Math.max(0.25, 1 - (rtMods.magicDefDownPct || 0))),
+      def: Math.round((heroStats.def || 1) * (1 + instinct.defPct) * (1 + rtMods.defPct) * Math.max(0.25, 1 - (rtMods.defDownPct || 0))),
+      magicDef: Math.round((heroStats.magicDef || heroStats.def || 1) * (1 + instinct.magicDefPct) * (1 + rtMods.magicDefPct) * Math.max(0.25, 1 - (rtMods.magicDefDownPct || 0))),
       dmgReduction: clamp((heroStats.dmgReduction || 0) + rtMods.dmgReductionFlat, 0, BALANCE_CONSTANTS.MAX_DMG_REDUCTION),
     };
 
@@ -2747,21 +2880,25 @@ export class CombatSystem {
       defender,
       {
         ...opts,
-        attackerDmgMul: enemy.formation.dmgDealtMul * (1 - enemyDebuffs.dmgDealtDownPct),
-        defenderTakenMul: targetMember.formation.dmgTakenMul * ((rt.defendTimer || 0) > 0 ? 0.6 : 1.0) * (1 + (rtMods.dmgTakenUpPct || 0)),
+        attackerDmgMul: enemy.formation.dmgDealtMul * (1 - enemyDebuffs.dmgDealtDownPct) * (enemy.marks?.weaken ? .8:1),
+        defenderTakenMul: targetMember.formation.dmgTakenMul * (1-field.defense(this,targetMember)) * ((rt.defendTimer || 0) > 0 ? 0.6 : 1.0) * (1 + (rtMods.dmgTakenUpPct || 0)),
         attackerLevel: enemy.level,
         defenderLevel: targetMember.hero.level,
       },
       this.rng
     );
 
+    const preMitRaw = res.breakdown.rawAtk * DAMAGE_SCALE;
+
     const killerLabel = skill ? `${enemy.name}【${skill.name}】` : enemy.name;
-    if (blockHit(this,state,targetMember,enemy)) {
-      return {...res,damage:0,lifestealHeal:0,blocked:true};
+    if (blockHit(this, state, targetMember, enemy, preMitRaw)) {
+      return { ...res, damage: 0, lifestealHeal: 0, blocked: true };
     }
+    const shieldBefore=rt.shield;
     const primaryDamage=redirectKnight(this,state,targetMember,enemy,res.damage,killerLabel);
     const applied = this._applyFinalHeroDamage(state, targetMember, heroStats, primaryDamage, killerLabel, false);
     res.absorbed = applied.absorbed;
+    field.attacked(this,targetMember,enemy,shieldBefore);
 
     if (res.lifestealHeal > 0 && (enemy.healBlockTimer || 0) <= 0) {
       enemy.hp = Math.min(enemy.maxHp, enemy.hp + res.lifestealHeal);
@@ -2830,6 +2967,7 @@ export class CombatSystem {
 
   _handleEnemyKilled(state, enemy) {
     enemy.alive = false;
+    field.spread(this,enemy);
     this.statusSystem.clearUnitStatuses(enemy.uid, 'unit_died');
     if (this.selectedTargetEnemyUid === enemy.uid) {
       this.selectedTargetEnemyUid = null;
@@ -3026,6 +3164,7 @@ export class CombatSystem {
     const wasElite = this.isBossEncounter;
     const curCfg = getStageConfig(state.stage.current);
 
+    field.clear(this);
     this._reviveAndHealParty(state, 1.0);
     this.heroRuntime = {};
     this.revivedOnce = {};

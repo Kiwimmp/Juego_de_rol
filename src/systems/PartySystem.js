@@ -1,4 +1,6 @@
-import { routeCores, routeLevel, hasRoutes, setRouteCore, initRoutes } from '../data/routes.js';
+import { currentPath, routes, routeCores, routeLevel, hasRoutes, setRouteCore, initRoutes } from '../data/routes.js';
+import { knightPassives } from '../data/knight.js';
+import { assassinPassives } from '../data/assassin.js';
 import { Events } from '../core/EventBus.js';
 import {
   CHARACTERS,
@@ -398,7 +400,10 @@ export class PartySystem {
     const ch = getCharacterById(hero?.characterId || hero?.classId);
     if (!ch) return false;
     return (
-      (hasRoutes(ch.id) && routeCores(ch.id).includes(skillId)) ||
+      (hasRoutes(ch.id) &&
+        (routes[ch.id].some(p=>p.passive===skillId) || routeCores(ch.id).includes(skillId) ||
+          (ch.id === 'shield_knight' && knightPassives.includes(skillId)) ||
+          (ch.id === 'shadow_assassin' && assassinPassives.includes(skillId)))) ||
       ch.passiveId === skillId ||
       ch.activeSkillIds.includes(skillId) ||
       ch.ultimateSkillIds.includes(skillId)
@@ -423,7 +428,9 @@ export class PartySystem {
   getUnlockedSkillIds(hero) {
     const ch = getCharacterById(hero?.characterId || hero?.classId);
     if (!ch) return [];
-    if (hasRoutes(ch.id)) return [ch.passiveId,...this.getUnlockedActiveSkillIds(hero),...(hero.level>=25?routeCores(ch.id):[])];
+    if (ch.id === 'shield_knight') return [...knightPassives, ...routeCores(ch.id), ...this.getUnlockedActiveSkillIds(hero)];
+    if (ch.id === 'shadow_assassin') return [...assassinPassives, ...routeCores(ch.id), ...this.getUnlockedActiveSkillIds(hero)];
+    if (hasRoutes(ch.id)) return routes[ch.id].flatMap(p=>[p.passive,p.core,...p.skills]);
     return [ch.passiveId, ...this.getUnlockedActiveSkillIds(hero), ...this.getUnlockedUltimateSkillIds(hero)];
   }
 
@@ -454,8 +461,8 @@ export class PartySystem {
     if (hero.level < unlockLv) {
       return { ok: false, reason: `需要角色达到 Lv.${unlockLv} 解锁该技能` };
     }
-    if (hasRoutes(ch.id) && !SKILLS_MAP[skillId].damageMultiplier && !SKILLS_MAP[skillId].shieldMaxHpRatio && skillId!=='sk_l2')
-      return {ok:false,reason:'此技能随战术生效，无需升级'};
+    if (hasRoutes(ch.id) && !SKILLS_MAP[skillId].damageMultiplier && !SKILLS_MAP[skillId].shieldMaxHpRatio && !SKILLS_MAP[skillId].healAtkMultiplier)
+      return { ok: false, reason: '此技能随战术生效，无需升级' };
     const curLv = this.getSkillLevel(hero, skillId);
     if (curLv >= SKILL_MAX_LEVEL) {
       return { ok: false, reason: `技能已达上限 Lv.${SKILL_MAX_LEVEL}` };
@@ -504,6 +511,7 @@ export class PartySystem {
     const isRouteCore = hasRoutes(ch.id) && routeCores(ch.id).includes(skillId);
     const isActive = ch.activeSkillIds.includes(skillId);
     const isUlt = ch.ultimateSkillIds.includes(skillId);
+    if (isActive && hero.routeCore && currentPath(hero)) return {ok:false,reason:'请通过流派切换整套技能'};
     if (!isActive && !isUlt && !isRouteCore) {
       return { ok: false, reason: '禁止跨角色装配技能' };
     }

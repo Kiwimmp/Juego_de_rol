@@ -1,8 +1,10 @@
 import { chooseAlly, renderLinks } from './knight.js';
-import { routeCore, routeCores, hasRoutes } from '../src/data/routes.js';
+import { KNIGHT_PATHS, knightCore, knightPassive, knightPath, knightPathResource } from '../src/data/knight.js';
+import { ASSASSIN_PATHS, assassinCore, assassinPassive, assassinPath, assassinPathResource } from '../src/data/assassin.js';
+import { currentPath, routes, routeCore, routeCores, hasRoutes } from '../src/data/routes.js';
 import { getRecommendedBuildsForHero } from '../src/data/recommendedBuilds.js';
 import { renderCampaign } from './campaign.js';
-import { gearById, canWear, gearAffixes, accepts, affixTemplate, affixLevel, templates, fixedValue } from '../src/data/gear.js';
+import { gearById, canWear, gearAffixes, accepts, affixTemplate, affixLevel, templates, fixedValue, SLOT_AFFIX_DESCRIPTIONS, RATE_PRIMARY_STATS, CLASS_EQUIP_PROFILES, WEAPON_PRIMARY_LABELS } from '../src/data/gear.js';
 import { gearLabel } from './gearView.js';
 import { Events } from '../src/core/EventBus.js';
 import { formatDuration, formatNum, formatPercent } from '../src/core/NumberUtils.js';
@@ -141,9 +143,9 @@ const FORGE_KEY_MATS = [
 /** 一键智能配点方案（V8.0 12 固定角色六维权重） */
 const SMART_ALLOC_WEIGHTS = {
   shield_knight: [['vit', 0.45], ['end', 0.4], ['spi', 0.15]],
-  berserker_guard: [['vit', 0.45], ['str', 0.35], ['end', 0.2]],
+  wild_colossus: [['vit', 0.45], ['str', 0.35], ['end', 0.2]],
   shadow_assassin: [['str', 0.4], ['per', 0.35], ['agi', 0.25]],
-  combo_fighter: [['str', 0.4], ['agi', 0.35], ['per', 0.25]],
+  gunblade_dancer: [['str', 0.4], ['agi', 0.35], ['per', 0.25]],
   frost_mage: [['spi', 0.45], ['per', 0.3], ['end', 0.25]],
   flame_mage: [['spi', 0.5], ['per', 0.35], ['agi', 0.15]],
   thunder_mage: [['spi', 0.45], ['agi', 0.3], ['per', 0.25]],
@@ -982,7 +984,7 @@ export class MobileUI {
       if (!btn || btn.dataset.bskCastable !== '1') return;
       const sid = btn.dataset.bskId;
       const sk = SKILLS_MAP[sid];
-      if (!sk || !HOSTILE_TYPES.has(sk.targetType)) return;
+      if (!sk || sk.field || !HOSTILE_TYPES.has(sk.targetType)) return;
       skillDrag = {
         pointerId: e.pointerId,
         sid,
@@ -1068,7 +1070,12 @@ export class MobileUI {
       if (btn.dataset.bskCastable === '1') {
         this._clearTacticAlert();
         if (chooseAlly(this, sid)) { this._pendingSkillId = null; this._hoverTargetUid = null; return; }
-        if (sk && HOSTILE_TYPES.has(sk.targetType)) {
+        if(sk?.field && sk.gridRange && !['charge','forward'].includes(sk.gridShape)){
+          this._fieldAim=null;this._fieldAxis='row';this._hoverTargetUid=null;
+          this._pendingSkillId=this._pendingSkillId===sid?null:sid;
+          this.render(this.engine.getSnapshot());return;
+        }
+        if (sk && !sk.field && HOSTILE_TYPES.has(sk.targetType)) {
           if (this._pendingSkillId === sid) {
             this._pendingSkillId = null;
             this._hoverTargetUid = null;
@@ -1133,6 +1140,21 @@ export class MobileUI {
     // - 默认态：点蓝格/拖英雄走 1 步；点敌格直接普攻；长按敌格看详情；点原格撤回移动
     // - 瞄准态（C3 混合双轨）：单体点 1 次敌格直发；范围/位移按住敌格实时预览落点、滑到他格切换、滑到空格取消、松手直发
     const boardEl = document.getElementById('m-tactics-board');
+    const actionBar=document.getElementById('field-actions');
+    actionBar?.addEventListener('click',e=>{
+      const cmd=e.target.closest('button')?.dataset.field;
+      if(!cmd)return;
+      if(cmd==='axis'){
+        this._fieldAxis=this._fieldAxis==='column'?'row':'column';
+        if(this._fieldAim)this._fieldAim.axis=this._fieldAxis;
+      }else if(cmd==='reset')this._fieldAim=null;
+      else {
+        const res=this.engine.performPlayerAction(cmd==='pass'?'__pass__':this._pendingSkillId,this._fieldAim);
+        if(!res.ok){this._flashTacticAlert(res.reason,this._pendingSkillId,1800);return;}
+        this._pendingSkillId=this._fieldAim=this._hoverTargetUid=null;
+      }
+      this.render(this.engine.getSnapshot());
+    });
     let boardPointer = null;
     let longPressTimer = null;
     let longPressFired = false;
@@ -1157,6 +1179,17 @@ export class MobileUI {
       if (this._pendingSkillId && awaitingManual) {
         const sid = this._pendingSkillId;
         const sk = SKILLS_MAP[sid];
+        if(sk?.field){
+          const q={row:hit.row,col:hit.col};
+          let aim={...q,axis:this._fieldAxis};
+          if(sid==='gd_w4')aim={points:[...(this._fieldAim?.points||[]),q]};
+          if(sid==='gd_w1'&&hit.enemy&&this._fieldAim)aim={...this._fieldAim,targetId:hit.enemy.uid};
+          if(sid==='gd_h2'&&!hit.unit&&this._fieldAim)aim={...this._fieldAim,landing:q};
+          const prev=this.engine.getSkillPreview(sid,aim);
+          if(prev?.rangeInfo?.targetInRange){this._fieldAim=aim;this._clearTacticAlert();}
+          else this._flashTacticAlert(prev?.reason||'请选择合法落点',sid,1400);
+          this._pressedCell=null;this.render(this.engine.getSnapshot());return;
+        }
         boardEl.setPointerCapture?.(e.pointerId);
         boardPointer = { mode: 'aim', pointerId: e.pointerId, sid, startX: e.clientX, startY: e.clientY };
         if (hit.enemy) {
@@ -1246,7 +1279,7 @@ export class MobileUI {
       }
 
       // 桌面端鼠标悬停：瞄准时悬停敌格实时预览十字/九宫/击退落点
-      if (this._pendingSkillId && e.pointerType === 'mouse' && !this._dragCastSkillId) {
+      if (this._pendingSkillId && !SKILLS_MAP[this._pendingSkillId]?.field && e.pointerType === 'mouse' && !this._dragCastSkillId) {
         const hit = resolveBoardPoint(e.clientX, e.clientY);
         const nextUid = hit?.enemy ? hit.enemy.uid : null;
         if (nextUid !== this._hoverTargetUid) {
@@ -1554,7 +1587,27 @@ export class MobileUI {
       }
     });
 
-    // 技能图标仓库：分类切换、顶部已装槽点击、网格图标点击与二级详情弹窗
+    // 技能图标仓库：流派一键切换（圣盾骑士）、分类切换、顶部已装槽点击、网格图标点击与二级详情弹窗
+    document.getElementById('m-hov-pane-skills').addEventListener('click', (e) => {
+      const pathBtn = e.target.closest('button[data-sk-path-core]');
+      if (!pathBtn) return;
+      const hero = this.engine.state.roster.find((h) => h.id === this.selectedHeroId);
+      if (!hero) return;
+      const coreId = pathBtn.dataset.skPathCore;
+      const res = this.engine.equipKnightSkill(hero.id, coreId, 0);
+      if (!res.ok) {
+        this._showToast(res.reason || '切换流派失败', true);
+        return;
+      }
+      const allPaths = routes[hero.characterId];
+      const p = allPaths.find((x) => x.core === coreId);
+      this._showToast(`已切换为【${p?.name || '新流派'}】并自动装配专属技能`);
+      delete this._sigs.mLoadout;
+      delete this._sigs.mHeroShowcase;
+      delete this._sigs.mVisualStats;
+      this._renderHeroesTab(this.engine.getSnapshot());
+    });
+
     document.getElementById('m-sk-tabs').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-sk-cat]');
       if (!btn) return;
@@ -2577,6 +2630,7 @@ export class MobileUI {
       const impactDelay = this.pixelVfx.playTurn(
         e,
         (side, id) => {
+          if(side==='cell')return document.querySelector('.tactic-cell[data-cell="'+id+'"]')?.getBoundingClientRect();
           const card = findCard(side, id);
           if (!card) return null;
           const avatarEl = card.querySelector('.unit-avatar-stage') || card;
@@ -2799,8 +2853,30 @@ export class MobileUI {
     const fresh = events.filter((e) => (e.seq || 0) > (this._gridSeqSeen || 0));
     if (!fresh.length) return;
     this._gridSeqSeen = Math.max(this._gridSeqSeen || 0, ...fresh.map((e) => e.seq || 0));
+    if(this.vfxEnabled&&this.pixelVfx&&!this.activeBattleOverlay){
+      for(const ev of fresh.filter(e=>e.kind==='terrain'))for(const q of ev.cells){
+        const cell=document.querySelector('.tactic-cell[data-cell="'+q.row+','+q.col+'"]');
+        if(!cell)continue;
+        const r=cell.getBoundingClientRect();
+        const p=this.pixelVfx.domPointToFrame(r.left+r.width/2,r.top+r.height/2);
+        if(p)this.pixelVfx.spawnAt({fx:ev.fx},p.x,p.y,{speedMul:1.2});
+      }
+    }
+    const paths=new Map();
+    for(const ev of fresh)for(const d of ev.moved||[]){
+      const key=d.side+':'+d.id;
+      if(!paths.has(key))paths.set(key,[d.from]);
+      paths.get(key).push(d.to);
+    }
+    for(const [key,path] of paths){
+      const slot=document.querySelector('[data-unit="'+key+'"]'), last=path.at(-1);
+      const board=document.getElementById('m-tactics-cells')?.getBoundingClientRect();
+      if(!slot?.animate||!board)continue;
+      slot.animate(path.map(q=>({translate:((q.col-last.col)*board.width/5)+'px '+((q.row-last.row)*board.height/6)+'px'})),
+        {duration:Math.min(520,path.length*95),easing:'ease-out'});
+    }
     for (const ev of fresh) {
-      if (!['push', 'pull', 'charge', 'swap'].includes(ev.kind)) continue;
+      if (!['push', 'pull', 'charge', 'swap','recoil'].includes(ev.kind)) continue;
       const affected = new Set();
       for (const m of ev.moved || []) affected.add(`${m.side}:${m.id}`);
       if (ev.collided) {
@@ -2984,12 +3060,12 @@ export class MobileUI {
     }
     const pendingSkill = this._pendingSkillId ? SKILLS_MAP[this._pendingSkillId] : null;
     const tacticsPreview = pendingSkill
-      ? this.engine.getSkillPreview(this._pendingSkillId, this._hoverTargetUid || null)
+      ? this.engine.getSkillPreview(this._pendingSkillId, pendingSkill.field?this._fieldAim:this._hoverTargetUid || null)
       : null;
     const showTargetPreview = Boolean(
       pendingSkill &&
       tacticsPreview &&
-      (this._hoverTargetUid || pendingSkill.targetType === 'all_enemies')
+      (pendingSkill.field || this._hoverTargetUid || pendingSkill.targetType === 'all_enemies')
     );
     const rangePreview = !this._pendingSkillId && this._rangeHintSkillId && turnState.awaitingPlayerAction
       ? this.engine.getSkillPreview(this._rangeHintSkillId)
@@ -3009,6 +3085,7 @@ export class MobileUI {
         renderIfChanged: (k, s, fn) => this._renderIfChanged(k, s, fn),
         pendingSkillId: this._pendingSkillId,
         pendingSkillName: pendingSkill?.name || '',
+        fieldHint:pendingSkill?.field?({gd_w4:'依次点选空位（最多三格）',gd_w1:'选空位后可指定射击目标',gd_h2:'选锁定目标后可指定相邻空位',td_t3:'点选中心并切换行列'}[pendingSkill.id]||'点格预览，确认释放'):'',
         preview: tacticsPreview,
         showTargetPreview,
         isDraggingSkill: Boolean(this._dragCastSkillId),
@@ -3018,6 +3095,12 @@ export class MobileUI {
         tacticAlert: this._tacticAlert,
       }
     );
+    const fieldBar=document.getElementById('field-actions');
+    const btn=(id,label)=>'<button data-field="'+id+'">'+label+'</button>';
+    const controls=snap.grid?.followUp?btn('pass','结束回合'):pendingSkill?.field?
+      ((pendingSkill.id==='td_t3'?btn('axis',this._fieldAxis==='column'?'整列':'整行'):'')+
+       (this._fieldAim?btn('reset','重选')+btn('cast','释放'+(this._fieldAim.points?.length||'')) :'')):'';
+    if(fieldBar&&fieldBar.innerHTML!==controls)fieldBar.innerHTML=controls;
     this._consumeGridEvents(snap);
 
     // 层 2B：TurnOrderBar（右侧边缘悬浮紧凑头像行动条）
@@ -3187,6 +3270,9 @@ export class MobileUI {
       const crit = { label: '爆伤', value: formatPercent(stats.critDmg || 1.5, 0), color: '#fde68a' };
       const cdr = { label: '冷却', value: formatPercent(stats.cdr || 0, 0), color: '#67e8f9' };
       const dps = { label: 'DPS', value: formatNum(stats.effectiveDps || 0, 1), color: '#fde68a' };
+      if (charId === 'shield_knight' && knightCore(hero) === 'sk_guard_core') {
+        return [power, hp, { label: '法伤(双抗转)', value: formatNum(stats.magicAtk || 0, 0), color: '#7dd3fc' }, def];
+      }
       if (ch.role === 'tank') return [power, hp, def, mdef];
       if (ch.role === 'healer') return [power, { label: '治疗', value: `+${formatPercent(stats.healPower || 0, 0)}`, color: '#86efac' }, matk, cdr];
       if (ch.role === 'support') return [power, matk, cdr, def];
@@ -3234,12 +3320,19 @@ export class MobileUI {
         </button>`;
       };
 
+      const isKnightHero = charId === 'shield_knight';
+      const isAssassinHero = charId === 'shadow_assassin';
+      const isPathHero = hasRoutes(charId);
+      const activePassiveId = currentPath(hero)?.passive || ch.passiveId;
+      const resCfg = currentPath(hero)?.resource || ch.resourceConfig;
+      const kPath = currentPath(hero);
+      const eqProfile = CLASS_EQUIP_PROFILES[charId];
       const skillSlot = (id, typeKey) => {
         const sk = id ? SKILLS_MAP[id] : null;
         if (sk) {
           const vis = this._getSkillVisual(sk);
           const lv = typeKey === 'passive' ? 0 : this.engine.party.getSkillLevel(hero, sk.id);
-          const badge = typeKey === 'passive' ? (hasRoutes(charId) && id===ch.passiveId?'常驻':'核心') : typeKey === 'ultimate' ? `终·${lv}` : `L${lv}`;
+          const badge = typeKey === 'passive' ? (id === activePassiveId ? (isPathHero ? '被动' : (hasRoutes(charId) ? '常驻' : '核心')) : '核心') : typeKey === 'ultimate' ? `终·${lv}` : `L${lv}`;
           return `<button class="stage-skill-slot filled type-${typeKey}" style="--sk-color:${vis.color}" data-hskill-id="${sk.id}" title="${this._escape(sk.name + ' · 点击查看详情/升级')}">
             <span class="sss-lv mono">${badge}</span>
             <span class="sss-ico">${vis.icon}</span>
@@ -3251,7 +3344,6 @@ export class MobileUI {
         </button>`;
       };
 
-      const resCfg = ch.resourceConfig;
       document.getElementById('m-hero-showcase').innerHTML = `
         <div class="stage-main-row">
           <div class="stage-gear-col">${['weapon', 'armor', 'helm'].map(gearSlot).join('')}</div>
@@ -3262,7 +3354,7 @@ export class MobileUI {
             <div class="stage-identity fixed-role" title="${this._escape(ch.description)}">
               <span class="stage-hero-name">${this._escape(hero.name)}</span>
               <span class="m-acc-meta mono">Lv.${hero.level}</span>
-              <span class="stage-role-pill">${this._escape(ch.roleLabel)}</span>
+              <span class="stage-role-pill">${this._escape(kPath ? kPath.name : ch.roleLabel)}</span>
             </div>
             ${resCfg ? `<div class="stage-res-pill mono" style="border-color:${resCfg.color}66;color:${resCfg.color}">◆ ${this._escape(resCfg.name)} (0~${resCfg.max})</div>` : ''}
             <div class="stage-corner-actions">
@@ -3273,7 +3365,7 @@ export class MobileUI {
           <div class="stage-gear-col">${['pants', 'ring', 'amulet'].map(gearSlot).join('')}</div>
         </div>
         <div class="stage-kpi-card">
-          <div class="stage-kpi-head"><span>⚔️ 核心战力速览</span><small class="stage-kpi-sub hint-txt">${this._escape(ch.roleLabel)} · ${ch.damageType === 'magic' ? '法术体系' : '物理体系'}</small></div>
+          <div class="stage-kpi-head"><span>⚔️ 核心战力速览</span><small class="stage-kpi-sub hint-txt">${this._escape(eqProfile ? `${eqProfile.roleGroupName} · 武器:${eqProfile.weaponCategory} · ${eqProfile.armorFamilies.join('/')}` : `${ch.roleLabel} · ${ch.damageType === 'magic' ? '法术体系' : '物理体系'}`)}</small></div>
           <div class="stage-kpi-grid mono">
             ${kpiCells
               .map(
@@ -3284,13 +3376,13 @@ export class MobileUI {
         </div>
         <div class="stage-skill-strip">
           <div class="stage-skill-head">
-            <span>⚡ 技能装配 <small class="mono">${actIds.length}/${MAX_EQUIPPED_ACTIVES} 主 · ${hasRoutes(charId)?(SKILLS_MAP[ultId]?.name||'Lv.25 分流'):((ultId?1:0)+'/1 终')}</small></span>
-            <button class="sk-more" data-hoverlay="skills">装配与升级 ›</button>
+            <span>⚡ 技能装配 <small class="mono">${actIds.length}/${MAX_EQUIPPED_ACTIVES} 主 · ${kPath ? kPath.name : (hasRoutes(charId) ? (SKILLS_MAP[ultId]?.name || 'Lv.25 分流') : ((ultId ? 1 : 0) + '/1 终'))}</small></span>
+            <button class="sk-more" data-hoverlay="skills">${isPathHero ? '流派与技能 ›' : '装配与升级 ›'}</button>
           </div>
           <div class="stage-skill-slots">
-            ${skillSlot(ch.passiveId, 'passive')}
+            ${skillSlot(activePassiveId, 'passive')}
             ${[0, 1, 2, 3].map((i) => skillSlot(actIds[i], 'active')).join('')}
-            ${skillSlot(ultId, hasRoutes(charId)?'passive':'ultimate')}
+            ${skillSlot(ultId, hasRoutes(charId) ? 'passive' : 'ultimate')}
           </div>
         </div>`;
     });
@@ -4103,6 +4195,21 @@ export class MobileUI {
       )
       .join('');
 
+    const eqProfile = CLASS_EQUIP_PROFILES[hero.characterId || hero.classId];
+    const eqPane = document.getElementById('m-hov-pane-equip');
+    let profBanner = eqPane?.querySelector('.eq-class-profile-banner');
+    if (eqPane && eqProfile) {
+      if (!profBanner) {
+        profBanner = document.createElement('div');
+        profBanner.className = 'eq-class-profile-banner';
+        eqPane.insertBefore(profBanner, document.getElementById('m-eq-gear'));
+      }
+      const statNames = (eqProfile.weaponStats || []).map((k) => WEAPON_PRIMARY_LABELS[k] || k).join('/');
+      profBanner.innerHTML = `<span class="eq-prof-group">${this._escape(eqProfile.roleGroupName)}</span><span>武器：<strong>${this._escape(eqProfile.weaponCategory)}</strong>（${this._escape(statNames)}）</span><span>防具：<strong>${this._escape(eqProfile.armorFamilies.join('/'))}</strong></span>`;
+    } else if (profBanner) {
+      profBanner.remove();
+    }
+
     document.getElementById('m-eq-gear').innerHTML = EQUIPMENT_SLOTS.map((slot) => {
       const it = hero.equipment[slot.id];
       return `<button class="eq-gear-slot ${it ? 'filled' : ''}" data-gear-slot="${slot.id}" style="border-color:${it ? it.color : 'rgba(148,163,184,.25)'}">
@@ -4233,9 +4340,13 @@ export class MobileUI {
             </div>`
           : '';
       lockBadge = it.locked ? ' 🔒' : '';
+      const slotAffixTip = SLOT_AFFIX_DESCRIPTIONS[it.slot]
+        ? `<div class="item-detail-desc" style="font-size:10.5px;opacity:.85">🏷️ 词条范围：${this._escape(SLOT_AFFIX_DESCRIPTIONS[it.slot])}</div>`
+        : '';
       body = `
         <div class="item-score-row"><span>评分</span><strong>${formatNum(sc, 0)}</strong><span class="${diff >= 0 ? 'delta-pos' : 'delta-neg'}">${cur ? (diff >= 0 ? '+' : '') + formatNum(diff, 0) : '未装备'}</span><span class="mono">装等 ${it.itemLevel || 1}</span></div>
         ${primaryHtml}
+        ${slotAffixTip}
         <div class="item-sec-title">随机词条 (${affixes.length}/${maxAffix})</div>
         <div class="item-affix-list">${affixHtml || '<span class="hint-txt">无附加词条</span>'}</div>
         ${socketHtml}
@@ -4323,20 +4434,47 @@ export class MobileUI {
   _renderSkillsPane(hero, stats, unlockedIds) {
     const charId = hero.characterId || hero.classId;
     const ch = CHARACTERS[charId] || CHARACTERS.shield_knight;
+    const isKnightHero = charId === 'shield_knight';
+    const isAssassinHero = charId === 'shadow_assassin';
+    const isPathHero = hasRoutes(charId);
+    const heroPaths = routes[charId];
+    const curHeroPath = currentPath(hero);
     const usesRoutes = hasRoutes(charId);
     const eqAct = hero.equippedActiveIds || [];
     const eqCore = usesRoutes ? routeCore(hero) : null;
     const eqUlt = usesRoutes ? eqCore : hero.equippedUltimateId || null;
+    const activePassiveId = currentPath(hero)?.passive || ch.passiveId;
     const heroCdr = stats?.cdr || 0;
     const cat = this.skillCategory || 'all';
     const unlockedSet = new Set(unlockedIds);
 
-    // 1. 顶部 6 格已装技能栏（1 固定核心被动 + 4 主动 + 1 终极/路线核心）
+    // 0. 流派重做英雄专属：三流派一键切换条（圣盾骑士 / 暗影刺客）
+    const skPane = document.getElementById('m-hov-pane-skills');
+    let pathBar = skPane?.querySelector('.sk-path-switcher');
+    if (isPathHero && heroPaths && curHeroPath && skPane) {
+      if (!pathBar) {
+        pathBar = document.createElement('div');
+        pathBar.className = 'sk-path-switcher';
+        skPane.insertBefore(pathBar, document.getElementById('m-sk-equipped'));
+      }
+      pathBar.innerHTML = heroPaths.map((p) => {
+        const active = p.core === curHeroPath.core;
+        const shortTag = (p.tag || '').split(' · ').slice(0, 2).join('·');
+        return `<button class="sk-path-pill ${active ? 'active' : ''}" data-sk-path-core="${p.core}" title="${this._escape(p.tag || p.name)}">
+          <strong>${this._escape(p.name)}</strong>
+          <small>${this._escape(shortTag || p.shortName)}</small>
+        </button>`;
+      }).join('');
+    } else if (pathBar) {
+      pathBar.remove();
+    }
+
+    // 1. 顶部 6 格已装技能栏（1 流派/核心被动 + 4 主动 + 1 终极/流派核心）
     const renderEquippedSlot = (id, label, kind) => {
       const sk = id ? SKILLS_MAP[id] : null;
       if (!sk) {
-        const emptyHint = kind === 'ultimate' ? (usesRoutes ? 'Lv.25' : '空槽') : '空槽';
-        return `<button class="sk-gear-slot ${kind}" data-sk-empty-type="${kind}" title="点击选择${kind === 'ultimate' ? (usesRoutes ? '路线核心' : '终极技能') : '主动技能'}">
+        const emptyHint = kind === 'ultimate' ? (usesRoutes ? (isPathHero ? '流派' : 'Lv.25') : '空槽') : '空槽';
+        return `<button class="sk-gear-slot ${kind}" data-sk-empty-type="${kind}" title="点击选择${kind === 'ultimate' ? (usesRoutes ? '流派核心' : '终极技能') : '主动技能'}">
           <span class="sk-slot-tag">${label}</span>
           <span class="sk-slot-empty">${kind === 'ultimate' ? '★' : '＋'}</span>
           <span class="sk-slot-name" style="color:var(--muted)">${emptyHint}</span>
@@ -4352,38 +4490,46 @@ export class MobileUI {
       </button>`;
     };
     document.getElementById('m-sk-equipped').innerHTML = [
-      renderEquippedSlot(ch.passiveId, usesRoutes ? '常驻' : '核心', 'passive'),
+      renderEquippedSlot(activePassiveId, isPathHero ? '被动' : (usesRoutes ? '常驻' : '核心'), 'passive'),
       ...[0, 1, 2, 3].map((i) => renderEquippedSlot(eqAct[i], `主${i + 1}`, 'active')),
-      renderEquippedSlot(eqUlt, usesRoutes ? '路线' : '终极', 'ultimate'),
+      renderEquippedSlot(eqUlt, isPathHero ? '核心' : (usesRoutes ? '路线' : '终极'), 'ultimate'),
     ].join('');
 
     // 2. 槽位进度条 & CDR 徽章
     const totalUsed = eqAct.length + (eqUlt ? 1 : 0);
     const totalCap = MAX_EQUIPPED_ACTIVES + MAX_EQUIPPED_ULTIMATES;
-    document.getElementById('m-sk-cap-text').textContent = usesRoutes
-      ? `主 ${eqAct.length}/${MAX_EQUIPPED_ACTIVES} · 路线 ${eqUlt ? 1 : 0}/1`
-      : `主 ${eqAct.length}/${MAX_EQUIPPED_ACTIVES} · 终 ${eqUlt ? 1 : 0}/${MAX_EQUIPPED_ULTIMATES}`;
+    document.getElementById('m-sk-cap-text').textContent = isPathHero && curHeroPath
+      ? `${curHeroPath.name} · 主 ${eqAct.length}/${MAX_EQUIPPED_ACTIVES} · 核心 1/1`
+      : usesRoutes
+        ? `主 ${eqAct.length}/${MAX_EQUIPPED_ACTIVES} · 路线 ${eqUlt ? 1 : 0}/1`
+        : `主 ${eqAct.length}/${MAX_EQUIPPED_ACTIVES} · 终 ${eqUlt ? 1 : 0}/${MAX_EQUIPPED_ULTIMATES}`;
     const capFill = document.getElementById('m-sk-cap-fill');
     if (capFill) capFill.style.width = `${Math.min(100, (totalUsed / totalCap) * 100)}%`;
     document.getElementById('m-sk-cdr-text').textContent = `CDR ${formatPercent(heroCdr, 0)}`;
 
-    // 3. 收集本角色全部专属技能（圣盾骑士含 1 常驻 + 16 主动 + 3 路线核心；其余英雄含 1 核心 + 6 主动 + 2 终极）
-    const orderedIds = usesRoutes
-      ? [ch.passiveId, ...(ch.activeSkillIds || []), ...routeCores(charId)]
-      : [ch.passiveId, ...(ch.activeSkillIds || []), ...(ch.ultimateSkillIds || [])];
+    // 3. 收集本角色全部专属技能（三流派英雄按 3 流派列出：当前流派置顶，含全部被动+核心+12 技能）
+    const pathPassiveIds = isPathHero && heroPaths ? new Set(heroPaths.map((p) => p.passive)) : null;
+    const orderedIds = isPathHero && heroPaths && curHeroPath
+      ? (() => {
+          const others = heroPaths.filter((p) => p.core !== curHeroPath.core);
+          return [curHeroPath, ...others].flatMap((p) => [p.passive, p.core, ...(p.skills || [])]);
+        })()
+      : usesRoutes
+        ? [ch.passiveId, ...(ch.activeSkillIds || []), ...routeCores(charId)]
+        : [ch.passiveId, ...(ch.activeSkillIds || []), ...(ch.ultimateSkillIds || [])];
 
     const allSkills = orderedIds
       .map((id) => SKILLS_MAP[id])
       .filter(Boolean)
       .map((sk) => {
-        const isPermanentPassive = sk.id === ch.passiveId;
+        const isPermanentPassive = isPathHero ? pathPassiveIds.has(sk.id) : sk.id === ch.passiveId;
         const isRouteCore = usesRoutes && routeCores(charId).includes(sk.id);
         const isUlt = sk.type === 'ultimate';
         const isPassive = isPermanentPassive;
         const isSpecialSlot = isUlt || isRouteCore;
         const unlocked = isPermanentPassive || unlockedSet.has(sk.id);
         const equipped = isPermanentPassive
-          ? true
+          ? (isPathHero ? sk.id === activePassiveId : true)
           : isRouteCore
             ? eqCore === sk.id
             : isUlt
@@ -4401,10 +4547,10 @@ export class MobileUI {
     // 4. 分类筛选标签
     const tabs = [
       { id: 'all', name: `全部(${allSkills.length})`, color: '#94a3b8' },
+      { id: 'equipped', name: isPathHero ? '当前流派' : '已装', color: '#22c55e' },
       { id: 'active', name: `主动(${actCount})`, color: '#3b82f6' },
-      { id: 'ultimate', name: usesRoutes ? `路线(${specCount})` : `终极(${specCount})`, color: '#f59e0b' },
-      { id: 'passive', name: usesRoutes ? `常驻(${pasCount})` : `核心(${pasCount})`, color: '#a855f7' },
-      { id: 'equipped', name: '已装', color: '#22c55e' },
+      { id: 'ultimate', name: isPathHero ? `核心(${specCount})` : (usesRoutes ? `路线(${specCount})` : `终极(${specCount})`), color: '#f59e0b' },
+      { id: 'passive', name: isPathHero ? `被动(${pasCount})` : (usesRoutes ? `常驻(${pasCount})` : `核心(${pasCount})`), color: '#a855f7' },
     ];
     document.getElementById('m-sk-tabs').innerHTML = tabs
       .map(
@@ -4465,24 +4611,29 @@ export class MobileUI {
 
     const charId = hero.characterId || hero.classId;
     const ch = CHARACTERS[charId] || CHARACTERS.shield_knight;
+    const isKnightHero = charId === 'shield_knight';
+    const isAssassinHero = charId === 'shadow_assassin';
+    const isPathHero = hasRoutes(charId);
     const usesRoutes = hasRoutes(charId);
     const sk = getEffectiveSkillForHero(hero, baseSk);
     const stats = this.engine.stats.heroStatsMap?.[hero.id] || {};
     const heroCdr = stats.cdr || 0;
     const isRouteCore = usesRoutes && routeCores(charId).includes(sk.id);
-    const isPassive = sk.id === ch.passiveId;
+    const isPassive = isPathHero ? routes[charId].some(p=>p.passive===sk.id) : sk.id === ch.passiveId;
     const isUlt = sk.type === 'ultimate';
     const isPassiveStyle = isPassive || isRouteCore;
     const canGrow =
       !isPassiveStyle &&
-      (!usesRoutes || Boolean(baseSk.damageMultiplier || baseSk.shieldMaxHpRatio || sk.id === 'sk_l2'));
-    const passiveFacts = isPassive ? getPassiveFactsForHero(hero, sk, ch.resourceConfig) : null;
+      (!usesRoutes || Boolean(baseSk.damageMultiplier || baseSk.shieldMaxHpRatio || baseSk.defScaling || baseSk.healAtkMultiplier));
+    const resCfg = currentPath(hero)?.resource || ch.resourceConfig;
+    const passiveFacts = isPassiveStyle ? getPassiveFactsForHero(hero, sk, resCfg) : null;
     const unlockLv = this.engine.party.getSkillUnlockLevel(charId, sk.id);
     const unlocked = isPassive || hero.level >= unlockLv;
     const eqAct = hero.equippedActiveIds || [];
     const eqCore = usesRoutes ? routeCore(hero) : null;
     const eqUlt = usesRoutes ? eqCore : hero.equippedUltimateId || null;
-    const equipped = isPassive ? true : isRouteCore ? eqCore === sk.id : isUlt ? eqUlt === sk.id : eqAct.includes(sk.id);
+    const activePassiveId = currentPath(hero)?.passive || ch.passiveId;
+    const equipped = isPassive ? sk.id === activePassiveId : isRouteCore ? eqCore === sk.id : isUlt ? eqUlt === sk.id : eqAct.includes(sk.id);
     const vis = this._getSkillVisual(sk);
     const curLv = !canGrow ? 1 : this.engine.party.getSkillLevel(hero, sk.id);
     const curMul = calcSkillLevelMultiplier(curLv);
@@ -4521,7 +4672,7 @@ export class MobileUI {
 
     let scoreRowExtra = '';
     if (isRouteCore) {
-      scoreRowExtra = `<span>类型 <strong>Lv.25 路线核心被动</strong></span>`;
+      scoreRowExtra = `<span>类型 <strong>${isPathHero ? '流派核心（Lv.1 自由切换）' : 'Lv.25 路线核心被动'}</strong></span>`;
     } else if (isUlt) {
       scoreRowExtra = `<span class="mono">消耗 <strong>${sk.epCost || 100} EP</strong></span>`;
     } else if (sk.type === 'active') {
@@ -5713,11 +5864,11 @@ export class MobileUI {
     return (item.modifiers || [])
       .map((m) => {
         const name = (m.isFixed ? '固有·' : '') + (m.label || STAT_LABELS[m.stat] || m.stat);
-        const valNum = m.isPrimary && enhanceMul > 1 ? Math.round(m.value * enhanceMul) : m.value;
-        const val =
-          m.mode === 'pct' || m.isFixed || m.isPrimary === false || ['cdr', 'critRate', 'critDmg', 'armorPen', 'lifesteal', 'goldBonus', 'expBonus'].includes(m.stat)
-            ? `+${formatPercent(valNum, 1)}`
-            : `+${formatNum(valNum, 0)}`;
+        const isRate = m.mode === 'pct' || m.isFixed || m.isPrimary === false || RATE_PRIMARY_STATS.has(m.stat) || ['goldBonus', 'expBonus'].includes(m.stat);
+        const valNum = m.isPrimary && enhanceMul > 1
+          ? (isRate ? Math.round(m.value * enhanceMul * 1000) / 1000 : Math.round(m.value * enhanceMul))
+          : m.value;
+        const val = isRate ? `+${formatPercent(valNum, 1)}` : `+${formatNum(valNum, 0)}`;
         return `${name}${val}`;
       })
       .join(' / ');

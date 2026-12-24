@@ -59,10 +59,11 @@ function landscape(canvas,cfg) {
   }
 }
 
-const img=m=>`<img alt="${m.name}" src="../assets/pixel/enemies/${monsterSprite(m.theme,m.classId,m.eliteId)}.png">`;
+const PIXEL_BASE = typeof window !== 'undefined' && !window.location?.pathname?.includes('/mobile-ui/') ? './assets/pixel' : '../assets/pixel';
+const img=m=>`<img alt="${m.name}" src="${PIXEL_BASE}/enemies/${monsterSprite(m.theme,m.classId,m.eliteId)}.png">`;
 const btn=(action,text,disabled=false,cls='')=>`<button class="${cls}" data-route="${action}" ${disabled?'disabled':''}>${text}</button>`;
 function rewards(r) {
-  const icon = id => `<img alt="" src="../assets/pixel/ui/${id}.png">`;
+  const icon = id => `<img alt="" src="${PIXEL_BASE}/ui/${id}.png">`;
   const loot = r.items.map(it => [it.name.replace(/ Lv\..*$/, ''), renderItemIcon(it.slot,it), it.color, 'Lv.'+it.itemLevel]);
   for (const [id,n] of Object.entries(r.materials)) {
     loot.push([MATERIALS[id].name, renderMaterialIcon(id), '#55d6aa', '×'+n]);

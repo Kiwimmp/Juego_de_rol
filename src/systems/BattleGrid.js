@@ -1,3 +1,4 @@
+import { FIELD_SKILLS } from '../data/fieldPaths.js';
 /**
  * ============================================================================
  * 6×5 竖屏轻战棋网格（BattleGrid）
@@ -141,6 +142,35 @@ export function getHeroPosition(combat, member) {
   return { row: cell.row, col: cell.col, facing: ALLY_FACING };
 }
 
+/** 查询某坐标是否处于任意有效烟雾弹区域内 */
+export function isCellInSmoke(c, row, col) {
+  if (!c?.smokeZones?.length || !inBounds(row, col)) return false;
+  return c.smokeZones.some(
+    (z) => z.remainingTurns > 0 && z.cells.some((p) => p.row === row && p.col === col)
+  );
+}
+
+/** 查询我方英雄当前是否处于隐身状态（自身隐身 或 处于烟雾弹九宫格内） */
+export function isHeroStealthed(c, member) {
+  if (!c || !member?.hero?.alive) return false;
+  const rt = c.heroRuntime?.[member.hero.id];
+  if (rt?.stealthSelf) return true;
+  if (c.statusSystem?.hasStatus(member.hero.id, 'stealth')) return true;
+  const pos = getHeroPosition(c, member);
+  return isCellInSmoke(c, pos.row, pos.col);
+}
+
+/** 查询敌方单位当前是否处于烟雾隐身内 */
+export function isEnemyStealthed(c, enemy) {
+  if (!c || !enemy?.alive) return false;
+  return isCellInSmoke(c, enemy.gridRow, enemy.gridCol);
+}
+
+
+function requiresVisibleTarget(spec) {
+  return ['single', 'back_row_single', 'back_column_single'].includes(spec.shape);
+}
+
 export function getEnemyPosition(enemy) {
   if (enemy && Number.isInteger(enemy.gridRow) && Number.isInteger(enemy.gridCol)) {
     return { row: enemy.gridRow, col: enemy.gridCol, facing: enemy.facing ?? ENEMY_FACING };
@@ -165,6 +195,8 @@ export function collectUnits(combat, activeMembers = []) {
     const pos = getHeroPosition(combat, member);
     out.push({ side: 'hero', id: member.hero.id, ref: member, member, row: pos.row, col: pos.col, facing: pos.facing });
   }
+  for(const t of combat.terrain||[])if(t.kind==='volcano')
+    out.push({side:'obstacle',id:'volcano:'+cellKey(t.row,t.col),row:t.row,col:t.col,ref:t});
   return out;
 }
 
@@ -214,10 +246,13 @@ export function getMovableCells(combat, activeMembers, side, id) {
   const runtimeId = side === 'hero' ? id : null;
   if (runtimeId) {
     const rt = getHeroRuntime(combat, { id: runtimeId });
-    if (rt?.moveUsed) return [];
+    if (rt?.moveUsed || rt?.field?.immobile) return [];
+    const radius=rt?.field?.moveRange||1;
+    if(radius>1 || rt?.field?.followUp==='side') return allCells().filter(p=>manhattan(p,unit)<=radius &&
+      (!rt.field.followUp || rt.field.followUp!=='side'||p.row===unit.row)&&!unitAtCell(units,p.row,p.col));
   } else {
     const enemy = combat.enemies?.find((e) => e.uid === id);
-    if (enemy?.moveUsed) return [];
+    if (enemy?.moveUsed || combat.fieldRooted?.(unit)) return [];
   }
   return adjacentEmptyCells(units, unit);
 }
@@ -229,7 +264,10 @@ export function moveUnit(combat, activeMembers, side, id, toRow, toCol) {
   if (!unit) return { ok: false, reason: '单位不存在或已阵亡' };
   if (unit.row === toRow && unit.col === toCol) return { ok: false, reason: '已经在该格' };
   if (!inBounds(toRow, toCol)) return { ok: false, reason: '目标格越界' };
-  if (manhattan(unit, { row: toRow, col: toCol }) !== 1) return { ok: false, reason: '每次只能上下左右移动 1 格' };
+  const f=side==='hero'?getHeroRuntime(combat,unit.member)?.field:null;
+  if(f?.immobile || side==='enemy'&&combat.fieldRooted?.(unit) || f?.followUp==='side'&&toRow!==unit.row)
+    return {ok:false,reason:'移动受限'};
+  if (manhattan(unit, { row: toRow, col: toCol }) > (f?.moveRange||1)) return { ok: false, reason: '每次只能上下左右移动 1 格' };
   if (unitAtCell(units, toRow, toCol)) return { ok: false, reason: '目标格已有单位' };
   const from = { row: unit.row, col: unit.col };
   setUnitPosition(combat, unit, toRow, toCol);
@@ -276,6 +314,31 @@ export function shapeCells(shape, center, opts = {}) {
     case 'column':
       for (let r = 0; r < GRID_ROWS; r++) add(r, col);
       break;
+    case 'front_1x3': {
+      // 身前 1×3 横向弧面（正前方 1 格及其左右各 1 格）
+      const r = row + facing;
+      add(r, col - 1);
+      add(r, col);
+      add(r, col + 1);
+      break;
+    }
+    case 'front_arc': {
+      // 身前半圈 5 格（正前方一排左中右 3 格 + 自身左右各 1 格，不含自身）
+      const r = row + facing;
+      add(r, col - 1);
+      add(r, col);
+      add(r, col + 1);
+      add(row, col - 1);
+      add(row, col + 1);
+      break;
+    }
+    case 'row_1x3': {
+      // 目标所在 1×3 横排（目标格及其左右各 1 格）
+      add(row, col - 1);
+      add(row, col);
+      add(row, col + 1);
+      break;
+    }
     case 'front':
     case 'behind': {
       // 6×5 竖屏对峙：沿行轴前进/后退（我方 facing=-1 朝上，敌方 facing=+1 朝下）
@@ -320,20 +383,25 @@ export const backColumnOf = backRowOf;
  * - 施法距离 gridRange 为可选字段，缺省 Infinity（兼容旧技能/测试）。
  */
 export const SKILL_GRID_SHAPES = Object.freeze({
-  sk_a1: { shape: 'single', range: 2 }, // 盾牌打击：近战 2 格
-  sk_a2: { shape: 'single', range: 3 }, // 挑衅：中近距 3 格
-  sk_i1: { shape: 'single', range: 3 }, // 盾墙架势：中近距 3 格
-  sk_i2: { shape: 'cross', range: 2 }, // 震地猛击：近战 2 格，目标及其上下左右
-  bg_a1: { shape: 'single', range: 2 }, // 重斩：近战 2 格
-  bg_a2: { shape: 'front', steps: 2, sameRow: false, fallback: 'front_row', range: Infinity }, // 战吼：前方两排
-  cf_a2: { shape: 'single', range: 2 }, // 三连击：近战 2 格
-  cf_a3: { shape: 'single', range: 2 }, // 破甲拳：近战 2 格
-  cf_a4: { shape: 'single', range: 2 }, // 疾风连打：近战 2 格
-  sa_a1: { shape: 'single', range: 6 }, // 暗影突袭：6×5 远距突进 6 格（远程+1）
-  sa_a5: { shape: 'single', range: 5 }, // 破绽打击：中远距 5 格（+1）
-  sa_a6: { shape: 'single', range: 5 }, // 瞬狱杀：中远距 5 格（+1）
+  // 圣盾骑士新三流派技能
+  sk_s1: { shape: 'single', range: 2 }, // 盾牌猛击：近战 2 格
+  sk_s3: { shape: 'cross', range: Infinity }, // 圣光爆破：引爆友方护盾造成十字法伤
+  sk_s4: { shape: 'square', range: Infinity }, // 充能气场：周围一圈 3×3
+  sk_i3: { shape: 'single', range: 4 }, // 强制嘲讽：中距 4 格
+  sk_i4: { shape: 'all', range: Infinity }, // 着装冲击：场上全体敌方
+  sk_g1: { shape: 'front_1x3', range: Infinity }, // 圣光冲击：身前 1×3 格
+  sk_g2: { shape: 'square', range: Infinity }, // 虚弱光环：自身周围八格 3×3
+  // 其他职业技能
+  // 暗影刺客新三流派技能
+  sa_b1: { shape: 'single', range: 2 }, // 匕首连击：近战 2 格
+  sa_b3: { shape: 'cross', range: 4 }, // 暗影突击：突进最多 3 格 + 落地十字
+  sa_b4: { shape: 'single', range: 2 }, // 恩赐解脱：近战 2 格
+  sa_t1: { shape: 'single', range: 2, rangeMetric: 'chebyshev' }, // 突进刺击：5×5 半径 2 格内闪击 + 瞬移背后
+  sa_t3: { shape: 'square', range: Infinity }, // 烟雾弹：自身周围九宫格 3×3
+  sa_t4: { shape: 'front_arc', range: 1, rangeMetric: 'chebyshev' }, // 终极一击：身前半圈 5 格 + 后撤 2 格
+  sa_c1: { shape: 'single', range: 2 }, // 投掷苦无：2 格单体破甲禁暴
+  sa_c4: { shape: 'row_1x3', range: 3 }, // 影杀：3 格内 1×3 横排 + 十字空位闪现
   tm_a2: { shape: 'square', range: 6 }, // 连锁闪电：远程 6 格（+1），目标周围 3×3
-  sk_a4: { shape: 'behind', steps: 2, sameRow: true, range: Infinity }, // 骑士援护：身后同列队友（无则回退常规选人）
 });
 
 const SHAPE_LABELS = Object.freeze({
@@ -341,8 +409,11 @@ const SHAPE_LABELS = Object.freeze({
   cross: '十字',
   square: '九宫3×3',
   row: '整排',
+  row_1x3: '横排1×3',
   column: '整列',
   front: '正面',
+  front_1x3: '身前1×3',
+  front_arc: '身前半圈',
   behind: '身后',
   front_row: '前排整排',
   front_column: '前排整排',
@@ -370,7 +441,8 @@ export function describeSkillGridMeta(skill) {
   const spec = getGridShapeSpec(skill);
   const fx = getGridEffectsForSkill(skill.id)[0] || null;
   const rangeLabel = Number.isFinite(spec.range) ? `射程${spec.range}格` : '全图';
-  const shapeLabel = SHAPE_LABELS[spec.shape] || '单体';
+  const shapeLabel = ({around:'九宫格',forward:'正前方',wall:'横向三格',dance:'多点穿梭',lane:'整行或整列',
+    diamond:'菱形13格',area:'十字',blink:'绕背',flank:'锁定',tango:'折返',ray:'直线',empty:'指定空地',slide:'滑步',charge:'冲撞',line:'直线',ally:'友方',self:'自身',free:'免费行动'})[spec.shape] || SHAPE_LABELS[spec.shape] || '单体';
   const displaceLabel = fx
     ? fx.mode === 'swap'
       ? DISPLACE_LABELS.swap
@@ -380,14 +452,18 @@ export function describeSkillGridMeta(skill) {
   return { range: spec.range, rangeLabel, shape: spec.shape, shapeLabel, displaceLabel, isComplex };
 }
 
-/** 列出从原点出发、曼哈顿距离 ≤ range 的全部合法棋盘格 */
-export function cellsWithinRange(origin, range) {
+/** 列出从原点出发、距离 ≤ range 的全部合法棋盘格（支持 manhattan / chebyshev） */
+export function cellsWithinRange(origin, range, metric = 'manhattan') {
   if (!origin || !inBounds(origin.row, origin.col)) return [];
   if (!Number.isFinite(range)) return allCells();
   const out = [];
   for (let row = 0; row < GRID_ROWS; row++) {
     for (let col = 0; col < GRID_COLS; col++) {
-      if (Math.abs(row - origin.row) + Math.abs(col - origin.col) <= range) {
+      const dist =
+        metric === 'chebyshev'
+          ? Math.max(Math.abs(row - origin.row), Math.abs(col - origin.col))
+          : Math.abs(row - origin.row) + Math.abs(col - origin.col);
+      if (dist <= range) {
         out.push({ row, col });
       }
     }
@@ -395,7 +471,7 @@ export function cellsWithinRange(origin, range) {
   return out;
 }
 
-const HOSTILE_TARGET_TYPES = new Set([
+export const HOSTILE_TARGET_TYPES = new Set([
   'single_enemy', 'all_enemies', 'front_row', 'back_row_single',
   'back_row', 'row_enemies', 'column_enemies', 'same_column', 'chain_enemies',
 ]);
@@ -405,16 +481,46 @@ const HOSTILE_TARGET_TYPES = new Set([
  * - 返回最近敌人距离、选中目标距离、射程内所有格与可命中敌人列表；
  * - 当没有敌人落入射程（或指定目标超出射程）时，给出清晰可读的中文原因提示。
  */
+// 自动朝向相邻目标。斜角优先纵向，未点选时选择覆盖最多的半圈。
+export function finisherArc(caster, enemies, preferredId) {
+  const near = enemies.filter(u => chebyshev(u, caster) === 1);
+  const aim = near.find(u => u.id === preferredId);
+  if (preferredId && !aim) return {side:'enemy', shape:'front_arc', primary:null, targets:[], cells:[], anchor:null};
+  const dirs = aim ? [[Math.sign(aim.row-caster.row), aim.row === caster.row ? Math.sign(aim.col-caster.col) : 0]]
+    : [[-1,0],[1,0],[0,-1],[0,1]];
+  return dirs.map(([dr,dc]) => {
+    const cells = shapeCells('square', caster).filter(p =>
+      (p.row !== caster.row || p.col !== caster.col) && (p.row-caster.row)*dr + (p.col-caster.col)*dc >= 0);
+    const targets = unitsInCells(near, cells, 'enemy');
+    return { dr, dc, cells, targets, primary: aim || targets[0] || null, anchor: {row:caster.row,col:caster.col}, shape:'front_arc', side:'enemy' };
+  }).sort((a,b) => b.targets.length-a.targets.length)[0];
+}
+
 export function checkHeroSkillRange(combat, activeMembers, member, skill, preferredEnemyUid = null) {
+  if(skill?.field)return fieldPreview(combat,activeMembers,member,skill,preferredEnemyUid).rangeInfo;
   const spec = getGridShapeSpec(skill);
   const range = spec?.range ?? Infinity;
   const units = collectUnits(combat, activeMembers);
   const caster = findUnit(units, 'hero', member?.hero?.id) || {
     side: 'hero', id: member?.hero?.id, row: 1, col: 1, facing: ALLY_FACING,
   };
-  const enemies = units.filter((u) => u.side === 'enemy');
+  const direct = requiresVisibleTarget(spec);
+  const enemies = units.filter(u => u.side === 'enemy' && (!direct || !isEnemyStealthed(combat,u.ref)));
   const isHostile = HOSTILE_TARGET_TYPES.has(skill?.targetType);
 
+  if (skill?.id === 'sa_t4') {
+    const cells = shapeCells('square', caster).filter(p => p.row !== caster.row || p.col !== caster.col);
+    const ids = unitsInCells(enemies,cells,'enemy').map(u => u.id);
+    const ok = preferredEnemyUid ? ids.includes(preferredEnemyUid) : ids.length > 0;
+    return { ok, anyInRange: !!ids.length, targetInRange: ok, inRangeCells: cells, inRangeEnemyIds: ids,
+      range:1, caster, reason: ok ? null : '终极一击需要相邻敌人' };
+  }
+  if (isHostile && direct && (!enemies.length || (preferredEnemyUid && !enemies.some(u=>u.id===preferredEnemyUid)))) {
+    const reachable = enemies.filter(u=>withinRange(caster,u,spec));
+    return {ok:false, anyInRange:!!reachable.length, targetInRange:false, range,
+      inRangeEnemyIds:reachable.map(u=>u.id),inRangeCells:cellsWithinRange(caster,range,spec.rangeMetric),
+      reason:'目标隐身或已离场，无法直接指定'};
+  }
   if (!isHostile || !Number.isFinite(range)) {
     return {
       ok: true,
@@ -445,11 +551,16 @@ export function checkHeroSkillRange(combat, activeMembers, member, skill, prefer
     };
   }
 
-  const dists = enemies.map((e) => ({ unit: e, dist: manhattan(caster, e) }));
+  const metric = spec?.rangeMetric || skill?.rangeMetric || 'manhattan';
+  const distFn = (a, b) =>
+    metric === 'chebyshev'
+      ? Math.max(Math.abs(a.row - b.row), Math.abs(a.col - b.col))
+      : manhattan(a, b);
+  const dists = enemies.map((e) => ({ unit: e, dist: distFn(caster, e) }));
   const minDist = Math.min(...dists.map((d) => d.dist));
   const inRangeEnemies = dists.filter((d) => d.dist <= range).map((d) => d.unit);
   const inRangeEnemyIds = inRangeEnemies.map((u) => u.id);
-  const inRangeCells = cellsWithinRange(caster, range);
+  const inRangeCells = cellsWithinRange(caster, range, metric);
 
   const prefEntry = preferredEnemyUid ? dists.find((d) => d.unit.id === preferredEnemyUid) : null;
   const targetDist = prefEntry ? prefEntry.dist : null;
@@ -504,11 +615,9 @@ export function checkHeroSkillRange(combat, activeMembers, member, skill, prefer
 
 /** 位移效果表：由技能 ID 声明，统一在技能结算后执行 */
 export const GRID_SKILL_EFFECTS = Object.freeze({
-  sk_a1: [{ type: 'displace', mode: 'push', distance: 1, direction: 'away' }], // 盾牌打击：击退 1 格
-  sk_i2: [{ type: 'displace', mode: 'push', distance: 1, direction: 'away' }], // 震地猛击：击退命中目标
-  sa_a1: [{ type: 'displace', mode: 'charge', distance: 1, direction: 'toward' }], // 暗影突袭：冲锋 1 格
-  sa_a3: [{ type: 'displace', mode: 'swap' }], // 背刺：绕后换位
-  tdm_a6: [{ type: 'displace', mode: 'pull', distance: 1, direction: 'toward' }], // 深海漩涡：拉拽 1 格
+  fl_b3:[{type:'displace',mode:'push',distance:1}],
+  gd_w2:[{type:'displace',mode:'push',distance:1}],
+  td_s1:[{type:'displace',mode:'pull',distance:1}],
 });
 
 export function getGridEffectsForSkill(skillId) {
@@ -517,6 +626,7 @@ export function getGridEffectsForSkill(skillId) {
 
 export function getGridShapeSpec(skill) {
   if (!skill) return { shape: 'single', range: Infinity };
+  if(skill.field)return {shape:skill.gridShape,range:skill.gridShape==='all'?Infinity:skill.gridRange};
   const override = SKILL_GRID_SHAPES[skill.id];
   if (override) return { ...override, range: override.range ?? skill.gridRange ?? Infinity };
   switch (skill.targetType) {
@@ -563,7 +673,11 @@ function pickBackRowUnit(units, targetSide, casterFacing, preferredId) {
 function withinRange(caster, unit, spec) {
   const range = spec?.range ?? Infinity;
   if (!Number.isFinite(range)) return true;
-  return manhattan(caster, unit) <= range;
+  const dist =
+    spec?.rangeMetric === 'chebyshev'
+      ? Math.max(Math.abs(caster.row - unit.row), Math.abs(caster.col - unit.col))
+      : manhattan(caster, unit);
+  return dist <= range;
 }
 
 /**
@@ -571,20 +685,31 @@ function withinRange(caster, unit, spec) {
  * 返回 { side:'enemy', targets: descriptor[], shape, primary, cells, anchor }
  */
 export function resolveHeroGridTargets(combat, activeMembers, member, skill, preferredEnemyUid = null) {
+  if(skill?.field){
+    const plan=fieldPreview(combat,activeMembers,member,skill,preferredEnemyUid);
+    const all=collectUnits(combat,activeMembers);
+    const targets=(plan.targets||[]).map(t=>findUnit(all,t.side,t.id)).filter(Boolean);
+    return {side:'enemy',targets,shape:plan.shape,primary:targets.find(t=>t.id===plan.targetUid)||targets[0]||null,
+      cells:plan.cells||[],anchor:plan.center||null,allies:plan.allies||[]};
+  }
   const units = collectUnits(combat, activeMembers);
   const caster = findUnit(units, 'hero', member.hero.id) || {
     side: 'hero', id: member.hero.id, row: 0, col: 0, facing: ALLY_FACING,
   };
   const spec = getGridShapeSpec(skill);
-  const targetUnits = units.filter((u) => u.side === 'enemy');
+  const direct = requiresVisibleTarget(spec);
+  const targetUnits = units.filter(u=>u.side==='enemy' && (!direct || !isEnemyStealthed(combat,u.ref)));
+  if (direct && preferredEnemyUid && !targetUnits.some(u=>u.id===preferredEnemyUid))
+    return {side:'enemy',targets:[],shape:spec.shape,primary:null,cells:[],anchor:null};
   if (!targetUnits.length) return { side: 'enemy', targets: [], shape: spec.shape, primary: null, cells: [], anchor: null };
 
+  if (skill.id === 'sa_t4') return finisherArc(caster, targetUnits, preferredEnemyUid);
   const primaryRef = skill.targetType === 'back_row_single' || skill.targetType === 'back_row'
     ? null
     : combat._resolveHeroTarget(preferredEnemyUid, false);
   let primary = primaryRef ? findUnit(units, 'enemy', primaryRef.uid) : null;
   if (spec.shape === 'back_row_single' || spec.shape === 'back_column_single') {
-    primary = pickBackRowUnit(units, 'enemy', caster.facing, preferredEnemyUid);
+    primary = pickBackRowUnit(targetUnits, 'enemy', caster.facing, preferredEnemyUid);
   }
   if (!primary) primary = targetUnits.find((u) => u.id === preferredEnemyUid) || targetUnits[0];
   // 若技能有有限射程且未指定明确目标，优先挑选射程内最近的敌人作为默认主目标
@@ -614,6 +739,26 @@ export function resolveHeroGridTargets(combat, activeMembers, member, skill, pre
     case 'back_column_single':
       targets = primary ? [primary] : [];
       break;
+    case 'front_1x3': {
+      anchor = { row: caster.row, col: caster.col };
+      cells = shapeCells('front_1x3', anchor, { facing: caster.facing });
+      targets = unitsInCells(units, cells, 'enemy');
+      break;
+    }
+    case 'front_arc': {
+      anchor = { row: caster.row, col: caster.col };
+      cells = shapeCells('front_arc', anchor, { facing: caster.facing });
+      targets = unitsInCells(units, cells, 'enemy');
+      break;
+    }
+    case 'row_1x3': {
+      if (!primary) break;
+      anchor = { row: primary.row, col: primary.col };
+      cells = shapeCells('row_1x3', anchor, { facing: caster.facing });
+      targets = unitsInCells(units, cells, 'enemy');
+      if (!targets.length) targets = [primary];
+      break;
+    }
     case 'front':
     case 'behind': {
       // 正面/身后：以施法者为原点，按朝向取前方/后方 N 格或 N 整排
@@ -650,9 +795,9 @@ export function resolveHeroGridTargets(combat, activeMembers, member, skill, pre
     default:
       targets = primary ? [primary] : [];
   }
-  const rangeSpec = { range: spec.range };
+  const rangeSpec = { range: spec.range, rangeMetric: spec.rangeMetric };
   if (Number.isFinite(rangeSpec.range)) {
-    const isSplashShape = spec.shape === 'cross' || spec.shape === 'square' || spec.shape === 'row' || spec.shape === 'column';
+    const isSplashShape = spec.shape === 'cross' || spec.shape === 'square' || spec.shape === 'row' || spec.shape === 'row_1x3' || spec.shape === 'column';
     if (isSplashShape) {
       if (!primary || !withinRange(caster, primary, rangeSpec)) {
         targets = [];
@@ -662,7 +807,7 @@ export function resolveHeroGridTargets(combat, activeMembers, member, skill, pre
       targets = targets.filter((t) => withinRange(caster, t, rangeSpec));
     }
   }
-  if (!targets.length && primary && withinRange(caster, primary, rangeSpec)) targets = [primary];
+  if (spec.shape !== 'front_1x3' && !targets.length && primary && withinRange(caster, primary, rangeSpec)) targets = [primary];
   if ((!cells || !cells.length) && targets.length) cells = targets.map((t) => ({ row: t.row, col: t.col }));
 
   // 保持稳定顺序：主目标优先，其余按格子（行、列）排序
@@ -679,13 +824,14 @@ export function resolveEnemyGridTargets(combat, activeMembers, enemy, skill, tau
   const units = collectUnits(combat, activeMembers);
   const caster = findUnit(units, 'enemy', enemy.uid) || { side: 'enemy', id: enemy.uid, row: 0, col: 4, facing: ENEMY_FACING };
   const spec = getGridShapeSpec(skill);
-  const targetUnits = units.filter((u) => u.side === 'hero');
+  const targetUnits = units.filter(u=>u.side==='hero' && (!requiresVisibleTarget(spec) || !isHeroStealthed(combat,u.member)));
   if (!targetUnits.length) return { side: 'hero', targets: [], shape: spec.shape, primary: null, cells: [], anchor: null };
 
   const preferBack = skill.targetType === 'back_row_single' || skill.targetType === 'back_row' || enemy.preferBackRow;
   let primary = null;
   if (spec.shape === 'back_row_single' || spec.shape === 'back_column_single') {
-    primary = pickBackRowUnit(units, 'hero', caster.facing, null);
+    primary = targetUnits.find(u => u.id === tauntSourceId)
+      || pickBackRowUnit(targetUnits, 'hero', caster.facing, null);
   } else if (spec.shape !== 'all') {
     const ref = combat._pickHeroTarget(activeMembers, preferBack, tauntSourceId);
     primary = ref ? findUnit(units, 'hero', ref.hero.id) : null;
@@ -801,6 +947,8 @@ export function resolveDisplacement(combat, activeMembers, spec, { dryRun = fals
   const actor = findUnit(units, actorSide, actorId);
   const target = findUnit(units, targetSide, targetId);
   if (!actor || !target) return { ok: false, reason: '位移单位不存在或已阵亡' };
+  if ((mode!=='charge'&&combat.fieldRooted?.(target)) || (mode==='swap'&&combat.fieldRooted?.(actor)))
+    return {ok:false,reason:'免疫强制位移'};
   if (actor.side === target.side) return { ok: false, reason: '只能对敌方单位位移' };
 
   const moved = [];
@@ -869,4 +1017,111 @@ export function resolveDisplacement(combat, activeMembers, spec, { dryRun = fals
 /** 预览强制位移：不修改坐标 */
 export function previewDisplacement(combat, activeMembers, spec) {
   return resolveDisplacement(combat, activeMembers, spec, { dryRun: true });
+}
+
+// 共享选格逻辑用于射程、预览、AI 与正式施法。只读取位置，不改变棋盘。
+export const pos = ({row,col})=>({row,col});
+export const same = (a,b)=>a.row===b.row && a.col===b.col;
+export const contains = (cells,p)=>cells.some(q=>same(q,p));
+export function step(a,b,sign=1) {
+  const x=b.row-a.row, y=b.col-a.col;
+  return Math.abs(x)>=Math.abs(y) ? {row:a.row+sign*Math.sign(x),col:a.col}
+    : {row:a.row,col:a.col+sign*Math.sign(y)};
+}
+const unique = cells=>cells.filter((p,i)=>cells.findIndex(q=>same(p,q))===i);
+const describe = ({side,id,row,col})=>({side,id,row,col});
+const linesUp = (a,b)=>a.row===b.row || a.col===b.col;
+
+// A request may be a unit id or a board position with optional axis, waypoints and secondary target.
+export function fieldPreview(c,members,m,skill,request=null) {
+  const id=skill.id, {path,shape,range:base}=FIELD_SKILLS[id];
+  const rt=getHeroRuntime(c,m)||{}, f=rt.field||{};
+  const units=collectUnits(c,members), me=units.find(u=>u.id===m.hero.id);
+  if (!me) return {ok:false,reason:'施法者已离场',rangeInfo:{ok:false,anyInRange:false,targetInRange:false}};
+  const enemies=units.filter(u=>u.side==='enemy'), friends=units.filter(u=>u.side==='hero');
+  const board=allCells(), empty=p=>!unitAtCell(units,p.row,p.col);
+  const light=f.light && ['slide','blink','dance'].includes(shape);
+  const range=shape==='all'?Infinity:base+(base && (light || f.shell || (path==='fl_b'&&!rt.movedThisTurn)) ? 1:0);
+  const fixed=!base || ['forward','charge'].includes(shape);
+  let options=fixed?[me]:board.filter(p=>manhattan(p,me)<=range);
+  const direct=['single','blink','flank','tango','line','ahead'].includes(shape);
+  const adjacent=p=>shapeCells('cross',p).filter(empty);
+  if (direct) options=enemies.filter(u=>!isEnemyStealthed(c,u.ref) && contains(options,u)
+    && (shape!=='line'||linesUp(me,u)) && (shape!=='ahead'||(me.col===u.col&&me.row>u.row))
+    && (shape!=='flank'||u.ref.marks?.lock?.owner===me.id)
+    && (id!=='fl_i2'||u.ref.marks?.burn)
+    && (!['blink','flank','tango'].includes(shape)||adjacent(u).length)
+    && (id!=='gd_h3'||manhattan(u,me)===1||empty(step(u,me))));
+  if (shape==='ally') options=friends.filter(u=>contains(options,u));
+  if (shape==='ray') options=options.filter(p=>linesUp(me,p)&&!same(p,me));
+  if (['empty','dance','slide'].includes(shape)) options=options.filter(empty);
+  const cellsInRange=options.map(pos);
+  const fire=(c.terrain||[]).filter(t=>t.kind==='fire');
+  if (id==='fl_s2'&&!fire.some(t=>manhattan(t,me)<=3) || id==='fl_s4'&&!fire.length) options=[];
+  const asked=request?.points?.[0]||(typeof request==='string'?units.find(u=>u.id===request)||request:request);
+  if (!fixed && asked!=null) options=options.filter(p=>typeof asked==='object'?same(p,asked):p.id===asked);
+  const plans=[];
+  for (const p of options) {
+    let area=[p], points=[], axis=request?.axis||'row';
+    const square=q=>shapeCells('square',q), cross=q=>shapeCells('cross',q);
+    switch(shape) {
+      case 'around': case 'square': area=square(p); break;
+      case 'area': case 'cross': case 'ally': area=cross(p); break;
+      case 'diamond': area=board.filter(q=>manhattan(q,p)<=2); break;
+      case 'front': area=shapeCells('front_1x3',me); break;
+      case 'forward': area=board.filter(q=>q.row<me.row&&me.row-q.row<=3&&Math.abs(q.col-me.col)<=(id==='wc_t4'?1:0)); break;
+      case 'all': area=board; break;
+      case 'wall': area=shapeCells('row_1x3',p); break;
+      case 'lane': area=shapeCells(axis==='column'?'column':'row',p); break;
+      case 'ray': area=board.filter(q=>manhattan(me,q)<=range&&!same(me,q)&&same(step(me,q),step(me,p))&&linesUp(me,q)); break;
+      case 'empty': if(id==='wc_t3'){points=[p];area=square(p);} else if(id==='gd_c2')points=[p];break;
+      case 'charge': {
+        for(let i=1;i<=3&&i<=me.row;i++){
+          const q={row:me.row-i,col:me.col}, u=unitAtCell(units,q.row,q.col);
+          if(u && (u.side!=='enemy'||!adjacent(q).length||c.fieldRooted?.(u))) break;
+          points.push(q);
+        }
+        area=unique([...points,...cross(points.at(-1)||me)]); break;
+      }
+      case 'slide': {
+        const choices=enemies.filter(u=>manhattan(u,p)<=3&&!isEnemyStealthed(c,u.ref)&&(!request?.targetId||request.targetId===u.id));
+        points=[p];area=choices.slice(0,1);if(!area.length) continue;break;
+      }
+      case 'dance': {
+        points=request?.points || [p];
+        if(!request) points=[p,...options.filter(q=>!same(q,p)&&enemies.some(e=>contains(square(q),e))).slice(0,2)];
+        if(!points.length||points.length>3||points.some(q=>!contains(cellsInRange,q))||unique(points).length!==points.length) continue;
+        area=unique(points.flatMap(square)); break;
+      }
+      case 'blink': case 'flank': case 'tango': {
+        const spaces=adjacent(p).sort((a,b)=>manhattan(a,me)-manhattan(b,me));
+        const rear=step(p,me,-1);
+        if(shape==='flank'&&request?.landing&&!contains(spaces,request.landing)) continue;
+        points=shape==='tango'?spaces.slice(0,3):[request?.landing&&shape==='flank'?request.landing:
+          shape==='blink'&&contains(spaces,rear)?rear:spaces[0]];break;
+      }
+    }
+    if(id==='gd_h3'&&manhattan(me,p)>1)points=[step(p,me)];
+    if(['fl_i1','td_m4'].includes(id))area=cross(p);
+    if(id==='fl_s4')area=unique(fire.flatMap(cross));
+    if(id==='fl_s2')area=fire.filter(t=>manhattan(t,me)<=3).sort((a,b)=>manhattan(me,a)-manhattan(me,b)).slice(0,3);
+    if(id==='wc_t2')area=square(me);
+    if(id==='wc_t4')area=unique([...area,...cross(me)]);
+    const targets=enemies.filter(u=>contains(area,u)), allies=friends.filter(u=>contains(area,u));
+    if(!targets.length && ['front','forward','around','cross','ray','charge'].includes(shape)) continue;
+    const score=targets.length*10 + (['td_m2','td_m3','td_s4','td_s2'].includes(id)?allies.length*3:0)
+      + (targets.some(t=>same(t,p))?1:0) - manhattan(me,p)*.01;
+    plans.push({score,areaCells:area.map(pos),targets:targets.map(describe),allies:allies.map(describe),center:pos(p),points:points.map(pos),targetUid:direct?p.id:targets[0]?.id});
+  }
+  const plan=plans.sort((a,b)=>b.score-a.score)[0];
+  const inRangeEnemyIds=enemies.filter(e=>contains(cellsInRange,e)).map(u=>u.id);
+  const effect=getGridEffectsForSkill(id)[0];
+  const displacement=plan&&effect?previewDisplacement(c,members,{actorSide:'hero',actorId:me.id,targetSide:'enemy',targetId:plan.targetUid,...effect})
+    :plan?.points.length?{path:[pos(me),...plan.points],moved:[]}:null;
+  const far=direct&&asked!=null&&!plan;
+  const reason=far?'距离不够或目标不合法':'该位置没有合法目标或落点';
+  const rangeInfo={ok:!!plan,range,reason:plan?'':reason,anyInRange:!!plan,targetInRange:!!plan,inRangeCells:cellsInRange,inRangeEnemyIds};
+  return {ok:!!plan,reason:plan?'':reason,code:plan?undefined:far?'target_out_of_range':'no_target',meta:describeSkillGridMeta(skill),
+    skillId:id,shape,caster:pos(me),...rangeInfo,rangeInfo,cells:plan?.areaCells||[],...plan,
+    displacement};
 }

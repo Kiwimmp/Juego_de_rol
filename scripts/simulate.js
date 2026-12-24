@@ -15,7 +15,7 @@ import { parseStageIndex } from '../src/data/monsters.js';
 import { getHeroSkillTreeNodes, getSpecBranches } from '../src/data/skillTrees.js';
 import { GameEngine } from '../src/GameEngine.js';
 
-const DEFAULT_RECRUIT_PLAN = ['war_bard', 'combo_fighter', 'frost_mage', 'life_priest', 'berserker_guard', 'curse_warlock'];
+const DEFAULT_RECRUIT_PLAN = ['war_bard', 'gunblade_dancer', 'frost_mage', 'life_priest', 'wild_colossus', 'curse_warlock'];
 
 function parseArgs() {
   const args = {
@@ -228,9 +228,9 @@ function run12CharacterBenchmark(seed = 2026) {
   console.log('\n=== V8.0 12 角色同级 (Lv.50) 同预算单目标 + 多目标平衡基准测试 ===');
   const TARGET_BANDS = {
     shield_knight: '25%~35%',
-    berserker_guard: '45%~60%',
+    wild_colossus: '45%~60%',
     shadow_assassin: '100%',
-    combo_fighter: '95%~105%',
+    gunblade_dancer: '95%~105%',
     frost_mage: '65%~80%',
     flame_mage: '90%~105%',
     thunder_mage: '90%~100%',
@@ -367,9 +367,9 @@ if (config.benchmark) {
   console.log(`\n=== V8.0 编队组合对比 (时长: ${config.hours}h | Seed: ${config.seed}) ===\n`);
   const plans = [
     { label: '开局4人队(盾/刺/火/主教)', deploy: 4, plan: [] },
-    { label: '6人均衡队(+战歌+连击武者)', deploy: 6, plan: ['war_bard', 'combo_fighter'] },
+    { label: '6人均衡队(+战歌+铳刃舞者)', deploy: 6, plan: ['war_bard', 'gunblade_dancer'] },
     { label: '6人双法诅咒队(+冰法+诅咒)', deploy: 6, plan: ['frost_mage', 'curse_warlock'] },
-    { label: '6人双坦双奶续航队(+狂战+生祭)', deploy: 6, plan: ['berserker_guard', 'life_priest'] },
+    { label: '6人双坦双奶续航队(+巨像+生祭)', deploy: 6, plan: ['wild_colossus', 'life_priest'] },
   ];
   const summaryRows = plans.map((p) => {
     const { snap, elapsedMs } = runSingleSimulation(p.label, p.deploy, p.plan, config, false);

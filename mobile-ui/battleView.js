@@ -1,3 +1,4 @@
+import {currentPath,hasRoutes} from '../src/data/routes.js';
 import { monsterSprite } from '../src/data/monsterThemes.js';
 /**
  * ============================================================================
@@ -371,6 +372,8 @@ const STATUS_ICON_MAP = {
   frost: { icon: 'snowflake', cls: 'st-frost' },
   wet: { icon: 'droplet', cls: 'st-wet' },
   hunting_mark: { icon: 'bullseye', cls: 'st-mark' },
+  shadow_mark: { icon: 'bullseye', cls: 'st-mark' },
+  stealth: { icon: 'shield', cls: 'st-stealth' },
   heal_over_time: { icon: 'heal', cls: 'st-hot' },
   hard_control_protection: { icon: 'shield', cls: 'st-buff' },
   atk_up: { icon: 'buff_up', cls: 'st-buff' },
@@ -480,6 +483,7 @@ export function renderBattlefieldArena(els, snap, helpers) {
     const tagBox = card.querySelector(`[data-me-tags="${e.uid}"]`);
     if (tagBox) {
       const tags = [];
+      if (e.stealthed) tags.push(renderStatusChip('shield', null, 'st-stealth', '隐身：不能直接指定，范围与持续伤害仍生效'));
       const statuses = Array.isArray(e.statuses) ? e.statuses : [];
       for (const st of statuses.slice(0, 5)) {
         tags.push(renderStatusSnapshotChip(st));
@@ -602,6 +606,7 @@ export function renderBattlefieldArena(els, snap, helpers) {
     const statusBox = card.querySelector(`[data-mcds="${hero.id}"]`);
     if (statusBox) {
       const chips = [];
+      if (slot.stealthed && hero.alive) chips.push(renderStatusChip('shield', null, 'st-stealth', '隐身：无法被敌方单体选中'));
       if (shield > 0) chips.push(renderStatusChip('shield', null, 'st-shield', `护盾 ${formatNum(shield, 0)}`));
       if (defendTimer > 0) chips.push(renderStatusChip('shield_reflect', defendTimer, 'st-defend', `防御减伤 ${defendTimer} 回合`));
       if (tauntTimer > 0) chips.push(renderStatusChip('taunt', tauntTimer, 'st-taunt', `嘲讽 ${tauntTimer} 回合`));
@@ -636,17 +641,19 @@ function stageLevelFallback(enemy) {
 // 5. 组件 3：TurnOrderBar（战场右侧边缘纵向悬浮紧凑头像行动条）
 // ============================================================================
 
+const PIXEL_BASE = typeof window !== 'undefined' && !window.location?.pathname?.includes('/mobile-ui/') ? './assets/pixel' : '../assets/pixel';
+
 function getActorSpriteUrl(side, id, activeSlots, enemies) {
   if (side === 'hero') {
     const slot = activeSlots.find((s) => s.hero && s.hero.id === id);
     const cid = slot?.hero?.characterId || slot?.hero?.classId;
     const mapped = CHARACTERS[cid]?.visual?.spriteId || cid;
     const safe = VALID_HERO_SPRITES.has(mapped) ? mapped : 'tank';
-    return `../assets/pixel/heroes/${safe}.png`;
+    return `${PIXEL_BASE}/heroes/${safe}.png`;
   }
   const enemy = enemies.find((e) => e.uid === id);
   const safe = monsterSprite(enemy?.theme, enemy?.classId, enemy?.eliteId);
-  return `../assets/pixel/enemies/${safe}.png`;
+  return `${PIXEL_BASE}/enemies/${safe}.png`;
 }
 
 export function renderTurnOrderBar(els, snap) {
@@ -904,9 +911,18 @@ export function renderActionConsole(els, snap, helpers) {
     if (shBar) shBar.style.width = `${shPct}%`;
     if (epEl) {
       const ep = Math.round(displayHeroSlot.ep || 0);
-      const path=displayHeroSlot.passiveSkills?.[1];
-      epEl.textContent = h.characterId==='shield_knight' ? (path?.id==='sk_light' ?
-        '圣光 '+Math.floor(displayHeroSlot.light||0)+'/'+Math.floor(maxHp*.4) : path?.name||'不屈之心') : `EP ${ep}/100`;
+      const path = displayHeroSlot.passiveSkills?.[1];
+      if (h.characterId === 'shield_knight') {
+        const pathTag = path?.id === 'sk_aegis_core' ? '圣盾流' : path?.id === 'sk_iron_core' ? '铁壁流' : path?.id === 'sk_guard_core' ? '守护流' : (path?.name || '圣盾流');
+        epEl.textContent = pathTag;
+      } else if (h.characterId === 'shadow_assassin') {
+        const pathTag = path?.id === 'sa_bleed_core' ? '放血流' : path?.id === 'sa_stealth_core' ? '刺杀流' : path?.id === 'sa_clone_core' ? '分身流' : (path?.name || '放血流');
+        epEl.textContent = displayHeroSlot.stealthed ? `${pathTag}·隐身` : pathTag;
+      } else if(hasRoutes(h.characterId)){
+        epEl.textContent=currentPath(h).name;
+      } else {
+        epEl.textContent = `EP ${ep}/100`;
+      }
       epEl.classList.toggle('full', ep >= 100);
     }
     if (resEl) {
@@ -1018,7 +1034,7 @@ export function renderActionConsole(els, snap, helpers) {
         <span class="skbtn-label">Lv.15终极</span>
       </button></div>`;
     }
-    const knight=hero?.characterId==='shield_knight';
+    const knight=hasRoutes(hero?.characterId);
     bar.classList.toggle('kn-four',knight);
     bar.innerHTML = activeHtml + (knight?'':ultHtml);
   });
@@ -1133,6 +1149,7 @@ export function renderTacticsArena(els, snap, helpers = {}) {
     const tagBox = card.querySelector(`[data-me-tags="${e.uid}"]`);
     if (tagBox) {
       const tags = [];
+      if (e.stealthed) tags.push(renderStatusChip('shield', null, 'st-stealth', '隐身：不能直接指定，范围与持续伤害仍生效'));
       const statuses = Array.isArray(e.statuses) ? e.statuses : [];
       for (const st of statuses.slice(0, 5)) tags.push(renderStatusSnapshotChip(st));
       if ((e.dots || []).length > 0 && !statuses.some((s) => s.category === 'dot')) {
@@ -1209,6 +1226,7 @@ export function renderTacticsArena(els, snap, helpers = {}) {
     const isHeroTurn = turnState.activeTurnActor?.side === 'hero' && turnState.activeTurnActor.id === hero.id;
     card.classList.toggle('dead', !hero.alive);
     card.classList.toggle('active-turn', isHeroTurn);
+    card.classList.toggle('is-stealthed', Boolean(slot.stealthed && hero.alive));
     if (slotEl) slotEl.classList.toggle('is-acting', isHeroTurn && hero.alive);
 
     const hpPct = Math.min(100, (hero.hp / Math.max(1, stats.maxHp)) * 100);
@@ -1240,6 +1258,7 @@ export function renderTacticsArena(els, snap, helpers = {}) {
     const statusBox = card.querySelector(`[data-mcds="${hero.id}"]`);
     if (statusBox) {
       const chips = [];
+      if (slot.stealthed && hero.alive) chips.push(renderStatusChip('shield', null, 'st-stealth', '隐身：无法被敌方单体选中'));
       if (shield > 0) chips.push(renderStatusChip('shield', null, 'st-shield', `护盾 ${formatNum(shield, 0)}`));
       if (defendTimer > 0) chips.push(renderStatusChip('shield_reflect', defendTimer, 'st-defend', `防御减伤 ${defendTimer} 回合`));
       if (tauntTimer > 0) chips.push(renderStatusChip('taunt', tauntTimer, 'st-taunt', `嘲讽 ${tauntTimer} 回合`));
@@ -1256,6 +1275,53 @@ export function renderTacticsArena(els, snap, helpers = {}) {
         statusBox.innerHTML = sSig;
       }
     }
+  }
+
+  // ---- 分身与暗影幻象独立图层（由 snap.grid.shadows 严格驱动：到期或阵亡立刻从 DOM 移除） ----
+  const boardParent = partyGrid?.parentElement;
+  if (boardParent) {
+    let shadowLayer = boardParent.querySelector('.tactic-shadows-layer');
+    if (!shadowLayer) {
+      shadowLayer = document.createElement('div');
+      shadowLayer.className = 'tactic-shadows-layer';
+      boardParent.appendChild(shadowLayer);
+    }
+    const shadows = Array.isArray(snap.grid?.shadows) ? snap.grid.shadows : [];
+    const shadowSig = shadows
+      .map((s) => `${s.uid}:${s.kind}:${s.row},${s.col}:${s.hp ?? 'x'}/${s.maxHp || 0}:${s.remainingTurns ?? 'inf'}`)
+      .join('|');
+    renderIfChanged('mBattleShadows', shadowSig, () => {
+      if (!shadows.length) {
+        shadowLayer.innerHTML = '';
+        return;
+      }
+      shadowLayer.innerHTML = shadows
+        .map((s) => {
+          const isClone = s.kind === 'clone';
+          const hpPct = isClone && s.maxHp > 0 ? Math.min(100, Math.max(0, (s.hp / s.maxHp) * 100)) : 0;
+          const badge = isClone ? '实体' : `余${s.remainingTurns ?? 1}回`;
+          return `<div class="tactic-unit-slot shadow-slot ${isClone ? 'is-clone' : 'is-illusion'}" data-shadow-uid="${s.uid}" style="--row:${s.row};--col:${s.col}">
+            <div class="arena-unit ally-unit shadow-unit ${isClone ? 'clone-unit' : 'illusion-unit'}">
+              <div class="unit-ground-halo shadow-halo" aria-hidden="true"></div>
+              <div class="unit-avatar-stage">
+                ${renderHeroPortraitSvg('shadow_assassin', null, true)}
+                <span class="shadow-ttl-badge mono">${badge}</span>
+              </div>
+              <div class="unit-plate">
+                <div class="unit-name-row">
+                  <span class="unit-name">${escapeHtml(s.name)}</span>
+                </div>
+                ${
+                  isClone
+                    ? `<div class="hc-bar hp"><div class="hc-fill shadow-hp" style="width:${hpPct}%"></div></div>`
+                    : `<div class="shadow-untarget-tag">不可选中</div>`
+                }
+              </div>
+            </div>
+          </div>`;
+        })
+        .join('');
+    });
   }
 
   renderTacticsHighlights(els, snap, helpers);
@@ -1291,7 +1357,7 @@ export function renderTacticsHighlights(els, snap, helpers = {}) {
   const area = new Set(showTargetPreview ? (preview?.areaCells || preview?.cells || []).map((c) => `${c.row},${c.col}`) : []);
   const targets = new Set(showTargetPreview ? (preview?.targets || []).map((t) => `${t.row},${t.col}`) : []);
   const disp = showTargetPreview ? (preview?.displacement || null) : null;
-  const destKeys = new Set();
+  const destKeys = new Set((preview?.points||[]).map(p=>p.row+","+p.col));
   if (disp?.mode === 'swap' && Array.isArray(disp.moved)) {
     for (const mv of disp.moved) {
       if (mv?.to) destKeys.add(`${mv.to.row},${mv.to.col}`);
@@ -1310,6 +1376,14 @@ export function renderTacticsHighlights(els, snap, helpers = {}) {
   }
   const occupied = new Set((snap.grid?.units || []).map((u) => `${u.row},${u.col}`));
   const enemyCells = new Set((snap.grid?.units || []).filter((u) => u.side === 'enemy').map((u) => `${u.row},${u.col}`));
+  const smokeCellMap = new Map();
+  for (const z of snap.grid?.smokeZones || []) {
+    if ((z.remainingTurns || 0) <= 0) continue;
+    for (const p of z.cells || []) {
+      const k = `${p.row},${p.col}`;
+      smokeCellMap.set(k, Math.max(smokeCellMap.get(k) || 0, z.remainingTurns));
+    }
+  }
   const showMovable = Boolean(snap.tactical?.canMove) && !pending;
   const awaiting = Boolean(snap.turnState?.awaitingPlayerAction);
 
@@ -1320,7 +1394,21 @@ export function renderTacticsHighlights(els, snap, helpers = {}) {
     const isMovable = showMovable && movable.has(key);
     const isEnemyCell = enemyCells.has(key);
     const isUndoOrigin = Boolean(!pending && moveFrom && moveFrom.row === row && moveFrom.col === col);
+    const floor=(snap.grid?.terrain||[]).filter(t=>t.row+','+t.col===key);
+    const labels={volcano:'火山',fire:'火海',current:'暗流',rain:'细雨',shower:'火雨'};
+    const label=floor.map(t=>labels[t.kind]+t.turns).join(' ');
+    let badge=cell.querySelector('.field-floor');
+    if(!label)badge?.remove();
+    else {
+      if(!badge){badge=document.createElement('span');cell.appendChild(badge);}
+      badge.className='field-floor '+floor.map(t=>t.kind).join(' ');
+      badge.textContent=label;
+    }
+    const smokeTurns = smokeCellMap.get(key) || 0;
     cell.classList.toggle('movable', isMovable);
+    cell.classList.toggle('in-smoke', smokeTurns > 0);
+    if (smokeTurns > 0) cell.dataset.smokeTurns = String(smokeTurns);
+    else delete cell.dataset.smokeTurns;
     cell.classList.toggle('undo-origin', isUndoOrigin);
     cell.classList.toggle('drag-move-target', Boolean(dragMoveCell && dragMoveCell.row === row && dragMoveCell.col === col));
     cell.classList.toggle('in-cast-range', Boolean(activeCastRange && activeCastRange.has(key)));
@@ -1357,6 +1445,10 @@ export function renderTacticsHint(els, snap, helpers = {}) {
   if (helpers.tacticAlert) {
     text = helpers.tacticAlert;
     isWarn = true;
+  } else if (snap.grid?.followUp && awaiting) {
+    text='可选择蓝格位移';
+  } else if (helpers.fieldHint && awaiting) {
+    text=helpers.fieldHint;
   } else if (helpers.isDraggingSkill && awaiting) {
     text = `✋ 拖到红框敌格预览范围与落点，松手释放 · 拖到空白取消`;
   } else if (helpers.pendingSkillId && awaiting) {

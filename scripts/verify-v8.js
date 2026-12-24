@@ -4,7 +4,7 @@
  * ----------------------------------------------------------------------------
  * 覆盖 Section 17 全部验收标准：
  *   17.1 固定角色与招募/抽卡测试
- *   17.2 119 技能、EP、职业资源、效果护栏测试
+ *   17.2 162 技能、EP、职业资源、效果护栏测试
  *   17.3 30 分支 / 150 节点技能树与技能等级解耦测试
  *   17.4 V7 → V8 存档迁移与幂等性/满仓溢出/备份测试
  *   17.5 自动/半自动/手动战斗、大关 Boss、多波次资源、团灭恢复、扫荡、离线、异界迷宫测试
@@ -176,35 +176,36 @@ console.log('\n[17.1] 固定角色、招募、抽卡与属性成长测试...');
 // ============================================================================
 // 17.2 技能、EP、职业资源与效果护栏测试
 // ============================================================================
-console.log('\n[17.2] 119 技能配置、升级、资源、EP 与战斗机制护栏测试...');
+console.log('\n[17.2] 162 技能配置、升级、资源、EP 与战斗机制护栏测试...');
 {
   const activeSkillsList = SKILLS.filter((s) => s.type === 'active');
   const ultimateSkillsList = SKILLS.filter((s) => s.type === 'ultimate');
   const corePassiveList = SKILLS.filter((s) => s.type === 'passive');
-  check('92 个普通主动技能配置完整', activeSkillsList.length === 92, `got ${activeSkillsList.length}`);
-  check('20 个终极技能配置完整', ultimateSkillsList.length === 20, `got ${ultimateSkillsList.length}`);
-  check('18 个核心被动配置完整', corePassiveList.length === 18, `got ${corePassiveList.length}`);
+  check('108 个普通主动技能配置完整', activeSkillsList.length === 108, `got ${activeSkillsList.length}`);
+  check('12 个终极技能配置完整', ultimateSkillsList.length === 12, `got ${ultimateSkillsList.length}`);
+  check('42 个核心被动配置完整', corePassiveList.length === 42, `got ${corePassiveList.length}`);
 
   const validTargets = new Set([
     'single_enemy', 'all_enemies', 'front_row', 'back_row', 'back_row_single',
     'same_column', 'column_enemies', 'row_enemies', 'chain_enemies',
     'lowest_ally', 'single_ally', 'ally_single', 'all_allies', 'other_allies',
-    'debuffed_ally', 'self', 'dead_ally', 'self_heal',
+    'debuffed_ally', 'self', 'dead_ally', 'self_heal','field',
   ]);
   const allTargetsLegal = [...activeSkillsList, ...ultimateSkillsList].every((s) => validTargets.has(s.targetType));
-  check('全部 96 个主动/终极技能目标类型合法', allTargetsLegal);
+  check('全部 120 个主动/终极技能目标类型合法', allTargetsLegal);
 
   const eng = makeEngine(202);
   const knight = eng.state.roster.find((h) => h.characterId === 'shield_knight');
   const assassin = eng.state.roster.find((h) => h.characterId === 'shadow_assassin');
 
   // 禁止跨角色装配技能
-  const crossEquip = eng.toggleEquipSkill(knight.id, 'sa_a1');
+  const crossEquip = eng.toggleEquipSkill(knight.id, 'sa_b1');
   check('禁止跨角色装配技能', !crossEquip.ok);
 
-  // 未解锁技能禁止装配（Lv.1 时第 3 个主动需 Lv.10）
-  const lockedSid = CHARACTERS.shield_knight.activeSkillIds[2];
-  check('未解锁技能禁止装配', !eng.toggleEquipSkill(knight.id, lockedSid).ok);
+  const flameHero = eng.state.roster.find(h=>h.characterId==='flame_mage');
+  check('一级解锁三流派，禁止跨流派混装',eng.party.getUnlockedSkillIds(flameHero).length===18&&!eng.toggleEquipSkill(flameHero.id,'fl_b3').ok);
+  const lowBishop=eng.state.roster.find(h=>h.characterId==='holy_bishop');
+  check('未解锁技能禁止装配',!eng.toggleEquipSkill(lowBishop.id,'hb_a6').ok);
 
   // 技能升级与上限 Lv.10 + 金币正确扣除
   const firstSid = CHARACTERS.shield_knight.activeSkillIds[0];
@@ -231,33 +232,32 @@ console.log('\n[17.2] 119 技能配置、升级、资源、EP 与战斗机制护
   consumeResource(rt, { consumeAll: true });
   check('consumeAll 清空资源且不低于 0', getResource(rt) === 0);
 
-  // 以仍有消耗技能与终极技能的刺客验证通用规则。
-  assassin.level=70;
-  assassin.equippedActiveIds=['sa_a6'];
-  const assassinMember=eng.party.getActiveMembers(eng.state).find(m=>m.hero.id===assassin.id);
-  const assassinRt=eng.combat._ensureRuntime(assassin.id);
-  assassinRt.resource=0;
-  check('职业资源不足时禁止释放对应技能', !canHeroCastSkill(eng.combat,eng.state,assassinMember,SKILLS_MAP.sa_a6).ok);
-  const mage=eng.party.getActiveMembers(eng.state).find(m=>m.hero.characterId==='flame_mage');
-  mage.hero.level=50;
-  mage.hero.equippedUltimateId='flm_u1';
-  const mageRt=eng.combat._ensureRuntime(mage.hero.id);
-  mageRt.ep=50;
-  check('EP 不足 100 时不可释放终极技',!canHeroCastSkill(eng.combat,eng.state,mage,SKILLS_MAP.flm_u1).ok);
+  const thunder=eng.party.createHero(eng.state,'thunder_mage',50);
+  eng.state.roster.push(thunder);
+  eng.assignToSlot(5,thunder.id);
+  thunder.equippedActiveIds=['tm_a5'];
+  thunder.equippedUltimateId='tm_u1';
+  const mage=eng.party.getActiveMembers(eng.state).find(m=>m.hero.id===thunder.id);
+  const mageRt=eng.combat._ensureRuntime(thunder.id);
+  mageRt.resource=0;
+  check('职业资源不足时禁止释放对应技能',!canHeroCastSkill(eng.combat,eng.state,mage,SKILLS_MAP.tm_a5).ok);
+
+  mageRt.ep = 50;
+  check('EP 不足 100 时不可释放终极技',!canHeroCastSkill(eng.combat,eng.state,mage,SKILLS_MAP.tm_u1).ok);
   mageRt.ep=100;
-  check('EP 足够时可释放终极技',canHeroCastSkill(eng.combat,eng.state,mage,SKILLS_MAP.flm_u1).ok);
+  check('EP 足够时可释放终极技',canHeroCastSkill(eng.combat,eng.state,mage,SKILLS_MAP.tm_u1).ok);
   rt.ep=50;
   gainEp(rt, 200);
   check('EP 上限锁定为 100', getEp(rt) === 100);
   consumeEp(rt, 100);
   check('终极技消耗 100 EP 后归零', getEp(rt) === 0);
 
-  // 连击武者多段攻击通过真实行动管线仅获取 1 次行动级 EP (=20)
-  const monk = eng.party.createHero(eng.state, 'combo_fighter', 50);
+  // 铳刃舞者多段攻击通过真实行动管线仅获取 1 次行动级 EP (=20)
+  const monk = eng.party.createHero(eng.state, 'gunblade_dancer', 50);
   eng.state.roster.push(monk);
   eng.assignToSlot(3, monk.id);
-  const flurrySk = SKILLS_MAP.cf_a4; // 疾风连打 6段连击
-  monk.equippedActiveIds = [flurrySk.id];
+  const flurrySk=SKILLS_MAP.gd_w1;
+
   eng.stats.recalculateAll(eng.state);
   eng.combat.spawnWave(eng.state);
   const monkRt = eng.combat._ensureRuntime(monk.id);
@@ -269,7 +269,7 @@ console.log('\n[17.2] 119 技能配置、升级、资源、EP 与战斗机制护
   eng.combat.activeTurnActor = { side: 'hero', id: monk.id };
   eng.combat.awaitingPlayerAction = true;
   const castFlurryRes = eng.performPlayerAction(flurrySk.id);
-  check('连击武者 6 段连击仅获取 1 次行动级 EP (=20)', castFlurryRes.ok && monkRt.ep === 20, `ok=${castFlurryRes.ok}, ep=${monkRt.ep}`);
+  check('铳刃舞者 2 段连击仅获取 1 次行动级 EP (=20)', castFlurryRes.ok && monkRt.ep === 20, `ok=${castFlurryRes.ok}, ep=${monkRt.ep}`);
   eng.setBattleMode('auto');
 
   // 复活术与免死次数限制测试
@@ -349,14 +349,14 @@ console.log('\n[17.3] 无技能点数机制、圣盾骑士统一装配与 12 英
   const effSk = getEffectiveSkillForHero(assassin, SKILLS_MAP[sid]);
   check('技能有效参数包含独立 skillLevel 成长', effSk.skillLevel === 3);
 
-  // 圣盾骑士可通过统一 toggleEquipSkill 卸下/装配主动技并切换路线核心
+  // 圣盾骑士可通过统一 toggleEquipSkill 卸下/装配主动技并切换流派核心
   const knightFirstActive = knight.equippedActiveIds[0];
   const uneqRes = eng.toggleEquipSkill(knight.id, knightFirstActive);
-  const eqRes = eng.toggleEquipSkill(knight.id, 'sk_i2');
-  const coreRes = eng.toggleEquipSkill(knight.id, 'sk_light');
+  const eqRes = eng.toggleEquipSkill(knight.id, 'sk_i1');
+  const coreRes = eng.toggleEquipSkill(knight.id, 'sk_iron_core');
   check(
     '圣盾骑士支持统一 toggleEquipSkill 装配主动与切换路线核心',
-    uneqRes.ok && !uneqRes.equipped && eqRes.ok && knight.equippedActiveIds.includes('sk_i2') && coreRes.ok && knightCore(knight) === 'sk_light'
+    uneqRes.ok && !uneqRes.equipped && eqRes.ok && knight.equippedActiveIds.includes('sk_i1') && coreRes.ok && knightCore(knight) === 'sk_iron_core'
   );
 
   // 全部 12 英雄均拥有 3 套合法建议配装（技能合法、推荐装备均可穿戴）
@@ -376,12 +376,12 @@ console.log('\n[17.3] 无技能点数机制、圣盾骑士统一装配与 12 英
   check('12 英雄 × 3 套建议配装完整且全部装备可穿戴', totalBuilds === 36 && allBuildsValid, `totalBuilds=${totalBuilds}`);
 
   // 一键套用建议配装技能（圣盾骑士 + 暗影刺客）
-  const applyKnight = eng.applyRecommendedBuild(knight.id, 1); // 誓约流派
-  const applyAssassin = eng.applyRecommendedBuild(assassin.id, 1); // 破绽流派
+  const applyKnight = eng.applyRecommendedBuild(knight.id, 2); // 守护流派
+  const applyAssassin = eng.applyRecommendedBuild(assassin.id, 1); // 刺杀流派
   check(
     '一键套用建议配装正确更新主动技与路线核心/终极技',
-    applyKnight.ok && knightCore(knight) === 'sk_oath' && knight.equippedActiveIds.includes('sk_g1') &&
-    applyAssassin.ok && assassin.routeCore === 'sa_breach' && !assassin.equippedUltimateId && assassin.equippedActiveIds.includes('sa_a5')
+    applyKnight.ok && knightCore(knight) === 'sk_guard_core' && knight.equippedActiveIds.includes('sk_g1') &&
+    applyAssassin.ok && assassin.routeCore === 'sa_stealth_core' && !assassin.equippedUltimateId && assassin.equippedActiveIds.includes('sa_t1')
   );
   check('圣盾骑士路线核心数量为 3', knightCores.length === 3);
 }
@@ -739,13 +739,13 @@ console.log('\n[17.7] 控制效果（冻结/眩晕/沉默/缴械/麻痹/嘲讽/�
   const flameMember = eng.party.getActiveMembers(eng.state).find((m) => m.hero.id === hero.id);
   const knightMember = eng.party.getActiveMembers(eng.state).find((m) => m.hero.id === knight.id);
   stSys.applyStatus(flameMember, 'silence', { sourceUnitId: enemy.uid, duration: 2, guaranteed: true });
-  const silencedCast = canHeroCastSkill(eng.combat, eng.state, flameMember, SKILLS_MAP.flm_a1);
+  const silencedCast = canHeroCastSkill(eng.combat, eng.state, flameMember, SKILLS_MAP.fl_i1);
   check('沉默正确限制法术主动技能释放', !silencedCast.ok);
   stSys.removeStatus(hero.id, 'silence');
 
-  knight.level=10; knight.equippedActiveIds=['sk_a1'];
+  knight.level=10; knight.equippedActiveIds=['sk_s1'];
   stSys.applyStatus(knightMember, 'disarm', { sourceUnitId: enemy.uid, duration: 2, guaranteed: true });
-  const disarmedCast = canHeroCastSkill(eng.combat, eng.state, knightMember, SKILLS_MAP.sk_a1);
+  const disarmedCast = canHeroCastSkill(eng.combat, eng.state, knightMember, SKILLS_MAP.sk_s1);
   check('缴械正确限制物理攻击技能释放', !disarmedCast.ok);
   stSys.removeStatus(knight.id, 'disarm');
 
@@ -786,8 +786,8 @@ console.log('\n[17.8] 职业状态联动（寒霜/灼烧/猎杀/驱散/扩散）
 
   // 元素标签完整性与与伤害类型正交独立
   const allValidElem = SKILLS.every((s) => ELEMENT_IDS.includes(s.element));
-  check('全部 119 技能均具备合法 element 标签', allValidElem);
-  check('四系法师技能元素标签与物理/法术伤害类型独立并存', SKILLS_MAP.fm_a1.element === 'ice' && SKILLS_MAP.fm_a1.damageType === 'magic' && SKILLS_MAP.flm_a1.element === 'fire' && SKILLS_MAP.tm_a1.element === 'lightning' && SKILLS_MAP.tdm_a1.element === 'water');
+  check('全部 162 技能均具备合法 element 标签', allValidElem);
+  check('四系法师技能元素标签与物理/法术伤害类型独立并存', SKILLS_MAP.fm_a1.element === 'ice' && SKILLS_MAP.fm_a1.damageType === 'magic' && SKILLS_MAP.fl_i1.element === 'fire' && SKILLS_MAP.tm_a1.element === 'lightning' && SKILLS_MAP.td_s1.element === 'water');
 
   // ELEMENT_CONFIG.reactionsEnabled === false 零副作用测试
   check('V8.0 默认关闭元素反应 (reactionsEnabled=false)', ELEMENT_CONFIG.reactionsEnabled === false);
@@ -807,24 +807,18 @@ console.log('\n[17.8] 职业状态联动（寒霜/灼烧/猎杀/驱散/扩散）
   // 烈焰法师：灼烧叠层 -> 燃烧蔓延 -> 爆炎引爆
   const flame = eng.state.roster.find((h) => h.characterId === 'flame_mage');
   flame.level = 45;
-  flame.equippedActiveIds = ['flm_a1', 'flm_a2', 'flm_a4', 'flm_a5'];
   eng.stats.recalculateAll(eng.state);
   eng.combat.spawnWave(eng.state);
-  const fEnemies = eng.combat.enemies.filter((e) => e.alive);
-  const fMember = eng.party.getActiveMembers(eng.state).find((m) => m.hero.id === flame.id);
-  const fStats = eng.stats.heroStatsMap[flame.id];
-  const activeMs = eng.party.getActiveMembers(eng.state);
-  // 对主目标叠加 3 层灼烧
-  stSys.applyStatus(fEnemies[0], 'burn', { sourceUnitId: flame.id, casterStats: fStats, stacks: 3, duration: 3, guaranteed: true });
-  // 施放燃烧蔓延 (flm_a4)
-  eng.combat._tryCastHeroSkill(eng.state, fMember, fStats, SKILLS_MAP.flm_a4, activeMs, fEnemies[0].uid);
-  const spreadWorked = fEnemies.length <= 1 || fEnemies.slice(1).some((e) => stSys.getStatusStacks(e.uid, 'burn') > 0);
-  check('烈焰法师【燃烧蔓延】成功扩散灼烧至其他敌人且不递归', spreadWorked);
-  // 施放爆炎术 (flm_a5) 引爆主目标灼烧
-  fEnemies[0].hp = fEnemies[0].maxHp;
-  const burnBefore = stSys.getStatusStacks(fEnemies[0].uid, 'burn');
-  eng.combat._tryCastHeroSkill(eng.state, fMember, fStats, SKILLS_MAP.flm_a5, activeMs, fEnemies[0].uid);
-  check('烈焰法师【爆炎术】消耗目标灼烧层数并引爆伤害', burnBefore >= 3 && stSys.getStatusStacks(fEnemies[0].uid, 'burn') === 0);
+  const activeMs=eng.party.getActiveMembers(eng.state), fMember=activeMs.find(m=>m.hero===flame);
+  const [a,b]=eng.combat.enemies;
+  Object.assign(a,{gridRow:1,gridCol:2,hp:99999,maxHp:99999});
+  Object.assign(b,{gridRow:1,gridCol:3,hp:99999,maxHp:99999});
+  const fr=eng.combat._ensureRuntime(flame.id);
+  Object.assign(fr,{gridRow:3,gridCol:2,skillCooldowns:{}});
+  const cast=id=>eng.combat._tryCastHeroSkill(eng.state,fMember,eng.stats.getHeroStats(flame.id),SKILLS_MAP[id],activeMs,a.uid);
+  for(let i=0;i<5;i++)cast('fl_i1');
+  check('星火燎原传染',a.marks.burn.count===5&&b.marks.burn.count===5);
+  check('业火焚尽消耗灼烧',cast('fl_i4').ok&&!a.marks.burn&&!b.marks.burn);
 
   // 冰霜法师：AI 避免对免疫冻结的 Boss 优先放纯控冰封术
   const frost = eng.party.createHero(eng.state, 'frost_mage', 45);
@@ -844,15 +838,18 @@ console.log('\n[17.8] 职业状态联动（寒霜/灼烧/猎杀/驱散/扩散）
   const aiPlanVsBoss = selectHeroAutoAction(eng.combat, eng.state, frMember, eng.stats.heroStatsMap[frost.id], eng.party.getActiveMembers(eng.state));
   check('冰霜法师 AI 识别 Boss 冻结免疫并优先选择冰晶爆裂而非冰封术', aiPlanVsBoss?.skill?.id === 'fm_a4', `picked=${aiPlanVsBoss?.skill?.id}`);
 
-  // 暗影刺客：猎杀标记施加与增伤联动
+  // 暗影刺客：放血流【匕首连击】通过 StatusSystem 施加【流血】
   const assassin = eng.state.roster.find((h) => h.characterId === 'shadow_assassin');
   const aMember = eng.party.getActiveMembers(eng.state).find((m) => m.hero.id === assassin.id);
-  assassin.level=5;
+  assassin.level = 5;
   eng.party.onHeroLevelUp(assassin);
   const aStats = eng.stats.heroStatsMap[assassin.id];
+  const aRt = eng.combat._ensureRuntime(assassin.id);
+  aRt.gridRow = bossOnly.gridRow + 1;
+  aRt.gridCol = bossOnly.gridCol;
   bossOnly.hp = bossOnly.maxHp;
-  eng.combat._tryCastHeroSkill(eng.state, aMember, aStats, SKILLS_MAP.sa_a1, eng.party.getActiveMembers(eng.state), bossOnly.uid);
-  check('暗影刺客【暗影突袭】通过 StatusSystem 施加【猎杀标记】', stSys.hasStatus(bossOnly.uid, 'hunting_mark'));
+  eng.combat._tryCastHeroSkill(eng.state, aMember, aStats, SKILLS_MAP.sa_b1, eng.party.getActiveMembers(eng.state), bossOnly.uid);
+  check('暗影刺客【匕首连击】通过 StatusSystem 施加【流血】', stSys.hasStatus(bossOnly.uid, 'bleed'));
 
   // 圣光主教：圣光净化驱散友方异常状态（遵守 dispellable）
   const bishop = eng.state.roster.find((h) => h.characterId === 'holy_bishop');

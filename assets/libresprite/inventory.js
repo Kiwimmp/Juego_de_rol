@@ -140,10 +140,6 @@ function shield(p,q,n){
 }
 shield(dark,steel,0);gear('shield_knight_1');shield(blue,gold,1);gear('shield_knight_2');shield(steel,gold,2);gear('shield_knight_3');
 function shaft(){bar(5,27,22,10,wood,1);gem(5,27,2,gold);line(11,19,13,21,gold[3])}
-shaft();poly([8,4,16,7,25,5,23,14,28,21,21,27,16,17,7,13,4,9],red);
-path([6,10,10,13,16,15,20,20,21,25],steel[4],1);gem(19,12,4,gold);gear('berserker_guard_1');
-shaft();poly([9,9,16,2,29,15,22,22],steel);bar(11,9,16,4,gold,1);bar(22,20,27,15,gold,1);gem(19,12,4,blue);gear('berserker_guard_2');
-shaft();poly([12,15,17,5,18,10,29,2,25,14,22,12,17,20,17,15],steel);line(13,17,28,3,white);path([13,15,7,16,3,21],red[2],1);gear('berserker_guard_3');
 blade(4,26,violet);for(let y=1;y<31;y++)for(let x=1;x<16;x++){let v=layers[1].getPixel(x,y);layers[1].putPixel(x,y,layers[1].getPixel(31-x,y));layers[1].putPixel(31-x,y,v)}
 blade(5,27,cyan);gear('shadow_assassin_1');
 blade(4,27,dark);path([12,17,19,12,21,8,25,6],violet[3]);shine(27,4);gear('shadow_assassin_2');
@@ -153,9 +149,18 @@ function glove(p,q,n){
  if(n===1)for(let i=0;i<3;i++)poly([6+i*6,16,12+i*6,2,11+i*6,16],steel);
  poly([6,11,23,10,27,16,21,27,10,27,5,19],p);
  for(let i=0;i<4;i++){let x=5+i*5,y=(n===1?10:4)+Math.abs(i-2);poly([x,y+1,x+3,y,x+5,y+2,x+4,y+9,x,y+8],p)}
- ball(23,16,4,5,p);bar(10,25,21,25,q,2);gem(16,20,4,q)
+ ball(23,16,4,5,p);bar(10,25,21,25,q,2);plane=2;gem(16,20,4,q);plane=1
 }
-glove(steel,red,0);gear('combo_fighter_1');glove(dark,cyan,1);gear('combo_fighter_2');glove(red,gold,2);gear('combo_fighter_3');
+glove(dark,gold,1);gear('wild_colossus_1');
+shaft();poly([9,9,16,2,29,15,22,22],red);bar(11,9,16,4,gold,1);bar(22,20,27,15,gold,1);plane=2;gem(19,12,4,red);plane=1;gear('wild_colossus_2');
+bar(7,25,24,8,dark,5);bar(3,22,10,29,gold,1);bar(20,4,27,11,gold,1);plane=2;gem(16,16,4,red);plane=1;gear('wild_colossus_3');
+function firearm(x,y,p,n){
+ bar(x,y,x+4,y-8,wood,1);bar(x+2,y-10,x+12,y-20,dark,n);bar(x+4,y-8,x+14,y-18,steel,1);
+ bar(x+10,y-21,x+15,y-16,gold,1);plane=2;gem(x+4,y-11,3,p);plane=1;
+}
+firearm(3,25,cyan,2);firearm(13,29,cyan,2);gear('gunblade_dancer_1');
+firearm(8,28,violet,2);poly([14,21,29,5,26,15,17,22],steel);line(14,21,29,5,white);gear('gunblade_dancer_2');
+firearm(7,29,red,4);bar(13,6,25,18,gold,1);ball(21,9,6,6,steel);ball(21,9,4,4,dark);plane=2;gem(21,9,2,red);plane=1;gear('gunblade_dancer_3');
 function orb(p,q){
  ball(16,15,11,11,p);
  pair([2,13,8,19,14,22,15,28,6,24],q);gem(16,25,4,q);shine(10,8)

@@ -56,6 +56,7 @@ import {
 import { LIFE_ACTIVITY_LIST, MATERIAL_LIST } from '../src/data/lifeSkills.js';
 import { STAGE_STRUCTURE, STAGES, ZONES } from '../src/data/monsters.js';
 import { SHOP_EXCHANGES, SHOP_GOLD_GOODS } from '../src/data/shop.js';
+import { routes } from '../src/data/routes.js';
 import { SKILLS } from '../src/data/skills.js';
 import { NOVICE_TREE_NODES, SPECIALIZATION_TREES } from '../src/data/skillTrees.js';
 
@@ -208,6 +209,10 @@ const tables = [
     rows: SKILLS.map((s) => ({
       id: s.id,
       characterId: s.characterId,
+      path: routes[s.characterId]?.find(p=>[p.passive,p.core,...p.skills].includes(s.id))?.name||'',
+      gridShape:s.gridShape||'',
+      gridRange:Number.isFinite(s.gridRange)?s.gridRange:'',
+      freeAction:Boolean(s.freeAction),
       name: s.name,
       type: s.type,
       unlockLevel: s.unlockLevel ?? 1,

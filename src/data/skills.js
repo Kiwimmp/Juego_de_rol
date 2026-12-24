@@ -1,3 +1,4 @@
+import {fieldSkills} from './fieldPaths.js';
 import { assassinSkills } from './assassin.js';
 import { knightSkills } from './knight.js';
 /**
@@ -70,6 +71,11 @@ function active(characterId, id, name, unlockLevel, cfg) {
     hotMultiplier: cfg.hotMultiplier ?? 0,
     hotMaxHpRatio: cfg.hotMaxHpRatio ?? 0,
     hotTurns: cfg.hotTurns ?? 0,
+    requiresStealth: Boolean(cfg.requiresStealth),
+    canCrit: cfg.canCrit !== false,
+    gridRange: cfg.gridRange ?? undefined,
+    gridShape: cfg.gridShape ?? undefined,
+    rangeMetric: cfg.rangeMetric ?? undefined,
     desc: cfg.desc,
   });
 }
@@ -107,223 +113,22 @@ function ultimate(characterId, id, name, unlockLevel, cfg) {
     hotMultiplier: cfg.hotMultiplier ?? 0,
     hotMaxHpRatio: cfg.hotMaxHpRatio ?? 0,
     hotTurns: cfg.hotTurns ?? 0,
+    requiresStealth: Boolean(cfg.requiresStealth),
+    canCrit: cfg.canCrit !== false,
+    gridRange: cfg.gridRange ?? undefined,
+    gridShape: cfg.gridShape ?? undefined,
+    rangeMetric: cfg.rangeMetric ?? undefined,
     desc: cfg.desc,
   });
 }
 
 const ALL_SKILLS = [
   ...knightSkills(active,passive),
-  // ==========================================================================
-  // 2. 狂战守卫 (berserker_guard) — 反击型坦克 · 资源：怒气 (0..100)
-  // ==========================================================================
-  passive('berserker_guard', 'bg_passive', '狂怒之血', {
-    triggerEvent: 'OnDamageTaken',
-    passiveKind: 'fury_blood',
-    params: { ragePer10PctHpLost: 15, minRageOnHpLoss: 8 },
-    modifiers: [{ stat: 'maxHp', mode: 'pct', value: 0.08 }],
-    desc: '【核心被动】实际损失生命值时积累怒气（每损失 10% 生命获 15 怒气，单次保底 8，护盾吸收不产怒，上限 100）；常驻生命 +8%。',
-  }),
-  active('berserker_guard', 'bg_a1', '重斩', 1, {
-    targetType: 'single_enemy',
-    cooldownTurns: 1,
-    resourceGain: 10,
-    damageMultiplier: 1.95,
-    tags: ['damage'],
-    effects: [
-      { type: 'damage', multiplier: 1.95, scalable: true },
-      { type: 'resource_gain', amount: 10 },
-    ],
-    desc: '对单体造成 195% 物攻伤害，并获得 10 点怒气。',
-  }),
-  active('berserker_guard', 'bg_a2', '战吼', 1, {
-    targetType: 'front_row',
-    cooldownTurns: 3,
-    resourceGain: 15,
-    damageMultiplier: 0.85,
-    tags: ['taunt', 'front_aoe'],
-    effects: [
-      { type: 'damage', multiplier: 0.85, scalable: true },
-      { type: 'taunt', duration: 2 },
-      { type: 'resource_gain', amount: 15 },
-    ],
-    desc: '震撼敌方前排造成 85% 物攻伤害，嘲讽敌方 2 回合，并获得 15 点怒气。',
-  }),
-  active('berserker_guard', 'bg_a3', '血怒反击', 10, {
-    targetType: 'self',
-    cooldownTurns: 3,
-    resourceGain: 10,
-    tags: ['counter'],
-    effects: [
-      { type: 'counter_attack', charges: 2, duration: 2, multiplier: 1.15, scalable: true },
-      { type: 'resource_gain', amount: 10 },
-    ],
-    desc: '进入反击姿态（2 回合）：对后续最多 2 次直接攻击发起 115% 物攻反击（反击不触发反击）。',
-  }),
-  active('berserker_guard', 'bg_a4', '鲜血汲取', 20, {
-    targetType: 'self',
-    cooldownTurns: 2,
-    resourceCost: { amount: 30 },
-    healMaxHpRatio: 0.2,
-    tags: ['self_heal', 'consume_resource'],
-    effects: [
-      { type: 'heal', targetMaxHpRatio: 0.2, scalable: true },
-    ],
-    desc: '消耗 30 怒气，立即恢复自身 20% 最大生命。',
-  }),
-  active('berserker_guard', 'bg_a5', '狂暴姿态', 30, {
-    targetType: 'self',
-    cooldownTurns: 3,
-    resourceCost: { amount: 20 },
-    tags: ['atk_buff', 'consume_resource'],
-    effects: [
-      { type: 'stat_buff', buffId: 'bg_berserk_atk', name: '狂暴战意', stat: 'atk', pct: 0.28, duration: 3 },
-      { type: 'damage_reduction', buffId: 'bg_berserk_dr', name: '狂暴减伤', value: 0.16, duration: 3 },
-    ],
-    desc: '消耗 20 怒气，获得物攻 +28% 与 16% 伤害减免，持续 3 回合。',
-  }),
-  active('berserker_guard', 'bg_a6', '不屈战意', 40, {
-    targetType: 'self',
-    cooldownTurns: 3,
-    resourceCost: { amount: 40 },
-    shieldMaxHpRatio: 0.25,
-    tags: ['self_shield', 'consume_resource'],
-    effects: [
-      { type: 'shield', casterMaxHpRatio: 0.25, duration: 3, scalable: true },
-    ],
-    desc: '消耗 40 怒气，获得相当于自身 25% 最大生命的厚重护盾（3 回合）。',
-  }),
-  ultimate('berserker_guard', 'bg_u1', '终极·战神降临', 15, {
-    targetType: 'all_enemies',
-    resourceCost: { consumeAll: true, minAmount: 0 },
-    damageMultiplier: 2.2,
-    tags: ['aoe_damage', 'consume_all_rage'],
-    effects: [
-      { type: 'damage', multiplier: 2.2, bonusPerResource: 0.018, scalable: true },
-    ],
-    desc: '【终极 100 EP】对全体造成 220% 物攻伤害，消耗当前全部怒气（每 10 点怒气额外 +18% 倍率）。',
-  }),
-  ultimate('berserker_guard', 'bg_u2', '终极·浴血重生', 40, {
-    targetType: 'self',
-    resourceCost: { consumeAll: true, minAmount: 0 },
-    healMaxHpRatio: 0.35,
-    tags: ['self_heal', 'emergency_heal'],
-    effects: [
-      { type: 'heal', targetMaxHpRatio: 0.35, bonusMaxHpRatioPerResource: 0.003, scalable: true },
-      { type: 'counter_attack', charges: 2, duration: 2, multiplier: 1.25, scalable: true },
-    ],
-    desc: '【终极 100 EP】消耗全部怒气，恢复 35% + 每点怒气 0.3% 最大生命，并附带 2 次血怒反击。',
-  }),
-
-  // ==========================================================================
+  ...fieldSkills(active,passive),
   // 3. 暗影刺客 (shadow_assassin) — 单次高爆发物理输出 · 资源：杀意 (0..3)
   // ==========================================================================
   ...assassinSkills(active, passive),
 
-  // ==========================================================================
-  // 4. 连击武者 (combo_fighter) — 低频率多段物理输出 · 资源：蓄势 (0..6)
-  // ==========================================================================
-  passive('combo_fighter', 'cf_passive', '蓄势而发', {
-    triggerEvent: 'OnActionEnd',
-    passiveKind: 'build_momentum',
-    params: { gainOnBasic: 1 },
-    modifiers: [{ stat: 'critDmg', mode: 'flat', value: 0.1 }],
-    desc: '【核心被动】普通攻击额外获得 1 点蓄势（上限 6），消耗蓄势驱动高段数连击；常驻爆伤 +10%。',
-  }),
-  active('combo_fighter', 'cf_a1', '蓄势', 1, {
-    targetType: 'self',
-    cooldownTurns: 2,
-    resourceGain: 3,
-    tags: ['builder', 'momentum'],
-    effects: [
-      { type: 'resource_gain', amount: 3 },
-      { type: 'damage_reduction', buffId: 'cf_stance_dr', name: '守势蓄力', value: 0.22, duration: 2 },
-    ],
-    desc: '沉心蓄势获得 3 点蓄势，并获得 22% 减伤 2 回合。',
-  }),
-  active('combo_fighter', 'cf_a2', '三连击', 1, {
-    targetType: 'single_enemy',
-    cooldownTurns: 1,
-    resourceCost: { amount: 1 },
-    damageMultiplier: 0.68,
-    hits: 3,
-    tags: ['multi_hit', 'consume_resource'],
-    effects: [
-      { type: 'multi_hit_damage', hits: 3, multiplier: 0.68, scalable: true },
-    ],
-    desc: '消耗 1 点蓄势，连续打出 3×68% 物攻伤害（每段独立判定暴击）。',
-  }),
-  active('combo_fighter', 'cf_a3', '破甲拳', 10, {
-    targetType: 'single_enemy',
-    cooldownTurns: 2,
-    resourceCost: { amount: 2 },
-    damageMultiplier: 0.62,
-    hits: 4,
-    tags: ['multi_hit', 'def_down', 'consume_resource'],
-    effects: [
-      { type: 'multi_hit_damage', hits: 4, multiplier: 0.62, scalable: true },
-      { type: 'stat_debuff', debuffId: 'cf_armor_break', name: '破甲拳', stat: 'def', pct: 0.22, duration: 3 },
-    ],
-    desc: '消耗 2 点蓄势，打出 4×62% 物攻伤害，命中后降低目标 22% 物抗 3 回合。',
-  }),
-  active('combo_fighter', 'cf_a4', '疾风连打', 20, {
-    targetType: 'single_enemy',
-    cooldownTurns: 2,
-    resourceCost: { amount: 3 },
-    damageMultiplier: 0.68,
-    hits: 6,
-    tags: ['multi_hit', 'burst', 'consume_resource'],
-    effects: [
-      { type: 'multi_hit_damage', hits: 6, multiplier: 0.68, scalable: true },
-    ],
-    desc: '消耗 3 点蓄势，疾风般轰出 6×68% 高段数连击。',
-  }),
-  active('combo_fighter', 'cf_a5', '贯穿连击', 30, {
-    targetType: 'same_column',
-    cooldownTurns: 3,
-    resourceCost: { amount: 3 },
-    damageMultiplier: 0.45,
-    hits: 4,
-    tags: ['multi_hit', 'column', 'consume_resource'],
-    effects: [
-      { type: 'multi_hit_damage', hits: 4, multiplier: 0.45, scalable: true },
-    ],
-    desc: '消耗 3 点蓄势，对同列所有敌人各造成 4×45% 物攻伤害。',
-  }),
-  active('combo_fighter', 'cf_a6', '极限蓄力', 40, {
-    targetType: 'self',
-    cooldownTurns: 3,
-    resourceGain: 4,
-    tags: ['builder', 'momentum', 'next_atk_buff'],
-    effects: [
-      { type: 'resource_gain', amount: 4 },
-      { type: 'damage_amplification', buffId: 'cf_max_focus', name: '极限蓄力', value: 0.28, duration: 2, consumeOnAttack: true },
-    ],
-    desc: '凝聚极限斗气获得 4 点蓄势，下一次连击伤害提高 28%。',
-  }),
-  ultimate('combo_fighter', 'cf_u1', '终极·百裂奥义', 15, {
-    targetType: 'single_enemy',
-    resourceCost: { consumeAll: true, minAmount: 0 },
-    damageMultiplier: 0.62,
-    hits: 4,
-    tags: ['multi_hit', 'consume_all_momentum'],
-    effects: [
-      { type: 'multi_hit_damage', hits: 4, extraHitsPerResource: 1, multiplier: 0.62, scalable: true },
-    ],
-    desc: '【终极 100 EP】消耗全部蓄势，打出 (4 + 蓄势值) 段连击，每段 62% 物攻伤害。',
-  }),
-  ultimate('combo_fighter', 'cf_u2', '终极·武神乱舞', 40, {
-    targetType: 'single_enemy',
-    damageMultiplier: 0.55,
-    hits: 8,
-    armorPen: 0.1,
-    tags: ['multi_hit', 'burst'],
-    effects: [
-      { type: 'multi_hit_damage', hits: 8, multiplier: 0.55, lastHitArmorPen: 0.45, lastHitMulBonus: 0.25, scalable: true },
-    ],
-    desc: '【终极 100 EP】打出 8×55% 狂风乱舞，最终一击附带 45% 护甲穿透与 +25% 额外倍率。',
-  }),
-
-  // ==========================================================================
   // 5. 冰霜法师 (frost_mage) — 寒霜控制与冰晶爆发 · 元素：ice · 资源：寒能 (0..3)
   // ==========================================================================
   passive('frost_mage', 'fm_passive', '极寒侵蚀', {
@@ -452,136 +257,6 @@ const ALL_SKILLS = [
     desc: '【终极 100 EP】单体 310% 冰系法伤（40% 魔抗穿透），并有 85% 基础概率【冻结】目标 1 回合。',
   }),
 
-  // ==========================================================================
-  // 6. 烈焰法师 (flame_mage) — 灼烧叠层、蔓延与引爆 · 元素：fire · 资源：余烬 (0..5)
-  // ==========================================================================
-  passive('flame_mage', 'flm_passive', '永燃之火', {
-    element: 'fire',
-    triggerEvent: 'OnActionEnd',
-    passiveKind: 'eternal_flame',
-    params: { gainOnTag: 'fire', amount: 1 },
-    modifiers: [
-      { stat: 'magicAtk', mode: 'pct', value: 0.06 },
-      { stat: 'dotDamageBonus', mode: 'flat', value: 0.1 },
-    ],
-    desc: '【核心被动】火系主动技能为敌方叠加【灼烧】（上限 5 层，法术持续伤害）并积攒余烬；常驻法伤 +6%、DoT +10%。',
-  }),
-  active('flame_mage', 'flm_a1', '火球术', 1, {
-    element: 'fire',
-    targetType: 'single_enemy',
-    cooldownTurns: 2,
-    damageMultiplier: 1.35,
-    tags: ['fire', 'damage', 'burn'],
-    effects: [
-      { type: 'damage', multiplier: 1.35, scalable: true },
-      { type: 'apply_status', statusId: 'burn', stacks: 1, duration: 3, baseChance: 0.9 },
-    ],
-    desc: '掷出炽热火球造成 135% 火系法伤，并对目标施加 1 层【灼烧】（3 回合）。',
-  }),
-  active('flame_mage', 'flm_a2', '烈焰冲击', 1, {
-    element: 'fire',
-    targetType: 'single_enemy',
-    cooldownTurns: 3,
-    resourceGain: 1,
-    damageMultiplier: 1.75,
-    tags: ['fire', 'damage', 'burn', 'builder'],
-    effects: [
-      { type: 'damage', multiplier: 1.75, scalable: true },
-      { type: 'apply_status', statusId: 'burn', stacks: 2, duration: 3, baseChance: 0.9 },
-      { type: 'resource_gain', amount: 1 },
-    ],
-    desc: '造成 175% 火系法伤，对目标施加 2 层【灼烧】（3 回合），并凝聚 1 点余烬。',
-  }),
-  active('flame_mage', 'flm_a3', '火焰风暴', 10, {
-    element: 'fire',
-    targetType: 'all_enemies',
-    cooldownTurns: 4,
-    damageMultiplier: 1.0,
-    tags: ['fire', 'aoe_damage', 'burn'],
-    effects: [
-      { type: 'damage', multiplier: 1.0, scalable: true },
-      { type: 'apply_status', statusId: 'burn', stacks: 1, duration: 3, baseChance: 0.85 },
-    ],
-    desc: '烈焰风暴吞没敌方全体造成 100% 火系法伤，并为每个受击目标施加 1 层【灼烧】（3 回合）。',
-  }),
-  active('flame_mage', 'flm_a4', '燃烧蔓延', 20, {
-    element: 'fire',
-    targetType: 'single_enemy',
-    cooldownTurns: 3,
-    damageMultiplier: 0.9,
-    tags: ['fire', 'burn', 'spread_burn'],
-    effects: [
-      { type: 'damage', multiplier: 0.9, scalable: true },
-      { type: 'spread_status', statusId: 'burn', maxTargets: 3, maxStacksToCopy: 2, fallbackStacks: 2, durationCap: 3, duration: 3 },
-    ],
-    desc: '造成 90% 火系法伤，并将主目标身上最多 2 层【灼烧】复制蔓延至其余敌方单位（单体时直接施加 2 层灼烧）。',
-  }),
-  active('flame_mage', 'flm_a5', '爆炎术', 30, {
-    element: 'fire',
-    targetType: 'single_enemy',
-    cooldownTurns: 3,
-    noResourceGenOnConsume: true,
-    damageMultiplier: 1.55,
-    tags: ['fire', 'burst', 'detonate_burn'],
-    effects: [
-      {
-        type: 'damage',
-        multiplier: 1.55,
-        scaleByStatusId: 'burn',
-        consumeStatusOnHit: true,
-        bonusPerStatusStack: 0.45,
-        scaleWithDotBonus: true,
-        scalable: true,
-      },
-    ],
-    desc: '引爆目标身上全部【灼烧】层数，造成 155% + 每层灼烧 45%（受持续伤害加成）的高额火系法伤。',
-  }),
-  active('flame_mage', 'flm_a6', '地狱之火', 40, {
-    element: 'fire',
-    targetType: 'front_row',
-    cooldownTurns: 4,
-    damageMultiplier: 1.4,
-    tags: ['fire', 'row_damage', 'burn', 'grievous_wound'],
-    effects: [
-      { type: 'damage', multiplier: 1.4, scalable: true },
-      { type: 'apply_status', statusId: 'burn', stacks: 1, duration: 3, baseChance: 0.85 },
-      { type: 'apply_status', statusId: 'grievous_wound', value: 0.4, duration: 2, baseChance: 0.85 },
-    ],
-    desc: '焚烧敌方一整排造成 140% 火系法伤，施加 1 层【灼烧】与【重伤】（受疗降低 40%，2 回合）。',
-  }),
-  ultimate('flame_mage', 'flm_u1', '终极·流星火雨', 15, {
-    element: 'fire',
-    targetType: 'all_enemies',
-    damageMultiplier: 2.15,
-    tags: ['fire', 'aoe_damage', 'burn'],
-    effects: [
-      { type: 'damage', multiplier: 2.15, scalable: true },
-      { type: 'apply_status', statusId: 'burn', stacks: 2, duration: 3, baseChance: 0.9 },
-    ],
-    desc: '【终极 100 EP】召唤流星火雨轰击敌方全体造成 215% 火系法伤，并施加 2 层【灼烧】（3 回合）。',
-  }),
-  ultimate('flame_mage', 'flm_u2', '终极·焚天爆裂', 40, {
-    element: 'fire',
-    targetType: 'single_enemy',
-    resourceCost: { consumeAll: true, minAmount: 0 },
-    damageMultiplier: 2.75,
-    tags: ['fire', 'burst', 'detonate_burn'],
-    effects: [
-      {
-        type: 'damage',
-        multiplier: 2.75,
-        bonusPerResource: 0.2,
-        scaleByStatusId: 'burn',
-        consumeStatusOnHit: true,
-        bonusPerStatusStack: 0.45,
-        scaleWithDotBonus: true,
-        scalable: true,
-      },
-    ],
-    desc: '【终极 100 EP】单体 275% 火系法伤，引爆全部【灼烧】（每层 +45%）并消耗余烬（每点 +20%）。',
-  }),
-
-  // ==========================================================================
   // 7. 雷霆法师 (thunder_mage) — 连锁输出、麻痹与追加攻击 · 元素：lightning · 资源：电荷 (0..3)
   // ==========================================================================
   passive('thunder_mage', 'tm_passive', '超载电荷', {
@@ -686,117 +361,6 @@ const ALL_SKILLS = [
     desc: '【终极 100 EP】单体 420% 雷系法伤，消耗全部电荷（每点电荷额外 +45% 倍率）。',
   }),
 
-  // ==========================================================================
-  // 8. 潮汐法师 (tide_mage) — 潮湿附着、驱散与功能输出 · 元素：water · 资源：潮汐值 (0..3)
-  // ==========================================================================
-  passive('tide_mage', 'tdm_passive', '潮汐循环', {
-    element: 'water',
-    triggerEvent: 'OnActionEnd',
-    passiveKind: 'tide_cycle',
-    params: { maxStacks: 3, empowerBonus: 0.3 },
-    modifiers: [{ stat: 'cdr', mode: 'flat', value: 0.05 }],
-    desc: '【核心被动】水系技能附加【潮湿】附着并积累潮汐值（上限 3）；满层时下次技能效果 +30% 并清零；常驻冷却缩减 +5%。',
-  }),
-  active('tide_mage', 'tdm_a1', '水弹', 1, {
-    element: 'water',
-    targetType: 'single_enemy',
-    cooldownTurns: 1,
-    damageMultiplier: 1.15,
-    tags: ['tide', 'water', 'damage', 'wet'],
-    effects: [
-      { type: 'damage', multiplier: 1.15, scalable: true },
-      { type: 'apply_status', statusId: 'wet', duration: 3, guaranteed: true },
-    ],
-    desc: '发射高压水弹造成 115% 水系法伤，施加【潮湿】附着（3 回合）并推进潮汐循环。',
-  }),
-  active('tide_mage', 'tdm_a2', '巨浪', 1, {
-    element: 'water',
-    targetType: 'all_enemies',
-    cooldownTurns: 3,
-    damageMultiplier: 1.0,
-    tags: ['tide', 'water', 'aoe_damage', 'wet'],
-    effects: [
-      { type: 'damage', multiplier: 1.0, scalable: true },
-      { type: 'apply_status', statusId: 'wet', duration: 3, guaranteed: true },
-    ],
-    desc: '掀起巨浪席卷敌方全体造成 100% 水系法伤，并附加【潮湿】附着（3 回合）。',
-  }),
-  active('tide_mage', 'tdm_a3', '水流贯穿', 10, {
-    element: 'water',
-    targetType: 'same_column',
-    cooldownTurns: 2,
-    damageMultiplier: 2.0,
-    tags: ['tide', 'water', 'column', 'damage', 'wet'],
-    effects: [
-      { type: 'damage', multiplier: 2.0, scalable: true },
-      { type: 'apply_status', statusId: 'wet', duration: 3, guaranteed: true },
-    ],
-    desc: '激流洞穿同列所有敌人，各造成 200% 水系法伤并附加【潮湿】附着。',
-  }),
-  active('tide_mage', 'tdm_a4', '净化之泉', 20, {
-    element: 'water',
-    targetType: 'all_allies',
-    cooldownTurns: 3,
-    healAtkMultiplier: 0.55,
-    healMaxHpRatio: 0.04,
-    tags: ['tide', 'water', 'team_heal', 'dispel'],
-    effects: [
-      { type: 'dispel_status', targetScope: 'all_allies', maxCount: 1 },
-      { type: 'heal', casterMagicAtkMultiplier: 0.55, targetMaxHpRatio: 0.04, scalable: true },
-    ],
-    desc: '召唤净化清泉为全队驱散 1 个可驱散负面状态，并提供轻度即时治疗（55% 法伤 + 4% 最大生命）。',
-  }),
-  active('tide_mage', 'tdm_a5', '潮汐护盾', 30, {
-    element: 'water',
-    targetType: 'lowest_ally',
-    cooldownTurns: 2,
-    shieldAtkMultiplier: 1.55,
-    tags: ['tide', 'water', 'shield'],
-    effects: [
-      { type: 'shield', casterMagicAtkMultiplier: 1.55, duration: 3, scalable: true },
-    ],
-    desc: '为队友凝结基于 155% 法伤的水幕护盾，持续 3 回合。',
-  }),
-  active('tide_mage', 'tdm_a6', '深海漩涡', 40, {
-    element: 'water',
-    targetType: 'front_row',
-    cooldownTurns: 3,
-    damageMultiplier: 1.5,
-    tags: ['tide', 'water', 'row_damage', 'vulnerable', 'wet'],
-    effects: [
-      { type: 'damage', multiplier: 1.5, scalable: true },
-      { type: 'apply_status', statusId: 'wet', duration: 3, guaranteed: true },
-      { type: 'stat_debuff', debuffId: 'tdm_vortex_vuln', name: '深海易伤', stat: 'dmgTaken', pct: 0.15, duration: 2 },
-    ],
-    desc: '对一排敌人造成 150% 水系法伤，附加【潮湿】与【易伤】（受到伤害 +15%，2 回合）。',
-  }),
-  ultimate('tide_mage', 'tdm_u1', '终极·海神之怒', 15, {
-    element: 'water',
-    targetType: 'all_enemies',
-    damageMultiplier: 2.0,
-    tags: ['tide', 'water', 'aoe_damage', 'vulnerable', 'wet'],
-    effects: [
-      { type: 'damage', multiplier: 2.0, scalable: true },
-      { type: 'apply_status', statusId: 'wet', duration: 3, guaranteed: true },
-      { type: 'stat_debuff', debuffId: 'tdm_wrath_vuln', name: '海神威压', stat: 'dmgTaken', pct: 0.18, duration: 3 },
-    ],
-    desc: '【终极 100 EP】全体 200% 水系法伤，附加【潮湿】并使敌方全体受到的伤害提高 18%（3 回合）。',
-  }),
-  ultimate('tide_mage', 'tdm_u2', '终极·无尽潮汐', 40, {
-    element: 'water',
-    targetType: 'all_enemies',
-    damageMultiplier: 1.4,
-    shieldAtkMultiplier: 1.15,
-    tags: ['tide', 'water', 'aoe_damage', 'team_shield', 'wet'],
-    effects: [
-      { type: 'damage', multiplier: 1.4, scalable: true },
-      { type: 'apply_status', statusId: 'wet', duration: 3, guaranteed: true },
-      { type: 'shield', targetScope: 'all_allies', casterMagicAtkMultiplier: 1.15, duration: 3, scalable: true },
-    ],
-    desc: '【终极 100 EP】对敌方全体造成 140% 水系法伤与【潮湿】，同时为我方全队施加 115% 法伤护盾。',
-  }),
-
-  // ==========================================================================
   // 9. 生命祭司 (life_priest) — 持续治疗 · 资源：生机 (0..5)
   // ==========================================================================
   passive('life_priest', 'lp_passive', '生命循环', {

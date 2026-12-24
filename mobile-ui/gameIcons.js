@@ -1,3 +1,4 @@
+import { FIELD_SKILLS, FIELD_PATHS } from '../src/data/fieldPaths.js';
 import { gearById } from '../src/data/gear.js';
 /**
  * ============================================================================
@@ -14,72 +15,70 @@ import { gearById } from '../src/data/gear.js';
 import { GAME_ICON_PATHS } from './gameIconsData.js';
 
 /**
- * 113 个技能的精确 Game-icons 映射表：{ key, color, roleTag }
+ * 现行技能的精确 Game-icons 映射表：{ key, color, roleTag }
  */
+const fieldArt = {
+  wc_b: 'castle broken_shield fist shield shockwave stomp'.split(' '),
+  wc_r: 'blood_sword droplet cleave heart taunt whirlwind'.split(' '),
+  wc_t: 'shield castle stomp ban shockwave meteor'.split(' '),
+  gd_w: 'daggers cycle volley fist backstab whirlwind'.split(' '),
+  gd_h: 'sword bullseye crossed_swords daggers broken_shield execute'.split(' '),
+  gd_c: 'shield quiver execute cycle volley meteor'.split(' '),
+  fl_i: 'fire fire_wave fire buff_up meteor sunbeams'.split(' '),
+  fl_b: 'buff_up arcane fire_wave aura fire meteor'.split(' '),
+  fl_s: 'fire cycle fire_wave shield meteor aoe'.split(' '),
+  td_s: 'droplet cycle whirlwind shield tornado heal'.split(' '),
+  td_t: 'droplet sound_waves shockwave shield_reflect whirlwind aoe'.split(' '),
+  td_m: 'heal droplet volley holy aura tornado'.split(' '),
+};
 export const SKILL_ICON_MAP = {
-  // ==================== V8.0 12 固定角色全部 108 技能图标 ====================
-  // 1. 圣盾骑士
-  sk_passive: { key: 'shield', color: '#60a5fa', roleTag: '核心被动' },
-  sk_a1: { key: 'shield_bash', color: '#3b82f6', roleTag: '盾击眩晕' },
-  sk_a2: { key: 'taunt', color: '#f59e0b', roleTag: '强制挑衅' },
-  sk_a3: { key: 'castle', color: '#38bdf8', roleTag: '自身护盾' },
-  sk_a4: { key: 'shield_reflect', color: '#60a5fa', roleTag: '伤害分担' },
-  sk_a5: { key: 'shield', color: '#0ea5e9', roleTag: '队友护盾' },
-  sk_iron: { key: 'shield_reflect', color: '#ffbb71', roleTag: '格挡反击' },
-  sk_i1: { key: 'shield', color: '#ffbb71', roleTag: '格挡' },
-  sk_i2: { key: 'stomp', color: '#ffbb71', roleTag: '失衡' },
-  sk_i3: { key: 'war_horn', color: '#ffbb71', roleTag: '群嘲' },
-  sk_i4: { key: 'castle', color: '#ffbb71', roleTag: '群体反击' },
-  sk_oath: { key: 'heart', color: '#76dfce', roleTag: '誓约链接' },
-  sk_g1: { key: 'angel_wings', color: '#76dfce', roleTag: '转移净化' },
-  sk_g2: { key: 'hero_helm', color: '#76dfce', roleTag: '代受' },
-  sk_g3: { key: 'heal', color: '#76dfce', roleTag: '生命共享' },
-  sk_g4: { key: 'crown', color: '#76dfce', roleTag: '绝对守护' },
-  sk_light: { key: 'holy', color: '#ffdd85', roleTag: '圣光循环' },
-  sk_l2: { key: 'droplet', color: '#ffdd85', roleTag: '净化治疗' },
-  sk_l3: { key: 'aura', color: '#ffdd85', roleTag: '护盾复制' },
-  sk_l4: { key: 'sunbeams', color: '#ffdd85', roleTag: '圣光裁决' },
-  // 2. 狂战守卫
-  bg_passive: { key: 'blood_sword', color: '#ef4444', roleTag: '核心被动' },
-  bg_a1: { key: 'axe', color: '#ef4444', roleTag: '重斩攒怒' },
-  bg_a2: { key: 'taunt', color: '#f97316', roleTag: '前排战吼' },
-  bg_a3: { key: 'crossed_swords', color: '#f43f5e', roleTag: '血怒反击' },
-  bg_a4: { key: 'heart', color: '#10b981', roleTag: '耗怒回血' },
-  bg_a5: { key: 'buff_up', color: '#f97316', roleTag: '狂暴姿态' },
-  bg_a6: { key: 'shield', color: '#fb923c', roleTag: '不屈护盾' },
-  bg_u1: { key: 'cleave', color: '#fbbf24', roleTag: '终极群斩' },
-  bg_u2: { key: 'blood_sword', color: '#fbbf24', roleTag: '终极重生' },
+  ...Object.fromEntries(Object.values(FIELD_PATHS).flat().flatMap(p=>
+    [p.passive,p.core,...p.skills].map((id,i)=>{
+      const sk=FIELD_SKILLS[id];
+      return [id,{key:fieldArt[p.id][i],color:p.color,roleTag:sk.name}];
+    }))),
+  // ==================== V8.0 12 固定角色全部技能图标 ====================
+  // 1. 圣盾骑士（圣盾流 / 铁壁流 / 守护流）
+  sk_aegis_passive: { key: 'shield', color: '#38bdf8', roleTag: '圣盾被动' },
+  sk_aegis_core: { key: 'holy', color: '#7dd3fc', roleTag: '圣盾核心' },
+  sk_s1: { key: 'shield_bash', color: '#38bdf8', roleTag: '猛击转盾' },
+  sk_s2: { key: 'shield_reflect', color: '#0ea5e9', roleTag: '护盾全驱' },
+  sk_s3: { key: 'sunbeams', color: '#fbbf24', roleTag: '十字爆盾' },
+  sk_s4: { key: 'aura', color: '#38bdf8', roleTag: '充能气场' },
+  sk_iron_passive: { key: 'castle', color: '#f59e0b', roleTag: '铁壁被动' },
+  sk_iron_core: { key: 'shield_reflect', color: '#fbbf24', roleTag: '铁壁核心' },
+  sk_i1: { key: 'shield_reflect', color: '#f59e0b', roleTag: '防守反击' },
+  sk_i2: { key: 'castle', color: '#fb923c', roleTag: '举盾屏障' },
+  sk_i3: { key: 'taunt', color: '#f59e0b', roleTag: '强制嘲讽' },
+  sk_i4: { key: 'stomp', color: '#ef4444', roleTag: '着装冲击' },
+  sk_guard_passive: { key: 'arcane', color: '#34d399', roleTag: '守护被动' },
+  sk_guard_core: { key: 'sword', color: '#6ee7b7', roleTag: '战意核心' },
+  sk_g1: { key: 'cleave', color: '#34d399', roleTag: '圣光冲击' },
+  sk_g2: { key: 'skull', color: '#a855f7', roleTag: '虚弱光环' },
+  sk_g3: { key: 'hero_helm', color: '#10b981', roleTag: '挺身而出' },
+  sk_g4: { key: 'heal', color: '#6ee7b7', roleTag: '生命共享' },
+  // 2. 莽荒巨像
   // 3. 暗影刺客
-  sa_execution: { key: 'execute', color: '#fb7185', roleTag: '连环暗杀' },
-  sa_breach: { key: 'broken_shield', color: '#fb923c', roleTag: '洞察破绽' },
-  sa_hunt: { key: 'daggers', color: '#c084fc', roleTag: '如影随形' },
-  sa_d2: { key: 'backstab', color: '#fb7185', roleTag: '封喉' },
-  sa_d3: { key: 'execute', color: '#f43f5e', roleTag: '残月刃' },
-  sa_b2: { key: 'broken_shield', color: '#fb923c', roleTag: '裂甲横扫' },
-  sa_b3: { key: 'dagger', color: '#fdba74', roleTag: '断筋' },
-  sa_h1: { key: 'bullseye', color: '#d8b4fe', roleTag: '撒网' },
-  sa_h2: { key: 'dagger', color: '#a78bfa', roleTag: '追踪飞刃' },
-  sa_h3: { key: 'backstab', color: '#818cf8', roleTag: '猎影突进' },
-  sa_h4: { key: 'daggers', color: '#9333ea', roleTag: '夜幕围猎' },
-  sa_passive: { key: 'dagger', color: '#a855f7', roleTag: '核心被动' },
-  sa_a1: { key: 'daggers', color: '#c084fc', roleTag: '突袭攒杀' },
-  sa_a2: { key: 'bullseye', color: '#e879f9', roleTag: '致命准备' },
-  sa_a3: { key: 'backstab', color: '#a855f7', roleTag: '切后背刺' },
-  sa_a4: { key: 'skull', color: '#818cf8', roleTag: '暗影隐匿' },
-  sa_a5: { key: 'broken_shield', color: '#f43f5e', roleTag: '穿甲打击' },
-  sa_a6: { key: 'execute', color: '#dc2626', roleTag: '满杀爆发' },
-  sa_u1: { key: 'execute', color: '#fbbf24', roleTag: '残血斩杀' },
-  sa_u2: { key: 'backstab', color: '#fbbf24', roleTag: '切后穿甲' },
-  // 4. 连击武者
-  cf_passive: { key: 'fist', color: '#10b981', roleTag: '核心被动' },
-  cf_a1: { key: 'buff_up', color: '#34d399', roleTag: '蓄势攒气' },
-  cf_a2: { key: 'crossed_swords', color: '#10b981', roleTag: '三段连击' },
-  cf_a3: { key: 'broken_shield', color: '#f59e0b', roleTag: '四段破甲' },
-  cf_a4: { key: 'tornado', color: '#22c55e', roleTag: '六段疾风' },
-  cf_a5: { key: 'spear', color: '#38bdf8', roleTag: '同列贯穿' },
-  cf_a6: { key: 'lightning', color: '#34d399', roleTag: '极限蓄力' },
-  cf_u1: { key: 'whirlwind', color: '#fbbf24', roleTag: '终极百裂' },
-  cf_u2: { key: 'fist', color: '#fbbf24', roleTag: '终极八连' },
+  // 3. 暗影刺客 (shadow_assassin) — 放血流 / 刺杀流 / 分身流
+  sa_bleed_passive: { key: 'droplet', color: '#f43f5e', roleTag: '放血被动' },
+  sa_bleed_core: { key: 'daggers', color: '#fb7185', roleTag: '放血核心' },
+  sa_b1: { key: 'daggers', color: '#f43f5e', roleTag: '双刃连击' },
+  sa_b2: { key: 'bullseye', color: '#fbbf24', roleTag: '原地蓄势' },
+  sa_b3: { key: 'backstab', color: '#f97316', roleTag: '突进横扫' },
+  sa_b4: { key: 'execute', color: '#dc2626', roleTag: '流血斩杀' },
+  sa_stealth_passive: { key: 'skull', color: '#818cf8', roleTag: '刺杀被动' },
+  sa_stealth_core: { key: 'stars', color: '#6366f1', roleTag: '刺杀核心' },
+  sa_t1: { key: 'backstab', color: '#a78bfa', roleTag: '闪击背刺' },
+  sa_t2: { key: 'bullseye', color: '#818cf8', roleTag: '隐身蓄猎' },
+  sa_t3: { key: 'tornado', color: '#6366f1', roleTag: '九宫烟雾' },
+  sa_t4: { key: 'execute', color: '#c084fc', roleTag: '终极撤步' },
+  sa_clone_passive: { key: 'skull', color: '#a855f7', roleTag: '分身被动' },
+  sa_clone_core: { key: 'bullseye', color: '#d8b4fe', roleTag: '分身核心' },
+  sa_c1: { key: 'dagger', color: '#c084fc', roleTag: '破甲苦无' },
+  sa_c2: { key: 'buff_up', color: '#a855f7', roleTag: '本能强化' },
+  sa_c3: { key: 'daggers', color: '#9333ea', roleTag: '暗影幻象' },
+  sa_c4: { key: 'execute', color: '#e879f9', roleTag: '影杀刷新' },
+  // 4. 铳刃舞者
   // 5. 冰霜法师
   fm_passive: { key: 'frost', color: '#38bdf8', roleTag: '核心被动' },
   fm_a1: { key: 'ice_bolt', color: '#38bdf8', roleTag: '冰刺攒寒' },
@@ -91,15 +90,6 @@ export const SKILL_ICON_MAP = {
   fm_u1: { key: 'frost', color: '#fbbf24', roleTag: '终极零度' },
   fm_u2: { key: 'ice_bolt', color: '#fbbf24', roleTag: '终极冰棺' },
   // 6. 烈焰法师
-  flm_passive: { key: 'fire', color: '#f97316', roleTag: '核心被动' },
-  flm_a1: { key: 'fire', color: '#f97316', roleTag: '火球攒热' },
-  flm_a2: { key: 'fire_wave', color: '#ef4444', roleTag: '烈焰攒热' },
-  flm_a3: { key: 'aoe', color: '#f97316', roleTag: '全体风暴' },
-  flm_a4: { key: 'stars', color: '#fb923c', roleTag: '蓄热增伤' },
-  flm_a5: { key: 'meteor', color: '#dc2626', roleTag: '蓄热爆炎' },
-  flm_a6: { key: 'fire_wave', color: '#ea580c', roleTag: '横排狱火' },
-  flm_u1: { key: 'meteor', color: '#fbbf24', roleTag: '终极火雨' },
-  flm_u2: { key: 'fire', color: '#fbbf24', roleTag: '终极焚天' },
   // 7. 雷霆法师
   tm_passive: { key: 'lightning', color: '#eab308', roleTag: '核心被动' },
   tm_a1: { key: 'lightning', color: '#facc15', roleTag: '雷击攒荷' },
@@ -111,15 +101,6 @@ export const SKILL_ICON_MAP = {
   tm_u1: { key: 'lightning_storm', color: '#fbbf24', roleTag: '终极天雷' },
   tm_u2: { key: 'lightning', color: '#fbbf24', roleTag: '终极审判' },
   // 8. 潮汐法师
-  tdm_passive: { key: 'droplet', color: '#06b6d4', roleTag: '核心被动' },
-  tdm_a1: { key: 'droplet', color: '#22d3ee', roleTag: '水弹循环' },
-  tdm_a2: { key: 'whirlwind', color: '#06b6d4', roleTag: '全体巨浪' },
-  tdm_a3: { key: 'arcane', color: '#38bdf8', roleTag: '同列贯穿' },
-  tdm_a4: { key: 'heal', color: '#10b981', roleTag: '全队清泉' },
-  tdm_a5: { key: 'shield', color: '#22d3ee', roleTag: '潮汐护盾' },
-  tdm_a6: { key: 'tornado', color: '#0ea5e9', roleTag: '漩涡易伤' },
-  tdm_u1: { key: 'aoe', color: '#fbbf24', roleTag: '终极海神' },
-  tdm_u2: { key: 'shield_reflect', color: '#fbbf24', roleTag: '终极攻盾' },
   // 9. 生命祭司
   lp_passive: { key: 'heal', color: '#22c55e', roleTag: '核心被动' },
   lp_a1: { key: 'heal', color: '#22c55e', roleTag: '单体治疗' },
@@ -414,7 +395,9 @@ export const WEAPON_ICON_MAP = {
   rune_greatsword: { key: 'wpn_rune_greatsword', color: '#3b82f6', label: '符文重剑' },
   mithril_katana: { key: 'wpn_mithril_katana', color: '#a855f7', label: '秘银太刀' },
   dawn_greatsword: { key: 'wpn_dawn_greatsword', color: '#f59e0b', label: '破晓巨刃' },
-  battle_axe: { key: 'wpn_battle_axe', color: '#ef4444', label: '狂战重斧' },
+  wild_colossus_1:{key:'fist',label:'裂岳重拳',color:'#ff944a'},
+  gunblade_dancer_1:{key:'crossed_swords',label:'双星铳刃',color:'#50e3d3'},
+  battle_axe: { key: 'wpn_battle_axe', color: '#ef4444', label: '重斧' },
   twin_daggers: { key: 'wpn_twin_daggers', color: '#e879f9', label: '淬毒双匕' },
   elven_bow: { key: 'wpn_elven_bow', color: '#34d399', label: '精灵长弓' },
   arcane_staff: { key: 'wpn_arcane_staff', color: '#38bdf8', label: '星辉法杖' },
@@ -434,6 +417,7 @@ const WEAPON_BY_RARITY = {
 };
 
 const WEAPON_BY_CLASS = {
+  wild_colossus:'wild_colossus_1',gunblade_dancer:'gunblade_dancer_1',
   warrior: 'battle_axe',
   assassin: 'twin_daggers',
   archer: 'elven_bow',
@@ -480,15 +464,18 @@ export function resolveWeaponVisual(item = null, heroClassId = null, svgClass = 
   };
 }
 
+const PIXEL_BASE = typeof window !== 'undefined' && !window.location?.pathname?.includes('/mobile-ui/') ? './assets/pixel' : '../assets/pixel';
+
 function equipmentImage(path, cls) {
-  return '<img class="' + cls + ' gear-sprite" src="../assets/pixel/' + path + '.png" alt="">';
+  return '<img class="' + cls + ' gear-sprite" src="' + PIXEL_BASE + '/' + path + '.png" alt="">';
 }
 
 // Older saves use weaponIcon or a rarity, without a template ID.
 const legacyWeapons = {
-  battle_axe:'gear/berserker_guard_1', twin_daggers:'gear/shadow_assassin_1',
+  wild_colossus_1:'gear/wild_colossus_1',gunblade_dancer_1:'gear/gunblade_dancer_1',
+  battle_axe:'gear/wild_colossus_1', twin_daggers:'gear/shadow_assassin_1',
   holy_mace:'gear/holy_bishop_1', crystal_wand:'gear/frost_mage_2',
-  arcane_staff:'gear/thunder_mage_1', halberd:'gear/berserker_guard_3',
+  arcane_staff:'gear/thunder_mage_1', halberd:'gear/wild_colossus_3',
   shard_sword:'gear/shadow_assassin_2', greatsword:'items/weapons/rune_greatsword',
 };
 const legacyArmor = {
@@ -554,8 +541,8 @@ const EQUIP_SLOT_ICON_TIERS = {
 export function resolveEquipVisual(slotId, item = null, heroClassId = null, svgClass = 'gi-wpn-svg') {
   const t = gearById[item?.templateId];
   if (t) {
-    return { typeId:t.id, key:t.icon, color:item.color || '#93c5fd', label:t.name,
-      icon:equipmentImage('gear/' + t.id, svgClass) };
+    return { typeId: t.id, key: t.icon, color: item.color || '#93c5fd', label: t.name,
+      icon: equipmentImage('gear/' + (t.artId || t.id), svgClass) };
   }
   if (slotId === 'weapon') {
     return resolveWeaponVisual(item, heroClassId, svgClass);

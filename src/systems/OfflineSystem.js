@@ -244,7 +244,7 @@ export class OfflineSystem {
       const charId = m.hero.characterId || m.hero.classId;
       if (charId === 'war_bard') teamOffenseBonus += 0.14;
       else if (charId === 'curse_warlock') teamOffenseBonus += 0.16;
-      else if (charId === 'berserker_guard') teamOffenseBonus += 0.04;
+      else if (charId === 'wild_colossus') teamOffenseBonus += 0.04;
       if (m.hero.equippedUltimateId) teamOffenseBonus += 0.03;
     }
     const effectivePartyDps = Math.max(1, partyDps * Math.min(1.45, teamOffenseBonus));

@@ -43,7 +43,7 @@ for(const style of ['cast','aura','guard']){
 writeFileSync(root+'actor.png',atlas(frames,64,64,16));
 writeFileSync(root+'poses.png',atlas([0,5,7,10,23,39].map(i=>frames[i]),64,64,3,4));
 const samples=[];
-for(const [id,title] of [['flm_a1','火球术'],['fm_a1','冰霜'],['sk_passive','守护'],['sa_a1','影刃']]){
+for(const [id,title] of [['fl_i1','火球术'],['fm_a1','冰霜'],['sk_aegis_passive','守护'],['sa_b1','影刃']]){
  const s=SKILL_VFX_MAP[id],mod=await loadPixelfxModule(s.fx);
  const scene=createPerformance(mod,s,getFxMotionKind(s.fx)),{width:w,height:h}=scene;
  const f=createFrame(w,h),seq=[];
@@ -52,7 +52,7 @@ for(const [id,title] of [['flm_a1','火球术'],['fm_a1','冰霜'],['sk_passive'
    const b=Buffer.alloc(w*h*4);composite(f,b);seq.push(b);
  }
  samples.push({title,w,h,n:seq.length,img:atlas(seq,w,h,8).toString('base64')});
- if(id==='flm_a1'){
+ if(id==='fl_i1'){
    const picks=[1,8,12,16,21,28].map(i=>Buffer.from(seq[i]));
    for(const b of picks)for(let j=0;j<b.length;j+=4){
      const a=b[j+3]/255;
