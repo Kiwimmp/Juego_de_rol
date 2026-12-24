@@ -1,5 +1,7 @@
 # 放置 RPG V8.0 最终重构交付报告 (`REFACTOR_V8_REPORT.md`)
 
+> **历史归档（V8.0 交付报告，2026-12-11）**：记录 v8.0.2 的交付与测试，不代表当前版本。当前文档见 [README.md](README.md)、[docs/BATTLE_RULES.md](docs/BATTLE_RULES.md) 与 [docs/SYSTEMS.md](docs/SYSTEMS.md)。
+
 > **交付版本**：`v8.0.2`（分支 `gem-test`，基于 `v7.31.1` / `8550f2a` 增量重构并完成 V8.0 需求修订）
 > **交付日期**：2026-12-11
 > **架构红线**：原生 JS ES Modules + 原生 DOM/CSS + `GameEngine` + `EventBus` + 单一 `state` 状态树，零第三方运行时依赖；严格保留未提交用户文件（`待办.txt`、`assets/pixel/_cc0_original/`、`assets/test/`）。

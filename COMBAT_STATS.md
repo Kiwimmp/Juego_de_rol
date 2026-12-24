@@ -1,5 +1,7 @@
 # 统一战斗属性注册表文档 (`COMBAT_STATS.md`)
 
+> **时效说明（2026-12-25）**：本文为 V8.0 引入扩展战斗属性时的基线设计，字段定义仍适用；当前实际属性以 `src/data/combatStats.js` 为准。旧 `talentRanks` 技能树现已停用（数据留存、不可加点），扩展属性当前主要来自角色模板、核心被动、装备/宝石与临时状态；现行系统见 [docs/SYSTEMS.md](docs/SYSTEMS.md)，文档入口见 [docs/README.md](docs/README.md)。
+
 > 源码位置：[src/data/combatStats.js](src/data/combatStats.js) · [src/systems/StatSystem.js](src/systems/StatSystem.js)
 > 导出数据表：`exports/csv/31_combat_stats.csv` · `exports/json/31_combat_stats.json`
 > 适用版本：**V8.0（正式注册接入） · V9.0（装备词条扩展预留）**

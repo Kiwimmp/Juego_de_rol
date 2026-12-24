@@ -1,5 +1,7 @@
 # 庄园（养成）模块重做方案
 
+> **历史方案记录（v7.10.0 基线）**：用于追溯庄园重做设计；当前实现与数值以 `src/` 和 [SYSTEMS.md](SYSTEMS.md) 为准，文档入口见 [README.md](README.md)。
+
 > 版本基线：v7.10.0（存档 v7）  
 > 涉及代码：`src/data/lifeSkills.js`、`src/systems/LifeSystem.js`、`src/GameEngine.js`、`mobile-ui/MobileUI.js`、`src/data/unlocks.js`
 

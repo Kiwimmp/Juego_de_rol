@@ -1,5 +1,7 @@
 # Combat Lab 开发计划（Phase 0）
 
+> **历史开发记录（v8.0.2 基线）**：仅用于追溯 Combat Lab 的设计过程；当前使用说明见 [COMBAT_LAB.md](COMBAT_LAB.md)，项目现状见 [README.md](README.md)。
+
 > 基准：v8.0.2 / `gem-test` / 2026-12-11
 > 状态：Phase 0 完成，进入 Phase 1–7 实现
 

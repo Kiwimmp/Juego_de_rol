@@ -1,5 +1,7 @@
 # LibreSprite 可分层编辑像素素材库 (`assets/libresprite/`)
 
+> 当前同步版本：v8.2.0（2026-12-25）。美术与特效规则见 [docs/BATTLE_RULES.md](../../docs/BATTLE_RULES.md) 与 [docs/SYSTEMS.md](../../docs/SYSTEMS.md) 第 8 节；文档入口见 [docs/README.md](../../docs/README.md)。
+
 本目录存放项目的 **32×32 英雄、装备及其他像素素材**，以及单独尺寸的战斗特效工程，使用本机 **LibreSprite 1.3** 绘制并生成。
 
 ## 1. 统一 4 图层结构（方便后续局部修改）

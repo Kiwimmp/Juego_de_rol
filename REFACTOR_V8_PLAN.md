@@ -1,5 +1,7 @@
 # 放置 RPG V8.0 —— 固定角色、职业技能树与异常状态重构实施计划 (`REFACTOR_V8_PLAN.md`)
 
+> **历史归档（V8.0 重构计划，2026-12）**：记录当时的基线与实施方案，不代表当前状态。当前文档见 [README.md](README.md)、[docs/BATTLE_RULES.md](docs/BATTLE_RULES.md) 与 [docs/SYSTEMS.md](docs/SYSTEMS.md)。
+
 > **基线版本**：v7.31.1（分支 `gem-test`，提交 `8550f2a`）
 > **当前增量修订基准**：v8.0.1（提交 `4f77bfa`） → **V8.0 需求修订版（异常状态 / 统一战斗属性 / 元素底层 / 十二职业修订 / 长期架构预留）**
 > **生成与修订日期**：2026-12-11

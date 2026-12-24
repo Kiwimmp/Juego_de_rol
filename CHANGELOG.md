@@ -4,6 +4,35 @@
 
 ---
 
+## [v8.2.0] - 2026-12-25
+
+### 新增与重做 (Added / Reworked)
+- **6×5 竖屏轻战棋**：棋盘改为 6 行 × 5 列（我方 4–5 行、敌方 0–1 行、中立 2–3 行；我方朝上、敌方朝下）；攻击前免费移动 1 格；技能范围、位移、碰撞与手动预览统一按网格坐标结算。旧 9 格布阵只保留初始站位映射，移除九宫格属性/伤害/仇恨加成。
+- **六名角色三流派重做（18 条流派）**：
+  - 圣盾骑士：圣盾流 / 铁壁流 / 守护流；暗影刺客：放血流 / 刺杀流 / 分身流；
+  - 烈焰法师：业火流 / 爆裂流 / 焦土流；潮汐法师：喷涌流 / 潮汐流 / 浸润流（火海、火山、水雾、暗流、细雨、洪流等场地与地形）；
+  - 新增 **莽荒巨像**（碎骨流 / 血怒流 / 泰坦流）与 **铳刃舞者**（华尔兹流 / 猎杀流 / 重炮流），移除 **狂战守卫** 与 **连击武者**；旧档按角色实例与武器模板自动迁移。
+  - 六名重做角色 Lv.1 起可整套切换三流派（每套 1 被动 + 1 核心 + 4 主动）；旧六名角色保留原技能树与终极技能体系。
+- **战斗修复与规则统一（P0–P2，01–12 全部验收）**：
+  - 骑士击杀接入 `_handleEnemyKilled` 并补全清场边界；三流派自动测试改读 `path.core`；骑士公式对齐 `calcDamage`（目标减伤、contentLevel、固定比例碰撞与失衡）；
+  - 猎手暴伤（`critDmgFlat`）与通用增伤（`dmgAmp`）恢复，0–3 层猎手为 1.65 / 2.00 / 2.35 / 2.70 倍；
+  - 终极一击命中/朝向、烟雾隐身与选敌、强制嘲讽、着装冲击中心落位、守护流自动空挥、战斗伤害统计（扣血/削盾/溢出分列）等；
+  - 新增 [docs/BATTLE_RULES.md](docs/BATTLE_RULES.md)、[战斗修复清单.md](战斗修复清单.md)、`scripts/verify-battle-docs.js`、`scripts/benchmark-battle-720.js` 与 [docs/BATTLE_RETEST_720.md](docs/BATTLE_RETEST_720.md)（720 场复测基线）。
+- **桌面网页版重构**：`index.html` / `style.css` / `src/main.js` 与新增 `src/ui/DesktopBattle.js`、`DesktopHeroes.js`、`DesktopModules.js` 重构为正式桌面网页版（选关地图、6×5 棋盘、范围/落点预览、PixelFX 战场、英雄图鉴/三流派/装备/加点、庄园/工坊/集市/迷宫、设置与存档）；`DebugUI.js` 收拢为 `DesktopUI` 并保留兼容导出；新增 `scripts/verify-desktop-ui.js`。
+- **美术与特效**：LibreSprite 新角色与武器素材（`wild_colossus`、`gunblade_dancer` 及 6 把专属武器）；重做 **盾牌冲击** 为 24 帧 Heavy cleave 风格像素特效（4 图层、第 7 帧命中、200ms 标准命中点），接入 `assets/pixelfx/fx/melee/shield-bash.js`、`pixelVfx.js` 与 `verify-shield-bash.js`。
+- **文档同步**：新增 [docs/README.md](docs/README.md) 文档中心与 [docs/SYSTEMS.md](docs/SYSTEMS.md) 当前系统总览；V8.0.2 系统设计归档至 [docs/archive/SYSTEMS_V8.0.md](docs/archive/SYSTEMS_V8.0.md)；历史文档加注时效与现行入口；README 更新为 v8.2.0 当前状态。
+
+### 变更 (Changed)
+- 当前测试基线：`verify-v8` 117、`verify-v7` 66、`verify-shield-knight` 173、`verify-assassin` 190、`verify-wild-colossus / gunblade-dancer / flame-mage / tide-mage`、`verify-field-roster`（81 种四人流派组合）、`verify-tactics-grid` 104、`verify-battle-docs`、`verify-desktop-ui`、`verify-shield-bash`、`verify-passives` 63、`verify-gear`（71 模板）、`verify-inventory-art`（72 套四层素材）、`verify-monster-themes`、`verify-campaign`、`verify-forge`、`verify-combat-lab` 23、`verify-skill-actor` 280 双向映射，共 21 个验证脚本。
+- 存档结构仍为 **V8**；`party.slots` 保持 9 格以兼容旧档与阵型界面；新增数据字段均带默认值/迁移。
+- 待定规则 A～F 保持原样；本次未调整职业倍率或数值平衡。
+
+### 说明 (Notes)
+- 720 场复测（2026-12-24）早于 Field 四角色重做，仅覆盖圣盾/铁壁/守护、放血/刺杀/分身六条路线；现行 18 流派规则以 `docs/BATTLE_RULES.md` 为准。
+- PC 正式版不再在导航中暴露 Combat Lab；开发工具仍可通过 `/dev/combat-lab.html` 直链访问，说明见 [COMBAT_LAB.md](COMBAT_LAB.md)。
+
+---
+
 ## [v8.1.0] - 2026-12-21
 
 ### 新机制 (Added)

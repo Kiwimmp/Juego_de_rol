@@ -1,7 +1,7 @@
 # Combat Lab 使用说明
 
 > 入口：`/dev/combat-lab.html`（开发服务器 `npm run dev` 后访问）
-> 版本：v8.0.2 工程 / Combat Lab v1
+> 版本：v8.2.0 工程 / Combat Lab v1（V8.0.2 引入，工具仍可用）
 > 性质：开发者工具，不属于玩家正式玩法，不在移动端玩家导航中提供入口。
 
 ---
@@ -30,7 +30,7 @@ npm run dev
 http://127.0.0.1:3000/dev/combat-lab.html
 ```
 
-桌面开发者界面（`index.html`）顶部导航也新增了 **🧪 Combat Lab** 入口（新标签页打开）。
+桌面网页版（`index.html`）已在 v8.2.0 重构为正式玩家界面，导航不再暴露 Combat Lab；仍可通过上方 `/dev/combat-lab.html` 直链使用。Combat Lab 是开发工具，不属于玩家玩法。
 
 ### 第一次测试建议
 
@@ -95,7 +95,7 @@ http://127.0.0.1:3000/dev/combat-lab.html
 
 - 每个测试实例：`new GameEngine({ enablePersistence: false, seed })`。
 - 不调用引擎 `start()`，不启动自动战斗/生活循环。
-- 不读写正式存档 key `idle_rpg_party_save_v7`。
+- 不读写正式存档 key `idle_rpg_party_save_v8`。
 - 角色修改只发生在隔离 `state.roster/party` 上。
 - 预设使用独立 key：`idle_rpg_combat_lab_presets_v1`。
 - 关闭页面后正式游戏不受影响。
@@ -143,7 +143,7 @@ import { createCharacterEngine } from './TestStateFactory.js';
 
 ## 9. 限制与已知问题
 
-1. `verify-v7.js` 在 V8.0.2 基线有 2 个既有失败（CSV 表数量 31 vs 29、角色库满抽卡拒绝），与 Combat Lab 无关，详见报告。
+1. V8.0.2 时期 `verify-v7.js` 曾有 2 个既有失败（CSV 表数量、角色库满抽卡拒绝）；当前版本已修复，`verify-v7.js` 66/66 通过。
 2. 状态模块的 10000 次模拟目前在主线程分批执行，可能短暂卡顿；没有取消按钮。
 3. 完整战斗的最大行动数是硬上限，用于防止无限循环；不是完整 V10 关卡结算。
 4. 治疗模块只测即时治疗；HoT 需在完整战斗或 DoT 状态中观察。
@@ -157,5 +157,6 @@ import { createCharacterEngine } from './TestStateFactory.js';
 
 - 开发计划：`COMBAT_LAB_PLAN.md`
 - 开发报告：`COMBAT_LAB_REPORT.md`
-- 系统总览：`docs/SYSTEMS.md`
+- 文档中心：`docs/README.md`
+- 当前系统总览：`docs/SYSTEMS.md`
 - 回归：`node scripts/verify-combat-lab.js`、`node scripts/verify-v7.js`

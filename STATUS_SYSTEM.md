@@ -1,5 +1,9 @@
 # 通用异常状态系统设计文档 (`STATUS_SYSTEM.md`)
 
+> **时效说明（2026-12-25）**：本文主体为 **V8.0 基线**（27 项状态）的设计；当前 `src/data/statusEffects.js` 共 **32 项**，在 V8.0 基础上新增 5 项：`weakness`（虚弱，伤害 −35%）、`gunblade_imbalance`（失衡，重装冲锋失手判定）、`imbalance`（失衡，碰撞：造成伤害 −15%、受到伤害 +10%，1 回合）、`shadow_mark`（暗影标记，持续 4 回合、最多 3 层，每层使分身/影子增伤 10%）、`stealth`（隐身，不可被敌方单体选中）。当前状态数值以 `src/data/statusEffects.js` 与 [BATTLE_RULES.md](docs/BATTLE_RULES.md) 为准。
+>
+> 文档入口：[docs/README.md](docs/README.md) · [现行系统设计](docs/SYSTEMS.md)
+
 > 源码位置：[src/data/statusEffects.js](src/data/statusEffects.js) · [src/systems/StatusSystem.js](src/systems/StatusSystem.js) · [src/core/EventBus.js](src/core/EventBus.js)
 > 适用版本：**V8.0（正式实现）**
 
@@ -25,7 +29,7 @@
 
 ---
 
-## 3. 完整状态配置表（27 项）
+## 3. 完整状态配置表（V8.0 基线 27 项；当前 32 项，新增 5 项见文首）
 
 | statusId | 名称 | 分类 | 元素 | 叠加策略 | 最大层数 | 默认回合 | 基础概率 | 可驱散 | 命中/抗性/控强/控抗 | 核心效果 |
 |---|---|---|---|---|---:|---:|---:|---|---|---|

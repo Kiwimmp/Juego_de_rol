@@ -1,5 +1,7 @@
 # Juice & Game-Feel Changes Log
 
+> **历史改动日志（v7.22.0，2026-12-09）**：保留当时的手感/音频/HUD 记录；当前系统与文档入口见 [README.md](README.md) 与 [docs/README.md](docs/README.md)。
+
 ## 2026-12-09 — v7.22.0 Major Game-Feel, Audio & HUD Accessibility Pass
 
 ### Files Added / Changed

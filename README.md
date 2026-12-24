@@ -1,87 +1,144 @@
-> [现行战斗规则](docs/BATTLE_RULES.md) 覆盖 6×5 棋盘和六名重做角色的 18 条流派。以下 V8.0 内容保留作历史参考。
+# 勇者纪元 · 战棋冒险 — Idle RPG Framework
 
-# Idle RPG Framework (V8.0 — 12 固定角色、职业技能树与九宫格小队框架)
+> **当前版本 v8.2.0**（2026-12-25） · 存档结构 **V8** · 主分支 `main` / 开发分支 `gem-test`
+>
+> **文档入口**：[文档中心](docs/README.md) · [现行战斗规则](docs/BATTLE_RULES.md) · [当前系统设计](docs/SYSTEMS.md)
 
-一套**纯原生 JavaScript (ES Modules)、零第三方运行时依赖、逻辑与表现彻底分离**的放置 RPG 完整游戏框架。
-当前版本 **v8.0.0** 内置 **12 名固定职业角色、108 专属技能（12 核心被动 + 72 主动 + 24 终极）、36 分支 180 节点数据驱动职业技能树、独立技能等级升级、终极能量 EP 与 12 种职业资源、九宫格最多 6 人编队、异界迷宫、完整 V7→V8 幂等存档迁移**，并提供桌面调试版与 `402×874` 竖屏手游版双端 UI。
+一套**纯原生 JavaScript（ES Modules）、零第三方运行时依赖、逻辑与表现分离**的放置 RPG 完整游戏：
+6×5 轻战棋、12 名固定角色、六名重做角色的 18 条流派、6×5 战斗与场地机制、桌面网页版与 `402×874` 竖屏手游版双端 UI，以及配套的像素美术、验证脚本和平衡基准。
 
-> **Combat Lab（开发者工具，v8.0.3）**：`npm run dev` 后访问 [`/dev/combat-lab.html`](dev/combat-lab.html)，或从桌面调试版顶部「🧪 Combat Lab」进入。直接复用真实 `GameEngine / StatSystem / CombatSystem / StatusSystem`，使用隔离状态，不读写正式存档；支持伤害、多段、DoT、治疗、护盾、异常状态、资源、完整战斗、A/B、属性曲线。说明见 [COMBAT_LAB.md](COMBAT_LAB.md)。
+---
 
 ## 快速开始
 
 ```bash
-# 1. 启动零依赖本地静态开发服务器
-#    桌面调试版: http://127.0.0.1:3000/
-#    竖屏手游版: http://127.0.0.1:3000/mobile-ui/
+# 1. 启动零依赖本地静态服务器
+#    桌面网页版：http://127.0.0.1:3000/
+#    竖屏手游版：http://127.0.0.1:3000/mobile-ui/
+#    Combat Lab（开发工具）：http://127.0.0.1:3000/dev/combat-lab.html
 npm run dev
 
-# 2. 运行 V8.0 全量回归测试（69 项验收断言）
-npm run verify:v8
+# 2. 核心回归（按改动范围选择；全部 21 个 verify-*.js 均可用 node 直接运行）
+node scripts/verify-v8.js            # V8 回归（当前 117 项）
+node scripts/verify-v7.js            # V7 历史回归（当前 66 项）
+node scripts/verify-shield-knight.js # 圣盾骑士三流派（173 项）
+node scripts/verify-assassin.js      # 暗影刺客三流派（190 项）
+node scripts/verify-wild-colossus.js # 莽荒巨像三流派
+node scripts/verify-gunblade-dancer.js # 铳刃舞者三流派
+node scripts/verify-flame-mage.js    # 烈焰法师三流派
+node scripts/verify-tide-mage.js     # 潮汐法师三流派
+node scripts/verify-field-roster.js  # 12 人阵容 + 81 种四人流派组合 + 旧档迁移
+node scripts/verify-tactics-grid.js  # 6×5 棋盘、范围、位移与碰撞（104 项）
+node scripts/verify-desktop-ui.js    # 桌面网页版冒烟/结构回归
+node scripts/verify-shield-bash.js   # 盾牌冲击 24 帧特效/朝向/命中帧
+node scripts/verify-battle-docs.js   # 现行规则与设计稿一致性
+node scripts/verify-passives.js      # 核心被动（63 项）
+node scripts/verify-gear.js          # 装备与锻造（71 模板）
 
-# 3. 运行 12 小时小队成长仿真（含在线 vs 离线 1h 对比）
+# 3. 720 场战斗基准（详见 docs/BATTLE_RETEST_720.md）
+node scripts/benchmark-battle-720.js
+
+# 4. 12 小时成长仿真 / 平衡基准
 npm run sim
-
-# 4. 运行 12 固定角色同级同预算单目标 + 多目标平衡基准测试
 npm run sim:benchmark
 
-# 5. 横向对比多套 4/6 人队伍组合
-node scripts/simulate.js --compare --hours=6
-
-# 6. 导出全部 29 张策划配置表（CSV + JSON 到 exports/）
+# 5. 导出策划数据表到 exports/（CSV + JSON）
 npm run export
 ```
 
-## 核心架构模块
+---
+
+## 当前 12 名固定角色
+
+初始队伍：**圣盾骑士、暗影刺客、烈焰法师、圣光主教**。角色库全局唯一，可通过金币指定招募或 10 碎片不重复抽卡获得。
+
+| 英雄 | 定位 | 当前构筑 |
+|---|---|---|
+| 圣盾骑士 | 坦克 / 物理 | **圣盾流 · 铁壁流 · 守护流** |
+| 莽荒巨像 | 坦克 / 物理 | **碎骨流 · 血怒流 · 泰坦流** |
+| 暗影刺客 | 物理输出 | **放血流 · 刺杀流 · 分身流** |
+| 铳刃舞者 | 物理输出 | **华尔兹流 · 猎杀流 · 重炮流** |
+| 冰霜法师 | 法术输出 | 冰霜控场（旧版单套技能） |
+| 烈焰法师 | 法术输出 | **业火流 · 爆裂流 · 焦土流** |
+| 雷霆法师 | 法术输出 | 连锁雷击（旧版单套技能） |
+| 潮汐法师 | 法术输出 | **喷涌流 · 潮汐流 · 浸润流** |
+| 生命祭司 | 治疗 | 持续治疗（旧版单套技能） |
+| 圣光主教 | 治疗 | 爆发治疗 / 复活（旧版单套技能） |
+| 诅咒术士 | 辅助 | 削弱 / 诅咒（旧版单套技能） |
+| 战歌吟游者 | 辅助 | 增益 / 充能（旧版单套技能） |
+
+- 六名重做角色（圣盾骑士、暗影刺客、莽荒巨像、铳刃舞者、烈焰法师、潮汐法师）从 **1 级**起可在战斗外一键切换整套流派：每套 = 1 被动 + 1 核心 + 4 主动，三流派不能混装。
+- 旧角色 **狂战守卫** 与 **连击武者** 已移除；旧档按英雄实例/武器模板迁移为 **莽荒巨像** / **铳刃舞者**，并保留队伍槽位、背包和溢出装备。
+- 旧六名角色保留原有技能、终极技能与 EP / 职业资源体系；**旧技能树数据仍留存但已停用**（技能点获取/加点已关闭）。六名重做角色使用各自的三流派核心与独立资源。
+- 全库当前 `SKILLS` 共 **162 条记录**（108 主动 / 12 终极 / 42 被动与核心）。
+
+---
+
+## 当前核心玩法
+
+### 6×5 轻战棋战斗
+
+- 共享棋盘 **6 行 × 5 列**（行 0–5、列 0–4）；我方初始 **4–5 行**，敌方初始 **0–1 行**，2–3 行为中立区；我方朝上、敌方朝下。
+- 每个单位行动前可向上/下/左/右的空格**免费移动 1 格**（含角色技能/地形带来的移动强化）。
+- 范围统一按格子计算：单体、十字、九宫格、整行、整列、正面 1×3、身前半圈、正面/身后、整行/整列等。
+- 击退 / 拉拽 / 冲锋 / 换位与**撞墙/撞人碰撞**；碰撞造成固定比例伤害并施加【失衡】。
+- 特色流派机制：圣盾/铁壁/守护、放血/刺杀/分身、碎骨/血怒/泰坦、华尔兹/猎杀/重炮、业火/爆裂/焦土、喷涌/潮汐/浸润。
+- 全自动 / 半自动 / 全手动；手动支持点击/拖拽走位、撤回移动、技能瞄准、范围/落点预览和确认释放。
+
+完整规则、范围定义、路径机制与统计口径见 **[docs/BATTLE_RULES.md](docs/BATTLE_RULES.md)**。
+
+### 角色养成与外围系统
+
+- 六维自由加点、技能等级 Lv.1–10、六名重做英雄的 18 条流派核心与被动；旧六名英雄保留原技能与终极技能，旧技能树数据已停用。
+- 6 槽装备（武器/护甲/头盔/裤子/戒指/护符）、71 个装备模板、品质与词条、宝石、强化、洗练、三合一升品。
+- 庄园（4 条产线）、工坊、集市、异界迷宫、离线收益与扫荡。
+- 8 大区域、24 章（每章 3 小关 + 1 精英大关）= 96 个主线节点，以及无尽遭遇。
+- 存档版本 **V8**；新增字段对旧档保持兼容，读档时自动迁移旧角色与旧技能等级。
+
+---
+
+## 双端界面
+
+| 端 | 入口 | 说明 |
+|---|---|---|
+| **桌面网页版**（正式版） | [index.html](index.html) | 暗色像素奇幻风、桌面宽屏单屏战斗、像素选关地图、6×5 棋盘、右侧战报/统计/策略栏、完整英雄/庄园/工坊/集市/迷宫/设置与存档；窄屏自动折叠 |
+| 竖屏手游版 | [mobile-ui/index.html](mobile-ui/index.html) | 402×874 单屏无滚动、毛玻璃 HUD、6×5 棋盘、三流派切换条与范围预览 |
+| Combat Lab（开发工具） | [dev/combat-lab.html](dev/combat-lab.html) | 隔离状态的伤害/状态/资源实验台，不属于正式玩法 |
+
+桌面网页版由 `src/ui/DesktopBattle.js`、`DesktopHeroes.js`、`DesktopModules.js` 与 `DebugUI.js`（桌面主控制器，保留 `DebugUI` 导出兼容）组成；两套 UI 共享 `src/` 引擎、快照与事件，不复制战斗逻辑。像素立绘、图标、地图与特效组件由两端共用。
+
+---
+
+## 目录结构
 
 ```text
 idle-rpg-framework/
-├── index.html                   # 桌面端数值调试与养成控制台
-├── mobile-ui/                   # 竖屏手游版 (402×874 单屏无滚动、毛玻璃战斗 HUD、Game-icons + PixelFX)
+├── index.html / style.css / src/main.js   # 桌面网页版入口与样式
+├── mobile-ui/                            # 竖屏手游版（402×874）
 ├── src/
-│   ├── core/                    # 引擎内核（EventBus / GameLoop / RNG / SaveManager v8）
-│   ├── data/                    # ★ 数值策划数据驱动配置区
-│   │   ├── characters.js        # 12 名固定角色基础属性、成长、职业资源与资源映射
-│   │   ├── classes.js           # 角色桥接、九宫格阵型、六维属性、定位羁绊、技能树点数公式
-│   │   ├── skills.js            # 108 专属技能（12 核心被动 + 72 主动 + 24 终极）
-│   │   ├── skillTrees.js        # 36 分支 × 5 节点 = 180 数据驱动技能树节点
-│   │   ├── formulas.js          # 物法双系公式、治疗/护盾、技能等级倍率与费用、12 定位装备评分
-│   │   ├── enemyClasses.js      # 敌方 6 职业与小队羁绊
-│   │   ├── monsters.js          # 8 势力 × 24 章（96 关 3+1 推关结构）
-│   │   ├── items.js / forge.js / shop.js / lifeSkills.js / relics.js / unlocks.js
-│   ├── systems/                 # 业务子系统
-│   │   ├── PartySystem.js       # 固定角色唯一库、指定招募、技能等级升级、解耦技能树加点与重置
-│   │   ├── GachaSystem.js       # 10 碎片不重复抽卡（集齐 12 人自动停用不扣碎片）
-│   │   ├── StatSystem.js        # 分层属性管线（含 talentRanks 与核心被动加成）
-│   │   ├── BattleEffects.js     # EP / 职业资源 API、19 类统一效果处理器、12 核心被动与护栏
-│   │   ├── BattleAI.js          # 12 角色专属自动战斗战术 AI（与手操共享合法性校验）
-│   │   ├── CombatSystem.js      # 等速 CTB 双九宫格战斗（全自动 / 半自动 / 全手动）
-│   │   ├── LootSystem.js / ForgeSystem.js / LifeSkillSystem.js / ShopSystem.js
-│   │   ├── ProgressionSystem.js / OfflineSystem.js / TowerSystem.js / ConsumableSystem.js
-│   ├── GameEngine.js            # 顶层统一 API 与状态快照
-│   └── ui/DebugUI.js            # 桌面端 UI 控制器
-└── scripts/
-    ├── verify-v8.js             # V8.0 全量 69 项验收测试
-    ├── verify-v7.js             # 历史 V7 回归参照
-    ├── simulate.js              # 12h 成长仿真 / 队伍对比 / 12 职业平衡基准
-    ├── export-data.js           # 29 张策划数据表导出脚本
-    └── serve.js                 # 零依赖本地静态服务器
+│   ├── core/                             # EventBus / GameLoop / RNG / SaveManager
+│   ├── data/                             # 角色、流派、技能、敌人、装备、数值与美术配置
+│   │   ├── characters.js                 # 12 名固定角色
+│   │   ├── knight.js / assassin.js       # 圣盾骑士 / 暗影刺客 三流派
+│   │   ├── fieldPaths.js                 # 巨像 / 铳刃 / 烈焰 / 潮汐 三流派
+│   │   ├── skills.js / skillTrees.js     # 162 条技能记录；旧技能树数据（已停用）
+│   │   ├── formulas.js                   # 伤害/治疗/护盾公式与 DAMAGE_SCALE
+│   │   └── statusEffects.js              # 32 项异常状态配置
+│   ├── systems/                          # 20 个子系统文件（CombatSystem、BattleGrid、FieldCombat 等）
+│   ├── ui/                               # 桌面 UI 控制器与视图（DesktopBattle/Heroes/Modules）
+│   └── GameEngine.js                     # 顶层 API、快照与存档编排
+├── assets/                               # 像素素材、LibreSprite 工程、PixelFX 特效与预览图
+├── scripts/                              # 21 个 verify-*.js、720 场基准、导出/仿真/美术工具
+├── docs/                                 # 当前文档、设计稿与历史归档（入口：docs/README.md）
+└── exports/                              # 策划数据表（CSV + JSON）
 ```
 
-## V8.0 首批 12 名固定角色
+---
 
-| 角色 | 定位 | 核心机制 / 职业资源 |
-|---|---|---|
-| 圣盾骑士 *(初始)* | 防御坦克 | 守护值 (0~5) · 团队护盾、嘲讽与伤害分担 |
-| 狂战守卫 | 反击坦克 | 怒气 (0~100) · 损血积怒、血怒反击与高额自疗 |
-| 影刃刺客 *(初始)* | 爆发刺客 | 杀意 (0~3) · 单次高爆发、切后排与残血斩杀 |
-| 连击武者 | 多段物攻 | 蓄势 (0~6) · 蓄势节奏与 3~10 段高频连打 |
-| 冰霜法师 | 控场法攻 | 寒能 (0~3) · 稳定法伤、魔抗穿透、降攻与冰盾 |
-| 烈焰法师 *(初始)* | 爆发法攻 | 热能 (0~5) · 蓄热放大爆炎与范围火雨清场 |
-| 雷霆法师 | 连锁法攻 | 电荷 (0~3) · 连锁闪电弹射与超载追加雷击 |
-| 潮汐法师 | 功能法攻 | 潮汐值 (0~3) · 3 层满潮强化伤害/护盾/轻疗 |
-| 生命祭司 | 持续治疗 | 生机 (0~5) · 持续治疗铺设、扩散与延展续航 |
-| 圣光主教 *(初始)* | 爆发治疗 | 圣辉 (0~3) · 危急高额抬血、战地复活与免死 |
-| 诅咒术士 | 削弱术士 | 咒力 (0~5) · 双攻/双抗/易伤削弱与诅咒扩散 |
-| 战歌吟游者 | 增幅吟游 | 音符 (0~3) · 攻防暴击增益、队友充能与减冷却 |
+## 验证与基准
 
-更多架构细节请参阅 [docs/SYSTEMS.md](docs/SYSTEMS.md) 与 [REFACTOR_V8_REPORT.md](REFACTOR_V8_REPORT.md)。
+- **21 个 `verify-*.js`** 覆盖：12 角色与 81 种流派组合、三流派技能/自动战斗、6×5 战棋、盾牌冲击 24 帧特效、装备/锻造、被动、战役、Combat Lab、技能动画双向映射、桌面网页版结构冒烟、文档一致性。
+- **720 场复测**：`docs/BATTLE_RETEST_720.md`（2026-12-24 基线，记录 P0–P2 战斗修复后的 180 常规 + 360 对照 + 180 骑士高压组；范围早于 Field 四角色重做，现行规则仍以 `docs/BATTLE_RULES.md` 为准）。
+- 战斗修复清单与验收结论：见 [战斗修复清单.md](战斗修复清单.md)；待定规则 A–F 保持原样，未擅自改数值。
+
+> 历史资料（V8.0 系统设计、V8 重构报告、V3 评审、旧 Combat Lab 记录等）已保留在仓库中并在[文档中心](docs/README.md)标明时效；旧版 `SHIELD_KNIGHT_SKILL_TREE.md` 与 `TACTICAL_GRID_4X5.md` 为历史版本，现行规则见 [BATTLE_RULES.md](docs/BATTLE_RULES.md)。
