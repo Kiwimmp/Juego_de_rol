@@ -15,8 +15,8 @@ for (const token of [GRID_ROWS+'×'+GRID_COLS, '1 级', '50%', '15%', '10 回合
 }
 assert.ok(SKILLS_MAP.sa_clone_core.desc.includes(mark.duration+' 回合'));
 assert.match(SKILLS_MAP.sa_clone_passive.desc,/50%.*10 回合/);
-assert.match(read('暗影刺客设计理念.txt'), /暗影标记.*4 回合/);
-const giant=read('莽荒巨像设计理念.txt');
+assert.match(read('docs/design/暗影刺客设计理念.txt'), /暗影标记.*4 回合/);
+const giant=read('docs/design/莽荒巨像设计理念.txt');
 assert.match(giant, /^莽荒巨像/);
 assert.match(giant,/碎骨流.*5 层/);
 assert.match(giant,/血怒流.*三环/);

@@ -226,7 +226,7 @@ magicDef = round((base.magicDef + growth.magicDef * lv) * expBoost)
 
 `ATTRIBUTE_ALLOCATIONS`（`src/data/classes.js`）：
 
-![六维属性图标](../attribute-icons.png)
+![六维属性图标](../assets/screenshots/ui/attribute-icons.png)
 
 | id | 名称 | 每点效果 | 推荐职业 |
 |---|---|---|---|
@@ -242,7 +242,7 @@ magicDef = round((base.magicDef + growth.magicDef * lv) * expBoost)
 - 推荐加点：`CLASS_STAT_PRIORITY`，UI 按 50%/30%/20% 轮转投放。
 - 加点面板即《角色属性与加点》弹窗：雷达图 + 核心面板 + 六维网格。
 
-![角色属性与加点](../attribute-alloc.png)
+![角色属性与加点](../assets/screenshots/ui/attribute-alloc.png)
 
 ### 4.4 固定角色与获取（V8.0）
 
@@ -443,7 +443,7 @@ final = max(1, round(afterDef × critMul × variance × 0.17))
   - `toggleItemLock`：锁定后禁止分解/融合/三合一。
 - UI：4 列图标网格、品质边框、分类页签（全部/装备/材料/消耗品/碎片）、底部拇指操作区、物品详情弹卡。
 
-![装备仓库](../equip-warehouse.png)
+![装备仓库](../assets/screenshots/equipment/equip-warehouse.png)
 
 ### 7.5 锁定规则
 
@@ -698,7 +698,7 @@ subStage === 4  → 大关
 
 ### 13.3 英雄页
 
-![英雄页](../hero-layout.png)
+![英雄页](../assets/screenshots/heroes/hero-layout.png)
 
 - 顶部头像栏：等级 + 提醒黄点，不再显示前/中/后排标签。
 - 中央：圆形发光底座立绘 + 名称/等级/职业一行（可点进专精）。

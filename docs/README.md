@@ -1,6 +1,6 @@
 # 文档中心
 
-> 最后同步：2026-12-25 · 当前版本 **v8.2.0** · 存档结构 V8
+> 最后同步：2026-12-26 · 当前版本 **v8.2.0** · 存档结构 V8
 >
 > 规则与数值以 `src/data/*.js`、`src/systems/*.js` 和 [BATTLE_RULES.md](BATTLE_RULES.md) 为准。本页说明每份文档的定位、时效与推荐阅读顺序。
 
@@ -37,24 +37,41 @@
 
 ### 我在做角色 / 美术
 
-**已定稿设计稿**（6 名重做角色，位于仓库根目录）：
+**角色设计理念**（12 份，统一位于 `docs/design/`）：
+
+**已落地到当前代码（6 名重做角色）**
 
 | 角色 | 设计稿 | 三条流派 |
 |---|---|---|
-| 圣盾骑士 | [圣盾骑士设计理念.txt](../圣盾骑士设计理念.txt) | 圣盾 / 铁壁 / 守护 |
-| 莽荒巨像 | [莽荒巨像设计理念.txt](../莽荒巨像设计理念.txt) | 碎骨 / 血怒 / 泰坦 |
-| 暗影刺客 | [暗影刺客设计理念.txt](../暗影刺客设计理念.txt) | 放血 / 刺杀 / 分身 |
-| 铳刃舞者 | [铳刃舞者设计理念.txt](../铳刃舞者设计理念.txt) | 华尔兹 / 猎杀 / 重炮 |
-| 烈焰法师 | [烈焰法师设计理念.txt](../烈焰法师设计理念.txt) | 业火 / 爆裂 / 焦土 |
-| 潮汐法师 | [潮汐法师设计理念.txt](../潮汐法师设计理念.txt) | 喷涌 / 潮汐 / 浸润 |
+| 圣盾骑士 | [圣盾骑士设计理念.txt](design/圣盾骑士设计理念.txt) | 圣盾 / 铁壁 / 守护 |
+| 莽荒巨像 | [莽荒巨像设计理念.txt](design/莽荒巨像设计理念.txt) | 碎骨 / 血怒 / 泰坦 |
+| 暗影刺客 | [暗影刺客设计理念.txt](design/暗影刺客设计理念.txt) | 放血 / 刺杀 / 分身 |
+| 铳刃舞者 | [铳刃舞者设计理念.txt](design/铳刃舞者设计理念.txt) | 华尔兹 / 猎杀 / 重炮 |
+| 烈焰法师 | [烈焰法师设计理念.txt](design/烈焰法师设计理念.txt) | 业火 / 爆裂 / 焦土 |
+| 潮汐法师 | [潮汐法师设计理念.txt](design/潮汐法师设计理念.txt) | 喷涌 / 潮汐 / 浸润 |
 
-> 其余 6 名旧角色（冰霜法师、雷霆法师、生命祭司、圣光主教、诅咒术士、战歌吟游者）的 `*设计理念.txt` 当前为 0 字节占位文件，尚未重做；旧版技能与机制见 `src/data/skills.js`、`src/data/skillTrees.js`。
+**新设计稿（6 名旧角色：设计已更新，代码尚未重做）**
+
+| 角色 | 设计稿 | 当前状态 |
+|---|---|---|
+| 冰霜法师 | [冰霜法师设计理念.txt](design/冰霜法师设计理念.txt) | 待落地；当前代码仍为旧版单套技能 |
+| 雷霆法师 | [雷霆法师设计理念.txt](design/雷霆法师设计理念.txt) | 待落地 |
+| 生命祭司 | [生命祭祀设计理念.txt](design/生命祭祀设计理念.txt) | 待落地 |
+| 圣光主教 | [圣光主教设计理念.txt](design/圣光主教设计理念.txt) | 待落地 |
+| 诅咒术士 | [诅咒术士设计理念.txt](design/诅咒术士设计理念.txt) | 待落地 |
+| 战歌吟游者 | [吟游诗人设计理念.txt](design/吟游诗人设计理念.txt) | 待落地 |
+
+> 设计稿写的是目标机制与数值；“当前生效规则”仍以 [BATTLE_RULES.md](BATTLE_RULES.md) 和 `src/data/` 为准。冰霜法师等 6 名旧角色的重做尚未进入代码。
 
 **美术与特效**：
 
 - [assets/libresprite/README.md](../assets/libresprite/README.md) — LibreSprite 4 图层规范、12 英雄、72 张四层素材（56 装备图 + 14 材料 + 2 新英雄图）、24 帧盾牌冲击、导出命令。
 - 预览图：`assets/libresprite/hero-roster.png`、`field-preview.png`、`shield-bash-preview.png`、`inventory-preview.png`。
 - 盾牌冲击命中帧（第 7 帧 / 标准速度 200ms）与方向/镜像规则见 `docs/BATTLE_RULES.md` 与 `scripts/verify-shield-bash.js`。
+
+**文档截图与图表**：
+
+- [docs/assets/README.md](assets/README.md) — 原 `docs/` 根目录的截图、图表与预览页已集中到 `docs/assets/`，按 `screenshots/{battle,heroes,equipment,combat-lab,ui}`、`diagrams/`、`previews/` 分类；文档与历史归档中的图片链接已同步。
 
 ### 我在看外围系统
 
@@ -114,6 +131,6 @@
 ## 4. 维护约定
 
 1. **改规则/数值**：先改 `src/data` 或 `src/systems` 与对应 `scripts/verify-*.js`，再同步 [BATTLE_RULES.md](BATTLE_RULES.md)、[SYSTEMS.md](SYSTEMS.md)、本页和 [CHANGELOG.md](../CHANGELOG.md)。
-2. **改角色/流派**：同步对应的 `*设计理念.txt`、[BATTLE_RULES.md](BATTLE_RULES.md) 的角色表与 `scripts/verify-<hero>.js`。
+2. **改角色/流派**：同步 `docs/design/` 下对应设计稿、[BATTLE_RULES.md](BATTLE_RULES.md) 的角色表与 `scripts/verify-<hero>.js`。
 3. **历史文档只增不改结论**：新增历史说明可写 `历史基准` / `归档`，勿把旧文档当作现行规范。
 4. **兼容底线**：`docs/SHIELD_KNIGHT_SKILL_TREE.md`、`docs/TACTICAL_GRID_4X5.md` 的前 200 字符必须保留 `历史版本` 与 `BATTLE_RULES.md` 指向（`verify-battle-docs.js` 会检查）。

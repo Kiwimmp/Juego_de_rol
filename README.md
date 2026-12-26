@@ -129,7 +129,10 @@ idle-rpg-framework/
 │   └── GameEngine.js                     # 顶层 API、快照与存档编排
 ├── assets/                               # 像素素材、LibreSprite 工程、PixelFX 特效与预览图
 ├── scripts/                              # 21 个 verify-*.js、720 场基准、导出/仿真/美术工具
-├── docs/                                 # 当前文档、设计稿与历史归档（入口：docs/README.md）
+├── docs/                                 # 入口：docs/README.md
+│   ├── design/                           # 12 份角色设计理念（docs/design/）
+│   ├── assets/                           # 文档截图与图表：screenshots/、diagrams/、previews/
+│   └── archive/                          # 历史系统设计归档
 └── exports/                              # 策划数据表（CSV + JSON）
 ```
 

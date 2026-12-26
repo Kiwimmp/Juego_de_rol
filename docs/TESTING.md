@@ -82,7 +82,7 @@ node scripts/export-data.js             # 导出 CSV + JSON 数据表
 
 - `docs/SHIELD_KNIGHT_SKILL_TREE.md`、`docs/TACTICAL_GRID_4X5.md` 必须保留原路径；**前 200 字符**需包含 `历史版本` 与 `BATTLE_RULES.md`。
 - `docs/BATTLE_RULES.md` 需包含精确 token：`6×5`、`1 级`、`10 回合`、`4 回合`、`50%`、`15%`、`莽荒巨像`。
-- 根目录设计稿：`暗影刺客设计理念.txt` 需包含 `暗影标记` + `4 回合`；`莽荒巨像设计理念.txt` 以 `莽荒巨像` 开头并包含 `碎骨流`+`5 层`、`血怒流`+`三环`、`泰坦流`+`4 次`。
+- `docs/design/` 下的设计稿：`暗影刺客设计理念.txt` 需包含 `暗影标记` + `4 回合`；`莽荒巨像设计理念.txt` 以 `莽荒巨像` 开头并包含 `碎骨流`+`5 层`、`血怒流`+`三环`、`泰坦流`+`4 次`。
 - 其余 20 个 `verify-*.js` 不读取 README / CHANGELOG / package 版本。
 
 ## 5. 当前状态（2026-12-25）

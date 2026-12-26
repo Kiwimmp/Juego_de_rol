@@ -471,7 +471,7 @@
 - **装备锁定**：详情弹卡新增「🔒 锁定 / 🔓 解锁」；锁定装备在网格显示锁标，批量分解/稀有度分解/单件分解/融合全部跳过，溢出分解也受保护。
 - **装备对比**：详情自动展示「对比 · 已装备」区块（当前装备名称、评分、词条、评分差值）。
 - **详情按参考图重排**：评分行 → 主属性 → 随机词条（蓝/紫/橙品质色）→ 宝石槽 → 对比 → 分解价值 → 操作按钮。
-- 验收截图：`docs/equip-warehouse.png`、`docs/equip-detail.png`、`docs/equip-batch.png`。
+- 验收截图：`docs/assets/screenshots/equipment/equip-warehouse.png`、`docs/assets/screenshots/equipment/equip-detail.png`、`docs/assets/screenshots/equipment/equip-batch.png`。
 
 ### 变更 (Changed)
 - `LOOT_CONFIG.INVENTORY_CAPACITY` 30 → 120；旧档仓库容量自动补到 120。
@@ -495,7 +495,7 @@
   - **分类页签**：全部 / 装备 / 材料 / 消耗品 / 碎片，按颜色分级；材料、消耗品、碎片统一进入物品网格。
   - **物品详情弹卡**：大图标、品质/等级区间、词条、评分对比、分解价值；装备支持「装备/卸下/分解」，材料跳转工坊，消耗品直接使用，碎片跳转招募。
 - 新增调试入口：`mobile-ui/index.html?dev=equip` 打开带示例物品的仓库页。
-- 验收截图：`docs/equip-warehouse.png`、`docs/equip-detail.png`。
+- 验收截图：`docs/assets/screenshots/equipment/equip-warehouse.png`、`docs/assets/screenshots/equipment/equip-detail.png`。
 
 ### 变更 (Changed)
 - 引擎新增 `warehouseCap`、`overflow` 状态与 `getWarehouseInfo / expandWarehouse / sortInventory / salvageOverflowItem / claimOverflowItem / salvageAllOverflow` API。
@@ -515,7 +515,7 @@
   - **装备环绕立绘**：5 个装备槽从底部横排移到中央立绘两侧（左：武器/护甲/头盔，右：戒指/护符），立绘与底座放大，中央无效留白消除。
   - **技能装配前置**：核心战力速览下方直接展示 4 主动 + 2 被动槽位，点击任意槽位打开技能装配浮层。
   - **拆分悬浮入口**：移除右下角 `≡` 聚合悬浮球；顶部头像栏右侧新增【阵型】【招募】，立绘下方新增【属性（红点提示）】【技能树】，均为独立按钮。
-- 验收截图：`docs/hero-compact.png`。
+- 验收截图：`docs/assets/screenshots/heroes/hero-compact.png`。
 
 ### 验证 (Verified)
 - 402×874 无头浏览器实测：`#m-viewport` 740/740，无滚动；
@@ -534,7 +534,7 @@
   - 详情弹卡：名称/流派/阶数、进度点、描述、解锁技能、升级条件与消耗、「升 1 阶」按钮；
   - 底部操作栏：持有天赋点 / 重置点数 / 自动加点（按阶数从低到高分配）。
 - 本地视觉验收钩子：`mobile-ui/index.html?dev=tree` 直接打开满配技能树（仅调试用）。
-- 验收截图：`docs/skilltree-mobile.png`、`docs/skilltree-detail.png`。
+- 验收截图：`docs/assets/screenshots/heroes/skilltree-mobile.png`、`docs/assets/screenshots/heroes/skilltree-detail.png`。
 
 ### 变更 (Changed)
 - 技能树在 402px 竖屏下自适应（节点 x 轴按百分比布局，连线 SVG 拉伸适配）；

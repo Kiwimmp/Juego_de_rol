@@ -58,11 +58,12 @@ COMBAT_LAB_PLAN.md
 COMBAT_LAB.md
 COMBAT_LAB_REPORT.md
 docs/
-  combat-lab-damage.png
-  combat-lab-battle.png
-  combat-lab-mobile.png
-  combat-lab-status.png
-  combat-lab-curve.png
+  assets/screenshots/combat-lab/
+    combat-lab-damage.png
+    combat-lab-battle.png
+    combat-lab-mobile.png
+    combat-lab-status.png
+    combat-lab-curve.png
 ```
 
 ## 3. 修改文件

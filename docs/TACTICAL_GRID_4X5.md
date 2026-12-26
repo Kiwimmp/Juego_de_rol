@@ -225,7 +225,7 @@ const preview = engine.getSkillPreview('sk_i2', targetUid);
 
 预览态示例（震地猛击的十字范围、红色目标格与绿色/橙色落点提示）：
 
-![4×5 轻战棋移动端预览](screenshots/tactics-board-preview.png)
+![4×5 轻战棋移动端预览](assets/screenshots/battle/tactics-board-preview.png)
 
 ## 8. 兼容与迁移
 
